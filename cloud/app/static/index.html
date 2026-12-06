@@ -282,7 +282,7 @@ aus der <code>.env</code>. Shelly Plus/Pro (Gen2/Gen3): Einstellungen → MQTT, 
 <script>
 const $=i=>document.getElementById(i);let DEVS=[],TAB='dv',ME={role:'admin'},ADDONS={},PRICE=30,APPS={types:{},items:[]};
 const isAdmin=()=>ME.role=='admin',canSw=()=>ME.role!='viewer';
-function toast(t,ok){const e=$('toast');e.textContent=t;e.className=ok?'ok':'';e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ok?2200:5000)}
+function toast(t,ok){const e=$('toast'),d=$('dlg');if(e.parentNode!==(d.open?d:document.body))(d.open?d:document.body).appendChild(e);e.textContent=t;e.className=ok?'ok':'';e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ok?2200:5000)}
 async function api(p,o={}){const r=await fetch('/api/'+p,{headers:{'Content-Type':'application/json'},...o,body:o.body!==undefined?JSON.stringify(o.body):undefined});
 if(r.status==401){$('login').style.display='flex';throw new Error('login')}
 const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||('HTTP '+r.status));return d}
@@ -433,7 +433,7 @@ function bellSave(id){run(async()=>{await api('doorbells',{method:'POST',body:{i
 function bellDel(id){if(!confirm('Klingel löschen?'))return;run(async()=>{await api('doorbells/'+id,{method:'DELETE'});CCFG=await api('cameras/config');closeDlg();await loadCams()},'Gelöscht')}
 
 // ---------- Dialog-Helfer ----------
-function dlg(html){const d=$('dlg');d.innerHTML=html;d.showModal();return d}
+function dlg(html){const d=$('dlg'),tt=$('toast');if(tt&&tt.parentNode===d)document.body.appendChild(tt);d.innerHTML=html;d.showModal();return d}
 function closeDlg(){$('dlg').close()}
 function devOpts(sel,filter){return DEVS.filter(filter||(()=>true)).map(d=>`<option value="${esc(d.id)}" ${d.id==sel?'selected':''}>${esc(d.name||d.id)}${d.room?' · '+esc(d.room):''}</option>`).join('')}
 let SCN=[];
@@ -966,14 +966,14 @@ if(VIS){VIS.persons.forEach(p=>ev.push('face.'+p.slug));VIS.codes.forEach(k=>ev.
 L.innerHTML=ev.map(e=>`<option value="${esc(e)}">`).join('')}
 function wireSteps(){document.querySelectorAll('#ru_steps [data-step]').forEach(el=>{el.querySelector('.st_t').onchange=e=>{const n=e.target.value=='notify';el.querySelector('.st_sw').style.display=n?'none':'';el.querySelector('.st_nt').style.display=n?'':'none'}})}
 function addStep(){$('ru_steps').insertAdjacentHTML('beforeend',stepHtml({type:'switch',mode:'on'}));wireSteps()}
-function ruleSave(id){const v=$('ru_t').value,trig={type:v};
+function ruleSave(id){run(async()=>{const v=$('ru_t').value,trig={type:v};
 if(v!='webhook')trig.dev=$('ru_d').value;if(v=='power'){trig.op=$('ru_op').value;trig.w=nIn($('ru_w').value);trig.for_s=Math.round(nIn($('ru_f').value)*60)}
 if(v=='switch')trig.state=$('ru_s').value;if(v=='event')trig.event=$('ru_e').value.trim();
 if($('ru_wf').value&&$('ru_wt').value)trig.window={from:$('ru_wf').value,to:$('ru_wt').value};trig.days=daysVal('ru_dy');
 if(v=='event'){if($('ru_rb').value)trig.need_ring={bell:$('ru_rb').value=='*'?'':$('ru_rb').value,s:Math.max(5,Math.min(600,parseInt($('ru_rs').value)||30))};if($('ru_bd').value)trig.block={dev:$('ru_bd').value,min:Math.max(0,nIn($('ru_bm').value)||0)}}
 const action=[...document.querySelectorAll('#ru_steps [data-step]')].map(el=>el.querySelector('.st_t').value=='notify'?{type:'notify',text:el.querySelector('.st_x').value}:
 {type:'switch',target:el.querySelector('.st_g').value,mode:el.querySelector('.st_m').value=='pos'?'pos:'+Math.max(0,Math.min(100,parseInt(el.querySelector('.st_p').value)||0)):el.querySelector('.st_m').value,delay_s:Math.round(nIn(el.querySelector('.st_dl').value)*60),auto_off_s:Math.round(nIn(el.querySelector('.st_ao').value)*60)});
-run(async()=>{await api('rules',{method:'POST',body:{id,name:$('ru_n').value,enabled:$('ru_en').checked,trig,action}});closeDlg();await loadAuto();if(TAB=='km')await loadVision()},'Gespeichert')}
+await api('rules',{method:'POST',body:{id,name:$('ru_n').value,enabled:$('ru_en').checked,trig,action}});closeDlg();await loadAuto();if(TAB=='km')await loadVision()},'Gespeichert')}
 function ruleDel(id){if(!confirm('Regel löschen?'))return;run(async()=>{await api('rules/'+id,{method:'DELETE'});closeDlg();await loadAuto();if(TAB=='km')await loadVision()})}
 function ruleRun(id){run(async()=>{await api('rules/'+id+'/run',{method:'POST'});setTimeout(loadAuto,800)},'Regel ausgeführt')}
 
