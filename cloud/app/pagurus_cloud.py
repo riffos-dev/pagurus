@@ -1407,7 +1407,7 @@ def settings_get():
             "push_all": core.PUSH_KINDS, "location": setting("location", {}) or {},
             "push": {"ntfy_url": p.get("ntfy_url", ""), "ntfy_token_set": bool(p.get("ntfy_token")),
                      "tg_chat": p.get("tg_chat", ""), "tg_token_set": bool(p.get("tg_token"))},
-            "public_url": setting("public_url", ""),
+            "public_url": setting("public_url", ""), "nav_all": bool(setting("nav_all", False)),
             "portal": {"url": (setting("portal", {}) or {}).get("url", ""),
                        "token_set": bool((setting("portal", {}) or {}).get("token")), **portal.STATE}}
 
@@ -1429,6 +1429,8 @@ async def settings_set(request: Request):
         set_setting("push_kinds", [k for k in d["push_kinds"] if k in core.PUSH_KINDS])
     if "public_url" in d:
         set_setting("public_url", str(d["public_url"]).strip())
+    if "nav_all" in d:
+        set_setting("nav_all", bool(d["nav_all"]))
     if "portal" in d:
         p = dict(setting("portal", {}) or {})
         if d["portal"].get("clear"):                 # Trennen: Adresse und Schluessel loeschen
@@ -1647,11 +1649,33 @@ async def update_config(request: Request):
     return update_info()
 
 
+def _has(sql):
+    try:
+        return bool(q(sql))
+    except Exception:
+        return True                     # im Zweifel anzeigen
+
+
+def used_areas():
+    """Welche Bereiche der Oberflaeche etwas zu zeigen haben – leere Reiter blendet die Seite aus."""
+    h = heizung.cfg()
+    hz = any((h.get(k) or {}).get("on") and heizung.ip_of(h[k]) for k in ("ww", "zirk"))
+    return {"km": bool(cameras.cams() or cameras.bells()),
+            "wa": _has("SELECT 1 FROM appliances LIMIT 1"),
+            "kg": _has("SELECT 1 FROM fridges LIMIT 1"),
+            "kl": _has("SELECT 1 FROM devices WHERE comp LIKE 'climate:%' AND hidden=0 LIMIT 1")
+                  or any(r.get("on") for r in h["rooms"]),
+            "hz": hz,
+            "sh": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1")
+                  or _has("SELECT 1 FROM shades LIMIT 1")}
+
+
 @app.get("/api/info")
 def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
-            "price_ct": setting("price_ct", 30.0), "addons": {"tuya": addon_tuya.AVAILABLE}}
+            "price_ct": setting("price_ct", 30.0), "addons": {"tuya": addon_tuya.AVAILABLE},
+            "used": used_areas(), "nav_all": bool(setting("nav_all", False))}
 
 
 @app.get("/api/info/public")

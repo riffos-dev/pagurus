@@ -1,6 +1,14 @@
 # Änderungen
 
-## Pagurus Cloud 1.45.5
+## Pagurus Cloud 1.46.0
+- **Übersichtlichere Navigation:** 8 Hauptbereiche statt 12 Reiter – Geräte · Klima (Heizen/Kühlen, Warmwasser,
+  Beschattung) · Haushalt (Wäsche, Kühlgeräte) · Energie · Kameras · Automatik (Regeln & Zeitpläne, Scripte) ·
+  Meldungen · Einstellungen. Unterreiter erscheinen unter der Hauptzeile, der zuletzt benutzte Unterreiter je Bereich
+  wird gemerkt. Alte Links mit `#hz`, `#kg` usw. funktionieren weiter.
+- **Ungenutzte Bereiche ausgeblendet:** Bereiche ohne Geräte (keine Kamera/Klingel, kein Warmwasser, keine Rollläden …)
+  verschwinden aus der Navigation. Bleibt nur ein Unterreiter übrig, heißt der Bereich wie dieser (z. B. „Beschattung“).
+  Zum Einrichten: *Einstellungen → Allgemein → Ansicht → Alle Bereiche anzeigen*. `/api/info` liefert dafür `used`.
+
 - **Handy-Ansicht** (Browser und Cloud-Reiter der Pagurus-App):
   - Dialoge wie „Bearbeiten“ setzen auf dem Handy den Cursor nicht mehr ins erste Feld. Vorher sprang die Tastatur
     auf, der Dialog schrumpfte auf das Namensfeld zusammen und lag über den Gerätekarten. Dialoge sind jetzt
