@@ -12,6 +12,7 @@ import paho.mqtt.client as mqtt
 import addon_tuya
 import blu
 import cameras
+import elevate
 import fritz
 import matter
 import nuki
@@ -144,7 +145,7 @@ class Bus:
         if self.connected:
             c.subscribe([("+/online", 0), ("+/info", 0), ("+/status/+", 0), ("+/events/rpc", 0),
                          (f"{SRC}/rpc", 0), ("shellies/+/sensor/+", 0), ("shellies/announce", 0),
-                         ("nuki/+/+", 0), (f"{SRC}/matter/bridge", 0), (f"{SRC}/matter/cmd", 0),
+                         ("nuki/+/+", 0), ("shellyelevatev2/#", 0), (f"{SRC}/matter/bridge", 0), (f"{SRC}/matter/cmd", 0),
                          (f"{OLD_SRC}/rpc", 0), (f"{OLD_SRC}/matter/bridge", 0), (f"{OLD_SRC}/matter/cmd", 0)])
 
     def on_message(self, c, userdata, msg):
@@ -168,6 +169,9 @@ class Bus:
             return
         if topic.startswith("nuki/"):
             nuki.on_msg(topic, payload, retained)
+            return
+        if topic.startswith("shellyelevatev2/"):
+            elevate.on_msg(topic, payload, retained)
             return
         if topic.startswith("shellies/"):
             parts = topic.split("/")
@@ -271,6 +275,8 @@ class Bus:
             return nuki.forget(dev)
         if fritz.is_fritz(dev):
             return fritz.forget(dev)
+        if elevate.is_elevate(dev):
+            return elevate.forget(dev)
         topics = set(self.topics.pop(dev, set()))
         topics |= {f"{dev}/online", f"{dev}/info", f"{dev}/status/sys", f"{dev}/status/wifi",
                    f"{dev}/status/mqtt", f"{dev}/status/switch:0", f"{dev}/status/switch:1",
@@ -350,6 +356,8 @@ class Bus:
     def rpc(self, dev, method, params=None, timeout=6):
         if fritz.is_fritz(dev):
             raise RuntimeError(f"{dev_name(dev)}: FRITZ!DECT-Gerät – wird über die FRITZ!Box gesteuert")
+        if elevate.is_elevate(dev):
+            raise RuntimeError(f"{dev_name(dev)}: Wall Display mit ShellyElevate – nur Schalten und Bildschirm")
         if not self.connected:
             raise RuntimeError("Keine Verbindung zum MQTT-Broker")
         if is_gen1_sensor(real_id(dev)):
@@ -407,6 +415,8 @@ class Bus:
     def switch(self, dev, on=None, brightness=None, cover=None, pos=None):
         if fritz.is_fritz(dev):                   # FRITZ!DECT ueber die FRITZ!Box (AHA-HTTP)
             return fritz.switch(dev, on, brightness)
+        if elevate.is_elevate(dev):               # Wall Display mit ShellyElevate (eigene MQTT-Topics)
+            return elevate.switch(dev, on, brightness)
         r = q("SELECT comp, status FROM devices WHERE id=?", (dev,), one=True)
         if not r:
             raise RuntimeError(f"Unbekanntes Gerät {dev}")

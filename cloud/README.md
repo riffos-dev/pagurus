@@ -20,6 +20,8 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   öffnet danach nur, wenn der Rollladen noch dort steht, und lässt von Hand bewegte Rollläden in Ruhe
 - **Nuki Smart Lock über MQTT:** Zustand, Tür, Batterie, letzte Aktion (wer, womit), Abschließen/Aufschließen/
   Öffnen/Lock 'n' Go, Meldungen (Motor blockiert, Batterie, Türsensor manipuliert), Regel-Ereignisse
+- **Shelly Wall Display mit ShellyElevate:** Relais, Wandtaster-Eingang, Tasten, Temperatur, Feuchte, Helligkeit,
+  Bildschirm (wecken, schlafen, Helligkeit, Nachtmodus, neu laden) – statt der Shelly-Firmware, Anzeige = Cloud-Dashboard
 - **FRITZ!DECT über die FRITZ!Box:** Steckdosen, Heizkörperregler, Lampen und Fühler als eigene Geräte –
   schalten, Leistung/Energie, Solltemperatur, in Regeln, Szenen, Zeitplänen und über Matter
 - **Klima-Raumregelung:** Solltemperatur am Innengerät nach externem Raumfühler (BLU, H&T, Wall Display,
@@ -367,6 +369,24 @@ verbindet sich selbst mit dem Broker der Cloud. Eine Nuki Bridge ist nicht nöti
 
 Ereignisse für Regeln (Auslöser „Ereignis“): `locked`, `unlocked`, `unlatched`, `lockngo`, `motor_blocked`,
 `door_open`, `door_closed`, `door_tampered`, `battery_low`, `ring` (Opener).
+
+## Shelly Wall Display mit ShellyElevate
+
+[ShellyElevate](https://github.com/RapierXbox/ShellyElevate) ersetzt die Shelly-App auf dem Wall Display (Android).
+Installation per ADB (erstes Modell SAWD-0A1XX10EU1: ADB vorher über die serielle Konsole einschalten, siehe
+[Jailbreak](https://github.com/RapierXbox/ShellyElevate/wiki/Jailbreak)).
+
+1. ShellyElevate → Einstellungen → **Web**: URL `http://<Cloud-IP>:8080/`.
+2. **MQTT**: Broker `tcp://<Cloud-IP>:1883`, Benutzer/Passwort wie `MQTT_USER`/`MQTT_PASS` der `.env`,
+   Client-ID z. B. `shellyelevate-flur`, **Home-Assistant-Discovery aus**.
+3. Die Cloud legt das Display als `elevate-flur` an (Relais 1 = `switch:0`, Relais 2 = Zeile `elevate-flur~1`).
+   Temperatur/Feuchte/Helligkeit stehen als Fühler `temperature:0`, `humidity:0`, `illuminance:0` für Klima- und
+   Rollladenregeln zur Verfügung.
+
+Ereignisse für Regeln (Auslöser „Ereignis“): Wandtaster-Eingang `input:0` (`btn_down`/`btn_up`), Tasten `button:<n>`
+und Ein/Aus-Taste `power:0` (`single_push`, `double_push`, `triple_push`, `long_push`), Wischen `screen:0` `swipe`.
+API: `POST /api/elevate/<id>/display` mit `{"action": "wake|sleep|refresh|reboot|night_on|night_off|bri", "value": 0–255}`.
+Der Raumregler-Wert (virtuelle Zahl) der Shelly-Firmware fällt mit ShellyElevate weg.
 
 ## FRITZ!DECT (FRITZ!Box)
 

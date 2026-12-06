@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.45.0
+- **Shelly Wall Display mit ShellyElevate** (Android-App statt Shelly-Firmware): Die Cloud hört auf
+  `shellyelevatev2/<Client-ID>/…` und führt das Display als `elevate-<Name>` – Relais schalten (auch in Regeln,
+  Szenen, Zeitplänen, Matter), zweites Relais als eigene Zeile, Temperatur/Feuchte/Helligkeit als Fühler, Taster und
+  Wischgesten als Regel-Ereignisse, Online/Offline per Last Will. Karte mit Messwerten und Knöpfen für Bildschirm
+  wecken/schlafen, Helligkeit, Nachtmodus, Seite neu laden. Einrichtung im README.
+- API: `POST /api/elevate/<id>/display`.
+
 ## Pagurus Cloud 1.44.2
 - **Gesicht + Klingel reagiert sofort:** Stand jemand länger als die Klingel-Zeit (Standard 30 s) vor der Tür, bevor er
   klingelte, passierte nichts, bis das Gesicht nach der Sperrzeit der Erkennung (30 s) erneut gemeldet wurde – oder gar
