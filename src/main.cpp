@@ -776,29 +776,35 @@ void rampStop() {
 // Ablauf nach Shelly: 100 % -> 5 s -> Mittel aus 16 Messungen = Volllast; 0 % -> 5 s; dann in 0,5-%-Schritten
 // je 0,8 s warten + 8 Messungen, bis die Volllast erreicht ist (max. 99 Punkte).
 struct DimCal { uint8_t st = 0; uint32_t t = 0, lastPolls = 0; int n = 0, want = 0; float sum = 0, fullW = 0, thr = 0;
-                uint16_t b = 0; int cnt = 0, progress = 0; String err; } dcal;   // Messpunkte direkt in stmd.cal
+                uint16_t b = 0; int cnt = 0, progress = 0; String err; } dcal;
 bool dcalRun = false;
+uint16_t (*dcalTab)[2] = nullptr;               // Messpunkte nur waehrend des Einmessens im RAM
 
-void dimCalSave() {
-  if (!stmd.calValid) { LittleFS.remove("/dimcal"); return; }
-  File f = LittleFS.open("/dimcal", "w");
-  if (f) { f.write((const uint8_t*)stmd.cal, sizeof stmd.cal); f.close(); }
+bool dimCalRead(uint8_t part, uint8_t* t) {     // 200 Byte (50 Paare, little endian) fuer 0x30/0x31
+  File f = LittleFS.open("/dimcal", "r");
+  bool ok = f && f.size() == 400 && f.seek(part * 200) && f.read(t, 200) == 200;
+  if (f) f.close();
+  return ok;
 }
 void dimCalLoad() {
   File f = LittleFS.open("/dimcal", "r");
-  stmd.calValid = f && f.size() == sizeof stmd.cal && f.read((uint8_t*)stmd.cal, sizeof stmd.cal) == sizeof stmd.cal;
+  stmd.calValid = f && f.size() == 400;
   if (f) f.close();
+  stmd.calRead = dimCalRead;
 }
 void dimCalEnd(const String& err) {
   dcalRun = false; dcal.st = 0; dcal.err = err;
+  if (dcalTab) { free(dcalTab); dcalTab = nullptr; }
   stmd.pollIv = 1000;
-  if (err.length()) dimCalLoad();                // alte Tabelle behalten
+  dimCalLoad();                                 // gespeicherte (neue oder alte) Tabelle
   stmd.sendSettings(msPause);
   lastHw = 0xFFFF; dimWrite(true);              // vorige Helligkeit wiederherstellen
 }
 String dimCalStart() {
   if (dcalRun) return "Einmessen läuft schon";
   if (!stmd.online || stmd.proto != stmd.STOCK) return "Einmessen nur mit Original-STM32-Firmware und erreichbarem STM32";
+  dcalTab = (uint16_t(*)[2])malloc(400);
+  if (!dcalTab) return "Zu wenig RAM";
   dcal = DimCal(); dcalRun = true; dcal.st = 1;
   stmd.calValid = false; stmd.sendSettings(msPause);      // ohne Tabelle messen (linear)
   stmd.pollIv = 200;
@@ -826,12 +832,13 @@ void dimCalLoop() {
     case 6: {
       if (!avgDone) break;
       dcal.want = 0;
-      if (avg >= dcal.cnt * dcal.thr) { uint16_t v = (uint16_t)(1000.0f / dcal.fullW * avg); stmd.cal[dcal.cnt][0] = dcal.b; stmd.cal[dcal.cnt][1] = v > 1000 ? 1000 : v; dcal.cnt++; }
+      if (avg >= dcal.cnt * dcal.thr) { uint16_t v = (uint16_t)(1000.0f / dcal.fullW * avg); dcalTab[dcal.cnt][0] = dcal.b; dcalTab[dcal.cnt][1] = v > 1000 ? 1000 : v; dcal.cnt++; }
       int pr = (int)(avg * 100.0f / dcal.fullW); if (pr > dcal.progress) dcal.progress = pr > 99 ? 99 : pr;
       dcal.b += 5;
       if (avg >= dcal.fullW || dcal.cnt >= 99 || dcal.b > 1000) {
-        for (int i = dcal.cnt; i < 100; i++) { stmd.cal[i][0] = 2000; stmd.cal[i][1] = 2000; }
-        stmd.calValid = true; dimCalSave();
+        for (int i = dcal.cnt; i < 100; i++) { dcalTab[i][0] = 2000; dcalTab[i][1] = 2000; }
+        File f = LittleFS.open("/dimcal", "w");   // ESP8266 ist little endian = Format fuer den STM32
+        if (f) { f.write((const uint8_t*)dcalTab, 400); f.close(); }
         dcal.progress = 100;
         dimCalEnd("");
         return;
@@ -2950,7 +2957,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     if (p["stop"] | false) { if (dcalRun) dimCalEnd("Abgebrochen"); out.set(nullptr); return 0; }
     if (p["reset"] | false) {
       if (dcalRun) ERR(-114, "Einmessen läuft");
-      stmd.calValid = false; dimCalSave(); stmd.sendSettings(msPause); lastHw = 0xFFFF;
+      LittleFS.remove("/dimcal"); dimCalLoad(); stmd.sendSettings(msPause); lastHw = 0xFFFF;
       out.set(nullptr); return 0;
     }
     String e = dimCalStart();
