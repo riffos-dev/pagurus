@@ -40,6 +40,8 @@ DOOR_EVENT = {2: "door_closed", 3: "door_open", 240: "door_tampered"}
 _topics = {}                 # dev -> gesehene Topics (zum Loeschen der retained Nachrichten)
 _pending = {}                # dev -> (nid, Befehl, Zeit): Befehl, der beim naechsten Verbinden nachgesendet wird
 PENDING_MAX = 300            # so lange (s) wartet ein Befehl auf das Aufwachen des Schlosses
+RESEND_WAIT = 8             # nach dem Aufwachen so lange auf die Bestaetigung warten, bevor nachgesendet wird
+BUSY = 69                    # K_ERROR_BUSY (0x45): Schloss fuehrt gerade schon eine Aktion aus
 _last_cmd = {}               # dev -> (Befehl, Zeit, schlief laut Cloud) fuer die Laufzeitmessung
 
 
@@ -94,10 +96,10 @@ def on_msg(topic, payload, retained):
                     st["last_sleep_s"] = int(now - old["disc_ts"])
             if live:
                 print(f"Nuki {dev}: verbunden" + (f" nach {st['last_sleep_s']} s Schlaf" if "last_sleep_s" in st else "")
-                      + (" – Befehl wird nachgesendet" if dev in _pending else ""), flush=True)
+                      + (" – Befehl offen" if dev in _pending else ""), flush=True)
             bus.seen(dev, online=True)
             bus.set_status(dev, COMP, st, merge=True, live=False)
-            _flush(dev)
+            _flush_later(dev)
         else:
             st = {"connected": False}
             if live or not old.get("disc_ts"):
@@ -146,7 +148,9 @@ def on_msg(topic, payload, retained):
     elif key == "serverConnected":
         st = {"server": bool(v)}
     elif key == "commandResponse":
-        st = {"cmd_resp": v, "cmd_ts": time.time()}
+        # 69 = beschaeftigt: kommt, wenn derselbe Befehl doppelt ankommt (Broker stellt den gemerkten zu und die
+        # Cloud sendet nach). Harmlos – nicht als Fehler anzeigen.
+        st = {"cmd_resp": 0 if v == BUSY else v, "cmd_ts": time.time()}
     elif key == "ringactionTimestamp":
         st = {"ring_ts": str(v)}
     elif key == "lockActionEvent":
@@ -171,7 +175,7 @@ def on_msg(topic, payload, retained):
     if not live:
         return
     if key != "commandResponse" and dev in _pending and time.time() - _pending[dev][2] > 5:
-        _flush(dev)
+        _flush_later(dev)
     name = dev_name(dev)
     if key == "state" and old.get("state") != v:
         ev = STATE_EVENT.get(v)
@@ -194,7 +198,7 @@ def on_msg(topic, payload, retained):
         engine.on_event(dev, COMP, "battery_low")
     elif key == "ringactionTimestamp" and old.get("ring_ts") != str(v):
         engine.on_event(dev, COMP, "ring")
-    elif key == "commandResponse" and v not in (0, None):
+    elif key == "commandResponse" and v not in (0, None, BUSY):
         alert(dev, "lock", f"{name}: Befehl abgelehnt (Fehler {v})")
 
 
@@ -237,9 +241,25 @@ def command(dev, action):
     return {"sent": action, "queued": True} if asleep else {"sent": action}
 
 
-def _flush(dev):
-    p = _pending.pop(dev, None)
-    if not p or time.time() - p[2] > PENDING_MAX or not BUS or not BUS.connected:
+def _flush_later(dev):
+    """Schloss ist wieder da. Der Broker stellt einen gemerkten Befehl (QoS 2) meist selbst zu – erst nachsenden,
+    wenn nach RESEND_WAIT noch keine Bestaetigung kam. Sonst kommt er doppelt an (Antwort 69 „beschaeftigt“,
+    beim Oeffnen schlimmstenfalls zweimal)."""
+    p = _pending.get(dev)
+    if not p or len(p) > 3:                     # nichts offen oder Nachsenden schon geplant
+        return
+    _pending[dev] = (*p[:3], True)
+    t = threading.Timer(RESEND_WAIT, _flush, args=(dev, p[2]))
+    t.daemon = True
+    t.start()
+
+
+def _flush(dev, ts=None):
+    p = _pending.get(dev)
+    if not p or (ts is not None and p[2] != ts):
+        return                                    # inzwischen bestaetigt oder neuer Befehl
+    _pending.pop(dev, None)
+    if time.time() - p[2] > PENDING_MAX or not BUS or not BUS.connected:
         return
     print(f"Nuki {dev}: Befehl {p[1]} nachgesendet ({round(time.time() - p[2], 1)} s nach dem ersten Versuch)", flush=True)
     BUS.c.publish(f"nuki/{p[0]}/lockAction", str(CMD[p[1]]), qos=2, retain=False)

@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.45.1
+- Nuki: Nach dem Aufwachen stellt der Broker den gemerkten Befehl selbst zu. Die Cloud sendet jetzt erst nach, wenn
+  8 s nach dem Wiederverbinden keine Bestätigung kam – vorher kam der Befehl doppelt an (Antwort 69 „beschäftigt“).
+- Antwort 69 (Schloss beschäftigt) wird nicht mehr als „Befehl abgelehnt“ angezeigt oder gemeldet.
+
 ## Pagurus Cloud 1.45.0
 - **Shelly Wall Display mit ShellyElevate** (Android-App statt Shelly-Firmware): Die Cloud hört auf
   `shellyelevatev2/<Client-ID>/…` und führt das Display als `elevate-<Name>` – Relais schalten (auch in Regeln,
