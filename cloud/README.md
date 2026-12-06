@@ -24,6 +24,8 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   Bildschirm (wecken, schlafen, Helligkeit, Nachtmodus, neu laden) – statt der Shelly-Firmware, Anzeige = Cloud-Dashboard
 - **FRITZ!DECT über die FRITZ!Box:** Steckdosen, Heizkörperregler, Lampen und Fühler als eigene Geräte –
   schalten, Leistung/Energie, Solltemperatur, in Regeln, Szenen, Zeitplänen und über Matter
+- **Victron per Bluetooth:** Instant Readout wie in VictronConnect (MPPT, SmartShunt, Orion, Phoenix, Multi …),
+  Shelly Gen2+ als Empfänger, lokal ohne GX
 - **Klima-Raumregelung:** Solltemperatur am Innengerät nach externem Raumfühler (BLU, H&T, Wall Display,
   DHT22 am Gerät, Mittelwert mehrerer) nachführen – das Gerät misst unter der Decke zu warm; PI-Regler lernt die
   Abweichung, schaltet bei Erreichen ab, übernimmt Werte von der Fernbedienung; mehrere Anlagen auf einer Ebene
@@ -387,6 +389,17 @@ Ereignisse für Regeln (Auslöser „Ereignis“): Wandtaster-Eingang `input:0` 
 und Ein/Aus-Taste `power:0` (`single_push`, `double_push`, `triple_push`, `long_push`), Wischen `screen:0` `swipe`.
 API: `POST /api/elevate/<id>/display` mit `{"action": "wake|sleep|refresh|reboot|night_on|night_off|bri", "value": 0–255}`.
 Der Raumregler-Wert (virtuelle Zahl) der Shelly-Firmware fällt mit ShellyElevate weg.
+
+## Victron per Bluetooth (Instant Readout)
+
+Victron-Geräte senden ihre Messwerte verschlüsselt in der Bluetooth-Werbung. Ein Shelly Gen2+/Gen3/Gen4 mit
+Original-Firmware in Reichweite empfängt sie (Script `pagurus-victron`, Event `victron` über MQTT), die Cloud
+entschlüsselt mit dem Schlüssel aus VictronConnect. Nur lesen.
+
+1. Cloud → **Einstellungen → Geräte → Victron per Bluetooth**: Shelly wählen → **Als Victron-Empfänger einrichten**.
+2. VictronConnect → Gerät → Zahnrad → ⋮ → **Produktinfo** → **Instant Readout über Bluetooth** einschalten →
+   **Anzeigen** (Schlüssel, 32 Zeichen).
+3. Das Gerät erscheint in der Liste der Cloud → **Schlüssel …** → eintragen. Danach gibt es `victron-<adresse>`.
 
 ## FRITZ!DECT (FRITZ!Box)
 

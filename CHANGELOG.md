@@ -1,5 +1,20 @@
 # Änderungen
 
+## Pagurus Cloud 1.47.0
+- **Victron per Bluetooth** (Instant Readout wie in VictronConnect, lokal, ohne GX und VRM, nur lesen):
+  SmartSolar/BlueSolar MPPT, SmartShunt/BMV, Smart Battery Sense, Orion Smart/XS, Phoenix-Wechselrichter,
+  Blue Smart/Skylla-Ladegeräte, MultiPlus/Quattro (VE.Bus-Dongle), Multi/Inverter RS, Lithium Smart, Lynx Smart BMS,
+  Smart BatteryProtect, DC-Energiezähler.
+  - Empfänger ist ein Shelly Gen2+/Gen3/Gen4 mit Original-Firmware in Reichweite: *Einstellungen → Geräte →
+    Victron per Bluetooth → Als Victron-Empfänger einrichten* spielt das Script `pagurus-victron` auf und schaltet
+    Bluetooth ein. Mehrere Empfänger möglich, ein Victron-Gerät bleibt ein Gerät (`victron-<adresse>`).
+  - Gehörte Victron-Geräte erscheinen in der Liste; Schlüssel aus VictronConnect (Produktinfo → Instant Readout →
+    Anzeigen) eintragen, dann wird das Gerät angelegt. Falscher Schlüssel wird angezeigt.
+  - Gerätekarte zeigt Zustand, Batteriespannung/-strom, Ladung, PV-Leistung, Ertrag heute, Restzeit, Temperatur usw.
+    Temperatur geht in die Fühlerdaten. Nach 10 Minuten ohne Empfang: offline.
+  - Entschlüsselung (AES-CTR) in reinem Python, kein Zusatzpaket nötig. API `/api/victron`, `/api/victron/key`,
+    `/api/victron/gateway`.
+
 ## Pagurus Cloud 1.46.0
 - **Übersichtlichere Navigation:** 8 Hauptbereiche statt 12 Reiter – Geräte · Klima (Heizen/Kühlen, Warmwasser,
   Beschattung) · Haushalt (Wäsche, Kühlgeräte) · Energie · Kameras · Automatik (Regeln & Zeitpläne, Scripte) ·

@@ -41,6 +41,7 @@ import scripts
 import panel
 import elevate
 import fritz
+import victron
 import nuki
 import portal
 import roomctl
@@ -283,6 +284,7 @@ def startup():
     roomctl.start(BUS)
     nuki.start(BUS)
     fritz.start(BUS)
+    victron.start(BUS)
     elevate.start(BUS)
     heizung.start()
     cameras.start()
@@ -304,6 +306,7 @@ app.include_router(adopt.router)
 app.include_router(matter.router)
 app.include_router(vision.router)
 app.include_router(fritz.router)
+app.include_router(victron.router)
 app.include_router(elevate.router)
 
 
@@ -1518,7 +1521,7 @@ def backups():
 async def backup_now(request: Request):
     need(request, "admin")
     d = await request.json() if (await request.body()) else {}
-    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%'")]
+    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%'")]
     res = {}
     for dev in devs:
         try:
