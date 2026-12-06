@@ -1,5 +1,16 @@
 # Änderungen
 
+## Pagurus Cloud 1.43.0
+- Regeln mit Auslöser *Ereignis* (z. B. Gesichtserkennung `face.daniel`) haben zwei neue Bedingungen:
+  - **Sperre:** nicht ausführen, wenn ein Schloss bzw. Türkontakt in den letzten N Minuten (Standard 3) offen,
+    aufgeschlossen oder geöffnet war oder gerade offen ist – die Haustür geht nicht mehr auf, wenn man rausgeht oder
+    vor der Tür steht.
+  - **Nur wenn geklingelt:** eine bestimmte oder beliebige Klingel (*Kameras → Klingel*, z. B. Eingang 2 eines i4)
+    innerhalb von N Sekunden (Standard 30) vor oder nach dem Ereignis.
+- Bestehende Erkennungs-Regeln, die ein Schloss öffnen, bekommen beim Update einmalig die Sperre (3 min).
+  „+ Aktion festlegen“ setzt Schloss und Sperre gleich mit ein.
+- Log-Zeilen „Regel … nicht ausgeführt – Sperre …“ bzw. „wartet … auf Klingel“ in `docker logs pagurus-cloud`.
+
 ## Pagurus OS 1.26.2
 - Tuya-BLE-Gateway: neuere Tuya-Bluetooth-Fühler (Dienst 0xFD50, z. B. TH05Y mit BLE-Modul 2.0). Anmeldung mit
   LocalKey + SecKey (Schlüssel v2), FD50-Rahmen, MTU 247. Neues Feld *SecKey* je Fühler (`TuyaBle.SetConfig`

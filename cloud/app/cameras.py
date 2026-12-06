@@ -548,6 +548,11 @@ def ring(b, why=""):
     for x in ids:
         _state.setdefault(x, {})["ring_ts"] = now
     _event("ring", ids[0] if ids else "", ids, name=name, what=why)
+    try:
+        import engine
+        engine.note_ring(b["id"], name)
+    except Exception as e:
+        print("Klingel/Regeln:", e, flush=True)
     if b.get("relay"):
         threading.Thread(target=_relay, args=(b,), daemon=True).start()
     text = f"Es klingelt – {name}" + (f" ({why})" if why else "")
