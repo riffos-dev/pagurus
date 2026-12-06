@@ -64,6 +64,13 @@
   „+ Aktion festlegen“ setzt Schloss und Sperre gleich mit ein.
 - Log-Zeilen „Regel … nicht ausgeführt – Sperre …“ bzw. „wartet … auf Klingel“ in `docker logs pagurus-cloud`.
 
+## Pagurus OS 1.27.0
+- **Dimmer 2: Einmessen** wie beim Original-Shelly (nur mit Original-STM32-Firmware): Weboberfläche → Licht →
+  „Einmessen starten“. Der Dimmer misst bei 100 % die Volllast und fährt dann in 0,5-%-Schritten hoch; die
+  Tabelle geht an den STM32 (Befehle 0x30/0x31), wird gespeichert und nach jedem Start wieder gesendet.
+  Abbrechen und „Einmessung löschen“ möglich. API: `Light.CalibrateDimming`, Stand in `Light.GetStatus`
+  (`calibrated`, `calibration`).
+
 ## Pagurus OS 1.26.2
 - Tuya-BLE-Gateway: neuere Tuya-Bluetooth-Fühler (Dienst 0xFD50, z. B. TH05Y mit BLE-Modul 2.0). Anmeldung mit
   LocalKey + SecKey (Schlüssel v2), FD50-Rahmen, MTU 247. Neues Feld *SecKey* je Fühler (`TuyaBle.SetConfig`

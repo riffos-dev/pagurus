@@ -39,6 +39,12 @@ class StmDimmer {
   static const uint8_t LOG_N = 16;
   LogEntry log[LOG_N]; uint8_t logPos = 0, logCnt = 0;
   bool tables = true;                   // STOCK: Kalibriertabellen 0x30/0x31 mitsenden
+  // Einmess-Tabelle (wie Original-Shelly): 100 Paare {Helligkeit 0..1000, Leistung normiert 0..1000},
+  // unbenutzte Eintraege 2000/2000. 0x30 = Eintraege 0..49, 0x31 = 50..99 (je 200 Byte, little endian).
+  // Ohne Tabelle (calValid = false) gehen Nullen raus = linear.
+  uint16_t cal[100][2]; bool calValid = false;
+  uint32_t pollIv = 1000;               // Abfrageabstand (beim Einmessen kuerzer)
+  uint32_t polls = 0;                   // Anzahl empfangener Zustandsmeldungen
   bool pwrFmt20 = false;                // STOCK: Leistung als W*20 (ab STM 2.63) statt Periodendauer
 
   // Einstellungen (werden nach Erkennung bzw. Aenderung gesendet)
@@ -97,9 +103,17 @@ class StmDimmer {
       send(0x20, p, 12); pause(15);
       // Kalibriertabelle (leer = linear); laut Analyse noetig, damit ein Wechsel der Dimmart greift
       if (tables) {
-        static uint8_t zero[200];
-        send(0x30, zero, 200); pause(25);
-        send(0x31, zero, 200); pause(25);
+        uint8_t t[200];
+        for (int part = 0; part < 2; part++) {
+          memset(t, 0, sizeof t);
+          if (calValid)
+            for (int i = 0; i < 50; i++) {
+              const uint16_t* e = cal[part * 50 + i];
+              t[i * 4] = (uint8_t)e[0]; t[i * 4 + 1] = (uint8_t)(e[0] >> 8);
+              t[i * 4 + 2] = (uint8_t)e[1]; t[i * 4 + 3] = (uint8_t)(e[1] >> 8);
+            }
+          send(part ? 0x31 : 0x30, t, 200); pause(25);
+        }
         send(0x20, p, 12); pause(15);
       }
     } else if (proto == OPEN) {
@@ -167,7 +181,7 @@ class StmDimmer {
       proto = NONE; detStep = 0; briValid = false;
       return;
     }
-    if (now - pollMs >= 1000) { pollMs = now; poll(); }
+    if (now - pollMs >= pollIv) { pollMs = now; poll(); }
   }
 
   // Nach Neustart ohne Stromausfall: STM32 laeuft weiter, Einstellungen nicht erneut senden
@@ -210,6 +224,7 @@ class StmDimmer {
   }
 
   void parseState(const uint8_t* p, uint8_t n) {
+    polls++;
     pollLen = n > sizeof(pollRaw) ? sizeof(pollRaw) : n;
     memcpy(pollRaw, p, pollLen);
     bri = p[2] | (p[3] << 8);
