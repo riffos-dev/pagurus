@@ -718,6 +718,50 @@ def vision_log(request: Request, limit: int = 60, kind: str = ""):
     return [{**dict(r), "cam_name": dev_name(r["cam"])} for r in rows]
 
 
+@router.delete("/api/vision/log/{lid}")
+def log_delete(lid: int, request: Request):
+    need(request, "admin")
+    q("DELETE FROM vision_log WHERE id=?", (lid,))
+    return {"ok": True}
+
+
+@router.delete("/api/vision/log")
+def log_clear(request: Request, kind: str = ""):
+    """Verlauf leeren (alles oder nur eine Art). Eingelernte Personen und Fotos bleiben."""
+    need(request, "admin")
+    n = q("SELECT COUNT(*) AS n FROM vision_log" + (" WHERE kind=?" if kind in KINDS else ""),
+          (kind,) if kind in KINDS else (), one=True)["n"]
+    q("DELETE FROM vision_log" + (" WHERE kind=?" if kind in KINDS else ""), (kind,) if kind in KINDS else ())
+    return {"deleted": n}
+
+
+@router.get("/api/vision/log/export.zip")
+def log_export(request: Request, kind: str = ""):
+    """Verlauf als ZIP: erkannt.csv (Semikolon, fuer Excel) + Bildausschnitte bilder/<id>.jpg."""
+    need(request, "user")
+    import csv
+    import zipfile
+    from datetime import datetime
+    rows = q("SELECT id, ts, cam, kind, known, label, value, score, img FROM vision_log" +
+             (" WHERE kind=?" if kind in KINDS else "") + " ORDER BY id", (kind,) if kind in KINDS else ())
+    buf, txt = io.BytesIO(), io.StringIO()
+    w = csv.writer(txt, delimiter=";")
+    w.writerow(["Nr", "Zeit", "Kamera", "Art", "Bekannt", "Name", "Inhalt", "Sicherheit %", "Bild"])
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for r in rows:
+            img = f"bilder/{r['id']}.jpg" if r["img"] else ""
+            if img:
+                z.writestr(img, r["img"])
+            w.writerow([r["id"], datetime.fromtimestamp(r["ts"], core.TZ).strftime("%d.%m.%Y %H:%M:%S"),
+                        dev_name(r["cam"]), KIND_TEXT.get(r["kind"], r["kind"]), "ja" if r["known"] else "nein",
+                        r["label"] if r["known"] else "", r["value"] or "",
+                        "" if r["score"] is None else str(round(r["score"] * 100)).replace(".", ","), img])
+        z.writestr("erkannt.csv", "\ufeff" + txt.getvalue())
+    name = "erkannt-" + datetime.now(core.TZ).strftime("%Y-%m-%d_%H%M") + ".zip"
+    return Response(buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+
 @router.get("/api/vision/log/{lid}.jpg")
 def log_img(lid: int, request: Request):
     need(request, "user")

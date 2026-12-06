@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.44.1
+- Erkennung, Liste *Erkannt*: **Löschen** je Eintrag, **Liste leeren** (alles oder nur die gewählte Art) und
+  **Als Datei sichern** – ZIP mit `erkannt.csv` (Semikolon, für Excel) und den Bildausschnitten (`bilder/<Nr>.jpg`).
+  Eingelernte Personen, QR-Codes und Kennzeichen bleiben beim Leeren erhalten.
+  API: `DELETE /api/vision/log/<id>`, `DELETE /api/vision/log[?kind=…]`, `GET /api/vision/log/export.zip[?kind=…]`.
+
 ## Pagurus Cloud 1.44.0
 - **Tuya ist jetzt ein Add-on** und nicht mehr Teil der Grundversion: Auswertung der Tuya-BLE-Gateway-Fühler
   (`status/tuyable:<n>`), Knopf *Tuya-Schlüssel …* und die Bibliothek `tuya-mobile`. Einschalten mit `TUYA=1` in
