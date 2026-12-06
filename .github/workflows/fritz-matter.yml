@@ -1,0 +1,77 @@
+# Baut die RiffOS Matter-Bridge für FRITZ!Box (fritz-matter/, ESP-IDF + esp-matter) in drei Varianten:
+#   s3-octal (ESP32-S3 N16R8/N8R8), s3-quad (N8R2, N8, N16 ohne PSRAM), esp32 (klassischer ESP32 mit 4 MB)
+# Neue Version (fritz-matter/version.txt) auf main -> GitHub-Release "fritz-matter-<Version>" mit
+# factory.bin (USB, Adresse 0x0) und ota.bin (Update über die Weboberfläche) und Sicherung nach Google Drive
+# ("Pagurus Sicherung/Releases/FRITZ-Matter/<Version>").
+name: FRITZ-Matter
+
+on:
+  push:
+    branches: [main]
+    paths: ["fritz-matter/**", ".github/workflows/fritz-matter.yml"]
+  pull_request:
+    paths: ["fritz-matter/**", ".github/workflows/fritz-matter.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fritz-matter-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        variant: [s3-octal, s3-quad, esp32]
+    container: espressif/esp-matter:release-v1.6_idf_v5.5.5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bauen
+        shell: bash
+        run: |
+          git config --global --add safe.directory '*'
+          W=$PWD
+          cd $IDF_PATH && . ./export.sh >/dev/null
+          cd $ESP_MATTER_PATH && . ./export.sh >/dev/null
+          cd $W/fritz-matter && ./build.sh ${{ matrix.variant }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fritz-matter-${{ matrix.variant }}
+          path: fritz-matter/dist/*.bin
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release + Drive-Backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RCLONE_CONFIG_GDRIVE_TYPE: drive
+          RCLONE_CONFIG_GDRIVE_SCOPE: drive
+          RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+          RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID: ${{ vars.DRIVE_RELEASES_FOLDER_ID || '12n-EPauga2K_tUo_VfY2fNgTySiXREld' }}
+        run: |
+          V=$(head -1 fritz-matter/version.txt)
+          TAG="fritz-matter-$V"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG gibt es schon"; exit 0
+          fi
+          ls -l dist
+          gh release create "$TAG" dist/*.bin --target "$GITHUB_SHA" --latest=false --title "RiffOS Matter-Bridge für FRITZ!Box $V" \
+            --notes-file fritz-matter/RELEASE.md
+          if [ -n "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then
+            curl -fsSL https://rclone.org/install.sh | sudo bash
+            git archive --format=zip -9 --prefix="pagurus-fritz-matter-$V/" -o "dist/pagurus-fritz-matter-quellcode-$V.zip" HEAD fritz-matter
+            rclone copy dist "gdrive:FRITZ-Matter/$V" -v || echo "Drive-Backup fehlgeschlagen"
+          else
+            echo "Secret RCLONE_DRIVE_TOKEN fehlt – kein Drive-Backup"
+          fi
