@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.44.2
+- **Gesicht + Klingel reagiert sofort:** Stand jemand länger als die Klingel-Zeit (Standard 30 s) vor der Tür, bevor er
+  klingelte, passierte nichts, bis das Gesicht nach der Sperrzeit der Erkennung (30 s) erneut gemeldet wurde – oder gar
+  nicht. Jetzt zählt beim Klingeln, ob das Gesicht in den letzten N Sekunden **zu sehen war**; die Regel läuft im
+  selben Moment. Kein doppeltes Auslösen, wenn das Gesicht danach noch einmal gemeldet wird.
+- Log-Zeile „Regel …: Klingel … + face.… (vor N s gesehen) – ausführen“ in `docker logs pagurus-cloud`.
+
 ## Pagurus Cloud 1.44.1
 - Erkennung, Liste *Erkannt*: **Löschen** je Eintrag, **Liste leeren** (alles oder nur die gewählte Art) und
   **Als Datei sichern** – ZIP mit `erkannt.csv` (Semikolon, für Excel) und den Bildausschnitten (`bilder/<Nr>.jpg`).
