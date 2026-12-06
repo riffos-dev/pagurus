@@ -1,5 +1,15 @@
 # Änderungen
 
+## Pagurus Cloud 1.45.5
+- **Handy-Ansicht** (Browser und Cloud-Reiter der Pagurus-App):
+  - Dialoge wie „Bearbeiten“ setzen auf dem Handy den Cursor nicht mehr ins erste Feld. Vorher sprang die Tastatur
+    auf, der Dialog schrumpfte auf das Namensfeld zusammen und lag über den Gerätekarten. Dialoge sind jetzt
+    bildschirmbreit, scrollen in sich und haben eine Mindesthöhe.
+  - Die Reiter stehen in einer wischbaren Zeile statt in vier Zeilen, der aktive Reiter wird in die Mitte gerollt.
+  - Gerätekarten in Räumen einspaltig mit weniger Rand, Links (Gerät öffnen, Energie, Bearbeiten) größer zum Tippen,
+    Raum-Sprungleiste wischbar.
+  - Beschattung → Frostschutz: Eingabe und Beschriftung brechen nicht mehr auseinander.
+
 ## Pagurus Cloud 1.45.4
 - **Abmelden** überall, wo die Cloud Zugangsdaten speichert:
   - *FRITZ!DECT*: „Abmelden“ löscht Adresse, Benutzer und Kennwort, beendet die Sitzung an der Box und stoppt die

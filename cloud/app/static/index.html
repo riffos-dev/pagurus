@@ -51,7 +51,7 @@ tr.ack{color:var(--m)}.scroll{overflow-x:auto}
 #toast.ok{background:var(--on)}
 .empty{color:var(--m);padding:24px;text-align:center}
 code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px;word-break:break-all}
-dialog{background:var(--c);color:var(--fg);border:1px solid var(--b);border-radius:12px;padding:18px;width:min(580px,94vw);max-height:90vh}
+dialog{background:var(--c);color:var(--fg);border:1px solid var(--b);border-radius:12px;padding:18px;width:min(580px,94vw);max-height:90vh;max-height:max(90dvh,min(320px,100dvh));overflow:auto;overscroll-behavior:contain}dialog:focus{outline:none}
 dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 .f{display:grid;grid-template-columns:150px 1fr;gap:9px 12px;align-items:center}.f label{font-size:13px;color:var(--m)}
 .f input:not([type=checkbox]),.f select,.f textarea{width:100%}.f .row input,.f .row select{width:auto}
@@ -77,6 +77,13 @@ dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 .stats4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media(max-width:600px){.stats4{grid-template-columns:repeat(2,1fr)}}
 .ro .admin-only{display:none!important}.vo .user-only{display:none!important}
 @media(max-width:600px){.sw{width:58px;height:58px}main{padding:6px}.card{padding:12px}.hm{display:none}header{position:static}}
+@media(max-width:600px){header{padding:8px 12px;gap:6px}h1{font-size:17px}
+nav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;width:calc(100% + 24px);margin:0 -12px;padding:2px 12px 4px}nav::-webkit-scrollbar{display:none}
+nav a{flex:none;padding:8px 12px}#hs{width:100%}
+dialog{width:calc(100vw - 16px);max-width:none;padding:14px}
+.devs{grid-template-columns:1fr;gap:10px}.room{margin:10px 0}.room .devs{padding:0 8px 8px}.roomh{padding:10px 12px;gap:8px}.dev{padding:12px}
+.links{gap:4px 14px;font-size:13px}.links a{padding:4px 0}.rnav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.rnav a{flex:none}
+.apps{grid-template-columns:1fr}.f .row{flex-wrap:wrap}h3{margin-top:12px}}
 </style></head><body>
 <header><h1><img src="/icon-192.png" alt="">Pagurus Cloud<small style="font-size:11px;font-weight:400;opacity:.6">RiffOS</small></h1>
 <nav id="nav"><a data-t="dv" class="a">Geräte</a><a data-t="km">Kameras</a><a data-t="wa">Wäsche</a><a data-t="kg">Kühlgeräte</a><a data-t="kl">Heizen/Kühlen</a><a data-t="hz">Warmwasser</a><a data-t="en">Energie</a><a data-t="sh">Beschattung</a><a data-t="au">Automatik</a><a data-t="al">Meldungen<span class="badge" id="nb" style="display:none"></span></a><a data-t="sc" class="admin-only">Scripte</a><a data-t="se">Einstellungen</a></nav>
@@ -159,7 +166,7 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 <div class="card"><h2>Fühler</h2><div class="l" style="margin-bottom:6px">Temperatur-, Feuchte- und Helligkeitswerte, die Geräte per MQTT melden (z. B. Shelly H&amp;T, Plus Add-on, BLU über Gateway).</div><div class="scroll"><table id="shse"></table></div></div>
 <div class="card admin-only"><h2>Wetter &amp; Frostschutz</h2><div class="f">
 <label>Wetterdaten</label><div><input type="checkbox" id="sh_wx"> von Open-Meteo laden (Außentemperatur, Vorhersage, Einstrahlung – braucht den Standort)</div>
-<label>Frostschutz</label><div class="row"><span class="l">Rollläden unter</span><input id="sh_fr" style="width:70px" inputmode="decimal" placeholder="aus"><span class="l">°C Außentemperatur nicht automatisch bewegen</span></div></div>
+<label>Frostschutz</label><div><div class="row" style="gap:6px"><span class="l">Rollläden unter</span><input id="sh_fr" style="width:70px" inputmode="decimal" placeholder="aus"><span class="l">°C</span></div><div class="l">Außentemperatur nicht automatisch bewegen</div></div></div>
 <button class="bt" onclick="shSet()">Speichern</button></div>
 </section>
 
@@ -300,8 +307,10 @@ const ago=t=>{if(!t)return'nie';const s=Date.now()/1000-t;return s<90?'gerade eb
 const dt=t=>new Date(t*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const hm=t=>new Date(t*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
 const devName=id=>{const d=DEVS.find(x=>x.id==id);return d?(d.name||d.id):id};
-document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('#nav a,.tab').forEach(x=>x.classList.remove('a'));a.classList.add('a');$(a.dataset.t).classList.add('a');TAB=a.dataset.t;history.replaceState(null,'','#'+TAB);refresh(true)});
+document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('#nav a,.tab').forEach(x=>x.classList.remove('a'));a.classList.add('a');$(a.dataset.t).classList.add('a');TAB=a.dataset.t;history.replaceState(null,'','#'+TAB);navShow();refresh(true)});
+function navShow(){const a=document.querySelector('#nav a.a'),n=$('nav');if(a&&n.scrollWidth>n.clientWidth)n.scrollBy({left:a.getBoundingClientRect().left-n.getBoundingClientRect().left-n.clientWidth/2+a.offsetWidth/2,behavior:'smooth'})}
 {const h=location.hash.slice(1),a=h&&document.querySelector(`#nav a[data-t="${h}"]`);if(a){document.querySelectorAll('#nav a,.tab').forEach(x=>x.classList.remove('a'));a.classList.add('a');$(h).classList.add('a');TAB=h}}
+setTimeout(navShow,0);
 
 // ---------- Kameras + Klingel ----------
 let CAMS=[],CCFG={cameras:[],doorbells:[],ai:{},ring_events:[]};
@@ -437,7 +446,10 @@ function bellSave(id){run(async()=>{await api('doorbells',{method:'POST',body:{i
 function bellDel(id){if(!confirm('Klingel löschen?'))return;run(async()=>{await api('doorbells/'+id,{method:'DELETE'});CCFG=await api('cameras/config');closeDlg();await loadCams()},'Gelöscht')}
 
 // ---------- Dialog-Helfer ----------
-function dlg(html){const d=$('dlg'),tt=$('toast');if(tt&&tt.parentNode===d)document.body.appendChild(tt);d.innerHTML=html;d.showModal();return d}
+function dlg(html){const d=$('dlg'),tt=$('toast');if(tt&&tt.parentNode===d)document.body.appendChild(tt);d.innerHTML=html;
+// Handy: kein automatischer Fokus aufs erste Feld – sonst springt die Tastatur auf und der Dialog schrumpft
+const touch=matchMedia('(pointer:coarse)').matches;if(touch){d.tabIndex=-1;d.setAttribute('autofocus','')}else d.removeAttribute('autofocus');
+d.showModal();d.scrollTop=0;if(touch){const ae=document.activeElement;if(ae&&ae!==d&&d.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){ae.blur();d.focus({preventScroll:true})}}return d}
 function closeDlg(){$('dlg').close()}
 function devOpts(sel,filter){return DEVS.filter(filter||(()=>true)).map(d=>`<option value="${esc(d.id)}" ${d.id==sel?'selected':''}>${esc(d.name||d.id)}${d.room?' · '+esc(d.room):''}</option>`).join('')}
 let SCN=[];
@@ -1223,8 +1235,8 @@ return hzCard(hzCol(s.status,s.err,heat),x)}
 
 async function loadHz(){if($('dlg').open)return;HZ=await api('heizung');let x='';
 if(HZ.ww)x+=hzWwCard(HZ.ww);if(HZ.zirk)x+=hzZirkCard(HZ.zirk);let y='';HZ.rooms.forEach(r=>y+=hzRoomCard(r));
-$('hz_list').innerHTML=x||'<div class="empty">Noch kein Warmwasser – oben rechts unter „Geräte“ eintragen.</div>';
-$('kl_rooms').innerHTML=y||'<div class="empty">Noch keine Heizgeräte – rechts unter „Geräte“ eintragen.</div>';
+$('hz_list').innerHTML=x||'<div class="empty">Noch kein Warmwasser – über „Geräte“ eintragen.</div>';
+$('kl_rooms').innerHTML=y||'<div class="empty">Noch keine Heizgeräte – über „Geräte“ eintragen.</div>';
 $('hz_cfgb').style.display=isAdmin()?'':'none';$('hz_ts').textContent='Stand '+new Date(HZ.ts*1000).toLocaleTimeString('de-DE');await loadHzLog()}
 const hzAfter=()=>setTimeout(()=>refresh(true),5500);
 function hzBoost(on){run(async()=>{await api('heizung/ww/boost',{method:'POST',body:{on}});await loadHz()},on?'Boost aktiviert':'Boost beendet')}
