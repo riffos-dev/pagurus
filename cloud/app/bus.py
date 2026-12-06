@@ -21,6 +21,7 @@ import roomctl
 import engine
 import shade
 import core
+import victron
 from core import NUKI_OFFLINE_ALERT_AFTER, OFFLINE_ALERT_AFTER, alert, dev_name, now_local, q, today
 
 MQTT_HOST = os.environ.get("MQTT_HOST", "mosquitto")
@@ -277,6 +278,8 @@ class Bus:
             return fritz.forget(dev)
         if elevate.is_elevate(dev):
             return elevate.forget(dev)
+        if victron.is_victron(dev):
+            return victron.forget(dev)
         topics = set(self.topics.pop(dev, set()))
         topics |= {f"{dev}/online", f"{dev}/info", f"{dev}/status/sys", f"{dev}/status/wifi",
                    f"{dev}/status/mqtt", f"{dev}/status/switch:0", f"{dev}/status/switch:1",
@@ -358,6 +361,8 @@ class Bus:
             raise RuntimeError(f"{dev_name(dev)}: FRITZ!DECT-Gerät – wird über die FRITZ!Box gesteuert")
         if elevate.is_elevate(dev):
             raise RuntimeError(f"{dev_name(dev)}: Wall Display mit ShellyElevate – nur Schalten und Bildschirm")
+        if victron.is_victron(dev):
+            raise RuntimeError(f"{dev_name(dev)}: Victron per Bluetooth – nur Messwerte")
         if not self.connected:
             raise RuntimeError("Keine Verbindung zum MQTT-Broker")
         if is_gen1_sensor(real_id(dev)):
@@ -417,6 +422,8 @@ class Bus:
             return fritz.switch(dev, on, brightness)
         if elevate.is_elevate(dev):               # Wall Display mit ShellyElevate (eigene MQTT-Topics)
             return elevate.switch(dev, on, brightness)
+        if victron.is_victron(dev):
+            raise RuntimeError(f"{dev_name(dev)}: Victron per Bluetooth – nur Messwerte")
         r = q("SELECT comp, status FROM devices WHERE id=?", (dev,), one=True)
         if not r:
             raise RuntimeError(f"Unbekanntes Gerät {dev}")
@@ -583,6 +590,9 @@ EVENT_TEXT = {
 
 def on_event(dev, e):
     seen(dev)
+    if e.get("event") == "victron" and str(e.get("component", "")).startswith("script:"):
+        victron.on_adv(dev, e.get("data") or {})       # Victron-Empfaenger-Script (Bluetooth)
+        return
     if e.get("component", "").startswith("bthomesensor:"):
         blu.event(dev, e["component"], e.get("event", ""))
         return
