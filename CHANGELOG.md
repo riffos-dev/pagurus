@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.47.2
+- Handy/App: Dialoge erscheinen auf Touch-Geräten als scrollbarer Abschnitt an der aktuellen Stelle der Seite statt
+  als Fenster mit fester Höhe. Damit spielt es keine Rolle mehr, welche Bildschirmhöhe die Android-WebView meldet
+  (dort schrumpfte der Bearbeiten-Dialog auf einen schmalen Schlitz).
+
 ## Pagurus Cloud 1.47.1
 - Pagurus-App (Android-WebView): Bearbeiten-Dialoge schrumpften auf eine Zeile, weil die WebView `vh` als 0 meldet.
   Die Seite misst die Höhe jetzt selbst (`--vh`), Dialoge haben zusätzlich eine Höhe relativ zum Bildschirm.
