@@ -211,7 +211,7 @@ sieht und bedient genau die ausgewählten Kacheln, ohne Anmeldung.</p>
 <div class="f"><label>Portal-Adresse</label><input id="po_url" placeholder="https://deine-domain.de/pagurus/">
 <label>Schlüssel</label><input id="po_tok" type="password" autocomplete="new-password" placeholder="SYNC_TOKEN aus config.php">
 <label>Status</label><div id="po_st" class="l">–</div></div>
-<button class="bt" onclick="savePortal()">Speichern</button></div>
+<div class="row"><button class="bt" onclick="savePortal()">Speichern</button><button class="bt r s" id="po_lo" onclick="portalOff()">Trennen</button></div></div>
 
 <div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Neue Pagurus-Geräte einbinden</h2><button class="bt" onclick="adScan()">Jetzt suchen</button></div>
 <p class="l">Frisch geflashte Pagurus-Geräte (z. B. mit dem RiffOS Flasher, WLAN schon eingetragen) werden alle 10 Minuten im Netz gesucht. „Einbinden“ stellt MQTT auf diese Cloud (Benutzer und Passwort aus der <code>.env</code>, Topic = Geräte-ID), setzt Name, Raum und Alexa (bei Tür/Schloss aus) und übernimmt Zeitzone, LED und Auto-Update von der Vorlage.</p>
@@ -229,7 +229,7 @@ In der FRITZ!Box unter <b>System → FRITZ!Box-Benutzer</b> einen Benutzer mit d
 <label>Benutzer</label><input id="fz_u" placeholder="FRITZ!Box-Benutzer" autocomplete="off">
 <label>Kennwort</label><input id="fz_p" type="password" autocomplete="new-password">
 <label>Abfrage alle</label><div class="row"><input id="fz_i" type="number" min="5" max="300" style="width:90px"> <span class="l">Sekunden</span></div></div>
-<div class="row" style="margin-top:8px"><button class="bt" onclick="fzSave()">Speichern &amp; verbinden</button><button class="bt g s" onclick="run(loadFz)">Neu laden</button></div>
+<div class="row" style="margin-top:8px"><button class="bt" onclick="fzSave()">Speichern &amp; verbinden</button><button class="bt g s" onclick="run(loadFz)">Neu laden</button><button class="bt r s" id="fz_lo" onclick="fzLogout()">Abmelden</button></div>
 <div class="scroll"><table id="fztab" style="margin-top:8px"></table></div></div>
 
 <div data-sg="dev" class="card admin-only"><h2>Shelly Gen2+ mit Original-Firmware anbinden</h2>
@@ -247,7 +247,7 @@ In der FRITZ!Box unter <b>System → FRITZ!Box-Benutzer</b> einen Benutzer mit d
 <label>Telegram-Chat-ID</label><input id="p_tchat" placeholder="optional">
 <label>Senden bei</label><div id="p_kinds" class="days"></div></div>
 <p class="l">ntfy: App „ntfy“ installieren und das gleiche Thema abonnieren. Das Thema wirkt wie ein Passwort – lang und zufällig wählen oder einen eigenen ntfy-Server nutzen.</p>
-<div class="row"><button class="bt" onclick="savePush()">Speichern</button><button class="bt g" onclick="testPush()">Testnachricht</button></div></div>
+<div class="row"><button class="bt" onclick="savePush()">Speichern</button><button class="bt g" onclick="testPush()">Testnachricht</button><button class="bt r s" id="p_lo" onclick="pushOff()">Abmelden</button></div></div>
 
 <div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Firmware</h2><div class="row"><button class="bt g" onclick="fwCheck()">Prüfen</button><button class="bt" id="fw_all" onclick="fwAll()">Alle aktualisieren</button></div></div>
 <div class="l" id="fw_s" style="margin:6px 0"></div><div class="scroll"><table id="fwtab"></table></div></div>
@@ -405,7 +405,7 @@ dlg(`<h2>${id?'Kamera bearbeiten':'Kamera hinzufügen'}</h2><div class="f">
 <label class="ca_url">Adresse</label><div class="ca_url"><input id="ca_url" value="${esc(c.url||'')}" placeholder="http://192.168.3.50/capture"><div class="l">ESP32-CAM: <code>http://IP/capture</code> (Standbild) oder <code>http://IP:81/stream</code> · MJPEG: Stream-URL · RTSP: <code>rtsp://benutzer:passwort@IP:554/stream1</code> · Standbild-URL vieler IP-Kameras, z. B. <code>http://IP/cgi-bin/snapshot.cgi</code></div></div>
 <label class="ca_rl">IP-Adresse</label><input id="ca_h" value="${esc(c.host||'')}" placeholder="192.168.0.11">
 <label>Benutzer</label><input id="ca_u" value="${esc(c.user??'admin')}" autocomplete="off" placeholder="leer = ohne Anmeldung">
-<label>Passwort</label><input id="ca_p" type="password" autocomplete="new-password" placeholder="${c.pass_set?'gespeichert – leer lassen = unverändert':''}">
+<label>Passwort</label><div><input id="ca_p" type="password" autocomplete="new-password" placeholder="${c.pass_set?'gespeichert – leer lassen = unverändert':''}">${c.pass_set?'<label class="ck"><input type="checkbox" id="ca_pd" style="width:auto"> gespeichertes Passwort löschen</label>':''}</div>
 <label class="ca_rl">Protokoll</label><div class="row ca_rl"><select id="ca_pr">${[['auto','automatisch'],['http','HTTP'],['https','HTTPS']].map(([k,v])=>`<option value="${k}" ${k==(c.proto||'auto')?'selected':''}>${v}</option>`).join('')}</select> Port <input id="ca_po" style="width:70px" value="${c.port||''}" placeholder="Standard"></div>
 <label class="ca_rl">Kanal</label><input class="ca_rl" id="ca_ch" style="width:70px" value="${c.channel||0}">
 <label class="ca_rl">Push</label><div class="ca_rl"><label class="row"><input type="checkbox" id="ca_pu" ${c.push_motion?'checked':''}> Push mit Bild bei</label>
@@ -415,7 +415,7 @@ dlg(`<h2>${id?'Kamera bearbeiten':'Kamera hinzufügen'}</h2><div class="f">
 <div class="row sp"><div class="row">${id?`<button class="bt r" onclick="camDel('${esc(id)}')">Löschen</button>`:''}<button class="bt g" onclick="camTest('${esc(id||'')}')">Verbindung testen</button></div><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="camSave('${esc(id||'')}')">Speichern</button></div></div>`);
 $('ca_h').classList.add('ca_rl');camKind()}
 function camKind(){const u=$('ca_kd').value=='url';document.querySelectorAll('.ca_url').forEach(e=>e.style.display=u?'':'none');document.querySelectorAll('.ca_rl').forEach(e=>e.style.display=u?'none':'')}
-function camBody(id){const p=$('ca_p').value;return{id:id||undefined,kind:$('ca_kd').value,url:$('ca_url').value,name:$('ca_n').value,host:$('ca_h').value,user:$('ca_u').value,password:p||(id?null:''),proto:$('ca_pr').value,port:$('ca_po').value,channel:$('ca_ch').value,push_motion:$('ca_pu').checked,push_kinds:[...document.querySelectorAll('.ca_k:checked')].map(x=>x.value),cooldown_s:$('ca_cd').value}}
+function camBody(id){const p=$('ca_p').value;return{id:id||undefined,kind:$('ca_kd').value,url:$('ca_url').value,name:$('ca_n').value,host:$('ca_h').value,user:$('ca_u').value,password:$('ca_pd')?.checked?'':(p||(id?null:'')),proto:$('ca_pr').value,port:$('ca_po').value,channel:$('ca_ch').value,push_motion:$('ca_pu').checked,push_kinds:[...document.querySelectorAll('.ca_k:checked')].map(x=>x.value),cooldown_s:$('ca_cd').value}}
 function camTest(id){run(async()=>{const r=await api('cameras/test',{method:'POST',body:camBody(id)});toast(`OK: ${r.model||'Kamera'} ${r.name?'„'+r.name+'“':''} · ${r.firmware||''}`,1)})}
 function camSave(id){run(async()=>{await api('cameras',{method:'POST',body:camBody(id)});closeDlg();CCFG=await api('cameras/config');await loadCams();await loadDevs()},'Gespeichert')}
 function camDel(id){if(!confirm('Kamera löschen?'))return;run(async()=>{await api('cameras/'+encodeURIComponent(id),{method:'DELETE'});closeDlg();CCFG=await api('cameras/config');await loadCams();await loadDevs()},'Gelöscht')}
@@ -996,7 +996,7 @@ async function loadSet(){seTab(document.querySelector('#se_nav a.a')?.dataset.g|
 $('s_price').value=num(s.price_ct,2);$('s_lat').value=s.location.lat!=null?num(s.location.lat,4):'';$('s_lon').value=s.location.lon!=null?num(s.location.lon,4):'';$('s_pub').value=s.public_url||'';
 const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.token_set?'gesetzt – leer = unverändert':'SYNC_TOKEN aus config.php';
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
-$('p_ntfy').value=s.push.ntfy_url;$('p_tchat').value=s.push.tg_chat;$('p_ntok').placeholder=s.push.ntfy_token_set?'gesetzt – leer = unverändert':'optional';$('p_ttok').placeholder=s.push.tg_token_set?'gesetzt – leer = unverändert':'optional';
+if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';if($('p_lo'))$('p_lo').style.display=s.push.ntfy_url||s.push.tg_chat||s.push.ntfy_token_set||s.push.tg_token_set?'':'none';$('p_ntfy').value=s.push.ntfy_url;$('p_tchat').value=s.push.tg_chat;$('p_ntok').placeholder=s.push.ntfy_token_set?'gesetzt – leer = unverändert':'optional';$('p_ttok').placeholder=s.push.tg_token_set?'gesetzt – leer = unverändert':'optional';
 $('p_kinds').innerHTML=Object.entries(s.push_all).map(([k,v])=>`<label><input type="checkbox" value="${k}" ${s.push_kinds.includes(k)?'checked':''}>${v}</label>`).join(' ');
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
 await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz()])}
@@ -1031,11 +1031,15 @@ run(async()=>{await api('panels',{method:'POST',body:{id:id||undefined,name:$('p
 function pnBind(id,ip){const p=PN.find(x=>x.id==id);if(!p)return;
 run(async()=>{await api('panels',{method:'POST',body:{id,name:p.name,control:p.control,tiles:p.tiles,bind:ip}});await loadPanels()},`${ip} an „${p.name}“ gebunden – am Display die Adresse noch einmal eintragen`)}
 function pnDel(id){if(!confirm('Wandtafel löschen? Die Adresse funktioniert danach nicht mehr.'))return;run(async()=>{await api('panels/'+id,{method:'DELETE'});closeDlg();await loadPanels()})}
+function portalOff(){if(!confirm('Vom Fernzugang-Portal trennen? Adresse und Schlüssel werden gelöscht.'))return;
+run(async()=>{await api('settings',{method:'POST',body:{portal:{clear:true}}});$('po_url').value='';$('po_tok').value='';await loadSet()},'Getrennt')}
 function savePortal(){const p={url:$('po_url').value};if($('po_tok').value)p.token=$('po_tok').value;
 run(async()=>{await api('settings',{method:'POST',body:{portal:p}});$('po_tok').value='';setTimeout(loadSet,3000);await loadSet()},'Gespeichert')}
 function saveBase(){run(async()=>{const s=await api('settings',{method:'POST',body:{price_ct:$('s_price').value,location:{lat:$('s_lat').value,lon:$('s_lon').value},public_url:$('s_pub').value}});PRICE=s.price_ct},'Gespeichert')}
 function savePush(){const p={ntfy_url:$('p_ntfy').value,tg_chat:$('p_tchat').value};if($('p_ntok').value)p.ntfy_token=$('p_ntok').value;if($('p_ttok').value)p.tg_token=$('p_ttok').value;
 run(async()=>{await api('settings',{method:'POST',body:{push:p,push_kinds:[...document.querySelectorAll('#p_kinds input:checked')].map(c=>c.value)}});$('p_ntok').value='';$('p_ttok').value='';await loadSet()},'Gespeichert')}
+function pushOff(){if(!confirm('Push abmelden? ntfy-Adresse, ntfy-Token, Telegram-Token und Chat-ID werden gelöscht.'))return;
+run(async()=>{await api('settings',{method:'POST',body:{push:{clear:true}}});['p_ntfy','p_ntok','p_ttok','p_tchat'].forEach(x=>$(x).value='');await loadSet()},'Abgemeldet')}
 function testPush(){run(async()=>{await api('push/test',{method:'POST'})},'Testnachricht gesendet')}
 async function loadFw(){const f=await api('firmware');window._FW=f;const upd=f.devices.filter(d=>d.fw_new&&d.online);
 $('fw_s').textContent=(f.hermit_latest?'Aktuelle Pagurus-OS-Version: '+f.hermit_latest:'Pagurus-OS-Version noch nicht geprüft')+(f.checked?' · geprüft '+dt(f.checked):'');
@@ -1391,11 +1395,13 @@ const MTV={4631:'Amazon Alexa',24582:'Google Home',4937:'Apple Home',4362:'Smart
 const MTT={plug:'Steckdose',light:'Licht',dimmer:'Dimmer',cover:'Rollladen',temp:'Temperatur',hum:'Feuchte'};
 let FZ=null;async function loadFz(){FZ=await api('fritz');fzShow()}
 function fzShow(){const f=FZ;if(!f||!$('fz_h'))return;if(!(document.activeElement?.id||'').startsWith('fz_')){$('fz_h').value=f.host||'';$('fz_u').value=f.user||'';$('fz_i').value=f.poll||15}
-$('fz_p').placeholder=f.password_set?'gesetzt – leer = unverändert':'';
+if($('fz_lo'))$('fz_lo').style.display=f.host||f.password_set?'':'none';$('fz_p').placeholder=f.password_set?'gesetzt – leer = unverändert':'';
 $('fz_st').innerHTML=!f.host?'nicht eingerichtet':f.ok===true?`<span style="color:var(--on)">verbunden</span> · ${ago(f.last)}`:f.ok===false?`<span style="color:var(--e)">${esc(f.err)}</span>`:'verbinde …';
 $('fztab').innerHTML=f.devices.length?'<tr><th>Name</th><th>Modell</th><th>Art</th><th>AIN</th><th></th></tr>'+f.devices.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.model)}</td><td>${esc(x.kind)}${x.present?'':' · <span class="l">nicht verbunden</span>'}</td><td><code>${esc(x.ain)}</code></td><td>${x.ignored?`<button class="bt g s" onclick="fzRestore('${esc(x.ain)}')">wieder einbinden</button>`:x.known?'<span class="l">eingebunden</span>':''}</td></tr>`).join(''):''}
 function fzSave(){const b={host:$('fz_h').value,user:$('fz_u').value,poll:+$('fz_i').value||15};if($('fz_p').value)b.password=$('fz_p').value;
 run(async()=>{FZ=await api('fritz/config',{method:'POST',body:b});$('fz_p').value='';fzShow();loadDevs()},'Gespeichert')}
+function fzLogout(){if(!confirm('Von der FRITZ!Box abmelden? Adresse, Benutzer und Kennwort werden gelöscht, die FRITZ!-Geräte bleiben offline in der Liste.'))return;
+run(async()=>{FZ=await api('fritz/logout',{method:'POST'});$('fz_h').value='';$('fz_u').value='';$('fz_p').value='';fzShow();loadDevs()},'Abgemeldet')}
 function fzRestore(ain){run(async()=>{FZ=await api('fritz/restore',{method:'POST',body:{ain}});fzShow();loadDevs()})}
 async function loadMt(){MT=await api('matter');mtShow()}
 function mtVal(d){if(d.type=='cover')return d.pos==null?'–':d.pos+' % offen';if(d.type=='temp')return d.value==null?'–':String(d.value).replace('.',',')+' °C';if(d.type=='hum')return d.value==null?'–':Math.round(d.value)+' %';
