@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.45.2
+- Fehlermeldungen in Dialogen (z. B. Regel bearbeiten) waren hinter dem offenen Dialog versteckt – beim Speichern
+  passierte scheinbar nichts. Die Meldung erscheint jetzt im Dialog, der Dialog bleibt bei einem Fehler offen.
+- Regel speichern: Fehler beim Zusammenstellen der Regel werden angezeigt statt still abzubrechen.
+
 ## Pagurus Cloud 1.45.1
 - Nuki: Nach dem Aufwachen stellt der Broker den gemerkten Befehl selbst zu. Die Cloud sendet jetzt erst nach, wenn
   8 s nach dem Wiederverbinden keine Bestätigung kam – vorher kam der Befehl doppelt an (Antwort 69 „beschäftigt“).
