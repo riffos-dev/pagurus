@@ -293,6 +293,7 @@ Sicherung: den Ordner `data/` kopieren.
 | `MATTER_INTERFACE` | Netzwerkkarte für Matter (nur bei mehreren, z. B. `eth1`) |
 | `MATTER_PORT`, `MATTER_NAME` | Matter-Port (Standard 5540) und Name der Bridge |
 | `VISION` | `1` (Standard) = Erkennung (OpenCV, ONNX) ins Image bauen, `0` = ohne |
+| `TUYA` | `0` (Standard) = ohne, `1` = Add-on Tuya mitbauen (Tuya-BLE-Gateway-Fühler, Knopf *Tuya-Schlüssel …*) |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
 `OFFLINE_AFTER` (s ohne Lebenszeichen bis „offline“, Standard 180), `OFFLINE_ALERT_AFTER` (s offline bis zur

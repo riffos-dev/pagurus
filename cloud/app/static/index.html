@@ -280,7 +280,7 @@ aus der <code>.env</code>. Shelly Plus/Pro (Gen2/Gen3): Einstellungen → MQTT, 
 <div id="toast"></div>
 
 <script>
-const $=i=>document.getElementById(i);let DEVS=[],TAB='dv',ME={role:'admin'},PRICE=30,APPS={types:{},items:[]};
+const $=i=>document.getElementById(i);let DEVS=[],TAB='dv',ME={role:'admin'},ADDONS={},PRICE=30,APPS={types:{},items:[]};
 const isAdmin=()=>ME.role=='admin',canSw=()=>ME.role!='viewer';
 function toast(t,ok){const e=$('toast');e.textContent=t;e.className=ok?'ok':'';e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ok?2200:5000)}
 async function api(p,o={}){const r=await fetch('/api/'+p,{headers:{'Content-Type':'application/json'},...o,body:o.body!==undefined?JSON.stringify(o.body):undefined});
@@ -554,7 +554,7 @@ ${DEVS.some(x=>x.channel_of==d.id)?`<label>Kanäle</label><label class="ck"><inp
 <div id="dd_chn" style="display:${d.combined?'contents':'none'}"><label>Name Kanal 1</label><input id="dd_c0" value="${esc(d.ch_label&&d.ch_label!='Kanal 1'?d.ch_label:'')}" placeholder="Kanal 1">
 ${DEVS.filter(x=>x.channel_of==d.id).map((x,i)=>`<label>Name Kanal ${i+2}</label><input class="dd_cx" data-id="${esc(x.id)}" value="${esc(chLabel(x,d).startsWith('Kanal ')?'':chLabel(x,d))}" placeholder="Kanal ${i+2}">`).join('')}</div>`:''}
 <label>ID / Topic</label><code>${esc(d.id)}</code><label>IP</label><span>${esc(d.ip||'–')}</span></div>
-<div class="row sp" style="margin-top:16px"><div class="row"><button class="bt r" onclick="delDev('${esc(id)}')">Entfernen</button>${'apower' in d.status?`<button class="bt g" onclick="appDlg('${esc(id)}')">Fertig-Erkennung …</button><button class="bt g" onclick="frDlg('${esc(id)}')">Kühlgerät …</button>`:''}${(d.comp||'').startsWith('climate:')?`<button class="bt g" onclick="woDlg('${esc(id)}')">Fenster offen …</button>`:''}${/TUYABLE/i.test((d.model||'')+' '+(d.app||''))?`<button class="bt g" onclick="tkDlg('${esc(id)}')">Tuya-Schlüssel …</button>`:''}${(d.gen||2)>=2&&!/^fritz-/.test(d.id)&&!(d.comp||'').startsWith('climate:')&&d.comp!='sensor:0'&&!(d.comp||'').startsWith('pm1:')&&!/^(HERMIT|PAGURUS)/.test((d.app||'').toUpperCase())&&!/^(HERMIT|PAGURUS)/.test(String(d.model||'').toUpperCase())?`<button class="bt g" onclick="btnDlg('${esc(id)}')">Taster …</button>`:''}</div>
+<div class="row sp" style="margin-top:16px"><div class="row"><button class="bt r" onclick="delDev('${esc(id)}')">Entfernen</button>${'apower' in d.status?`<button class="bt g" onclick="appDlg('${esc(id)}')">Fertig-Erkennung …</button><button class="bt g" onclick="frDlg('${esc(id)}')">Kühlgerät …</button>`:''}${(d.comp||'').startsWith('climate:')?`<button class="bt g" onclick="woDlg('${esc(id)}')">Fenster offen …</button>`:''}${ADDONS.tuya&&/TUYABLE/i.test((d.model||'')+' '+(d.app||''))?`<button class="bt g" onclick="tkDlg('${esc(id)}')">Tuya-Schlüssel …</button>`:''}${(d.gen||2)>=2&&!/^fritz-/.test(d.id)&&!(d.comp||'').startsWith('climate:')&&d.comp!='sensor:0'&&!(d.comp||'').startsWith('pm1:')&&!/^(HERMIT|PAGURUS)/.test((d.app||'').toUpperCase())&&!/^(HERMIT|PAGURUS)/.test(String(d.model||'').toUpperCase())?`<button class="bt g" onclick="btnDlg('${esc(id)}')">Taster …</button>`:''}</div>
 <div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="saveDev('${esc(id)}')">Speichern</button></div></div>`)}
 function saveDev(id){run(async()=>{if($('dd_cb')){const d=DEVS.find(x=>x.id==id),base=($('dd_n').value||id).trim();
 await api('devices/'+encodeURIComponent(id)+'/meta',{method:'POST',body:{combine:$('dd_cb').checked,ch_label:$('dd_c0').value}});
@@ -1069,7 +1069,7 @@ function updCfg(){run(async()=>showUpd(await api('update/config',{method:'POST',
 async function waitUpd(){for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,5000));try{const u=await api('update');if(u.current!=window._ur||(!u.running&&u.log.includes('FERTIG'))){location.reload();return}if(!u.running&&u.log.includes('FEHLER')){window._ur=null;showUpd(u);return}}catch(e){}}}
 
 // ---------- Ablauf ----------
-async function loadInfo(){const i=await api('info');ME=i.user;PRICE=i.price_ct;document.body.classList.toggle('ro',!isAdmin());document.body.classList.toggle('vo',!canSw());
+async function loadInfo(){const i=await api('info');ME=i.user;ADDONS=i.addons||{};PRICE=i.price_ct;document.body.classList.toggle('ro',!isAdmin());document.body.classList.toggle('vo',!canSw());
 $('hs').textContent=(i.mqtt?'Broker verbunden':'⚠ Broker nicht verbunden')+' · v'+i.version+(i.update&&isAdmin()?' · Update '+i.update:'');
 $('bk').textContent=(i.broker||location.hostname)+':1883';{const b=i.broker||location.hostname;if(!$('g2_br').value)$('g2_br').value=b;if(!$('g2_net').value&&/^\d+\.\d+\.\d+\.\d+$/.test(b))$('g2_net').value=b.replace(/\.\d+$/,'.0/24')}$('me').textContent=ME.open?'Ohne Anmeldung (keine Benutzer angelegt)':'Angemeldet als '+ME.name;$('lo').style.display=ME.open?'none':''}
 let busy=false;

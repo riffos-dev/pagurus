@@ -23,6 +23,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse, FileResponse, JSONResponse, PlainTextResponse
 
+import addon_tuya
 import adopt
 import blu
 import cameras
@@ -778,6 +779,8 @@ async def tuya_keys(dev: str, request: Request):
     """Tuya-BLE-Gateway: LocalKey + SecKey aller eingetragenen Fuehler per Tuya-App-Login holen und ans
     Gateway schreiben. Das Passwort wird nicht gespeichert und nicht protokolliert."""
     need(request, "admin")
+    if not addon_tuya.AVAILABLE:
+        raise HTTPException(404, "Add-on Tuya ist nicht installiert (TUYA=1 in der .env, Cloud neu bauen)")
     get_dev(dev)
     d = await request.json()
     if not d.get("username") or not d.get("password"):
@@ -786,9 +789,8 @@ async def tuya_keys(dev: str, request: Request):
     devs = [x for x in (cfg or {}).get("devices", []) if x.get("device_id")]
     if not devs:
         raise HTTPException(400, "Am Gateway ist kein Fuehler mit Device-ID eingetragen")
-    import tuyakeys
     try:
-        keys = await tuyakeys.fetch(d.get("app") or "smart_life", d["username"], d["password"],
+        keys = await addon_tuya.fetch(d.get("app") or "smart_life", d["username"], d["password"],
                                     d.get("country") or "49", [x["device_id"] for x in devs])
     except ValueError as e:
         raise HTTPException(400, str(e))
@@ -1641,7 +1643,7 @@ async def update_config(request: Request):
 def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
-            "price_ct": setting("price_ct", 30.0)}
+            "price_ct": setting("price_ct", 30.0), "addons": {"tuya": addon_tuya.AVAILABLE}}
 
 
 @app.get("/api/info/public")

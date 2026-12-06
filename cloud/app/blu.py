@@ -195,31 +195,3 @@ def event(gw, comp, ev):
                merge=True)
     engine.on_event(dev, f"button:{m['idx'] + 1}", ev)
     return True
-
-
-def tuya(gw, comp, st, live=True):
-    """Tuya-Bluetooth-Fuehler ueber das Pagurus Tuya-BLE-Gateway (status/tuyable:<n>).
-    Wie ein BLU-Geraet eine eigene Zeile "blu-<adresse>"; neue Werte erkennt man an age_s."""
-    from bus import seen, set_status
-    addr = st.get("addr")
-    if not addr:
-        return
-    dev = _row(addr, st.get("name"), "Tuya BLE")
-    new = {"via": gw}
-    for k in ("battery", "rssi"):
-        if st.get(k) is not None:
-            new[k] = st[k]
-    fresh = live and st.get("age_s") is not None and st["age_s"] < 900
-    t, h = (st.get("temperature") or {}).get("tC"), (st.get("humidity") or {}).get("rh")
-    if t is not None:
-        new["temperature"] = {"tC": t}
-        if fresh:
-            shade.sensor(dev, "temperature:0", {"tC": t})
-    if h is not None:
-        new["humidity"] = {"rh": h}
-        if fresh:
-            shade.sensor(dev, "humidity:0", {"rh": h})
-    new["error"] = st.get("error")              # None loescht eine alte Meldung
-    set_status(dev, GEN1_SENSOR, new, merge=True, live=fresh)
-    if fresh:
-        seen(dev)
