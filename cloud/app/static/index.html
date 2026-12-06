@@ -339,7 +339,11 @@ if(!confirm(`Liste „Erkannt“ leeren (${what})? Eingelernte Personen, Codes u
 run(async()=>{const r=await api('vision/log'+(k?'?kind='+k:''),{method:'DELETE'});await loadVisLog();toast(`${r.deleted} Einträge gelöscht`,1)})}
 function visLogExport(){const k=$('vlk').value;location.href='/api/vision/log/export.zip'+(k?'?kind='+k:'')}
 function visRules(ev){return (window._R||[]).filter(r=>r.trig&&r.trig.type=='event'&&r.trig.event==ev)}
-function visActs(ev,name){const rs=visRules(ev);return `<div class="l">Regel-Ereignis <code>${esc(ev)}</code> · ${rs.map(r=>`<a class="lk" onclick="ruleDlg(${r.id})">${esc(r.name)}${r.enabled?'':' (aus)'}</a>`).join(', ')}${isAdmin()?`${rs.length?' · ':''}<a class="lk" onclick="visRuleNew('${esc(ev)}','${esc(name).replace(/'/g,"&#39;")}')">+ Aktion festlegen</a>`:(rs.length?'':'keine Aktion')}</div>`}
+function visRuleTxt(r){const t=r.trig||{},x=[];if(t.need_ring)x.push('Klingel '+(t.need_ring.s||30)+' s');if(t.block)x.push('Sperre '+t.block.min+' min');if(t.window)x.push(t.window.from+'–'+t.window.to);return x.length?' ('+x.join(', ')+')':''}
+function visActs(ev,name){const rs=visRules(ev),ad=isAdmin();return `<div class="l">Regel-Ereignis <code>${esc(ev)}</code> · ${rs.map(r=>`<a class="lk" onclick="ruleDlg(${r.id})">${esc(r.name)}${esc(visRuleTxt(r))}${r.enabled?'':' (aus)'}${ad?' bearbeiten':''}</a>`).join(', ')}${ad?(rs.length?` · <a class="lk" onclick="visRuleNew('${esc(ev)}','${esc(name).replace(/'/g,"&#39;")}')">+ zusätzliche Regel</a>`:`<a class="lk" onclick="visRuleNew('${esc(ev)}','${esc(name).replace(/'/g,"&#39;")}')">+ Aktion festlegen</a>`):(rs.length?'':'keine Aktion')}${ad&&rs.length>1?`<br><span class="warn">${rs.length} Regeln für dieses Ereignis – alle lösen aus.</span> <a class="lk" onclick="visRuleDedup('${esc(ev)}')">nur die neueste behalten</a>`:''}</div>`}
+function visRuleDedup(ev){const rs=visRules(ev).sort((a,b)=>b.id-a.id),keep=rs[0],del=rs.slice(1);if(!keep)return;
+if(!confirm(`Für ${ev} bleibt nur die neueste Regel „${keep.name}${visRuleTxt(keep)}“.\n${del.length} ältere Regel(n) werden gelöscht. Fortfahren?`))return;
+run(async()=>{for(const r of del)await api('rules/'+r.id,{method:'DELETE'});await loadAuto();if(TAB=='km')await loadVision()},del.length+' Regel(n) gelöscht')}
 function visRuleNew(ev,name){const cm=VIS.config.cams||{};const k=ev.split('.')[0];const cam=(VIS.cams.find(c=>(cm[c.id]||{})[k])||VIS.cams[0]||{}).id;
 if(!cam){toast('Zuerst eine Kamera hinzufügen');return}
 const lock=(DEVS.find(d=>(d.comp||'').startsWith('lock:'))||{}).id;
