@@ -801,9 +801,30 @@ async def cam_last(cid: str, request: Request):
 
 
 # ======================= Start =======================
+def _migrate_block():
+    """Einmalig (1.43.0): Erkennungs-Regeln, die ein Schloss oeffnen, bekommen die Sperre nach Tueroeffnen."""
+    if setting("mig_vision_block"):
+        return
+    locks = {r["id"] for r in q("SELECT id FROM devices WHERE comp LIKE 'lock:%'")}
+    for r in q("SELECT id, trig, action FROM rules"):
+        t, acts = json.loads(r["trig"] or "{}"), json.loads(r["action"] or "[]")
+        if t.get("type") != "event" or not str(t.get("event", "")).startswith(("face.", "qr.", "plate.")) or t.get("block"):
+            continue
+        lock = next((a["target"][4:] for a in acts if str(a.get("target", "")).startswith("dev:")
+                     and a["target"][4:] in locks and a.get("mode") in ("unlatch", "unlock", "on")), None)
+        if lock:
+            t["block"] = {"dev": lock, "min": 3}
+            q("UPDATE rules SET trig=? WHERE id=?", (json.dumps(t), r["id"]))
+    set_setting("mig_vision_block", True)
+
+
 def start():
     global _thread
     _db()
+    try:
+        _migrate_block()
+    except Exception as e:
+        print("Erkennung Migration:", e, flush=True)
     (VDIR / "models").mkdir(parents=True, exist_ok=True)
     if _thread is None:
         _thread = threading.Thread(target=_loop, daemon=True, name="vision")

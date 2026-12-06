@@ -409,12 +409,88 @@ def on_status(dev, comp, new, old):
         print("Automatik:", e, flush=True)
 
 
+# ======================= Bedingungen: Sperre nach Tueroeffnen, Klingel =======================
+DOOR_OPEN_EVENTS = ("door_open", "unlocked", "unlatched", "lockngo")
+_recent = {}          # (dev, ereignis) -> ts
+_wait_ring = {}       # regel-id -> (ts, why)
+
+
+def door_blocked(t):
+    """Sperre: Tuer (Schloss/Kontakt) war in den letzten N Minuten offen oder aufgeschlossen -> Text, sonst ''."""
+    b = t.get("block") or {}
+    dev = b.get("dev")
+    if not dev:
+        return ""
+    secs = float(b.get("min", 3) or 0) * 60
+    now = time.time()
+    for ev in DOOR_OPEN_EVENTS:
+        ts = _recent.get((dev, ev))
+        if ts and now - ts < secs:
+            return f"{dev_name(dev)} war vor {int(now - ts)} s {ev}"
+    r = q("SELECT status FROM devices WHERE id=?", (dev,), one=True)
+    st = json.loads(r["status"] or "{}") if r else {}
+    if st.get("door") == 3 or st.get("contact") is True:
+        return f"{dev_name(dev)} ist offen"
+    return ""
+
+
+def _ring_ok(t, since):
+    n = t.get("need_ring") or {}
+    key = ("bell", n.get("bell") or "*")
+    ts = _recent.get(key)
+    return bool(ts and ts >= since)
+
+
+def _try_fire(r, t, why):
+    """Ausloeser einer Ereignis-Regel: Sperre pruefen, ggf. auf Klingel warten."""
+    blk = door_blocked(t)
+    if blk:
+        print(f"Regel „{r['name']}“ nicht ausgeführt – Sperre: {blk}", flush=True)
+        return False
+    n = t.get("need_ring")
+    if n:
+        win = float(n.get("s") or 30)
+        if _ring_ok(t, time.time() - win):
+            _wait_ring.pop(r["id"], None)
+            return fire(r, why + " + Klingel")
+        _wait_ring[r["id"]] = (time.time(), why)
+        print(f"Regel „{r['name']}“ wartet {int(win)} s auf Klingel", flush=True)
+        return False
+    return fire(r, why)
+
+
+def note_ring(bell_id, name=""):
+    """Aus cameras.ring: Klingel gedrueckt -> wartende Regeln (Gesicht + Klingel) ausfuehren."""
+    now = time.time()
+    _recent[("bell", bell_id)] = now
+    _recent[("bell", "*")] = now
+    for rid, (ts, why) in list(_wait_ring.items()):
+        r = q("SELECT * FROM rules WHERE id=?", (rid,), one=True)
+        if not r:
+            _wait_ring.pop(rid, None)
+            continue
+        t = json.loads(r["trig"])
+        n = t.get("need_ring") or {}
+        if now - ts > float(n.get("s") or 30):
+            _wait_ring.pop(rid, None)
+            continue
+        if (n.get("bell") or "*") not in ("*", bell_id):
+            continue
+        _wait_ring.pop(rid, None)
+        blk = door_blocked(t)
+        if blk:
+            print(f"Regel „{r['name']}“ nicht ausgeführt – Sperre: {blk}", flush=True)
+            continue
+        fire(r, f"{why} + Klingel {name}".strip())
+
+
 def on_event(dev, comp, ev):
+    _recent[(dev, ev)] = time.time()
     try:
         for r, t in _rules(dev, "event"):
             # "single_push", "input.single_push" oder mit Komponente "rf:3.button" (RF Bridge: Code Nr. 3)
             if t.get("event") in (ev, f"{comp.split(':')[0]}.{ev}", f"{comp}.{ev}") and (not t.get("comp") or t["comp"] == comp):
-                fire(r, f"{dev_name(dev)}: {ev}")
+                _try_fire(r, t, f"{dev_name(dev)}: {ev}")
     except Exception as e:
         print("Automatik:", e, flush=True)
 
