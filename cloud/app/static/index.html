@@ -51,13 +51,13 @@ tr.ack{color:var(--m)}.scroll{overflow-x:auto}
 #toast.ok{background:var(--on)}
 .empty{color:var(--m);padding:24px;text-align:center}
 code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px;word-break:break-all}
-dialog{background:var(--c);color:var(--fg);border:1px solid var(--b);border-radius:12px;padding:18px;width:min(580px,94vw);max-height:90vh;max-height:max(90dvh,min(320px,100dvh));overflow:auto;overscroll-behavior:contain}dialog:focus{outline:none}
+dialog{background:var(--c);color:var(--fg);border:1px solid var(--b);border-radius:12px;padding:18px;width:min(580px,94vw);max-height:calc(100% - 24px);max-height:max(calc(var(--vh,1vh)*90),min(320px,calc(var(--vh,1vh)*100)));overflow:auto;overscroll-behavior:contain}dialog:focus{outline:none}
 dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 .f{display:grid;grid-template-columns:150px 1fr;gap:9px 12px;align-items:center}.f label{font-size:13px;color:var(--m)}
 .f input:not([type=checkbox]),.f select,.f textarea{width:100%}.f .row input,.f .row select{width:auto}
 @media(max-width:520px){.f{grid-template-columns:1fr}.f>label{margin-bottom:-6px}}
 .days label{font-size:12px;margin-right:6px;color:var(--fg);white-space:nowrap}
-.cams{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}.cam{background:var(--c);border-radius:12px;overflow:hidden;border:2px solid transparent}.cam.mo{border-color:var(--w)}.cam img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000;cursor:pointer}.cam .ci{padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.camth{width:160px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#000;cursor:pointer}#camlv{width:100%;max-height:75vh;object-fit:contain;background:#000;border-radius:8px}@media(max-width:420px){.cams{grid-template-columns:1fr}}
+.cams{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}.cam{background:var(--c);border-radius:12px;overflow:hidden;border:2px solid transparent}.cam.mo{border-color:var(--w)}.cam img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000;cursor:pointer}.cam .ci{padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.camth{width:160px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#000;cursor:pointer}#camlv{width:100%;max-height:calc(var(--vh,1vh)*75);object-fit:contain;background:#000;border-radius:8px}@media(max-width:420px){.cams{grid-template-columns:1fr}}
 .vth{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.vth div{position:relative}.vth img{width:64px;height:64px;object-fit:cover;border-radius:6px;display:block;background:#000}.vth a{position:absolute;top:-6px;right:-6px;background:#8e2b2b;color:#fff;border-radius:50%;width:18px;height:18px;font-size:12px;line-height:18px;text-align:center;cursor:pointer}
 .vlog img{width:96px;height:56px;object-fit:contain;border-radius:6px;display:block;background:#000}.vst{font-size:12px;color:var(--m)}
 .apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
@@ -296,6 +296,9 @@ aus der <code>.env</code>. Shelly Plus/Pro (Gen2/Gen3): Einstellungen → MQTT, 
 <div id="toast"></div>
 
 <script>
+// Android-WebView meldet teils 0 für vh – Höhe selbst messen und als --vh setzen
+function setVh(){let h=Math.max(window.innerHeight||0,document.documentElement.clientHeight||0);if(h<120)h=(screen&&screen.availHeight)||600;document.documentElement.style.setProperty('--vh',(h/100)+'px')}
+setVh();addEventListener('resize',setVh);if(window.visualViewport)visualViewport.addEventListener('resize',setVh);
 const $=i=>document.getElementById(i);let DEVS=[],TAB='dv',ME={role:'admin'},ADDONS={},PRICE=30,APPS={types:{},items:[]};
 const isAdmin=()=>ME.role=='admin',canSw=()=>ME.role!='viewer';
 function toast(t,ok){const e=$('toast'),d=$('dlg');if(e.parentNode!==(d.open?d:document.body))(d.open?d:document.body).appendChild(e);e.textContent=t;e.className=ok?'ok':'';e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ok?2200:5000)}
@@ -471,7 +474,7 @@ function bellDel(id){if(!confirm('Klingel löschen?'))return;run(async()=>{await
 // ---------- Dialog-Helfer ----------
 function dlg(html){const d=$('dlg'),tt=$('toast');if(tt&&tt.parentNode===d)document.body.appendChild(tt);d.innerHTML=html;
 // Handy: kein automatischer Fokus aufs erste Feld – sonst springt die Tastatur auf und der Dialog schrumpft
-const touch=matchMedia('(pointer:coarse)').matches;if(touch){d.tabIndex=-1;d.setAttribute('autofocus','')}else d.removeAttribute('autofocus');
+const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;if(touch){d.tabIndex=-1;d.setAttribute('autofocus','')}else d.removeAttribute('autofocus');
 d.showModal();d.scrollTop=0;if(touch){const ae=document.activeElement;if(ae&&ae!==d&&d.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){ae.blur();d.focus({preventScroll:true})}}return d}
 function closeDlg(){$('dlg').close()}
 function devOpts(sel,filter){return DEVS.filter(filter||(()=>true)).map(d=>`<option value="${esc(d.id)}" ${d.id==sel?'selected':''}>${esc(d.name||d.id)}${d.room?' · '+esc(d.room):''}</option>`).join('')}
@@ -1054,7 +1057,7 @@ ${DEVS.filter(d=>/SAWD|WALLDISPLAY|WALL ?DISPLAY/i.test((d.model||'')+' '+(d.app
 <input id="pn_ip" placeholder="192.168.3.217" value="${/^\d+\.\d+\.\d+\.\d+$/.test(p.bind||'')?esc(p.bind):''}" style="margin-top:4px;${/^\d+\.\d+\.\d+\.\d+$/.test(p.bind||'')?'':'display:none'}">
 <div class="l" style="font-size:12px;margin-top:3px">Mit Gerät genügt am Wall Display die kurze Adresse der Cloud (z. B. <b>${esc(PUB)}</b>) – die Cloud erkennt es an seiner IP.</div></div>
 ${id?`<label>Schlüssel</label><label><input type="checkbox" id="pn_k" style="width:auto"> neu erzeugen (alte Adresse wird ungültig)</label>`:''}</div>
-<div style="max-height:46vh;overflow:auto;margin-top:10px;columns:2 220px">
+<div style="max-height:calc(var(--vh,1vh)*46);overflow:auto;margin-top:10px;columns:2 220px">
 ${SCN.length?`<div style="break-inside:avoid;margin-bottom:8px"><b>Szenen</b>${SCN.map(x=>box('scene:'+x.id,esc(x.name))).join('')}</div>`:''}
 ${rooms.map(r=>`<div style="break-inside:avoid;margin-bottom:8px"><b>${r?esc(r):'Ohne Raum'}</b>${DEVS.filter(d=>(d.room||'')==r&&!d.meter_hidden).map(d=>box('dev:'+d.id,esc(d.name||d.id))).join('')}</div>`).join('')}</div>
 <p class="l">Reihenfolge auf der Tafel: Räume wie hier, darin nach Name. Klimaanlagen belegen zwei Felder.</p>
@@ -1161,7 +1164,7 @@ title=o.dev!=null?`${esc(scDevName(o.dev))} · Script #${o.sid} „${esc(name)}�
 const devOptsSc=SC.devices.filter(d=>d.online&&!d.err).map(d=>`<optgroup label="${esc(d.name)}">${d.scripts.map(s=>`<option value="${esc(d.dev)}|${s.id}">#${s.id} ${esc(s.name)}${s.ver?' v'+esc(s.ver):''}</option>`).join('')}<option value="${esc(d.dev)}|new">+ neues Script auf ${esc(d.name)}</option></optgroup>`).join('');
 const d=dlg(`<h2>${title}</h2>
 ${o.dev==null?`<div class="row" style="margin-bottom:8px"><label class="l">Name</label><input id="sce_n" value="${esc(name)}" style="flex:1"></div>`:''}
-<textarea id="sce_c" spellcheck="false" style="width:100%;height:58vh;font:12.5px/1.45 ui-monospace,Consolas,monospace;tab-size:2;white-space:pre;resize:vertical"></textarea>
+<textarea id="sce_c" spellcheck="false" style="width:100%;height:calc(var(--vh,1vh)*58);font:12.5px/1.45 ui-monospace,Consolas,monospace;tab-size:2;white-space:pre;resize:vertical"></textarea>
 <div class="row sp" style="margin-top:6px"><span class="l" id="sce_i"></span>${hist.length?`<span class="row"><span class="l">Frühere Fassung</span><select id="sce_h" onchange="scHist(this.value)"><option value="">–</option>${hist.map(h=>`<option value="${h.id}">${dt(h.ts)} · ${esc(h.note||'')}</option>`).join('')}</select></span>`:''}</div>
 <div class="row sp" style="margin-top:12px"><div class="row">${o.dev!=null?`<button class="bt g" onclick="scToLib()">In Bibliothek</button>`:`<select id="sce_t" style="max-width:320px"><option value="">Übertragen auf …</option>${devOptsSc}</select><button class="bt g" onclick="scPushLib()">Übertragen</button>`}</div>
 <div class="row"><button class="bt g" onclick="closeDlg()">Schließen</button>${o.dev!=null?`<button class="bt" onclick="scSave()">Auf Gerät speichern</button>`:`<button class="bt" onclick="scLibSave()">In Bibliothek speichern</button>`}</div></div>`);
@@ -1284,7 +1287,7 @@ run(async()=>{await api('heizung/room/'+id+'/cfg',{method:'POST',body:b});closeD
 function hzIn(k,u,mi,ma,st,fa,v){if(u=='time')return`<input id="hw_${k}" type="time" value="${esc(v||'')}">`;if(u=='bool')return`<label class="row"><input id="hw_${k}" type="checkbox" ${v===1?'checked':''}></label>`;
 return`<div class="row"><input id="hw_${k}" type="number" min="${mi}" max="${ma}" step="${st}" value="${v!=null?Math.round(v/(fa||1)*1000)/1000:''}" style="width:100px"> ${u}</div>`}
 function hzWW(def){const w=HZ.ww,c=def?HZ_DEF:w.cfg;
-let h=`<h2>${esc(w.name)} – Einstellungen</h2><div style="max-height:62vh;overflow:auto;padding-right:6px">`;
+let h=`<h2>${esc(w.name)} – Einstellungen</h2><div style="max-height:calc(var(--vh,1vh)*62);overflow:auto;padding-right:6px">`;
 HZ_F.forEach(([g,fs])=>{fs=fs.filter(f=>f[0] in w.cfg);if(!fs.length)return;h+=`<h3>${g}</h3><div class="f">`;fs.forEach(([k,l,u,mi,ma,st,hint,fa])=>{h+=`<label>${l}</label>${hzIn(k,u,mi,ma,st,fa,c[k])}`;if(hint)h+=`<label></label><div class="l" style="margin-top:-6px">${hint}</div>`});h+='</div>'});
 h+=`<h3>Gelerntes Nachheizen</h3><div class="f"><label>aktuell ${fmt(w.ov,1,'K')}</label><div class="row"><input id="hw_ov" type="number" min="0" max="${c.ovMax??15}" step="0.5" placeholder="neu" style="width:100px"> K</div></div>`;
 h+=`</div><div class="row sp" style="margin-top:14px"><button class="bt g" onclick="hzWW(1)">Werkswerte eintragen</button><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="hzWWSave()">Speichern</button></div></div>`;dlg(h)}
@@ -1305,7 +1308,7 @@ function hzCfgDlg(){const c=HZ.cfgEdit,T=HZ.types;
 const one=(k,lbl,idl,idk)=>`<h3>${lbl}</h3><div class="f"><label>Anzeigen</label><input type="checkbox" id="hc_${k}_on" ${c[k].on?'checked':''}>
 <label>Name</label><input id="hc_${k}_name" value="${esc(c[k].name)}"><label>Gerät</label>${hzDevSel('hc_'+k+'_dev',c[k].dev)}
 <label>IP</label><input id="hc_${k}_ip" value="${esc(c[k].ip)}" placeholder="falls kein Gerät gewählt"><label>${idl}</label><input id="hc_${k}_${idk}" type="number" value="${c[k][idk]}" style="width:90px"></div>`;
-let h=`<h2>Warmwasser &amp; Heizgeräte – Geräte</h2><div style="max-height:62vh;overflow:auto;padding-right:6px">`+one('ww','Warmwasser','Script-ID','sid')+one('zirk','Zirkulation','Fühler-ID','tid');
+let h=`<h2>Warmwasser &amp; Heizgeräte – Geräte</h2><div style="max-height:calc(var(--vh,1vh)*62);overflow:auto;padding-right:6px">`+one('ww','Warmwasser','Script-ID','sid')+one('zirk','Zirkulation','Fühler-ID','tid');
 h+='<h3>Raumheizer</h3>'+(c.rooms.length?'':'<div class="l">Noch keine.</div>');
 c.rooms.forEach((r,i)=>{h+=`<div class="card" style="background:var(--bg);margin:8px 0"><div class="f"><label>Anzeigen</label><div class="row sp"><input type="checkbox" id="hc_r${i}_on" ${r.on?'checked':''}><button class="bt r s" onclick="hzCfgDel(${i})">Entfernen</button></div>
 <label>Name</label><input id="hc_r${i}_name" value="${esc(r.name)}"><label>Typ</label><select id="hc_r${i}_typ">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${r.typ==k?'selected':''}>${esc(v)}</option>`).join('')}</select>
