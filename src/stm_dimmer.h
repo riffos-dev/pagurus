@@ -157,9 +157,9 @@ class StmDimmer {
   // ---- Erkennung (nicht blockierend): regelmaessig aufrufen ----
   // resetFn: STM32 neu starten (nur wenn erlaubt), pause: Wartefunktion
   void tick(bool mayReset, void (*resetFn)(), void (*pause)(uint32_t)) {
-    uint32_t now = clock();
     receive();
-    if (online && now - lastRxMs > 6000) online = false;   // auch waehrend der Erkennung: Ausfall melden
+    uint32_t now = clock();                            // erst nach receive(): sonst kann lastRxMs > now sein
+    if (online && (int32_t)(now - lastRxMs) > 6000) online = false;   // auch waehrend der Erkennung: Ausfall melden
     if (proto == NONE) {
       if (now - detMs < 250) return;
       detMs = now;
