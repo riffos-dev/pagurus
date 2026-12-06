@@ -758,10 +758,7 @@ function tkDlg(id){dlg(`<h2>Tuya-Schlüssel holen</h2><p class="l">Neuere Tuya-B
 <label>Passwort</label><input id="tk_p" type="password" autocomplete="current-password">
 <label>Ländervorwahl</label><input id="tk_c" value="49" style="width:70px"></div>
 <div class="row sp" style="margin-top:14px"><div></div><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="tkGo('${esc(id)}')">Schlüssel holen</button></div></div>`)}
-function tkGo(id){run(async()=>{const r=await api('devices/'+encodeURIComponent(id)+'/tuya-keys',{method:'POST',body:{app:$('tk_a').value,username:$('tk_u').value,password:$('tk_p').value,country:$('tk_c').value}});$('tk_p').value='';closeDlg();const ok=r.devices.filter(x=>x.ok).length;alert(r.devices.map(x=>(x.ok?'✓ ':'✗ ')+x.name+(x.ok?'':' ('+x.error+')')).join('
-')+(ok?'
-
-Das Gateway fragt jetzt neu ab.':''))},'Fertig')}
+function tkGo(id){run(async()=>{const r=await api('devices/'+encodeURIComponent(id)+'/tuya-keys',{method:'POST',body:{app:$('tk_a').value,username:$('tk_u').value,password:$('tk_p').value,country:$('tk_c').value}});$('tk_p').value='';closeDlg();const ok=r.devices.filter(x=>x.ok).length;alert(r.devices.map(x=>(x.ok?'✓ ':'✗ ')+x.name+(x.ok?'':' ('+x.error+')')).join('\n')+(ok?'\n\nDas Gateway fragt jetzt neu ab.':''))},'Fertig')}
 function woSave(id){const n=v=>+String(v).replace(',','.');run(async()=>{await api('devices/'+encodeURIComponent(id)+'/winopen',{method:'POST',body:{sensors:[...document.querySelectorAll('.wo_s:checked')].map(c=>c.value),delay:n($('wo_d').value),close_delay:n($('wo_c').value),modes:[...document.querySelectorAll('.wo_m:checked')].map(c=>c.value),drop:$('wo_x').checked,drop_k:n($('wo_k').value),drop_min:n($('wo_n').value),drop_pause:n($('wo_p').value)}});closeDlg();await loadDevs();if(TAB=='kl')await loadClimates(true)},'Gespeichert')}
 function woDel(id){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/winopen',{method:'DELETE'});closeDlg();await loadDevs();if(TAB=='kl')await loadClimates(true)},'Ausgeschaltet')}
 function nInputs(d){const a=((d.app||'')+' '+(d.model||'')).toUpperCase();return /I4|SNSN-0[0D]24/.test(a)?4:/2PM|SNSW-[01]02P|S3SW-002P|PRO2/.test(a)?2:1}

@@ -8,6 +8,9 @@
   (`TuyaBle.Poll` `{"mode":N}` erzwingt eine). `TuyaBle.GetStatus` zeigt `diag` (je Variante MTU und empfangene
   Meldungen), `gatt` (Dienste) und mit `nearby=true` alle Bluetooth-Geräte in Reichweite.
 
+## Pagurus Cloud 1.42.1
+- Behoben: Weboberfläche blieb leer (Zeilenumbruch in einer Zeichenkette des Tuya-Schlüssel-Dialogs).
+
 ## Pagurus Cloud 1.42.0
 - Tuya-BLE-Gateway: Knopf *Tuya-Schlüssel …* im Gerätedialog. Die Cloud meldet sich einmal mit dem Login der
   Smart-Life- oder Tuya-Smart-App an, holt LocalKey und SecKey aller am Gateway eingetragenen Fühler und schreibt
