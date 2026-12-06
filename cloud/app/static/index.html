@@ -52,6 +52,7 @@ tr.ack{color:var(--m)}.scroll{overflow-x:auto}
 .empty{color:var(--m);padding:24px;text-align:center}
 code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px;word-break:break-all}
 dialog{background:var(--c);color:var(--fg);border:1px solid var(--b);border-radius:12px;padding:18px;width:min(580px,94vw);max-height:calc(100% - 24px);max-height:max(calc(var(--vh,1vh)*90),min(320px,calc(var(--vh,1vh)*100)));overflow:auto;overscroll-behavior:contain}dialog:focus{outline:none}
+dialog.sheet{position:absolute;top:var(--dtop,8px);bottom:auto;left:0;right:0;margin:0 auto;max-height:none!important;overflow:visible}
 dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 .f{display:grid;grid-template-columns:150px 1fr;gap:9px 12px;align-items:center}.f label{font-size:13px;color:var(--m)}
 .f input:not([type=checkbox]),.f select,.f textarea{width:100%}.f .row input,.f .row select{width:auto}
@@ -475,6 +476,7 @@ function bellDel(id){if(!confirm('Klingel löschen?'))return;run(async()=>{await
 function dlg(html){const d=$('dlg'),tt=$('toast');if(tt&&tt.parentNode===d)document.body.appendChild(tt);d.innerHTML=html;
 // Handy: kein automatischer Fokus aufs erste Feld – sonst springt die Tastatur auf und der Dialog schrumpft
 const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;if(touch){d.tabIndex=-1;d.setAttribute('autofocus','')}else d.removeAttribute('autofocus');
+if(touch){d.style.setProperty('--dtop',(window.scrollY+8)+'px');d.classList.add('sheet')}else d.classList.remove('sheet');
 d.showModal();d.scrollTop=0;if(touch){const ae=document.activeElement;if(ae&&ae!==d&&d.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){ae.blur();d.focus({preventScroll:true})}}return d}
 function closeDlg(){$('dlg').close()}
 function devOpts(sel,filter){return DEVS.filter(filter||(()=>true)).map(d=>`<option value="${esc(d.id)}" ${d.id==sel?'selected':''}>${esc(d.name||d.id)}${d.room?' · '+esc(d.room):''}</option>`).join('')}
