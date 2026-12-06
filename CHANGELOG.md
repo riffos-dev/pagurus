@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.46.1
+- Pagurus-App (Android-WebView): Bearbeiten-Dialoge schrumpften auf eine Zeile, weil die WebView `vh` als 0 meldet.
+  Die Seite misst die Höhe jetzt selbst (`--vh`), Dialoge haben zusätzlich eine Höhe relativ zum Bildschirm.
+- Touch-Erkennung für „kein automatischer Fokus“ auch über `maxTouchPoints`.
+
 ## Pagurus Cloud 1.46.0
 - **Übersichtlichere Navigation:** 8 Hauptbereiche statt 12 Reiter – Geräte · Klima (Heizen/Kühlen, Warmwasser,
   Beschattung) · Haushalt (Wäsche, Kühlgeräte) · Energie · Kameras · Automatik (Regeln & Zeitpläne, Scripte) ·
