@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.45.4
+- **Abmelden** überall, wo die Cloud Zugangsdaten speichert:
+  - *FRITZ!DECT*: „Abmelden“ löscht Adresse, Benutzer und Kennwort, beendet die Sitzung an der Box und stoppt die
+    Abfrage. Die FRITZ!-Geräte bleiben offline in der Liste.
+  - *Fernzugang-Portal*: „Trennen“ löscht Adresse und Schlüssel.
+  - *Push-Nachrichten*: „Abmelden“ löscht ntfy-Adresse/-Token sowie Telegram-Token und Chat-ID.
+  - *Kameras*: „gespeichertes Passwort löschen“ im Kamera-Dialog.
+  - Matter hatte schon „Alle Verbindungen löschen“. Gen2-Passwort und Tuya-Login werden nicht gespeichert.
+
 ## Pagurus Cloud 1.45.3
 - Erkennung: „+ Aktion festlegen“ legte bei jedem Klick eine **neue** Regel an – wer darüber „bearbeitet“ hat, bekam
   doppelte Regeln, und die alten (z. B. Sperre 3 min) lösten weiter aus. Vorhandene Regeln stehen jetzt mit Klingel/Sperre

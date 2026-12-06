@@ -1431,6 +1431,8 @@ async def settings_set(request: Request):
         set_setting("public_url", str(d["public_url"]).strip())
     if "portal" in d:
         p = dict(setting("portal", {}) or {})
+        if d["portal"].get("clear"):                 # Trennen: Adresse und Schluessel loeschen
+            p = {}
         if "url" in d["portal"]:
             p["url"] = str(d["portal"]["url"]).strip()
         if d["portal"].get("token") is not None:
@@ -1439,6 +1441,9 @@ async def settings_set(request: Request):
         portal.STATE.update(ok=None, err="")
     if "push" in d:
         p = core.push_cfg()
+        if d["push"].get("clear"):                   # Abmelden: ntfy und Telegram komplett loeschen
+            for k in ("ntfy_url", "ntfy_token", "tg_token", "tg_chat"):
+                p[k] = ""
         for k in ("ntfy_url", "tg_chat"):
             if k in d["push"]:
                 p[k] = str(d["push"][k]).strip()

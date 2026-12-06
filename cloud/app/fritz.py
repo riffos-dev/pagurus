@@ -275,6 +275,7 @@ def poll_once():
     if not c["host"]:
         STATE.update(ok=None, err="", devices=[])
         return
+    STATE["host"] = c["host"]
     try:
         root = ET.fromstring(cmd("getdevicelistinfos"))
         out = []
@@ -445,6 +446,28 @@ async def api_cfg(request: Request):
     set_setting("fritz", c)
     _sid["sid"] = None
     await asyncio.to_thread(poll_once)
+    return _view()
+
+
+@router.post("/api/fritz/logout")
+def api_logout(request: Request):
+    """Abmelden: Adresse, Benutzer und Kennwort loeschen, Abfrage stoppen. Die Geraete bleiben (offline) stehen."""
+    import bus
+    need(request, "admin")
+    c = cfg()
+    c.update(host="", user="", password="")
+    set_setting("fritz", c)
+    with _lock:
+        if _sid["sid"]:
+            try:                                    # Sitzung an der Box beenden
+                _get(_base({"host": STATE.get("host") or ""}) + f"/login_sid.lua?version=2&logout=1&sid={_sid['sid']}")
+            except Exception:
+                pass
+        _sid["sid"] = None
+    STATE.update(ok=None, err="", last=0, devices=[], fails=0, alerted=False)
+    for r in q("SELECT id FROM devices WHERE id LIKE 'fritz-%'"):
+        bus.seen(r["id"], online=False)
+    _pending.clear()
     return _view()
 
 
