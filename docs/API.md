@@ -129,6 +129,7 @@ Leistung kalibrieren: `Switch.Calibrate` mit `id:0`/`1` (Relais auf/zu).
 | `Light.DimStop` | `id:0` |
 | `Light.GetStatus` | `{id, source, output, brightness, apower, aenergy, temperature, errors, timer_*}`; `voltage`/`current` nur mit quelloffener STM32-Firmware |
 | `Light.GetConfig` / `Light.SetConfig` | `name`, `in_mode` (`dim`, `dual_dim`, `follow`, `flip`, `detached`), `initial_state`, `auto_on(_delay)`, `auto_off(_delay)`, `transition_duration`, `range_map` ([min, max] in %), `leading_edge`, `fade_rate`, `button_fade_rate`, `night_mode` ({`enable`, `brightness`, `active_between`: ["22:00","06:00"]}), `power_limit`, `temp_limit` |
+| `Light.CalibrateDimming` | `{}` Einmessen starten, `{stop:true}` abbrechen, `{reset:true}` Einmessung löschen; Stand in `Light.GetStatus`: `calibrated`, `calibration` ({`running`, `progress`, `error`}) |
 | `Light.ResetCounters` / `Light.Calibrate` | wie bei `Switch` (`apower` als Referenz oder `factor`) |
 
 Ohne `on` ändert `Light.Set` nur die Helligkeit – ausgeschaltet bleibt aus. Ereignisse: `light.on`, `light.off`,

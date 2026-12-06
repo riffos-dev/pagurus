@@ -193,6 +193,9 @@ War vorher Tasmota oder ESPHome drauf (quelloffene STM32-Firmware v51.x), wird d
 
 - **Bedienung** wie Shelly Dimmer Gen3 über `Light.Set` (siehe [API.md](API.md#light-dimmer-2))
 - **Nachtmodus:** im Zeitfenster geht das Licht beim Einschalten mit fester Helligkeit an (`night_mode`, wie Shelly)
+- **Einmessen** (ab 1.27.0, nur mit Original-STM32-Firmware): misst die Lampe wie beim Original-Shelly aus, damit
+  sich die Helligkeit gleichmäßig verteilt. Weboberfläche → Licht → Einmessen, oder `Light.CalibrateDimming`.
+  Dauert 1–2 Minuten, braucht mind. 1 W Last; die Tabelle wird gespeichert und bei jedem Start an den STM32 geschickt
 - **Taster** (Standard „Ein Taster“): kurz = an/aus, halten = dimmen, die Richtung wechselt bei jedem Halten;
   aus und gehalten = ab Minimum heller. „Zwei Taster“: SW1 kurz an / halten heller, SW2 kurz aus / halten dunkler.
   Für Schalter: „Licht folgt SW1“ oder „jede Flanke schaltet um“

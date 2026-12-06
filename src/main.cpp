@@ -168,7 +168,7 @@ static const char* METHODS[] = {
   "Switch.Set", "Switch.Toggle", "Switch.GetStatus",
 #elif HAS_DIM
   "Light.Set", "Light.Toggle", "Light.GetStatus", "Light.GetConfig", "Light.SetConfig",
-  "Light.DimUp", "Light.DimDown", "Light.DimStop", "Light.ResetCounters", "Light.Calibrate", "Pagurus.Stm", "Pagurus.StmSend",
+  "Light.DimUp", "Light.DimDown", "Light.DimStop", "Light.ResetCounters", "Light.Calibrate", "Pagurus.Stm", "Pagurus.StmSend", "Light.CalibrateDimming",
 #else
   "Switch.Set", "Switch.Toggle", "Switch.GetStatus", "Switch.GetConfig", "Switch.SetConfig",
 #if HAS_PM
@@ -708,7 +708,9 @@ float dimPct(uint16_t hw) {                  // Umkehrung fuer die Uebernahme na
   return p < 1 ? 1 : (p > 100 ? 100 : p);
 }
 
+extern bool dcalRun;
 void dimWrite(bool force) {
+  if (dcalRun) return;
   uint16_t v = dimHw(curBri);
   if (v == lastHw) return;
   if (!force && millis() - lastHwMs < 30) return;
@@ -768,9 +770,81 @@ void rampStop() {
   lightSaveAt = millis() + 3000;
 }
 
+// ---- Einmessen (wie Original-Shelly "Calibrate") ----
+// Misst die Leistung der Lampe ueber die Helligkeit und schickt dem STM32 eine Tabelle (0x30/0x31), damit
+// die Helligkeit zur Leistung passt (gleichmaessiges Dimmen, kein toter Bereich unten).
+// Ablauf nach Shelly: 100 % -> 5 s -> Mittel aus 16 Messungen = Volllast; 0 % -> 5 s; dann in 0,5-%-Schritten
+// je 0,8 s warten + 8 Messungen, bis die Volllast erreicht ist (max. 99 Punkte).
+struct DimCal { uint8_t st = 0; uint32_t t = 0, lastPolls = 0; int n = 0, want = 0; float sum = 0, fullW = 0, thr = 0;
+                uint16_t b = 0; int cnt = 0, progress = 0; String err; } dcal;   // Messpunkte direkt in stmd.cal
+bool dcalRun = false;
+
+void dimCalSave() {
+  if (!stmd.calValid) { LittleFS.remove("/dimcal"); return; }
+  File f = LittleFS.open("/dimcal", "w");
+  if (f) { f.write((const uint8_t*)stmd.cal, sizeof stmd.cal); f.close(); }
+}
+void dimCalLoad() {
+  File f = LittleFS.open("/dimcal", "r");
+  stmd.calValid = f && f.size() == sizeof stmd.cal && f.read((uint8_t*)stmd.cal, sizeof stmd.cal) == sizeof stmd.cal;
+  if (f) f.close();
+}
+void dimCalEnd(const String& err) {
+  dcalRun = false; dcal.st = 0; dcal.err = err;
+  stmd.pollIv = 1000;
+  if (err.length()) dimCalLoad();                // alte Tabelle behalten
+  stmd.sendSettings(msPause);
+  lastHw = 0xFFFF; dimWrite(true);              // vorige Helligkeit wiederherstellen
+}
+String dimCalStart() {
+  if (dcalRun) return "Einmessen läuft schon";
+  if (!stmd.online || stmd.proto != stmd.STOCK) return "Einmessen nur mit Original-STM32-Firmware und erreichbarem STM32";
+  dcal = DimCal(); dcalRun = true; dcal.st = 1;
+  stmd.calValid = false; stmd.sendSettings(msPause);      // ohne Tabelle messen (linear)
+  stmd.pollIv = 200;
+  stmd.setBrightness(1000); dcal.t = millis();
+  return "";
+}
+static void dcalAvg(int want) { dcal.want = want; dcal.n = 0; dcal.sum = 0; dcal.lastPolls = stmd.polls; }
+void dimCalLoop() {
+  uint32_t now = millis();
+  if (!stmd.online) { dimCalEnd("STM32 antwortet nicht"); return; }
+  if (dcal.want && stmd.polls != dcal.lastPolls) { dcal.lastPolls = stmd.polls; dcal.sum += stmd.pW; dcal.n++; }
+  bool avgDone = dcal.want && dcal.n >= dcal.want;
+  float avg = avgDone ? dcal.sum / dcal.n : 0;
+  switch (dcal.st) {
+    case 1: if (now - dcal.t >= 5000) { dcalAvg(16); dcal.st = 2; } break;
+    case 2:
+      if (!avgDone) break;
+      dcal.want = 0; dcal.fullW = avg;
+      if (avg <= 1.0f) { dimCalEnd("Keine Last erkannt (unter 1 W bei 100 %)"); return; }
+      dcal.thr = avg / 100.0f < 0.3f ? 0.3f : 0;
+      stmd.setBrightness(0); dcal.t = now; dcal.st = 3; break;
+    case 3: if (now - dcal.t >= 5000) { dcal.b = 0; dcal.cnt = 0; dcal.st = 4; } break;
+    case 4: stmd.setBrightness(dcal.b); dcal.t = now; dcal.st = 5; break;
+    case 5: if (now - dcal.t >= 800) { dcalAvg(8); dcal.st = 6; } break;
+    case 6: {
+      if (!avgDone) break;
+      dcal.want = 0;
+      if (avg >= dcal.cnt * dcal.thr) { uint16_t v = (uint16_t)(1000.0f / dcal.fullW * avg); stmd.cal[dcal.cnt][0] = dcal.b; stmd.cal[dcal.cnt][1] = v > 1000 ? 1000 : v; dcal.cnt++; }
+      int pr = (int)(avg * 100.0f / dcal.fullW); if (pr > dcal.progress) dcal.progress = pr > 99 ? 99 : pr;
+      dcal.b += 5;
+      if (avg >= dcal.fullW || dcal.cnt >= 99 || dcal.b > 1000) {
+        for (int i = dcal.cnt; i < 100; i++) { stmd.cal[i][0] = 2000; stmd.cal[i][1] = 2000; }
+        stmd.calValid = true; dimCalSave();
+        dcal.progress = 100;
+        dimCalEnd("");
+        return;
+      }
+      dcal.st = 4; break;
+    }
+  }
+}
+
 void handleLight() {
   stmd.tick(true, stmReset, msPause);
   uint32_t now = millis();
+  if (dcalRun) { dimCalLoop(); return; }        // waehrend des Einmessens keine Helligkeitsbefehle
   if (rampDir) {
     float dt = (now - rampLastMs) / 1000.0f; rampLastMs = now;
     rampBri += rampDir * rampRate * dt;
@@ -2107,6 +2181,12 @@ void lightStatus(JsonObject o) {
     if (CH[0].overpower) er.add("overpower");
     if (!stmd.online) er.add("stm_no_response");
   }
+  o["calibrated"] = stmd.calValid;
+  if (dcalRun || dcal.st || dcal.progress || dcal.err.length()) {
+    JsonObject c = o["calibration"].to<JsonObject>();
+    c["running"] = dcalRun; c["progress"] = dcal.progress;
+    if (dcal.err.length()) c["error"] = dcal.err;
+  }
 }
 void lightConfig(JsonObject o) {
   o["id"] = 0;
@@ -2865,6 +2945,17 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     if (p["settings"].is<bool>()) stmd.sendSettings(msPause);
     delay(150); stmd.receive();
     stmInfo(out.to<JsonObject>()); return 0;
+  }
+  if (m == "light.calibratedimming") {      // Einmessen: {} starten, {stop:true} abbrechen, {reset:true} Tabelle loeschen
+    if (p["stop"] | false) { if (dcalRun) dimCalEnd("Abgebrochen"); out.set(nullptr); return 0; }
+    if (p["reset"] | false) {
+      if (dcalRun) ERR(-114, "Einmessen läuft");
+      stmd.calValid = false; dimCalSave(); stmd.sendSettings(msPause); lastHw = 0xFFFF;
+      out.set(nullptr); return 0;
+    }
+    String e = dimCalStart();
+    if (e.length()) ERR(-114, e);
+    out.set(nullptr); return 0;
   }
   if (m.startsWith("switch.")) ERR(404, "Dimmer: Light.* verwenden (wie Shelly Dimmer Gen3)");
   if (m.startsWith("light.") && pid != 0) ERR(-103, "Ungültige id – Dimmer hat nur light:0");
@@ -3813,6 +3904,7 @@ void setup() {
   loadLight();
   bool stmAdopt = false, stmOn = false;
   stmd.begin(&Serial, msClock); stmd.pauseFn = msPause;
+  dimCalLoad();
   stmd.leading = cfg.leadEdge; stmd.fadeRate = cfg.stmFade;
   if (softReset) stmd.keepState(); else stmReset();
   {
