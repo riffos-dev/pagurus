@@ -283,6 +283,10 @@ native_python() {
       warn "Erkennung nicht installiert (keine passenden Pakete für dieses System) – Cloud läuft ohne"
     fi
   fi
+  # Add-on Tuya (Tuya-BLE-Gateway) – nur mit TUYA=1 in der .env
+  if [ "$(env_get TUYA)" = 1 ] && [ -f "$DIR/cloud/app/requirements-tuya.txt" ]; then
+    "$DIR/venv/bin/pip" install -q --disable-pip-version-check -r "$DIR/cloud/app/requirements-tuya.txt" && ok "Add-on Tuya installiert"
+  fi
 }
 
 native_matter() {

@@ -63,7 +63,6 @@ USB_VARIANTS = [
     ("pagurus-tclac-esp32", "ESP32", "pagurus-tclac-esp32-factory.bin", "Klima TCL (ESP32)", None),
     ("pagurus-aztouch-esp32", "ESP32", "pagurus-aztouch-esp32-factory.bin", "AZ-Touch Display (ESP32)", None),
     ("pagurus-ir-esp32", "ESP32", "pagurus-ir-esp32-factory.bin", "IR-Sender (ESP32)", None),
-    ("pagurus-tuyable-esp32", "ESP32", "pagurus-tuyable-esp32-factory.bin", "Tuya-BLE-Brücke (ESP32)", None),
     ("pagurus-bwwp-esp32", "ESP32", "pagurus-bwwp-esp32-factory.bin", "Warmwasser-WP Modbus (ESP32)", None),
     ("pagurus-bwwp-esp32s3", "ESP32-S3", "pagurus-bwwp-esp32s3-factory.bin", "Warmwasser-WP Modbus (ESP32-S3)", None),
     ("pagurus-midea-esp32c3", "ESP32-C3", "pagurus-midea-esp32c3-factory.bin", "Klima Midea/Dimstal (ESP32-C3)", None),

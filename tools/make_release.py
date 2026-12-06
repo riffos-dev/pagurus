@@ -66,7 +66,6 @@ ESP32 = {"tclac": ("pagurus-tclac-esp32", "esp32", "0x1000"),
          "midea_s3": ("pagurus-midea-esp32s3", "esp32s3", "0x0"),
          "aztouch": ("pagurus-aztouch-esp32", "esp32", "0x1000"),
          "irsend": ("pagurus-ir-esp32", "esp32", "0x1000"),
-         "tuyable": ("pagurus-tuyable-esp32", "esp32", "0x1000"),
          "bwwp_s3": ("pagurus-bwwp-esp32s3", "esp32s3", "0x0"),
          "bwwp": ("pagurus-bwwp-esp32", "esp32", "0x1000"),
          "ir_d1mini": ("pagurus-ir-d1mini", "esp8266", None)}   # ESP8266: firmware.bin ab 0x0 ist schon komplett
@@ -148,7 +147,6 @@ EXTRA = {"Klima-TCL-ESP32": ["pagurus-tclac-esp32.bin", "pagurus-tclac-esp32-fac
          "Klima-Midea-ESP32-S3": ["pagurus-midea-esp32s3.bin", "pagurus-midea-esp32s3-factory.bin"],
          "Heizungsanzeige-AZ-Touch": ["pagurus-aztouch-esp32.bin", "pagurus-aztouch-esp32-factory.bin"],
          "IR-Sender-ESP32": ["pagurus-ir-esp32.bin", "pagurus-ir-esp32-factory.bin"],
-         "Tuya-BLE-Gateway-ESP32": ["pagurus-tuyable-esp32.bin", "pagurus-tuyable-esp32-factory.bin"],
          "Warmwasser-WP-Modbus-ESP32-S3": ["pagurus-bwwp-esp32s3.bin", "pagurus-bwwp-esp32s3-factory.bin"],
          "Warmwasser-WP-Modbus-ESP32": ["pagurus-bwwp-esp32.bin", "pagurus-bwwp-esp32-factory.bin"],
          "IR-Sender-D1-mini": ["pagurus-ir-d1mini.bin"]}

@@ -22,6 +22,7 @@ services:
       context: ./app
       args:
         VISION: ${VISION:-1}       # Erkennung (Gesichter/QR/Kennzeichen); 0 = ohne OpenCV/ONNX bauen
+        TUYA: ${TUYA:-0}           # Add-on Tuya (Tuya-BLE-Gateway, Schlüssel per App-Login); 1 = mitbauen
     image: pagurus-cloud:latest
     container_name: pagurus-cloud
     restart: unless-stopped

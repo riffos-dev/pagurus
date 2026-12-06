@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.44.0
+- **Tuya ist jetzt ein Add-on** und nicht mehr Teil der Grundversion: Auswertung der Tuya-BLE-Gateway-Fühler
+  (`status/tuyable:<n>`), Knopf *Tuya-Schlüssel …* und die Bibliothek `tuya-mobile`. Einschalten mit `TUYA=1` in
+  der `.env`, dann Cloud neu bauen (nativ: `requirements-tuya.txt`). Ohne Add-on ignoriert die Cloud diese Meldungen.
+- Firmware **Tuya-BLE-Gateway** (`pagurus-tuyable-esp32`) ist nicht mehr im Release und bekommt keine Updates mehr.
+  Der Quellcode bleibt (`pio run -e tuyable`).
+
 ## Pagurus Cloud 1.43.0
 - Regeln mit Auslöser *Ereignis* (z. B. Gesichtserkennung `face.daniel`) haben zwei neue Bedingungen:
   - **Sperre:** nicht ausführen, wenn ein Schloss bzw. Türkontakt in den letzten N Minuten (Standard 3) offen,

@@ -213,6 +213,10 @@ Danach mit `pagurus-ir-xxxxxx` verbinden → `http://192.168.33.1` → *WLAN*.
 
 ## Tuya-BLE-Gateway (`pagurus-tuyable-esp32`)
 
+> **Nicht mehr im Release** (ab Pagurus Cloud 1.44.0 / nächster Firmware): keine fertigen Dateien und keine
+> Updates mehr. Quellcode und Env `tuyable` bleiben, selbst bauen mit `pio run -e tuyable`. Die Cloud wertet die
+> Fühler nur mit dem Add-on Tuya aus (`TUYA=1` in der `.env`).
+
 Liest Tuya-Bluetooth-Fühler **mit Original-Firmware** aus, z. B. Temperatur-/Feuchtefühler TH05/TH5 aus der
 Smart-Life-/Tuya-App. Tuya verschlüsselt die Messwerte; ein Shelly kann sie deshalb nicht mithören. Das Gateway
 verbindet sich alle `interval_s` Sekunden (Standard 300) mit dem Fühler, meldet sich mit dem **Local Key** an,
