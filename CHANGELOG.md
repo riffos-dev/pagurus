@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.45.3
+- Erkennung: „+ Aktion festlegen“ legte bei jedem Klick eine **neue** Regel an – wer darüber „bearbeitet“ hat, bekam
+  doppelte Regeln, und die alten (z. B. Sperre 3 min) lösten weiter aus. Vorhandene Regeln stehen jetzt mit Klingel/Sperre
+  und „bearbeiten“ in der Liste, der Link für neue Regeln heißt „+ zusätzliche Regel“.
+- Mehrere Regeln für dasselbe Ereignis werden markiert; „nur die neueste behalten“ löscht nach Rückfrage die älteren.
+
 ## Pagurus Cloud 1.45.2
 - Fehlermeldungen in Dialogen (z. B. Regel bearbeiten) waren hinter dem offenen Dialog versteckt – beim Speichern
   passierte scheinbar nichts. Die Meldung erscheint jetzt im Dialog, der Dialog bleibt bei einem Fehler offen.
