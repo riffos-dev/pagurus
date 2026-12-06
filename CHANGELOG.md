@@ -1,5 +1,23 @@
 # Änderungen
 
+## Pagurus Cloud 1.46.0
+- **Übersichtlichere Navigation:** 8 Hauptbereiche statt 12 Reiter – Geräte · Klima (Heizen/Kühlen, Warmwasser,
+  Beschattung) · Haushalt (Wäsche, Kühlgeräte) · Energie · Kameras · Automatik (Regeln & Zeitpläne, Scripte) ·
+  Meldungen · Einstellungen. Unterreiter erscheinen unter der Hauptzeile, der zuletzt benutzte Unterreiter je Bereich
+  wird gemerkt. Alte Links mit `#hz`, `#kg` usw. funktionieren weiter.
+- **Ungenutzte Bereiche ausgeblendet:** Bereiche ohne Geräte (keine Kamera/Klingel, kein Warmwasser, keine Rollläden …)
+  verschwinden aus der Navigation. Bleibt nur ein Unterreiter übrig, heißt der Bereich wie dieser (z. B. „Beschattung“).
+  Zum Einrichten: *Einstellungen → Allgemein → Ansicht → Alle Bereiche anzeigen*. `/api/info` liefert dafür `used`.
+
+- **Handy-Ansicht** (Browser und Cloud-Reiter der Pagurus-App):
+  - Dialoge wie „Bearbeiten“ setzen auf dem Handy den Cursor nicht mehr ins erste Feld. Vorher sprang die Tastatur
+    auf, der Dialog schrumpfte auf das Namensfeld zusammen und lag über den Gerätekarten. Dialoge sind jetzt
+    bildschirmbreit, scrollen in sich und haben eine Mindesthöhe.
+  - Die Reiter stehen in einer wischbaren Zeile statt in vier Zeilen, der aktive Reiter wird in die Mitte gerollt.
+  - Gerätekarten in Räumen einspaltig mit weniger Rand, Links (Gerät öffnen, Energie, Bearbeiten) größer zum Tippen,
+    Raum-Sprungleiste wischbar.
+  - Beschattung → Frostschutz: Eingabe und Beschriftung brechen nicht mehr auseinander.
+
 ## Pagurus Cloud 1.45.4
 - **Abmelden** überall, wo die Cloud Zugangsdaten speichert:
   - *FRITZ!DECT*: „Abmelden“ löscht Adresse, Benutzer und Kennwort, beendet die Sitzung an der Box und stoppt die
