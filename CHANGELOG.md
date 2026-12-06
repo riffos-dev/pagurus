@@ -64,6 +64,11 @@
   „+ Aktion festlegen“ setzt Schloss und Sperre gleich mit ein.
 - Log-Zeilen „Regel … nicht ausgeführt – Sperre …“ bzw. „wartet … auf Klingel“ in `docker logs pagurus-cloud`.
 
+## Pagurus OS 1.27.1
+- **Dimmer 2:** Meldung „stm_no_response“ und ständiges Neu-Erkennen des STM32 behoben. Kam eine Antwort genau
+  beim Millisekundenwechsel, lief die Zeitrechnung über und der STM32 galt sofort als ausgefallen; danach wurden
+  Einstellungen und Tabellen jedes Mal neu gesendet.
+
 ## Pagurus OS 1.27.0
 - **Dimmer 2: Einmessen** wie beim Original-Shelly (nur mit Original-STM32-Firmware): Weboberfläche → Licht →
   „Einmessen starten“. Der Dimmer misst bei 100 % die Volllast und fährt dann in 0,5-%-Schritten hoch; die
