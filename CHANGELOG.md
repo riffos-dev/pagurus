@@ -107,6 +107,11 @@
   „+ Aktion festlegen“ setzt Schloss und Sperre gleich mit ein.
 - Log-Zeilen „Regel … nicht ausgeführt – Sperre …“ bzw. „wartet … auf Klingel“ in `docker logs pagurus-cloud`.
 
+## Pagurus OS 1.27.2
+- **Dimmer 2:** Die Einmess-Tabelle liegt nicht mehr dauerhaft im RAM, sondern wird beim Senden an den STM32 aus
+  dem Dateisystem gelesen (Messpunkte nur während des Einmessens im RAM). Mit 1.27.0 fehlte dem Dimmer dadurch
+  der Speicher für das HTTPS-Update („update.json: HTTP -1“).
+
 ## Pagurus OS 1.27.1
 - **Dimmer 2:** Meldung „stm_no_response“ und ständiges Neu-Erkennen des STM32 behoben. Kam eine Antwort genau
   beim Millisekundenwechsel, lief die Zeitrechnung über und der STM32 galt sofort als ausgefallen; danach wurden

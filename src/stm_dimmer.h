@@ -41,8 +41,9 @@ class StmDimmer {
   bool tables = true;                   // STOCK: Kalibriertabellen 0x30/0x31 mitsenden
   // Einmess-Tabelle (wie Original-Shelly): 100 Paare {Helligkeit 0..1000, Leistung normiert 0..1000},
   // unbenutzte Eintraege 2000/2000. 0x30 = Eintraege 0..49, 0x31 = 50..99 (je 200 Byte, little endian).
-  // Ohne Tabelle (calValid = false) gehen Nullen raus = linear.
-  uint16_t cal[100][2]; bool calValid = false;
+  // Ohne Tabelle (calValid = false) gehen Nullen raus = linear. Die Tabelle liegt nicht im RAM (400 Byte fehlen
+  // sonst beim HTTPS-Update), calRead(teil, puffer200) liest sie beim Senden aus dem Dateisystem.
+  bool calValid = false; bool (*calRead)(uint8_t, uint8_t*) = nullptr;
   uint32_t pollIv = 1000;               // Abfrageabstand (beim Einmessen kuerzer)
   uint32_t polls = 0;                   // Anzahl empfangener Zustandsmeldungen
   bool pwrFmt20 = false;                // STOCK: Leistung als W*20 (ab STM 2.63) statt Periodendauer
@@ -106,12 +107,7 @@ class StmDimmer {
         uint8_t t[200];
         for (int part = 0; part < 2; part++) {
           memset(t, 0, sizeof t);
-          if (calValid)
-            for (int i = 0; i < 50; i++) {
-              const uint16_t* e = cal[part * 50 + i];
-              t[i * 4] = (uint8_t)e[0]; t[i * 4 + 1] = (uint8_t)(e[0] >> 8);
-              t[i * 4 + 2] = (uint8_t)e[1]; t[i * 4 + 3] = (uint8_t)(e[1] >> 8);
-            }
+          if (calValid && calRead && !calRead(part, t)) memset(t, 0, sizeof t);
           send(part ? 0x31 : 0x30, t, 200); pause(25);
         }
         send(0x20, p, 12); pause(15);
