@@ -3,3 +3,5 @@ uvicorn[standard]==0.32.*
 paho-mqtt==2.1.*
 Pillow==11.*
 segno==1.6.*
+tuya-mobile==1.2.*
+aiohttp==3.*

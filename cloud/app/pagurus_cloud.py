@@ -773,6 +773,41 @@ def winopen_delete(dev: str, request: Request):
     return {"ok": True}
 
 
+@app.post("/api/devices/{dev}/tuya-keys")
+async def tuya_keys(dev: str, request: Request):
+    """Tuya-BLE-Gateway: LocalKey + SecKey aller eingetragenen Fuehler per Tuya-App-Login holen und ans
+    Gateway schreiben. Das Passwort wird nicht gespeichert und nicht protokolliert."""
+    need(request, "admin")
+    get_dev(dev)
+    d = await request.json()
+    if not d.get("username") or not d.get("password"):
+        raise HTTPException(400, "Benutzername und Passwort fehlen")
+    cfg = await rpc_async(dev, "TuyaBle.GetConfig")
+    devs = [x for x in (cfg or {}).get("devices", []) if x.get("device_id")]
+    if not devs:
+        raise HTTPException(400, "Am Gateway ist kein Fuehler mit Device-ID eingetragen")
+    import tuyakeys
+    try:
+        keys = await tuyakeys.fetch(d.get("app") or "smart_life", d["username"], d["password"],
+                                    d.get("country") or "49", [x["device_id"] for x in devs])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    res = []
+    for x in devs:
+        k = keys.get(x["device_id"], {})
+        r = {"id": x["id"], "name": x.get("name") or x["device_id"]}
+        if "sec_key" in k:
+            c = {"local_key": k["local_key"], "sec_key": k["sec_key"]}
+            if k.get("uuid"):
+                c["uuid"] = k["uuid"]
+            await rpc_async(dev, "TuyaBle.SetConfig", {"id": x["id"], "config": c})
+            r["ok"] = True
+        else:
+            r["error"] = k.get("error") or "nicht gefunden"
+        res.append(r)
+    return {"devices": res}
+
+
 @app.post("/api/devices/{dev}/meta")
 async def dev_meta(dev: str, request: Request):
     """Name und Raum (der Name wird auch am Geraet gesetzt, wenn es erreichbar ist)."""

@@ -1,5 +1,18 @@
 # Änderungen
 
+## Pagurus OS 1.26.2
+- Tuya-BLE-Gateway: neuere Tuya-Bluetooth-Fühler (Dienst 0xFD50, z. B. TH05Y mit BLE-Modul 2.0). Anmeldung mit
+  LocalKey + SecKey (Schlüssel v2), FD50-Rahmen, MTU 247. Neues Feld *SecKey* je Fühler (`TuyaBle.SetConfig`
+  `sec_key`, `GetConfig` zeigt `sec_key_set`).
+- Das Gateway probiert die Anmelde-Varianten der Reihe nach durch und merkt sich die passende
+  (`TuyaBle.Poll` `{"mode":N}` erzwingt eine). `TuyaBle.GetStatus` zeigt `diag` (je Variante MTU und empfangene
+  Meldungen), `gatt` (Dienste) und mit `nearby=true` alle Bluetooth-Geräte in Reichweite.
+
+## Pagurus Cloud 1.42.0
+- Tuya-BLE-Gateway: Knopf *Tuya-Schlüssel …* im Gerätedialog. Die Cloud meldet sich einmal mit dem Login der
+  Smart-Life- oder Tuya-Smart-App an, holt LocalKey und SecKey aller am Gateway eingetragenen Fühler und schreibt
+  sie ins Gateway. Das Passwort wird nicht gespeichert. Neue Abhängigkeit `tuya-mobile`.
+
 ## Pagurus OS 1.26.1
 - Tuya-BLE-Gateway: startete in einer Schleife neu (WLAN ohne Modem-Sleep ist mit Bluetooth nicht erlaubt). Modem-Sleep jetzt an.
 

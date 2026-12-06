@@ -33,6 +33,7 @@ table{width:100%;border-collapse:collapse}td{padding:7px 4px;border-top:1px soli
 <div class="g2"><div><label>Platz</label><select id="e_i"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div><div><label>Name</label><input id="e_n" placeholder="TH5 Bad"></div></div>
 <div class="g2"><div><label>Bluetooth-Adresse (leer = über UUID finden)</label><input id="e_m" placeholder="a4:c1:38:12:34:56"></div><div><label>UUID (Tuya-Cloud, leer = aus der Werbung)</label><input id="e_u"></div></div>
 <div class="g2"><div><label>Device-ID (Tuya-Cloud „id“)</label><input id="e_d"></div><div><label>Local Key (Tuya-Cloud „local_key“)</label><input id="e_k" type="password" placeholder="leer = unverändert"></div></div>
+<div class="g2"><div><label>SecKey (neuere Firmware, holt die Pagurus Cloud per Tuya-App-Login)</label><input id="e_s" type="password" placeholder="leer = unverändert"></div><div></div></div>
 <div class="g5"><div><label>DP Temperatur</label><input id="e_tp" type="number" min="0" max="255"></div><div><label>÷</label><input id="e_tv" type="number" step="any"></div>
 <div><label>DP Feuchte</label><input id="e_hp" type="number" min="0" max="255"></div><div><label>÷</label><input id="e_hv" type="number" step="any"></div>
 <div><label>DP Batterie %</label><input id="e_bp" type="number" min="0" max="255"></div></div>
@@ -81,11 +82,11 @@ function render(){const D=T.devices||[];
  const u=S.sys;$('fv').innerHTML=`Version ${C?C._ver:''} · Laufzeit ${Math.floor(u.uptime/3600)} h ${Math.floor(u.uptime%3600/60)} min · RAM frei ${Math.round(u.ram_free/1024)} KB`+(u.available_updates&&u.available_updates.stable?` · <b>neu: ${u.available_updates.stable.version}</b>`:'')+(u.upd_error?` · <span class="warn">${u.upd_error}</span>`:'');
  $('ui').style.display=u.available_updates&&u.available_updates.stable?'':'none'}
 function edit(i){const d=(C.tuyable.devices||[])[i]||{};$('e_i').value=i;$('e_n').value=d.name||'';$('e_m').value=d.mac||'';$('e_u').value=d.uuid||'';$('e_d').value=d.device_id||'';
- $('e_k').value='';$('e_k').placeholder=d.key_set?'gesetzt – leer = unverändert':'fehlt';$('e_tp').value=d.temp_dp??1;$('e_tv').value=d.temp_div??10;$('e_hp').value=d.hum_dp??2;$('e_hv').value=d.hum_div??1;$('e_bp').value=d.bat_dp??4;
+ $('e_k').value='';$('e_k').placeholder=d.key_set?'gesetzt – leer = unverändert':'fehlt';$('e_s').value='';$('e_s').placeholder=d.sec_key_set?'gesetzt – leer = unverändert':'nicht gesetzt';$('e_tp').value=d.temp_dp??1;$('e_tv').value=d.temp_div??10;$('e_hp').value=d.hum_dp??2;$('e_hv').value=d.hum_div??1;$('e_bp').value=d.bat_dp??4;
  $('ed').scrollIntoView({behavior:'smooth'})}
 function take(x){$('e_m').value=x.addr;if(x.uuid&&!$('e_u').value)$('e_u').value=x.uuid;$('ed').scrollIntoView({behavior:'smooth'})}
 function saveE(){const c={name:$('e_n').value.trim(),mac:$('e_m').value.trim(),uuid:$('e_u').value.trim(),device_id:$('e_d').value.trim(),temp_dp:+$('e_tp').value,temp_div:+$('e_tv').value||10,hum_dp:+$('e_hp').value,hum_div:+$('e_hv').value||1,bat_dp:+$('e_bp').value,interval_s:+$('e_iv').value||300};
- if($('e_k').value.trim())c.local_key=$('e_k').value.trim();run(async()=>{await rpc('TuyaBle.SetConfig',{id:+$('e_i').value,config:c});await cfg();load()},'Gespeichert – Abfrage läuft')}
+ if($('e_k').value.trim())c.local_key=$('e_k').value.trim();if($('e_s').value.trim())c.sec_key=$('e_s').value.trim();run(async()=>{await rpc('TuyaBle.SetConfig',{id:+$('e_i').value,config:c});await cfg();load()},'Gespeichert – Abfrage läuft')}
 function delE(){if(confirm('Platz '+$('e_i').value+' leeren?'))run(async()=>{await rpc('TuyaBle.SetConfig',{id:+$('e_i').value,config:{delete:true}});await cfg();edit(+$('e_i').value);load()},'Geleert')}
 async function load(){try{S=await rpc('Shelly.GetStatus');T=await rpc('TuyaBle.GetStatus');render()}catch(e){}}
 async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'Pagurus Tuya-BLE';
