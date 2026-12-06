@@ -4,6 +4,7 @@
 - Pagurus-App (Android-WebView): Bearbeiten-Dialoge schrumpften auf eine Zeile, weil die WebView `vh` als 0 meldet.
   Die Seite misst die Höhe jetzt selbst (`--vh`), Dialoge haben zusätzlich eine Höhe relativ zum Bildschirm.
 - Touch-Erkennung für „kein automatischer Fokus“ auch über `maxTouchPoints`.
+
 ## Pagurus Cloud 1.47.0
 - **Victron per Bluetooth** (Instant Readout wie in VictronConnect, lokal, ohne GX und VRM, nur lesen):
   SmartSolar/BlueSolar MPPT, SmartShunt/BMV, Smart Battery Sense, Orion Smart/XS, Phoenix-Wechselrichter,
