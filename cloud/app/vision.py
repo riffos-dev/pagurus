@@ -424,6 +424,9 @@ def _report(cid, h, cfg, frame_jpeg):
     import engine as rules
     now = time.time()
     key = (cid, h["kind"], h["slug"] or (h["value"] if h["kind"] != "face" else "?"))
+    for ev in ("known" if h["known"] else "unknown", h["slug"]):   # „gerade zu sehen“ fuer Gesicht + Klingel
+        if ev:
+            rules.seen(cid, f"{h['kind']}.{ev}")
     if now - _cool.get(key, 0) < float(cfg["cooldown_s"]):
         _cool[key] = now                            # solange sichtbar: nicht erneut melden
         return

@@ -452,6 +452,8 @@ def _try_fire(r, t, why):
         win = float(n.get("s") or 30)
         if _ring_ok(t, time.time() - win):
             _wait_ring.pop(r["id"], None)
+            if r["last_fire"] and time.time() - float(r["last_fire"]) < win:
+                return False                           # schon durch die Klingel ausgefuehrt
             return fire(r, why + " + Klingel")
         _wait_ring[r["id"]] = (time.time(), why)
         print(f"Regel „{r['name']}“ wartet {int(win)} s auf Klingel", flush=True)
@@ -459,29 +461,42 @@ def _try_fire(r, t, why):
     return fire(r, why)
 
 
+def seen(dev, ev):
+    """Ereignis ist (wieder) sichtbar, ohne Regeln auszuloesen – z. B. ein Gesicht, das noch vor der Tuer steht.
+    Die Erkennung meldet ein Gesicht nur einmal je Sperrzeit; fuer „Gesicht + Klingel“ zaehlt aber, ob es beim Klingeln
+    gerade zu sehen ist."""
+    _recent[(dev, ev)] = time.time()
+
+
+def _seen_for(t, since):
+    ts = _recent.get((t.get("dev"), t.get("event")))
+    return bool(ts and ts >= since)
+
+
 def note_ring(bell_id, name=""):
-    """Aus cameras.ring: Klingel gedrueckt -> wartende Regeln (Gesicht + Klingel) ausfuehren."""
+    """Aus cameras.ring: Klingel gedrueckt -> Regeln mit „Nur wenn geklingelt“, deren Ereignis (z. B. Gesicht)
+    im Zeitfenster gesehen wurde, sofort ausfuehren."""
     now = time.time()
     _recent[("bell", bell_id)] = now
     _recent[("bell", "*")] = now
-    for rid, (ts, why) in list(_wait_ring.items()):
-        r = q("SELECT * FROM rules WHERE id=?", (rid,), one=True)
-        if not r:
-            _wait_ring.pop(rid, None)
+    for r, t in _rules(None, "event"):
+        n = t.get("need_ring")
+        if not n or (n.get("bell") or "*") not in ("*", bell_id):
             continue
-        t = json.loads(r["trig"])
-        n = t.get("need_ring") or {}
-        if now - ts > float(n.get("s") or 30):
-            _wait_ring.pop(rid, None)
+        win = float(n.get("s") or 30)
+        if not _seen_for(t, now - win):
             continue
-        if (n.get("bell") or "*") not in ("*", bell_id):
-            continue
-        _wait_ring.pop(rid, None)
+        if r["last_fire"] and now - float(r["last_fire"]) < win:
+            continue                                   # in diesem Fenster schon ausgefuehrt
+        _wait_ring.pop(r["id"], None)
         blk = door_blocked(t)
         if blk:
             print(f"Regel „{r['name']}“ nicht ausgeführt – Sperre: {blk}", flush=True)
             continue
-        fire(r, f"{why} + Klingel {name}".strip())
+        age = now - _recent[(t.get("dev"), t.get("event"))]
+        print(f"Regel „{r['name']}“: Klingel {name or bell_id} + {t.get('event')} (vor {age:.0f} s gesehen) – ausführen",
+              flush=True)
+        fire(r, f"{dev_name(t.get('dev'))}: {t.get('event')} + Klingel {name}".strip())
 
 
 def on_event(dev, comp, ev):
