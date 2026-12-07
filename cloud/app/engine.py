@@ -217,12 +217,101 @@ def run_scene(sid):
     return errs
 
 
+# ======================= Schalt-Aktionen =======================
+FADE_MAX = 6 * 3600       # s, laengstes sanftes Dimmen
+FADE_STEP_MIN = 2.0       # s, kuerzester Abstand zwischen zwei Dimmschritten
+FADES = {}                # dev -> threading.Event des laufenden Dimmens; anderes Schalten bricht es ab
+DIM_KINDS = ("light", "cct", "rgbw")
+
+
+def split_mode(mode):
+    """'dim:70~1800' -> ('dim:70', 1800.0): Aktion und Dauer fuers sanfte Dimmen in s (0 = sofort)."""
+    m, _, f = str(mode or "on").partition("~")
+    try:
+        fs = max(0.0, min(float(FADE_MAX), float(f))) if f else 0.0
+    except ValueError:
+        fs = 0.0
+    return m, fs
+
+
+def mode_ok(mode, extra=()):
+    """Gueltige Aktion: on/off/toggle/unlatch/unlock/lock, pos:0-100 (Rollladen), dim:1-100 (Helligkeit),
+    bei dim:/off optional ~Sekunden fuer sanftes Dimmen."""
+    m, _, f = str(mode or "").partition("~")
+    if f and not (f.isdigit() and int(f) <= FADE_MAX and (m == "off" or m.startswith("dim:"))):
+        return False
+    if m in ("on", "off", "toggle", "unlatch", "unlock", "lock") + tuple(extra):
+        return True
+    return any(m.startswith(p) and m[4:].isdigit() and lo <= int(m[4:]) <= 100 for p, lo in (("pos:", 0), ("dim:", 1)))
+
+
+def dimmable(comp):
+    return (comp or "").split(":")[0] in DIM_KINDS
+
+
+def stop_fade(dev):
+    ev = FADES.pop(dev, None)
+    if ev:
+        ev.set()
+
+
+def start_fade(dev, target, secs):
+    """Helligkeit von jetzt (aus = 1 %) bis target (0 = aus) ueber secs Sekunden aendern. Schaltet jemand
+    anders (Oberflaeche, Matter, Taster am Geraet), endet das Dimmen dort, wo es gerade ist."""
+    stop_fade(dev)
+    ev = FADES[dev] = threading.Event()
+    threading.Thread(target=_fade, args=(dev, int(target), float(secs), ev), daemon=True).start()
+
+
+def _fade(dev, target, secs, ev):
+    def stat():
+        r = q("SELECT comp, status FROM devices WHERE id=?", (dev,), one=True)
+        return (r["comp"] or "", json.loads(r["status"] or "{}")) if r else ("", {})
+    try:
+        comp, st = stat()
+        if not dimmable(comp):                     # Schalter im Raum: an sofort, aus am Ende
+            if target > 0:
+                BUS.switch(dev, True, fade=ev)
+            elif not ev.wait(secs):
+                BUS.switch(dev, False, fade=ev)
+            return
+        on = bool(st.get("output"))
+        if not on and target <= 0:
+            return
+        start = int(st.get("brightness") or 0) if on else 0
+        if not on:                                 # aus: mit kleinster Helligkeit einschalten
+            BUS.switch(dev, True, 1, fade=ev)
+            start = int(stat()[1].get("brightness") or 1)
+        n = min(abs(target - start), int(secs // FADE_STEP_MIN))
+        if n < 1:
+            if target != start and FADES.get(dev) is ev:
+                BUS.switch(dev, target > 0, target, fade=ev)
+            return
+        dt, last, t0 = secs / n, start, time.monotonic()
+        tol = max(5.0, abs(target - start) / n + 3)
+        for i in range(1, n + 1):
+            if i > 1 and ev.wait(max(0.0, t0 + (i - 1) * dt - time.monotonic())):
+                return                             # abgebrochen
+            st = stat()[1]
+            if not st.get("output") or abs(int(st.get("brightness") or 0) - last) > tol:
+                return                             # von Hand geaendert -> so lassen
+            v = round(start + (target - start) * i / n)
+            BUS.switch(dev, v > 0, v, transition=dt, fade=ev)   # Pagurus/Shelly blendet den Schritt selbst ueber
+            last = int(stat()[1].get("brightness") or v)
+    except Exception as e:
+        alert(dev, "rule", f"{dev_name(dev)}: Dimmen abgebrochen – {e}")
+    finally:
+        if FADES.get(dev) is ev:
+            FADES.pop(dev, None)
+
+
 def do_switch(target, mode):
-    """mode: 'on' | 'off' | 'toggle' | 'pos:NN' (Rollladen). Ziel scene:ID fuehrt die Szene aus.
-    Liefert Fehlerliste."""
+    """mode: 'on' | 'off' | 'toggle' | 'pos:NN' (Rollladen) | 'dim:NN' (einschalten mit Helligkeit), bei dim/off
+    optional '~Sekunden' (sanft dimmen). Ziel scene:ID fuehrt die Szene aus. Liefert Fehlerliste."""
     import shade
     if (target or "").startswith("scene:"):
         return run_scene(int(target[6:] or 0))
+    mode, fade = split_mode(mode)
     errs = []
     for dev in resolve(target):
         try:
@@ -238,6 +327,8 @@ def do_switch(target, mode):
                     BUS.switch(dev, True)
                 continue
             cover = bool(r and (r["comp"] or "").startswith("cover:"))
+            if cover and mode.startswith("dim:"):
+                continue                                 # Helligkeit nur fuer Lampen/Schalter
             if cover and mode != "toggle" and shade.frost_block():
                 errs.append(f"{dev_name(dev)}: Frostschutz – nicht bewegt")
                 continue
@@ -248,6 +339,13 @@ def do_switch(target, mode):
                 continue
             if cover:
                 shade.AUTO[dev] = time.time()
+            elif mode.startswith("dim:") or (mode == "off" and fade):
+                b = 0 if mode == "off" else max(1, min(100, int(mode[4:])))
+                if fade:
+                    start_fade(dev, b, fade)
+                else:
+                    BUS.switch(dev, True, b if dimmable(r and r["comp"]) else None)
+                continue
             BUS.switch(dev, None if mode == "toggle" else mode == "on")
         except Exception as e:
             errs.append(f"{dev_name(dev)}: {e}")
@@ -353,7 +451,9 @@ def _run_step(name, step, why):
             errs = do_switch(step.get("target"), mode)
             if errs:
                 alert("cloud", "rule", f"Regel „{name}“: " + "; ".join(errs))
-            if mode == "on" and float(step.get("auto_off_s") or 0) > 0 and not str(step.get("target")).startswith("scene:"):
+            base = split_mode(mode)[0]
+            if (base == "on" or base.startswith("dim:")) and float(step.get("auto_off_s") or 0) > 0 \
+                    and not str(step.get("target")).startswith("scene:"):
                 threading.Timer(float(step["auto_off_s"]), do_switch, args=(step.get("target"), "off")).start()
         elif step.get("type") == "notify":
             text = step.get("text") or f"Regel „{name}“ ausgelöst"

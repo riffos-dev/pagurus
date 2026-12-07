@@ -36,7 +36,8 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   verbinden – App, Szenen und Shelly Cloud laufen weiter
 - **Automatik:** Zeitpläne (Uhrzeit oder Sonnenauf-/untergang ± Minuten, Wochentage, Gerät oder Raum) und
   **Regeln** (Wenn Leistung/Schalter/Ereignis/offline/fertig/URL-Aufruf → schalten, verzögert, automatisch
-  wieder aus, Push), mit Zeitfenster; Rollläden: öffnen, schließen oder auf Position
+  wieder aus, Push), mit Zeitfenster; Rollläden: öffnen, schließen oder auf Position; Dimmer und Lampen:
+  einschalten mit Helligkeit in %, auf Wunsch sanft ein- oder ausdimmen über einstellbare Minuten
 - **Heizung:** Warmwasser (Ölkessel mit Shelly-Logik-Script), Zirkulationspumpe und Raumheizer (Heizlüfter,
   Konvektor) mit Live-Werten, Boost und allen Einstellungen; Warmwasser-Verlauf mit Brennerstarts und Öl je Tag; erkennt Duschen und Baden am Speicherabfall und zeigt ein Wochenprofil;
   Meldung bei Störung. Die Regelung bleibt auf den Shellys

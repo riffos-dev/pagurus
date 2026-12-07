@@ -1,5 +1,18 @@
 # Änderungen
 
+## Pagurus Cloud 1.50.0
+- **Zeitpläne, Regeln und Szenen: Helligkeit für Dimmer.** Neue Aktion *einschalten mit Helligkeit* (1–100 %) für
+  Dimmer, Weißton- und RGBW-Lampen (Shelly/Pagurus, WiZ, FRITZ!DECT). Bei Räumen gilt die Helligkeit für die
+  Lampen, Schalter im Raum werden einfach eingeschaltet.
+- **Sanft ein- und ausdimmen:** bei *einschalten mit Helligkeit* und *ausschalten* lässt sich eine Dauer in Minuten
+  einstellen (z. B. bei Sonnenuntergang über 30 min auf 70 % eindimmen, um 23 Uhr über 15 min ausdimmen). Das Dimmen
+  beginnt zur eingestellten Zeit, bei aus mit 1 %; Pagurus-/Shelly-Lampen blenden jeden Schritt selbst über
+  (`transition_duration`). Wer zwischendurch schaltet (Karte, Taster, Matter, Wandtafel), beendet das Dimmen.
+- Die Aktionsliste passt jetzt zum Ziel: Lampen und Schalter *einschalten/ausschalten*, Rollläden *öffnen/
+  schließen/auf Position*, Schlösser *öffnen/auf-/abschließen*. In den Listen steht z. B. „Licht Treppe auf 70 %
+  eindimmen über 30 min“ statt „einschalten (Rollladen: öffnen)“.
+- Regeln: „wieder aus nach“ gilt auch für *einschalten mit Helligkeit*.
+
 ## Pagurus Cloud 1.49.0
 - **Neu: WiZ-Lampen und -Steckdosen** lokal per WLAN (UDP 38899, JSON), ohne WiZ-Cloud. *Einstellungen → Geräte →
   WiZ-Lampen und -Steckdosen → Jetzt suchen* fragt jede Adresse der eingestellten Netze einzeln ab (geht auch über
