@@ -54,6 +54,9 @@ label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}input,select
 <section class="tab" id="i"><div class="card"><h2>Texte</h2>
 <label>Kleine Zeile oben</label><input id="i_eb"><label>Begrüßung (Gastname und „!“ kommen dazu)</label><input id="i_ti"><label>Fußzeile</label><input id="i_fo">
 <label>„Gut zu wissen“: Sekunden je Seite</label><input id="i_ps" type="number" min="5" max="600"></div>
+<div class="card"><h2>Diashow (SD-Karte)</h2><p class="mu" id="sdi">–</p>
+<div class="g2"><div><label>Start nach Sekunden ohne Berührung (0 = aus)</label><input id="i_sh" type="number" min="0" max="86400"></div><div><label>Sekunden je Foto</label><input id="i_sl" type="number" min="3" max="3600"></div></div>
+<p class="mu">microSD bis 32 GB, FAT32. Fotos als JPG (800×480, nicht progressiv) in den Ordner <b>bilder</b>. Nach dem Einlegen neu starten oder „Daten neu laden“.</p></div>
 <div class="card"><h2>Gäste-WLAN</h2>
 <label>Schnittstelle aus gaeste_wlan.py (leer = festes WLAN unten)</label><input id="i_wu" placeholder="http://<LXC-IP>:8080/tv/<tv_token>.json">
 <div class="g2"><div><label>WLAN-Name (Vorgabe bzw. festes WLAN)</label><input id="i_ss"></div><div><label>Festes Passwort (nur ohne Schnittstelle)</label><input id="i_pw" type="password" placeholder="leer = unverändert"></div></div>
@@ -93,6 +96,7 @@ function src(n,x,on,txt){if(!on)return `<div class="src"><span class="dot"></spa
  const c=x.error?(x.age_s!=null?'w':'n'):(x.age_s!=null?'y':'');return `<div class="src"><span class="dot ${c}"></span><b>${n}</b> – ${age(x.age_s)}${x.error?` · <span class="warn">${esc(x.error)}</span>`:''}<div class="l">${txt}</div></div>`}
 function render(){const g=S['gast:0']||{},s=g.screen||{},m=g.motion||{},w=g.wlan||{},x=g.wetter||{},p=g.pegel||{},k=g.mappe||{};
  $('scr').innerHTML=kv([['Helligkeit',s.level+' %'+(s.target!=s.level?' → '+s.target+' %':'')],['Zustand',s.manual_off?'aus (von Hand)':s.off?'aus':s.night?'Nacht':'an'],['Betrieb',s.mode=='motion'?'Bewegungsmelder':'immer an'],['Bewegung',m.active?'ja':'nein'+(m.age_s!=null?` (${age(m.age_s)})`:'')],['Touch',esc(g.touch)]]);
+ $('sdi')&&($('sdi').textContent=g.sd&&g.sd.ok?`Karte ${g.sd.size_mb} MB, ${g.sd.fotos} Fotos in /bilder`:'keine SD-Karte');
  $('pirst').innerHTML=m.pin<0?'Kein Eingang gewählt.':`Eingang IO${m.pin}: <b>${m.pir?'Bewegung':'ruhig'}</b>`+(m.mqtt?' · MQTT: Bewegung':'');
  $('srcs').innerHTML=src('Gäste-WLAN',w,true,w.configured?(w.aktiv?`aktiv: ${esc(w.ssid)}${w.gast?' · '+esc(w.gast):''}${w.abreise?' · Abreise '+w.abreise:''}`:'kein Aufenthalt – WLAN aus')+(w.cached?' · <span class="warn">letzter Stand aus dem Speicher</span>':''):`festes WLAN ${esc(w.ssid)} (keine Schnittstelle)`)
   +src('Wetter und Pegel',x,C&&C['gast:0'].heute_url,x.ok?`${x.temp} °C, ${esc(x.icon)}`+(p.ok?` · Pegel ${p.cm} cm, ${p.steigt?'Flut':'Ebbe'} · HW ${esc(p.hw||'–')}, NW ${esc(p.nw||'–')}`:''):'')
@@ -106,14 +110,14 @@ async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.G
  $('u_fl').textContent=`Firmware-Datei hochladen (${i.variant}.bin)`;const g=C['gast:0'];
  $('b_mo').value=g.mode;$('b_br').value=g.bright;$('b_di').value=g.dim;$('b_nb').value=g.night_bright;$('b_nf').value=g.night_from;$('b_nt').value=g.night_to;$('b_on').value=g.on_s;$('b_ds').value=g.dim_s;
  $('b_pp').value=g.pir_pin;$('b_pi').value=g.pir_inv?1:0;$('b_mt').value=g.motion_topic||'';$('b_r1').checked=g.rot180;$('b_ts').checked=g.touch_swap;$('b_tx').checked=g.touch_mx;$('b_ty').checked=g.touch_my;$('b_pc').value=g.pclk_mhz;
- $('i_eb').value=g.eyebrow;$('i_ti').value=g.title;$('i_fo').value=g.footer;$('i_ps').value=g.page_s;$('i_wu').value=g.wlan_url||'';$('i_ss').value=g.ssid||'';$('i_pw').placeholder=g.pass_set?'gesetzt – leer = unverändert':'nicht gesetzt';$('i_pd').checked=false;$('i_he').value=g.heute_url||'';$('i_ma').value=g.mappe_url||'';
+ $('i_eb').value=g.eyebrow;$('i_ti').value=g.title;$('i_fo').value=g.footer;$('i_ps').value=g.page_s;$('i_sh').value=g.show_s;$('i_sl').value=g.slide_s;$('i_wu').value=g.wlan_url||'';$('i_ss').value=g.ssid||'';$('i_pw').placeholder=g.pass_set?'gesetzt – leer = unverändert':'nicht gesetzt';$('i_pd').checked=false;$('i_he').value=g.heute_url||'';$('i_ma').value=g.mappe_url||'';
  $('s_n').value=C.sys.device.name||'';
  $('q_e').checked=C.mqtt.enable;$('q_s').value=C.mqtt.server||'';$('q_u').value=C.mqtt.user||'';$('q_t').value=C.mqtt.topic_prefix||'';
  $('u_m').value=C.update.mode;$('u_u').value=C.update.url;$('w_m').value=C.wifi.sta.ssid||''}
 async function setG(c){const r=await rpc('Gast.SetConfig',{config:c});await cfg();if(r.restart_required)toast('Gespeichert – Neustart',1);else toast('Gespeichert',1);setTimeout(load,800)}
 function saveB(){run(()=>setG({mode:$('b_mo').value,bright:+$('b_br').value,dim:+$('b_di').value,night_bright:+$('b_nb').value,night_from:$('b_nf').value||'22:00',night_to:$('b_nt').value||'07:00',on_s:+$('b_on').value,dim_s:+$('b_ds').value,
  pir_pin:+$('b_pp').value,pir_inv:$('b_pi').value=='1',motion_topic:$('b_mt').value,rot180:$('b_r1').checked,touch_swap:$('b_ts').checked,touch_mx:$('b_tx').checked,touch_my:$('b_ty').checked,pclk_mhz:+$('b_pc').value}))}
-function saveI(){const c={eyebrow:$('i_eb').value,title:$('i_ti').value,footer:$('i_fo').value,page_s:+$('i_ps').value,wlan_url:$('i_wu').value,ssid:$('i_ss').value,heute_url:$('i_he').value,mappe_url:$('i_ma').value};
+function saveI(){const c={eyebrow:$('i_eb').value,title:$('i_ti').value,footer:$('i_fo').value,page_s:+$('i_ps').value,show_s:+$('i_sh').value,slide_s:+$('i_sl').value,wlan_url:$('i_wu').value,ssid:$('i_ss').value,heute_url:$('i_he').value,mappe_url:$('i_ma').value};
  if($('i_pd').checked)c.pass='';else if($('i_pw').value)c.pass=$('i_pw').value;run(()=>setG(c))}
 function scan(){run(async()=>{const r=await rpc('WiFi.Scan');const seen=new Set();$('w_s').innerHTML='<option value="">– Netz wählen –</option>'+r.results.sort((a,b)=>b.rssi-a.rssi).filter(x=>x.ssid&&!seen.has(x.ssid)&&seen.add(x.ssid)).map(x=>`<option>${esc(x.ssid)}</option>`).join('')})}
 function saveW(){const s=($('w_s').value||$('w_m').value).trim();if(!s)return toast('Netz wählen oder Namen eintragen');if(!confirm(`Mit „${s}“ verbinden? Das Gerät startet danach neu.`))return;run(()=>rpc('WiFi.SetConfig',{config:{sta:{ssid:s,pass:$('w_p').value}}}),'Gespeichert – Neustart')}

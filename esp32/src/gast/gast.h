@@ -18,6 +18,10 @@
 #define G_TOUCH_SDA  19
 #define G_TOUCH_SCL  20
 #define G_TOUCH_RST  38           // INT ist ab Werk nicht verbunden (nur per Loetbruecke an GPIO18)
+#define G_PIN_SD_CS  10           // microSD (SPI)
+#define G_PIN_SD_MOSI 11
+#define G_PIN_SD_SCK 12
+#define G_PIN_SD_MISO 13
 #define G_PIR_DEF    17           // Stecker P4/P5: IO18, IO17, 3,3 V, GND
 
 // ---------------- Einstellungen (NVS "gast") ----------------
@@ -31,6 +35,8 @@ struct GastCfg {
   String heuteUrl = "https://fewo-elbstrom.de/heute.php";
   String mappeUrl = "https://fewo-elbstrom.de/gaestemappe/";
   int pageSec = 15;                                 // Sekunden je Seite "Gut zu wissen"
+  int showSec = 120;                                // Diashow (Fotos von SD /bilder) nach so vielen s ohne Beruehrung, 0 = aus
+  int slideSec = 10;                                // Sekunden je Foto
   // Bildschirm
   String mode = "always";                           // always | motion
   int bright = 80, dim = 15, nightBright = 10;       // Prozent
@@ -54,6 +60,7 @@ struct GastSys {
   volatile bool refresh = false;                   // Daten sofort neu holen
   volatile bool cfgChanged = false;                // Texte/Seitenzeit geaendert -> Anzeige neu
   volatile int level = 0;                          // aktuelle Helligkeit %
+  volatile bool sdOk = false; volatile uint32_t sdMb = 0; volatile int fotos = 0;   // SD-Karte, Anzahl /bilder/*.jpg
   char ip[16] = "", apSsid[33] = "", devId[40] = "", ver[16] = "";
 };
 extern GastSys gs;
@@ -80,6 +87,9 @@ struct GastData {
 };
 
 // Daten (gast_data.cpp) – Zugriff nur mit gastDataLock()
+void gastSdBegin();                                  // SD-Karte einbinden, /bilder lesen (ohne Karte: nichts)
+void gastSdScan();
+String gastSdFoto(int i);                            // "S:bilder/name.jpg" fuer LVGL
 void gastDataBegin();                               // Cache laden, Abruf-Task starten
 void gastDataLock();
 void gastDataUnlock();

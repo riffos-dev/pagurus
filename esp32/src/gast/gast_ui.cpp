@@ -36,6 +36,8 @@ static lv_chart_series_t* chSer;
 static lv_obj_t *ovAdmin, *lAdmin;
 static lv_obj_t *ovSetup, *lSetupSteps, *qrSetup, *lSetupAp;
 static lv_obj_t *ovUpdate;
+static lv_obj_t *ovSlide, *imgSlide;
+static int slideIdx = -1; static uint32_t slideAt = 0; static String slideSrc;
 
 static uint32_t vW = 0xFFFFFFFF, vH = 0xFFFFFFFF, vM = 0xFFFFFFFF;
 static int lastMin = -1, lastDay = -1;
@@ -605,6 +607,36 @@ static void buildOverlays() {
   t = label(ovUpdate, &f_r19, SAND2, 0, 232, G_W); lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_text(t, "Bitte nicht ausschalten. Die Anzeige startet danach neu.");
   show(ovUpdate, false);
+
+  // Diashow: Fotos von der SD-Karte im Vollbild, Antippen beendet sie
+  ovSlide = box(lv_layer_top(), 0, 0, G_W, G_H, 0x000000, 0);
+  lv_obj_add_flag(ovSlide, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(ovSlide, [](lv_event_t*) { gs.lastTouch = millis(); }, LV_EVENT_PRESSED, nullptr);
+  imgSlide = lv_img_create(ovSlide);
+  lv_obj_center(imgSlide);
+  show(ovSlide, false);
+}
+
+static void slideShow(bool on) {
+  if (!on) {
+    if (shown(ovSlide)) {
+      show(ovSlide, false);
+      lv_img_set_src(imgSlide, nullptr);
+      if (slideSrc.length()) lv_img_cache_invalidate_src(nullptr);   // Speicher des Fotos freigeben
+      slideSrc = "";
+    }
+    return;
+  }
+  if (shown(ovSlide) && millis() - slideAt < (uint32_t)max(3, gc.slideSec) * 1000) return;
+  String src = gastSdFoto(++slideIdx);
+  if (!src.length()) { slideShow(false); return; }
+  slideAt = millis();
+  if (src == slideSrc && shown(ovSlide)) return;
+  lv_img_cache_invalidate_src(nullptr);
+  slideSrc = src;
+  lv_img_set_src(imgSlide, slideSrc.c_str());
+  lv_obj_center(imgSlide);
+  show(ovSlide, true);
 }
 
 static String setupAp;
@@ -651,8 +683,9 @@ static void uiTimer(lv_timer_t*) {
   // Blaettern, Overlays nach 90 s ohne Beruehrung schliessen
   bool ov = shown(ovDetail) || shown(ovWx) || shown(ovAdmin) || shown(ovSetup) || shown(ovUpdate);
   uint32_t idle = millis() - gs.lastTouch;
+  slideShow(!ov && !gs.screenOff && gs.fotos > 0 && gc.showSec > 0 && idle > (uint32_t)gc.showSec * 1000);
   if (ov && (idle > 90000 || gs.screenOff)) closeOverlays();
-  if (!ov && !gs.screenOff && pages() > 1 && idle > 8000 && millis() - pageAt > (uint32_t)max(5, gc.pageSec) * 1000) gotoPage(page + 1, true);
+  if (!ov && !shown(ovSlide) && !gs.screenOff && pages() > 1 && idle > 8000 && millis() - pageAt > (uint32_t)max(5, gc.pageSec) * 1000) gotoPage(page + 1, true);
 }
 
 void gastUiBegin() {

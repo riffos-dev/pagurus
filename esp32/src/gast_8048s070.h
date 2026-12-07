@@ -44,6 +44,7 @@ void gastLoadCfg() {
   gc.heuteUrl = p.getString("heute", d.heuteUrl);
   gc.mappeUrl = p.getString("mappe", d.mappeUrl);
   gc.pageSec = p.getInt("pageS", d.pageSec);
+  gc.showSec = p.getInt("showS", d.showSec); gc.slideSec = p.getInt("slideS", d.slideSec);
   gc.mode = p.getString("mode", d.mode);
   gc.bright = p.getInt("bright", d.bright);
   gc.dim = p.getInt("dim", d.dim);
@@ -67,7 +68,7 @@ void gastSaveCfg() {
   Preferences p; p.begin("gast", false);
   p.putString("title", gc.title); p.putString("eyebrow", gc.eyebrow); p.putString("footer", gc.footer);
   p.putString("wlanUrl", gc.wlanUrl); p.putString("ssid", gc.ssid); p.putString("pass", gc.pass);
-  p.putString("heute", gc.heuteUrl); p.putString("mappe", gc.mappeUrl); p.putInt("pageS", gc.pageSec);
+  p.putString("heute", gc.heuteUrl); p.putString("mappe", gc.mappeUrl); p.putInt("pageS", gc.pageSec); p.putInt("showS", gc.showSec); p.putInt("slideS", gc.slideSec);
   p.putString("mode", gc.mode); p.putInt("bright", gc.bright); p.putInt("dim", gc.dim); p.putInt("nBright", gc.nightBright);
   p.putString("nFrom", gc.nightFrom); p.putString("nTo", gc.nightTo); p.putInt("onS", gc.onSec); p.putInt("dimS", gc.dimSec);
   p.putInt("pirPin", gc.pirPin); p.putBool("pirInv", gc.pirInv); p.putString("mTopic", gc.motionTopic);
@@ -199,6 +200,8 @@ void gastStatus(JsonObject o) {
   if (d.sMappe.at) k["age_s"] = ageS(d.sMappe.at);
   if (d.sMappe.err.length()) k["error"] = d.sMappe.err;
   gastDataUnlock();
+  JsonObject sd = o["sd"].to<JsonObject>();
+  sd["ok"] = (bool)gs.sdOk; if (gs.sdOk) sd["size_mb"] = (uint32_t)gs.sdMb; sd["fotos"] = (int)gs.fotos;
   o["touch"] = gastTouchInfo();
 }
 
@@ -206,7 +209,7 @@ void gastConfig(JsonObject o) {
   o["id"] = 0;
   o["title"] = gc.title; o["eyebrow"] = gc.eyebrow; o["footer"] = gc.footer;
   o["wlan_url"] = gc.wlanUrl; o["ssid"] = gc.ssid; o["pass_set"] = gc.pass.length() > 0;
-  o["heute_url"] = gc.heuteUrl; o["mappe_url"] = gc.mappeUrl; o["page_s"] = gc.pageSec;
+  o["heute_url"] = gc.heuteUrl; o["mappe_url"] = gc.mappeUrl; o["page_s"] = gc.pageSec; o["show_s"] = gc.showSec; o["slide_s"] = gc.slideSec;
   o["mode"] = gc.mode; o["bright"] = gc.bright; o["dim"] = gc.dim; o["night_bright"] = gc.nightBright;
   o["night_from"] = gc.nightFrom; o["night_to"] = gc.nightTo; o["on_s"] = gc.onSec; o["dim_s"] = gc.dimSec;
   o["pir_pin"] = gc.pirPin; o["pir_inv"] = gc.pirInv; o["motion_topic"] = gc.motionTopic;
@@ -241,6 +244,7 @@ String gastSetConfig(JsonVariantConst c, bool& restart) {
   if (c["pass"].is<const char*>()) { String v = c["pass"].as<const char*>(); if (v != gc.pass) { gc.pass = v; urls = true; } }
   urls |= str("heute_url", gc.heuteUrl, 200); urls |= str("mappe_url", gc.mappeUrl, 200);
   texts |= num("page_s", gc.pageSec, 5, 600, err);
+  num("show_s", gc.showSec, 0, 86400, err); num("slide_s", gc.slideSec, 3, 3600, err);
   if (c["mode"].is<const char*>()) { String m = c["mode"].as<const char*>(); if (m != "always" && m != "motion") err = "mode always|motion"; else gc.mode = m; }
   num("bright", gc.bright, 1, 100, err); num("dim", gc.dim, 0, 100, err); num("night_bright", gc.nightBright, 0, 100, err);
   if (c["night_from"].is<const char*>()) { String v = c["night_from"].as<const char*>(); if (hhmmMin(v) < 0) err = "night_from HH:MM"; else gc.nightFrom = v; }
@@ -300,7 +304,7 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
     o["restart_required"] = restart;
     return true;
   }
-  if (m == "gast.refresh") { gs.refresh = true; return true; }
+  if (m == "gast.refresh") { gs.refresh = true; gastSdScan(); return true; }
   if (m == "gast.wake") { gastWake(); return true; }
   if (m == "gast.motion") { gastExtMotion(p["on"].is<bool>() ? p["on"].as<bool>() : true); return true; }
   if (m == "light.getstatus") { gastLightStatus(o); return true; }
@@ -352,6 +356,7 @@ void gastBegin() {
   String ap = String(DEV_PREFIX) + "-" + mac.substring(6);      // wie startAP() in main.cpp (Gross-/Kleinschreibung!)
   strlcpy(gs.apSsid, ap.c_str(), sizeof gs.apSsid);
   gst.lastMotion = millis();
+  gastSdBegin();
   gastDataBegin();
   if (!gastHwBegin()) Serial.println("[gast] Anzeige nicht gestartet");
   server.on("/screen.bmp", HTTP_GET, gastHandleShot);

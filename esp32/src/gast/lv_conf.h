@@ -32,7 +32,7 @@
 #define LV_CIRCLE_CACHE_SIZE 4
 #define LV_LAYER_SIMPLE_BUF_SIZE (24 * 1024)
 #define LV_LAYER_SIMPLE_FALLBACK_BUF_SIZE (3 * 1024)
-#define LV_IMG_CACHE_DEF_SIZE 0
+#define LV_IMG_CACHE_DEF_SIZE 1        /* ein dekodiertes Foto (SD-Diashow) behalten */
 #define LV_GRADIENT_MAX_STOPS 2
 #define LV_GRAD_CACHE_DEF_SIZE 0
 #define LV_DITHER_GRADIENT 0
@@ -100,7 +100,7 @@
 #define LV_USE_FONT_PLACEHOLDER 1
 
 #define LV_TXT_ENC LV_TXT_ENC_UTF8
-#define LV_TXT_BREAK_CHARS " ,.;:-_/"
+#define LV_TXT_BREAK_CHARS " ,;:-"       /* nicht am Punkt umbrechen (E-Mail- und Webadressen) */
 #define LV_TXT_LINE_BREAK_LONG_LEN 0
 #define LV_TXT_COLOR_CMD "#"
 #define LV_USE_BIDI 0
@@ -149,13 +149,16 @@
 #define LV_USE_FLEX 1
 #define LV_USE_GRID 0
 
-#define LV_USE_FS_STDIO 0
+#define LV_USE_FS_STDIO 1               /* SD-Karte: S:bilder/x.jpg -> /sd/bilder/x.jpg */
+#define LV_FS_STDIO_LETTER 'S'
+#define LV_FS_STDIO_PATH "/sd/"
+#define LV_FS_STDIO_CACHE_SIZE 4096
 #define LV_USE_FS_POSIX 0
 #define LV_USE_FS_WIN32 0
 #define LV_USE_FS_FATFS 0
 #define LV_USE_PNG 0
 #define LV_USE_BMP 0
-#define LV_USE_SJPG 0
+#define LV_USE_SJPG 1                   /* JPG-Fotos von der SD-Karte */
 #define LV_USE_GIF 0
 #define LV_USE_QRCODE 1
 #define LV_USE_FREETYPE 0
