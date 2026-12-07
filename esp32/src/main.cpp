@@ -826,6 +826,12 @@ void setup() {
 #endif
   WiFi.mode(WIFI_STA);
   applyTx();
+#ifndef ESP8266
+  // Mehrere Access Points mit gleicher SSID (Omada, Mesh): alle Kanaele absuchen und den staerksten nehmen,
+  // nicht den ersten gefundenen (sonst oft ein weit entfernter, Anmeldung scheitert mit Timeout/AUTH_FAIL)
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
+#endif
   nf.begin();
   if (cfg.ssid.length()) WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
   else startAP();

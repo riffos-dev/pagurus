@@ -356,7 +356,17 @@ void gastBegin() {
   if (!gastHwBegin()) Serial.println("[gast] Anzeige nicht gestartet");
   server.on("/screen.bmp", HTTP_GET, gastHandleShot);
   gst.begun = true;
-  WiFi.onEvent([](arduino_event_id_t e, arduino_event_info_t) { Serial.printf("[gast] WLAN-Ereignis %d\n", (int)e); });
+  WiFi.onEvent([](arduino_event_id_t e, arduino_event_info_t i) {
+    if (e == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
+      const uint8_t* b = i.wifi_sta_connected.bssid;
+      Serial.printf("[gast] WLAN verbunden mit %02x:%02x:%02x:%02x:%02x:%02x Kanal %d, %d dBm\n", b[0], b[1], b[2], b[3], b[4], b[5],
+                    i.wifi_sta_connected.channel, WiFi.RSSI());
+    } else if (e == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+      const uint8_t* b = i.wifi_sta_disconnected.bssid;
+      Serial.printf("[gast] WLAN getrennt von %02x:%02x:%02x:%02x:%02x:%02x Grund %d (SSID %s, Passwort %u Zeichen)\n", b[0], b[1], b[2], b[3], b[4], b[5],
+                    i.wifi_sta_disconnected.reason, cfg.ssid.c_str(), cfg.pass.length());
+    } else Serial.printf("[gast] WLAN-Ereignis %d\n", (int)e);
+  });
   Serial.printf("[gast] bereit, Heap %u, PSRAM %u\n", ESP.getFreeHeap(), ESP.getFreePsram());
 }
 
