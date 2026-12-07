@@ -755,13 +755,23 @@ void handleWifi() {
     return;
   }
   if (up && !nf.active && nf.noteLease(cfg.ssid)) nfSaveLease();
+  static bool staPaused = false; static uint32_t staTryAt = 0;
   if (WiFi.status() == WL_CONNECTED) {
     wifiLostAt = 0;
+    if (staPaused) { staPaused = false; WiFi.setAutoReconnect(true); }
     if (apActive && millis() - apSince > 300000) stopAP();   // nach Einrichtung 5 min AP, dann aus
     return;
   }
   if (!wifiLostAt) wifiLostAt = millis();
   if (millis() - wifiLostAt > 60000) startAP();             // 1 min kein WLAN: Zugangspunkt zum Einrichten
+  // Zugangspunkt offen: die Anmeldeversuche alle 2-3 s wechseln den Kanal, der Zugangspunkt ist dann fuers Handy
+  // kaum zu sehen. Darum nur noch jede Minute 15 s lang versuchen, und gar nicht, solange jemand verbunden ist.
+  if (apActive) {
+    if (!staPaused) { staPaused = true; WiFi.setAutoReconnect(false); WiFi.disconnect(false); staTryAt = millis(); }
+    else if (WiFi.softAPgetStationNum() > 0) staTryAt = millis();
+    else if (millis() - staTryAt > 60000) { staTryAt = millis(); staAddr(); WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str()); }
+    else if (millis() - staTryAt > 15000 && WiFi.status() != WL_DISCONNECTED && WiFi.status() != WL_IDLE_STATUS) WiFi.disconnect(false);
+  }
 }
 
 // ======================= Start =======================
