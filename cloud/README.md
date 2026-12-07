@@ -24,6 +24,8 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   Bildschirm (wecken, schlafen, Helligkeit, Nachtmodus, neu laden) – statt der Shelly-Firmware, Anzeige = Cloud-Dashboard
 - **FRITZ!DECT über die FRITZ!Box:** Steckdosen, Heizkörperregler, Lampen und Fühler als eigene Geräte –
   schalten, Leistung/Energie, Solltemperatur, in Regeln, Szenen, Zeitplänen und über Matter
+- **WiZ-Lampen und -Steckdosen:** lokal per WLAN (UDP 38899), ohne WiZ-Cloud – Suche im Netz (auch über VLANs),
+  an/aus, Helligkeit, Farbe, Weißton, Szenen, Leistung (Stecker mit Messung), in Regeln, Szenen, Zeitplänen und über Matter
 - **Victron per Bluetooth:** Instant Readout wie in VictronConnect (MPPT, SmartShunt, Orion, Phoenix, Multi …),
   Shelly Gen2+ als Empfänger, lokal ohne GX
 - **Klima-Raumregelung:** Solltemperatur am Innengerät nach externem Raumfühler (BLU, H&T, Wall Display,
@@ -204,13 +206,47 @@ Gerät → Bearbeiten → **Taster …**: je Taste kurz / doppelt / lang eine Ak
 umschalten oder eine Szene). Der Eingang muss am Gerät als Taster („button“) eingestellt sein. Die Einträge sind
 normale Regeln (Automatik → Regeln) und laufen ohne Shelly Cloud. Die Karte des i4 zeigt die zuletzt gedrückte Taste.
 
+## WiZ (lokal per WLAN)
+
+WiZ-Lampen und -Steckdosen (Philips WiZ, WiZ Connected) verstehen im WLAN JSON-Befehle auf **UDP-Port 38899**. Die
+Cloud steuert sie direkt, ohne WiZ-Cloud und ohne zusätzliche Software.
+
+1. WiZ-App → **Einstellungen → Sicherheit**: **Lokal zulassen** (ältere App: *Lokale Kommunikation zulassen*) und
+   **Alle Steuerungen zulassen** einschalten.
+2. Cloud → **Einstellungen → Geräte → WiZ-Lampen und -Steckdosen** → **Jetzt suchen**. Gesucht wird in den
+   eingetragenen Netzen (leer = Netze von „Neue Pagurus-Geräte einbinden“, z. B. `192.168.3.0/24`). Die Cloud fragt
+   jede Adresse einzeln (Unicast) – das geht auch über VLAN-Grenzen und aus dem Docker-Netz. Einzelnes Gerät:
+   IP eintragen → **Hinzufügen**.
+3. Gefundene Geräte erscheinen sofort unter **Geräte** als `wiz-<MAC>`. Danach sucht die Cloud alle 10 Minuten nach
+   neuen Geräten und nach geänderten IPs (abschaltbar).
+
+| WiZ-Gerät | In der Cloud |
+|---|---|
+| RGB-Lampen (Modul `…RGB…`) | Licht mit Helligkeit, Farbe, Weißton (K) und Szenen |
+| Weißton-Lampen (`…TW…`) | Licht mit Helligkeit, Weißton und Szenen |
+| dimmbare Lampen (`…DW…`, Filament) | Licht mit Helligkeit und Szenen |
+| Steckdosen (`…SOCKET…`) | Schalter, mit Leistung und Energie, wenn der Stecker misst |
+
+Zustand: Abfrage alle 5 s (einstellbar, ein kleines UDP-Paket je Gerät). Eine Lampe, die am Wandschalter
+ausgeschaltet ist, wird nach drei Abfragen offline. Schalten geht wie bei Shellys – also auch in Regeln, Szenen,
+Zeitplänen, Wandtafel und **Matter** (Lampen als Dimmer, Steckdosen als Steckdose oder Licht). Farbe, Weißton und
+Szene stellt die Gerätekarte ein; per API `POST /api/wiz/<dev>/set` mit `{"rgb":[255,120,0]}`, `{"ct":2700}`,
+`{"scene":6}` oder `{"brightness":40}`.
+
+**Neuere WiZ-Firmware** nimmt Befehle nur signiert an (Fehler *Invalid params* oder *Security error*; lesen geht
+weiter). Dann aus der WiZ-App den Export für lokale Integration holen und unter **Signierschlüssel** einfügen – die
+ganze Datei oder nur den Wert `udp_signing_key` (32 Zeichen, einer je WiZ-Zuhause). **Schlüssel löschen** entfernt ihn.
+
+Ein in der Cloud entferntes WiZ-Gerät bleibt draußen, bis es in der Tabelle wieder eingebunden wird.
+Abschalten: `WIZ=0` in der `.env`, dann `docker compose up -d`.
+
 ## Matter (Alexa, Google Home, Apple Home)
 
 Der Container `pagurus-matter` (matter.js) meldet die Geräte der Cloud als **eine Matter-Bridge** an – auch
 Gen1-Shellys mit Pagurus OS. Alexa, Google Home, Apple Home und Home Assistant steuern sie dann lokal, ohne
 Hue-Emulation (die bleibt auf den Geräten trotzdem an, wo sie eingeschaltet ist).
 
-- **Geräte:** Schalter (als Steckdose oder Licht), Dimmer, Rollläden (Position, Auf/Ab/Stopp), Temperatur- und
+- **Geräte:** Schalter (als Steckdose oder Licht), Dimmer (auch WiZ- und FRITZ!-Lampen), Rollläden (Position, Auf/Ab/Stopp), Temperatur- und
   Feuchtefühler. Tür, Schloss und Taster (Türfalle) sind von Haus aus **nicht** dabei, lassen sich aber einzeln
   freigeben (die Türfalle schaltet dann nur für die eingestellte Taster-Dauer). Klima, Ventilatoren und Messgeräte
   sind nicht dabei.
@@ -298,6 +334,7 @@ Sicherung: den Ordner `data/` kopieren.
 | `MATTER_PORT`, `MATTER_NAME` | Matter-Port (Standard 5540) und Name der Bridge |
 | `VISION` | `1` (Standard) = Erkennung (OpenCV, ONNX) ins Image bauen, `0` = ohne |
 | `TUYA` | `0` (Standard) = ohne, `1` = Add-on Tuya mitbauen (Tuya-BLE-Gateway-Fühler, Knopf *Tuya-Schlüssel …*) |
+| `WIZ` | `1` (Standard) = WiZ-Lampen/-Steckdosen lokal steuern, `0` = aus (keine Suche, keine Abfrage) |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
 `OFFLINE_AFTER` (s ohne Lebenszeichen bis „offline“, Standard 180), `OFFLINE_ALERT_AFTER` (s offline bis zur

@@ -37,6 +37,7 @@ services:
       PORTAL_URL: ${PORTAL_URL:-}
       PORTAL_TOKEN: ${PORTAL_TOKEN:-}
       DEMO: ${DEMO:-}
+      WIZ: ${WIZ:-1}               # WiZ-Lampen/-Steckdosen lokal (UDP 38899); 0 = aus
       TZ: ${TZ:-Europe/Berlin}
     ports:
       - "${WEB_PORT:-8080}:8080"

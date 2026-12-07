@@ -1,5 +1,20 @@
 # Änderungen
 
+## Pagurus Cloud 1.49.0
+- **Neu: WiZ-Lampen und -Steckdosen** lokal per WLAN (UDP 38899, JSON), ohne WiZ-Cloud. *Einstellungen → Geräte →
+  WiZ-Lampen und -Steckdosen → Jetzt suchen* fragt jede Adresse der eingestellten Netze einzeln ab (geht auch über
+  VLANs und aus dem Docker-Netz), einzelne Geräte auch per IP. Gefundene Geräte erscheinen als `wiz-<MAC>`:
+  RGB-Lampen mit Farbe, Weißton und Szenen, Weißton-Lampen, dimmbare Lampen und Steckdosen (mit Leistung und
+  Energie, wenn der Stecker misst).
+  - Schalten und Dimmen wie bei Shellys: Gerätekarte, Regeln, Szenen, Zeitpläne, Wandtafel und **Matter**
+    (Lampen als Dimmer, Steckdosen als Steckdose oder Licht). Farbe, Weißton und WiZ-Szene direkt auf der Karte,
+    per API `POST /api/wiz/<dev>/set`.
+  - Zustand alle 5 s (einstellbar). Alle 10 Minuten Suche nach neuen Geräten und geänderten IPs (DHCP), sofort
+    auch, wenn ein Gerät nicht mehr antwortet.
+  - Neuere WiZ-Firmware mit signierten Befehlen: Signierschlüssel (`udp_signing_key` bzw. der ganze Export der
+    WiZ-App) eintragen, mehrere Zuhause möglich, **Schlüssel löschen** entfernt ihn.
+  - Abschaltbar wie ein Add-on: `WIZ=0` in der `.env`.
+
 ## Pagurus OS 1.29.0
 - **Neu: Türspion 7"** (`pagurus-tuer-8048s070`) für das Sunton ESP32-8048S070 (ESP32-S3, 800×480, Touch GT911).
   Zeigt den Zustand der Haustür (Nuki: zu/auf/offen, Tür, Akku, schläft) und die letzten Klingel- und

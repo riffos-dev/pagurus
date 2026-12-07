@@ -42,6 +42,7 @@ import panel
 import elevate
 import fritz
 import victron
+import wiz
 import nuki
 import portal
 import roomctl
@@ -285,6 +286,7 @@ def startup():
     nuki.start(BUS)
     fritz.start(BUS)
     victron.start(BUS)
+    wiz.start(BUS)
     elevate.start(BUS)
     heizung.start()
     cameras.start()
@@ -307,6 +309,7 @@ app.include_router(matter.router)
 app.include_router(vision.router)
 app.include_router(fritz.router)
 app.include_router(victron.router)
+app.include_router(wiz.router)
 app.include_router(elevate.router)
 
 
@@ -1570,7 +1573,7 @@ def backups():
 async def backup_now(request: Request):
     need(request, "admin")
     d = await request.json() if (await request.body()) else {}
-    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%'")]
+    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%'")]
     res = {}
     for dev in devs:
         try:
@@ -1726,7 +1729,7 @@ def used_areas():
 def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
-            "price_ct": setting("price_ct", 30.0), "addons": {"tuya": addon_tuya.AVAILABLE},
+            "price_ct": setting("price_ct", 30.0), "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED},
             "used": used_areas(), "nav_all": bool(setting("nav_all", False))}
 
 
