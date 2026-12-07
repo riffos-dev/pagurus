@@ -134,7 +134,12 @@ static String qrEsc(const String& s) {
   String o; for (char c : s) { if (c == '\\' || c == ';' || c == ',' || c == ':' || c == '"') o += '\\'; o += c; } return o;
 }
 
-static void show(lv_obj_t* o, bool on) { if (on) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN); }
+// nur bei Aenderung: lv_obj_clear_flag(HIDDEN) erklaert das Objekt jedes Mal fuer neu zu zeichnen – beim
+// bildschirmfuellenden Einrichtungsfenster hiess das 4x pro Sekunde alles neu (ca. 190 ms), das Bild zitterte
+static void show(lv_obj_t* o, bool on) {
+  if (on == !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+  if (on) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
 static bool shown(lv_obj_t* o) { return !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN); }
 
 // ======================= Kopf und Fuss =======================
@@ -644,10 +649,10 @@ static void uiTimer(lv_timer_t*) {
   }
 
   // Blaettern, Overlays nach 90 s ohne Beruehrung schliessen
-  bool ov = shown(ovDetail) || shown(ovWx) || shown(ovAdmin);
+  bool ov = shown(ovDetail) || shown(ovWx) || shown(ovAdmin) || shown(ovSetup) || shown(ovUpdate);
   uint32_t idle = millis() - gs.lastTouch;
   if (ov && (idle > 90000 || gs.screenOff)) closeOverlays();
-  if (!ov && pages() > 1 && idle > 8000 && millis() - pageAt > (uint32_t)max(5, gc.pageSec) * 1000) gotoPage(page + 1, true);
+  if (!ov && !gs.screenOff && pages() > 1 && idle > 8000 && millis() - pageAt > (uint32_t)max(5, gc.pageSec) * 1000) gotoPage(page + 1, true);
 }
 
 void gastUiBegin() {
