@@ -382,11 +382,11 @@ void gastLoop() {
   // Lebenszeichen auf der seriellen Schnittstelle (USB, 115200): WLAN, Speicher, Anzeige
   static uint32_t hbAt = 0, loops = 0;
   loops++;
-  if (millis() - hbAt >= 10000) {
+  if (millis() - hbAt >= (millis() < 600000 ? 10000UL : 60000UL)) {   // erste 10 min alle 10 s, dann jede Minute
     hbAt = millis();
     uint32_t lvMs, lvN; gastLvStats(lvMs, lvN);
     wifi_mode_t wm = WIFI_MODE_NULL; esp_wifi_get_mode(&wm);
-    Serial.printf("[gast] %lus WLAN mode %d sta %d %s ap %d %s clients %d | heap %u max %u psram %u | lvgl %lu/10s max %lums | loop %lu/10s | bl %d%%\n",
+    Serial.printf("[gast] %lus WLAN mode %d sta %d %s ap %d %s clients %d | heap %u max %u psram %u | lvgl %lu max %lums | loop %lu | bl %d%%\n",
                   (unsigned long)(millis() / 1000), (int)wm, (int)WiFi.status(), gs.ip, (int)apActive,
                   apActive ? WiFi.softAPSSID().c_str() : "-", apActive ? WiFi.softAPgetStationNum() : 0,
                   heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),

@@ -207,7 +207,7 @@ static void renderWlan() {
 
 // ======================= Wetter und Pegel =======================
 static String tagZeile(const char* name, const GDay& d) {
-  String s = String(name) + ": " + grad(d.min) + " bis " + grad(d.max) + " °C";
+  String s = String(name) + " " + grad(d.min) + "–" + grad(d.max) + " °C";
   if (d.regen >= 0) s += " · Regen " + String(d.regen) + " %";
   return s;
 }
@@ -216,8 +216,8 @@ static void tideLines(const GTide& g, String& a, String& b) {
   a = b = "";
   struct E { const char* n; time_t t; } e[2] = {{"Hochwasser", g.nextHW}, {"Niedrigwasser", g.nextNW}};
   if (e[1].t && (!e[0].t || e[1].t < e[0].t)) std::swap(e[0], e[1]);
-  if (e[0].t) a = String(e[0].n) + ": ca. " + gDayWord(e[0].t) + " " + gHHMM(e[0].t) + " Uhr";
-  if (e[1].t) b = String(e[1].n) + ": ca. " + gDayWord(e[1].t) + " " + gHHMM(e[1].t) + " Uhr";
+  if (e[0].t) a = String(e[0].n) + ": " + gDayWord(e[0].t) + " " + gHHMM(e[0].t);
+  if (e[1].t) b = String(e[1].n) + ": " + gDayWord(e[1].t) + " " + gHHMM(e[1].t);
 }
 
 static void renderHeute() {
@@ -256,7 +256,7 @@ static void renderHeute() {
     setText(lTideDir, g.steigt ? "das Wasser steigt ↑" : "das Wasser fällt ↓");
     String a, b; tideLines(g, a, b);
     setText(lT1, a); setText(lT2, b);
-    setText(lTideNote, "geschätzt · verbindlich ist der Tidekalender");
+    setText(lTideNote, "Zeiten geschätzt, Tidekalender gilt");
   } else {
     setText(lTideBig, ""); setText(lTideDir, ""); setText(lT2, ""); setText(lTideNote, "");
     setText(lT1, loaded ? "Pegel gerade nicht verfügbar" : "Wird geladen …");
