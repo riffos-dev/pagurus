@@ -211,7 +211,8 @@ Tür, Schloss und Taster (Türfalle) sind von Haus aus nicht dabei.</p>
 <div data-sg="wd" class="card admin-only"><h2>Wandtafeln (Wall Display)</h2>
 <p class="l">Eigene Bedienseite für das Shelly Wall Display oder ein Tablet: große Kacheln, nach Räumen sortiert, mit Szenen.
 Am Wall Display unter <b>Einstellungen → Home Assistant</b> die Adresse eintragen. Sie enthält einen geheimen Schlüssel – wer sie kennt,
-sieht und bedient genau die ausgewählten Kacheln, ohne Anmeldung.</p>
+sieht und bedient genau die ausgewählten Kacheln, ohne Anmeldung.<br>
+<b>Türspion</b> (Pagurus-Anzeige 7"): Tafel mit Kamera(s) und Nuki anlegen, „Schalten erlaubt“ an, Tür-PIN setzen und das Display unter <b>Gerät</b> auswählen – am Display genügt dann die Cloud-Adresse.</p>
 <div class="scroll"><table id="pntab"></table></div><button class="bt g" style="margin-top:8px" onclick="pnDlg()">Neue Wandtafel</button>
 <div id="pnlog" style="margin-top:10px"></div></div>
 
@@ -1044,7 +1045,7 @@ let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
 $('pntab').innerHTML=PN.length?'<tr><th>Tafel</th><th>Kacheln</th><th>Adresse</th><th></th></tr>'+PN.map(p=>{const u=PUB+'/wd/'+p.token;
-return `<tr><td><b>${esc(p.name)}</b>${p.control?'':' <span class="tag">nur Anzeige</span>'}</td><td>${p.tiles.length}</td>
+return `<tr><td><b>${esc(p.name)}</b>${p.control?'':' <span class="tag">nur Anzeige</span>'}${p.pin_set?' <span class="tag">PIN</span>':''}</td><td>${p.tiles.length}</td>
 <td>${p.bind?`<b>${esc(PUB)}</b> <span class="l">– kurz, nur vom ${p.bind_ip?esc(devName(p.bind)!==p.bind?devName(p.bind)+' ('+p.bind_ip+')':p.bind_ip):'gebundenen Gerät (IP noch unbekannt)'}</span><br>`:''}
 <a class="lk" href="${esc(u)}" target="_blank" rel="noopener" style="word-break:break-all;font-size:12px">${esc(u)}</a></td>
 <td class="n" style="white-space:nowrap"><a class="lk" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(p.bind?PUB:u)}').then(()=>toast('Adresse kopiert',1))">Kopieren</a> <a class="lk" onclick="pnDlg(${p.id})">Bearbeiten</a></td></tr>`}).join(''):'<tr><td class="empty">Noch keine Wandtafel.</td></tr>'}
@@ -1054,20 +1055,23 @@ const box=(v,l)=>`<label style="display:block"><input type="checkbox" class="pn_
 dlg(`<h2>${id?'Wandtafel bearbeiten':'Neue Wandtafel'}</h2><div class="f"><label>Name</label><input id="pn_n" value="${esc(p.name)}">
 <label>Bedienung</label><label><input type="checkbox" id="pn_c" ${p.control?'checked':''} style="width:auto"> Schalten erlaubt (sonst nur Anzeige)</label>
 <label>Gerät</label><div><select id="pn_b" onchange="$('pn_ip').style.display=this.value=='ip'?'':'none'"><option value="">– keins (nur lange Adresse) –</option>
-${DEVS.filter(d=>/SAWD|WALLDISPLAY|WALL ?DISPLAY/i.test((d.model||'')+' '+(d.app||'')+' '+(d.name||''))&&!d.id.includes('~')).map(d=>`<option value="${esc(d.id)}" ${p.bind==d.id?'selected':''}>${esc(d.name||d.id)}${d.ip?' ('+esc(d.ip)+')':''}</option>`).join('')}
+${DEVS.filter(d=>/SAWD|WALLDISPLAY|WALL ?DISPLAY|DOORVIEWER|PAGURUS-TUER/i.test((d.model||'')+' '+(d.app||'')+' '+(d.name||''))&&!d.id.includes('~')).map(d=>`<option value="${esc(d.id)}" ${p.bind==d.id?'selected':''}>${esc(d.name||d.id)}${d.ip?' ('+esc(d.ip)+')':''}</option>`).join('')}
 <option value="ip" ${p.bind&&/^\d+\.\d+\.\d+\.\d+$/.test(p.bind)?'selected':''}>feste IP …</option></select>
 <input id="pn_ip" placeholder="192.168.3.217" value="${/^\d+\.\d+\.\d+\.\d+$/.test(p.bind||'')?esc(p.bind):''}" style="margin-top:4px;${/^\d+\.\d+\.\d+\.\d+$/.test(p.bind||'')?'':'display:none'}">
 <div class="l" style="font-size:12px;margin-top:3px">Mit Gerät genügt am Wall Display die kurze Adresse der Cloud (z. B. <b>${esc(PUB)}</b>) – die Cloud erkennt es an seiner IP.</div></div>
+<label>Tür-PIN</label><div><input id="pn_pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="${p.pin_set?'gesetzt – leer lassen = unverändert':'4–8 Ziffern, leer = keine PIN'}">
+${p.pin_set?`<label style="font-size:13px"><input type="checkbox" id="pn_pc" style="width:auto"> PIN entfernen</label>`:''}
+<div class="l" style="font-size:12px;margin-top:3px">Gilt für Öffnen und Aufschließen eines Nuki über diese Tafel bzw. den Türspion. 5 Fehlversuche sperren 5 Minuten.</div></div>
 ${id?`<label>Schlüssel</label><label><input type="checkbox" id="pn_k" style="width:auto"> neu erzeugen (alte Adresse wird ungültig)</label>`:''}</div>
 <div style="max-height:calc(var(--vh,1vh)*46);overflow:auto;margin-top:10px;columns:2 220px">
 ${SCN.length?`<div style="break-inside:avoid;margin-bottom:8px"><b>Szenen</b>${SCN.map(x=>box('scene:'+x.id,esc(x.name))).join('')}</div>`:''}
 ${rooms.map(r=>`<div style="break-inside:avoid;margin-bottom:8px"><b>${r?esc(r):'Ohne Raum'}</b>${DEVS.filter(d=>(d.room||'')==r&&!d.meter_hidden).map(d=>box('dev:'+d.id,esc(d.name||d.id))).join('')}</div>`).join('')}</div>
-<p class="l">Reihenfolge auf der Tafel: Räume wie hier, darin nach Name. Klimaanlagen belegen zwei Felder.</p>
+<p class="l">Reihenfolge auf der Tafel: Räume wie hier, darin nach Name. Klimaanlagen, Kameras und Schlösser belegen zwei Felder.</p>
 <div class="row sp" style="margin-top:14px"><div>${id?`<button class="bt r" onclick="pnDel(${id})">Löschen</button>`:''}</div>
 <div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="pnSave(${id||0})">Speichern</button></div></div>`)}
 function pnSave(id){const tiles=[...document.querySelectorAll('.pn_t:checked')].map(c=>c.value);
 const b=$('pn_b').value=='ip'?$('pn_ip').value.trim():$('pn_b').value;
-run(async()=>{await api('panels',{method:'POST',body:{id:id||undefined,name:$('pn_n').value,control:$('pn_c').checked,tiles,bind:b,new_token:$('pn_k')?$('pn_k').checked:false}});closeDlg();await loadPanels()},'Gespeichert')}
+run(async()=>{await api('panels',{method:'POST',body:{id:id||undefined,name:$('pn_n').value,control:$('pn_c').checked,tiles,bind:b,new_token:$('pn_k')?$('pn_k').checked:false,pin:$('pn_pin').value.trim(),pin_clear:$('pn_pc')?$('pn_pc').checked:false}});closeDlg();await loadPanels()},'Gespeichert')}
 function pnBind(id,ip){const p=PN.find(x=>x.id==id);if(!p)return;
 run(async()=>{await api('panels',{method:'POST',body:{id,name:p.name,control:p.control,tiles:p.tiles,bind:ip}});await loadPanels()},`${ip} an „${p.name}“ gebunden – am Display die Adresse noch einmal eintragen`)}
 function pnDel(id){if(!confirm('Wandtafel löschen? Die Adresse funktioniert danach nicht mehr.'))return;run(async()=>{await api('panels/'+id,{method:'DELETE'});closeDlg();await loadPanels()})}

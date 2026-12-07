@@ -339,15 +339,61 @@ def device_info(c):
 
 
 # ======================= Ereignisse =======================
-def _event(kind, cam_id="", cams_=None, name="", what=""):
+def _event(kind, cam_id="", cams_=None, name="", what="", **extra):
     global _seq
     with _lock:
         _seq += 1
         e = {"seq": _seq, "ts": time.time(), "kind": kind, "cam": cam_id, "cams": cams_ or ([cam_id] if cam_id else []),
-             "name": name, "what": what}
+             "name": name, "what": what, **extra}
         _events.append(e)
         del _events[:-200]
     return e
+
+
+def face_event(cid, name, known):
+    """Gesicht erkannt (aus vision._report, mit dessen Sperrzeit): fuer Tuerspion und Ereignisliste."""
+    _event("face", cid, name=dev_name(cid), what=(f"{name} erkannt" if known else "unbekanntes Gesicht"),
+           person=name if known else "", known=bool(known))
+
+
+def faces_now(ids):
+    """Namen der gerade erkannten Personen auf diesen Kameras (fuer das Klingel-Ereignis)."""
+    try:
+        import vision
+    except Exception:
+        return []
+    out = []
+    for x in ids:
+        for f in vision.current_faces(x):
+            n = f["name"] if f["known"] else ""
+            if n not in out:
+                out.append(n)
+    return out
+
+
+def snap_fit(cid, w, h, max_age=0.8):
+    """Bild fuer Anzeigen: in w×h einpassen (Seitenverhaeltnis bleibt), zwischengespeichert."""
+    w, h = max(16, min(int(w or 640), 1920)), max(16, min(int(h or 0), 1080))
+    k = (cid, f"{w}x{h}")
+    hit = _snap.get(k)
+    if hit and time.time() - hit[0] < max_age:
+        return hit[1]
+    full = snap_cached(cid, 0, max_age)
+    ts = _snap[(cid, 0)][0]
+    out = full
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(full))
+        if im.width > w or im.height > h or im.mode != "RGB" or im.info.get("progressive") or im.info.get("progression"):
+            im = im.convert("RGB")
+            im.thumbnail((w, h), Image.BILINEAR)
+            b = io.BytesIO()
+            im.save(b, "JPEG", quality=80, progressive=False, subsampling=2)   # baseline 4:2:0 fuer den ESP32-Decoder
+            out = b.getvalue()
+    except Exception:
+        pass
+    _snap[k] = (ts, out)
+    return out
 
 
 def events_after(seq):
@@ -547,7 +593,7 @@ def ring(b, why=""):
     ids = [x for x in (b.get("cams") or []) if cam(x)]
     for x in ids:
         _state.setdefault(x, {})["ring_ts"] = now
-    _event("ring", ids[0] if ids else "", ids, name=name, what=why)
+    _event("ring", ids[0] if ids else "", ids, name=name, what=why, faces=faces_now(ids))
     try:
         import engine
         engine.note_ring(b["id"], name)

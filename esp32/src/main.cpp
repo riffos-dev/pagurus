@@ -7,6 +7,7 @@
 // Variante DEV_TUYA: Tuya-BLE-Gateway (tuya_ble.h) – Tuya-Bluetooth-Fuehler mit Original-Firmware auslesen.
 // Variante DEV_BWWP: Brauchwasser-Waermepumpe (Vesttherm, Bosch/Buderus BW270 …) per Modbus RTU am RS485 (bwwp.h).
 // Variante DEV_GAST: Gaesteanzeige 7" auf dem ESP32-8048S070 (gast_8048s070.h, Anzeige in src/gast/).
+// Variante DEV_TUER: Tuerspion 7" auf dem ESP32-8048S070 (tuer_8048s070.h, Anzeige/Cloud in src/tuer/).
 // Spricht dieselbe Schnittstelle wie Pagurus OS auf den Shellys: JSON-RPC ueber HTTP und MQTT
 // (Gen2-Format), Updates aus update.json mit SHA-256-Pruefung.
 //   climate:0      Klimaanlage (output = an/aus, mode, target_C, current_C, fan, swing …)
@@ -53,6 +54,8 @@ inline void updAbort() { Update.abort(); }
 #include "webui_bwwp_gz.h"
 #elif defined(DEV_GAST)
 #include "webui_gast_gz.h"
+#elif defined(DEV_TUER)
+#include "webui_tuer_gz.h"
 #else
 #include "webui_gz.h"
 #endif
@@ -68,7 +71,14 @@ inline void updAbort() { Update.abort(); }
 #endif
 #define DEF_UPD_URL "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json"
 
-#if defined(DEV_GAST)
+#if defined(DEV_TUER)
+// Tuerspion 7" Sunton ESP32-8048S070 (ESP32-S3 N16R8, 800x480, GT911) – Serial = UART0 (CH340, USB-C)
+#define DEV_PREFIX  "pagurus-tuer"
+#define DEV_MODEL   "PAGURUS-TUER-8048S070"
+#define DEV_VARIANT "pagurus-tuer-8048s070"
+#define DEV_APP     "DoorViewer"
+#define DEF_BEEP    false
+#elif defined(DEV_GAST)
 // Gaesteanzeige 7" Sunton ESP32-8048S070 (ESP32-S3 N16R8, 800x480, GT911) – Serial = UART0 (CH340, USB-C)
 #define DEV_PREFIX  "pagurus-gast"
 #define DEV_MODEL   "PAGURUS-GAST-8048S070"
@@ -152,7 +162,7 @@ inline void updAbort() { Update.abort(); }
 #define DEF_BEEP    true
 #endif
 
-#if defined(DEV_DISPLAY) || defined(DEV_IR) || defined(DEV_TUYA) || defined(DEV_BWWP) || defined(DEV_GAST)
+#if defined(DEV_DISPLAY) || defined(DEV_IR) || defined(DEV_TUYA) || defined(DEV_BWWP) || defined(DEV_GAST) || defined(DEV_TUER)
 #define NO_CLIMATE 1                    // keine Klimaanlage: kein climate:0
 #endif
 
@@ -249,7 +259,9 @@ void nfSaveLease() {
 String jstr(JsonVariantConst v, const char* def) { return v.is<const char*>() ? String(v.as<const char*>()) : String(def); }
 int idxOf(const char* const* arr, int n, const String& s) { for (int i = 0; i < n; i++) if (s == arr[i]) return i; return -1; }
 
-#if defined(DEV_GAST)
+#if defined(DEV_TUER)
+#include "tuer_8048s070.h"
+#elif defined(DEV_GAST)
 #include "gast_8048s070.h"
 #elif defined(DEV_DISPLAY)
 #include "disp_aztouch.h"
@@ -326,7 +338,10 @@ void fullStatus(JsonObject o) {
   sysStatus(o["sys"].to<JsonObject>());
   wifiStatus(o["wifi"].to<JsonObject>());
   o["mqtt"]["connected"] = mq.connected();
-#ifdef DEV_GAST
+#ifdef DEV_TUER
+  tuerLightStatus(o["light:0"].to<JsonObject>());
+  tuerStatus(o["tuer:0"].to<JsonObject>());
+#elif defined(DEV_GAST)
   gastLightStatus(o["light:0"].to<JsonObject>());
   gastStatus(o["gast:0"].to<JsonObject>());
 #elif defined(DEV_DISPLAY)
@@ -354,7 +369,9 @@ void fullConfig(JsonObject o) {
   m["topic_prefix"] = cfg.mqPrefix.length() ? cfg.mqPrefix : devId;
   o["wifi"]["sta"]["ssid"] = cfg.ssid;
   nf.toJson(o["wifi"]["sta"]["fallback"].to<JsonObject>(), true);
-#ifdef DEV_GAST
+#ifdef DEV_TUER
+  tuerConfig(o["tuer:0"].to<JsonObject>());
+#elif defined(DEV_GAST)
   gastConfig(o["gast:0"].to<JsonObject>());
 #elif defined(DEV_DISPLAY)
   dispConfig(o["display:0"].to<JsonObject>());
@@ -384,7 +401,10 @@ void mqPub(const String& topic, JsonDocument& d, bool retain = false) {
 }
 
 void mqStatusAll() {
-#ifdef DEV_GAST
+#ifdef DEV_TUER
+  JsonDocument a; tuerLightStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/light:0", a, true);
+  JsonDocument g; tuerStatus(g.to<JsonObject>()); mqPub(mqPre() + "/status/tuer:0", g, true);
+#elif defined(DEV_GAST)
   JsonDocument a; gastLightStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/light:0", a, true);
   JsonDocument g; gastStatus(g.to<JsonObject>()); mqPub(mqPre() + "/status/gast:0", g, true);
 #elif defined(DEV_DISPLAY)
@@ -406,7 +426,9 @@ void mqStatusAll() {
   JsonDocument n;
   n["src"] = devId; n["dst"] = mqPre() + "/events"; n["method"] = "NotifyStatus";
   n["params"]["ts"] = (double)time(nullptr);
-#ifdef DEV_GAST
+#ifdef DEV_TUER
+  tuerLightStatus(n["params"]["light:0"].to<JsonObject>());
+#elif defined(DEV_GAST)
   gastLightStatus(n["params"]["light:0"].to<JsonObject>());
 #elif defined(DEV_DISPLAY)
   dispStatus(n["params"]["display:0"].to<JsonObject>());
@@ -434,6 +456,9 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
 void mqCallback(char* topic, uint8_t* payload, unsigned int len) {
 #ifdef DEV_GAST
   if (gastMqMessage(topic, payload, len)) return;   // Bewegungsmelder eines anderen Geraets
+#endif
+#ifdef DEV_TUER
+  if (tuerMqMessage(topic, payload, len)) return;
 #endif
   JsonDocument req, out, res;
   if (deserializeJson(req, payload, len)) return;
@@ -470,6 +495,9 @@ void handleMqtt() {
     mq.subscribe((mqPre() + "/rpc").c_str());
 #ifdef DEV_GAST
     gastMqConnected();
+#endif
+#ifdef DEV_TUER
+    tuerMqConnected();
 #endif
     mqInfo(); mqStatusAll();
     return;
@@ -800,7 +828,9 @@ void setup() {
   mac = String(b); mac.toUpperCase();
   loadCfg();
   devId = devPrefix() + "-" + String(b);
-#ifdef DEV_GAST
+#ifdef DEV_TUER
+  tuerBegin();
+#elif defined(DEV_GAST)
   gastBegin();
 #elif defined(DEV_DISPLAY)
   dispBegin();
@@ -864,7 +894,7 @@ void setup() {
 #ifdef DEV_DISPLAY
     esp_task_wdt_reset();                     // grosse Datei: Watchdog nicht ausloesen
 #endif
-#ifdef DEV_GAST
+#if defined(DEV_GAST) || defined(DEV_TUER)
     if (u.status == UPLOAD_FILE_START) gs.updating = true;
     else if (u.status == UPLOAD_FILE_ABORTED) gs.updating = false;
 #endif
@@ -895,7 +925,9 @@ void loop() {
 #endif
   if (apActive) dns.processNextRequest();
   handleWifi();
-#ifdef DEV_GAST
+#ifdef DEV_TUER
+  tuerLoop();
+#elif defined(DEV_GAST)
   gastLoop();
 #elif defined(DEV_DISPLAY)
   dispLoop();
@@ -927,6 +959,9 @@ void loop() {
 #ifdef DEV_GAST
     gastUpdating();
 #endif
+#ifdef DEV_TUER
+    tuerUpdating();
+#endif
     String e = updInstall();
     if (e.length()) updErr = e;
 #ifdef DEV_DISPLAY
@@ -934,6 +969,9 @@ void loop() {
 #endif
 #ifdef DEV_GAST
     if (e.length()) gastUpdateFailed(e);
+#endif
+#ifdef DEV_TUER
+    if (e.length()) tuerUpdateFailed(e);
 #endif
   }
   if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) ESP.restart();

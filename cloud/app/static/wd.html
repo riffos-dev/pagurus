@@ -33,7 +33,7 @@ main::-webkit-scrollbar{display:none}
 .t .v{font-size:1.7rem;font-weight:700;margin-top:auto}
 .t .s{color:var(--m);font-size:.9rem}
 .t.on{background:#1f3b29}.t.light.on{background:#46391a}.t.heat{background:#47301d}.t.cool{background:#1b3247}
-.t.off{opacity:.45}.t.lock .n::after{content:" 🔒";font-size:.8em}
+.t.off{opacity:.45}.t.prot .n::after{content:" 🔒";font-size:.8em}
 .t .bri{position:absolute;left:0;bottom:0;height:.35rem;background:#f2c94c}
 .btns{display:flex;gap:.4rem;margin-top:auto}
 .b{flex:1;padding:.6rem 0;border-radius:.6rem;background:var(--c2);text-align:center;font-size:1.15rem;min-width:2.6rem}
@@ -51,6 +51,13 @@ main::-webkit-scrollbar{display:none}
 #toast{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);background:#000;border:1px solid var(--e);color:var(--fg);
  padding:.6rem 1rem;border-radius:.6rem;display:none;z-index:6;max-width:90vw}
 .empty{color:var(--m);text-align:center;padding:3rem 1rem}
+.t.camera{padding:.5rem;min-height:auto}.t.camera img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:.6rem;display:block}
+.t.camera .n{position:absolute;left:1rem;top:.8rem;text-shadow:0 0 4px #000}
+.t.lock.open{background:#4a2a1f}.t.lock.unl{background:#46391a}
+.b.red{background:var(--e);color:#fff}
+#pin{position:fixed;top:0;left:0;right:0;bottom:0;background:#000d;display:none;align-items:center;justify-content:center;flex-direction:column;gap:1rem;z-index:5}
+#pin .n{font-size:1.4rem;font-weight:600}#pin input{font-size:2rem;width:12rem;text-align:center;padding:.4rem;border-radius:.6rem;border:0;background:var(--c2);color:var(--fg)}
+#pin .btns{gap:.8rem;margin-top:0}#pin .b{padding:.8rem 1.6rem;flex:none}
 </style></head><body>
 <header><div id="clock">--:--</div><div id="date"></div><div id="out"></div></header>
 <div class="bar" id="tabs"></div>
@@ -58,13 +65,15 @@ main::-webkit-scrollbar{display:none}
 <main><div id="grid"></div></main>
 <div id="ov" onclick="if(event.target===this)ovClose()"><div class="n" id="ovn"></div><div class="v" id="ovv"></div>
 <input type="range" id="ovr" min="1" max="100"><div class="b" style="flex:none;padding:.8rem 2rem" onclick="ovClose()">Fertig</div></div>
+<div id="pin"><div class="n" id="pinn"></div><input id="pini" placeholder="PIN" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+<div class="btns"><div class="b" onclick="pinClose()">Abbrechen</div><div class="b red" id="pinok">Öffnen</div></div></div>
 <div id="toast"></div>
 <script>
 const TOK=location.pathname.split('/').filter(Boolean)[1]||'-',$=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=(v,d)=>v==null||isNaN(v)?'–':(+v).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const MODE={cool:'Kühlen',heat:'Heizen',dry:'Entf.',fan:'Lüften',auto:'Auto'},FAN={auto:'Auto',low:'1',low_mid:'2',mid:'3',mid_high:'4',high:'5'};
-const IC={switch:'⏻',light:'💡',cover:'▤',climate:'❄',sensor:'🌡',meter:'⚡',info:'•'};
+const IC={switch:'⏻',light:'💡',cover:'▤',climate:'❄',sensor:'🌡',meter:'⚡',info:'•',camera:'📷',lock:'🔒'};
 let S=null,TAB='',BUSY={},HOLD=0;
 try{TAB=localStorage.getItem('wd_tab_'+TOK)||''}catch(e){}
 
@@ -76,11 +85,11 @@ async function load(){if(document.hidden||Date.now()<HOLD)return;
  try{const r=await fetch('/wd/'+TOK+'/state',{cache:'no-store'});if(!r.ok)throw new Error(r.status==404?'Wandtafel unbekannt – Adresse prüfen':'HTTP '+r.status);
   S=await r.json();render()}catch(e){if(!S)$('grid').innerHTML=`<div class="empty">${esc(e.message)}</div>`}}
 
-async function act(id,a,v){if(!S.control){toast('Diese Tafel ist nur zur Anzeige');return}
+async function act(id,a,v,pin){if(!S.control){toast('Diese Tafel ist nur zur Anzeige');return}
  BUSY[id]=1;render();
- try{const r=await fetch('/wd/'+TOK+'/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,a,v})});
+ try{const r=await fetch('/wd/'+TOK+'/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,a,v,pin})});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));
-  if(j.errors&&j.errors.length)toast(j.errors.join('; '))}catch(e){toast(e.message)}
+  if(j.errors&&j.errors.length)toast(j.errors.join('; '));if(j.queued)toast('Schloss schläft – Befehl wird beim Aufwachen ausgeführt')}catch(e){toast(e.message)}
  delete BUSY[id];HOLD=0;await load();setTimeout(load,1500)}
 
 function rooms(){const r=[];(S.tiles||[]).forEach(t=>{if(t.room&&!r.includes(t.room))r.push(t.room)});return r}
@@ -95,11 +104,27 @@ function render(){if(!S)return;document.title=S.name||'Pagurus';
  $('scenes').innerHTML=S.scenes.map(x=>`<div class="scn ${BUSY[x.id]?'busy':''}" onclick="act('${x.id}','run')">${esc(x.name)}</div>`).join('');
  const T=S.tiles.filter(t=>!TAB||t.room==TAB);
  $('grid').innerHTML=T.length?T.map(tile).join(''):'<div class="empty">Keine Kacheln – in der Cloud unter Einstellungen → Wandtafeln auswählen.</div>';
+ document.querySelectorAll('img[data-cam]').forEach(i=>{if(CAM[i.dataset.cam])i.src=CAM[i.dataset.cam]});
  bindHold()}
+
+// Kamerabilder ohne Flackern: als Blob laden und erst dann tauschen
+const CAM={};
+async function camTick(){if(!S||document.hidden)return;
+ for(const t of S.tiles.filter(x=>x.k=='camera'&&(!TAB||x.room==TAB))){const cid=t.id.slice(4);
+  try{const r=await fetch('/wd/'+TOK+'/snap/'+encodeURIComponent(cid)+'.jpg?w=960&h=540',{cache:'no-store'});if(!r.ok)continue;
+   const u=URL.createObjectURL(await r.blob());if(CAM[cid])URL.revokeObjectURL(CAM[cid]);CAM[cid]=u;
+   document.querySelectorAll(`img[data-cam="${cid}"]`).forEach(i=>i.src=u)}catch(e){}}}
+
+// Tuerschloss: Oeffnen/Aufschliessen mit PIN der Tafel bzw. Rueckfrage
+function lockAct(id,v){const t=S.tiles.find(x=>x.id==id);if(!t)return;if(v=='lock'){act(id,'lock','lock');return}
+ const w=v=='unlatch'?'öffnen':'aufschließen';$('pinn').textContent=`${t.name} ${w}?`;$('pini').value='';$('pini').style.display=S.pin?'':'none';
+ $('pinok').textContent=v=='unlatch'?'Öffnen':'Aufschließen';$('pin').style.display='flex';HOLD=Date.now()+60000;if(S.pin)setTimeout(()=>$('pini').focus(),50);
+ $('pinok').onclick=()=>{const p=$('pini').value;pinClose();act(id,'lock',v,p)}}
+function pinClose(){$('pin').style.display='none';HOLD=0}
 
 function fanTxt(t,f){if(!f)return '–';if(f=='auto')return 'Auto';const l=(t.fans||[]).filter(x=>x!='auto'),i=l.indexOf(f);return i<0?(FAN[f]||f):String(i+1)}
 function hd(t,ic){return `<div class="hd"><div class="n">${esc(t.name)}</div><div class="i">${ic||IC[t.k]}</div></div>`}
-function tile(t){const id=esc(t.id),cls=['t',t.k,BUSY[t.id]?'busy':'',t.online?'':'off',t.locked?'lock':''];
+function tile(t){const id=esc(t.id),cls=['t',t.k,BUSY[t.id]?'busy':'',t.online?'':'off',t.locked?'prot':''];
  const w=t.w!=null?`${num(t.w,t.w<10?1:0)} W`:'';
  if(t.k=='switch'||t.k=='light'){if(t.on)cls.push('on');
   return `<div class="${cls.join(' ')}" data-id="${id}" ${t.bri!=null?'data-bri="1"':''} onclick="tap('${id}')">${hd(t)}
@@ -120,6 +145,11 @@ function tile(t){const id=esc(t.id),cls=['t',t.k,BUSY[t.id]?'busy':'',t.online?'
  if(t.k=='sensor'){const main=t.tC!=null?num(t.tC,1)+' °C':t.contact!=null?(t.contact?'offen':'zu'):t.lux!=null?num(t.lux,0)+' lx':'–';
   const sub=[t.rh!=null?num(t.rh,0)+' %':'',t.tC!=null&&t.lux!=null?num(t.lux,0)+' lx':'',t.motion!=null?(t.motion?'Bewegung':'ruhig'):'',t.bat!=null&&t.bat<20?'<span class="warn">Batterie '+t.bat+' %</span>':''].filter(Boolean).join(' · ');
   return `<div class="${cls.join(' ')}">${hd(t,t.contact!=null&&t.tC==null?'🚪':null)}<div class="v ${t.contact?'warn':''}">${main}</div><div class="s">${sub}</div></div>`}
+ if(t.k=='camera'){cls.push('w2');return `<div class="${cls.join(' ')}"><img data-cam="${esc(t.id.slice(4))}" alt=""><div class="n">${esc(t.name)}${t.online?'':' · offline'}</div></div>`}
+ if(t.k=='lock'){cls.push('w2');const open=t.state==5||t.state==7||t.door==3,unl=t.state==3||t.state==6;if(open)cls.push('open');else if(unl)cls.push('unl');
+  const sub=[t.door_txt?'Tür '+esc(t.door_txt):'',t.bat!=null?'Akku '+t.bat+' %':'',t.sleep?'schläft':'',t.pending?'<span class="warn">Befehl wartet</span>':'',t.bat_crit?'<span class="err">Batterie fast leer</span>':''].filter(Boolean).join(' · ');
+  return `<div class="${cls.join(' ')}">${hd(t,open?'🚪':unl?'🔓':'🔒')}<div class="v">${esc(t.txt||'–')}</div><div class="s">${sub}</div>
+  <div class="btns"><div class="b red" onclick="lockAct('${id}','unlatch')">Öffnen</div><div class="b" onclick="lockAct('${id}','unlock')">Auf</div><div class="b" onclick="lockAct('${id}','lock')">Zu</div></div></div>`}
  if(t.k=='meter')return `<div class="${cls.join(' ')}">${hd(t)}<div class="v">${w||'–'}</div><div class="s">${t.online?'':'offline'}</div></div>`;
  return `<div class="${cls.join(' ')}">${hd(t)}<div class="s">${t.online?'online':'offline'}</div></div>`}
 
@@ -134,6 +164,6 @@ function ovOpen(id){const t=S.tiles.find(x=>x.id==id);if(!t)return;HOLD=Date.now
  $('ovr').oninput=()=>$('ovv').textContent=$('ovr').value+' %';$('ovr').onchange=()=>act(id,'bri',+$('ovr').value)}
 function ovClose(){$('ov').style.display='none';HOLD=0;load()}
 
-clock();setInterval(clock,10000);load();setInterval(load,2500);
+clock();setInterval(clock,10000);load();setInterval(load,2500);setInterval(camTick,2000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 </script></body></html>

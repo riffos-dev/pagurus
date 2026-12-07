@@ -345,3 +345,36 @@ Spätere Versionen per Update oder *System* → *Firmware-Datei hochladen* (`pag
 
 Am Gerät: 5× auf die Uhr tippen → Version, IP, MQTT, Stand der Datenquellen, *Daten neu laden*. `http://<IP>/screen.bmp` liefert ein
 Bildschirmfoto. Flackert das Bild, `pclk_mhz` senken (Standard 14).
+
+
+## Türspion 7" (`pagurus-tuer-8048s070`)
+
+Gleiche Hardware wie die Gästeanzeige (Sunton **ESP32-8048S070**). Zeigt die Haustür aus einer **Wandtafel der
+Pagurus Cloud** (ab Cloud 1.48.0):
+
+- Startseite: Zustand des Nuki-Schlosses (abgeschlossen/aufgeschlossen/geöffnet, Tür zu/offen, Akku, „schläft“),
+  die letzten Klingel- und Gesichts-Ereignisse, Knöpfe *Kamera*, *Öffnen*, *Aufschließen*, *Abschließen*.
+- **Klingeln:** Bildschirm springt an, Kamerabild als laufende Einzelbilder (640×360) mit erkanntem Namen
+  (grün), „Unbekannt“ (gelb) oder ohne Gesicht. Bleibt `ring_s` Sekunden offen, *Kamera* von Hand `view_s`.
+- **Öffnen/Aufschließen** fragen die Tür-PIN der Tafel ab (Ziffernblock). Ohne PIN nur eine Rückfrage.
+  Die Cloud prüft die PIN, sperrt nach 5 Fehlversuchen 5 Minuten und protokolliert jede Öffnung.
+  Schläft das Schloss, wird der Befehl beim Aufwachen ausgeführt.
+
+**Cloud einrichten:** *Einstellungen* → *Wandtafeln* → neue Tafel, Kamera(s) und Nuki hinzufügen, *Schalten
+erlaubt* an, *Tür-PIN* setzen, unter *Binden an* das Gerät (`PAGURUS-TUER`) wählen. Bei gebundener Tafel braucht das
+Gerät keinen Schlüssel (`key` = `-`), sonst den Schlüssel aus dem Tafel-Link eintragen.
+
+| `tuer:0` | |
+| :--- | :--- |
+| Status | `screen`, `motion`, `cloud` (`ok`, `url`, `error`, `panel`, `control`, `pin`, `cams`), `lock`, `camera` (`fps`, `w`, `h`, `get_ms`, `dec_ms`, `error`), `ring` (`name`, `age_s`), `action` (`state`, `msg`), `touch` |
+| Config | `cloud` (Standard `http://192.168.4.102:8080`), `key`, `ring_s`, `view_s`, `frame_ms`, `mode` (`always`/`motion`), `bright`, `dim`, `night_bright`, `night_from`, `night_to`, `on_s`, `dim_s`, `pir_pin`, `pir_inv`, `motion_topic`, `rot180`, `touch_swap`, `touch_mx`, `touch_my`, `pclk_mhz` |
+| RPC | `Tuer.GetStatus`, `Tuer.GetConfig`, `Tuer.SetConfig`, `Tuer.Show` (`cam`, `s`), `Tuer.Refresh`, `Tuer.Wake`, `Tuer.Motion`, `Light.Set`, `Light.Toggle`, `Light.GetStatus` |
+
+Erstes Aufspielen per USB (CH340, beim Testgerät nur mit 460800 Baud zuverlässig):
+
+```
+esptool.py --chip esp32s3 --port COM5 -b 460800 write_flash 0x0 pagurus-tuer-8048s070-factory.bin
+```
+
+Danach WLAN über `pagurus-tuer-xxxxxx` → `http://192.168.33.1` einrichten (QR-Code auf dem Display).
+5× auf die Uhr tippen → Geräteinfo (IP, Cloud, Bildzeiten, Speicher). `http://<IP>/screen.bmp` liefert ein Bildschirmfoto.

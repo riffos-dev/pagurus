@@ -574,7 +574,10 @@ def panels_list(request: Request):
 async def panels_save(request: Request):
     need(request, "admin")
     d = await request.json()
-    pid = panel.save(d)
+    try:
+        pid = panel.save(d)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     if d.get("new_token"):
         panel.new_token(pid)
     return {"id": pid}
@@ -632,7 +635,21 @@ async def wd_act(tok: str, request: Request):
         if kind == "scene":
             errs = await asyncio.to_thread(engine.run_scene, int(ref))
             return {"errors": errs}
-        not_locked(get_dev(ref))
+        r = get_dev(ref)
+        not_locked(r)
+        if a == "lock" and r["comp"] == "lock:0" and v in ("unlatch", "unlock", "lock"):
+            if v != "lock":
+                err = panel.check_pin(p, d.get("pin"))
+                if err:
+                    raise HTTPException(403, err)
+            try:
+                res = await asyncio.to_thread(nuki.command, ref, v)
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+            what = {"unlatch": "geöffnet", "unlock": "aufgeschlossen", "lock": "abgeschlossen"}[v]
+            q("INSERT INTO alerts(ts, dev, kind, text) VALUES(?,?,?,?)",
+              (time.time(), ref, "lock", f"{dev_name(ref)}: {what} über „{p['name']}“"))
+            return {"ok": True, **res}
         if a == "toggle":
             await asyncio.to_thread(BUS.switch, ref)
         elif a == "bri":
@@ -654,6 +671,38 @@ async def wd_act(tok: str, request: Request):
     except Exception as e:
         raise HTTPException(502, str(e))
     return {"ok": True}
+
+
+@app.get("/wd/{tok}/snap/{cid}.jpg")
+async def wd_snap(tok: str, cid: str, request: Request, w: int = 640, h: int = 360):
+    """Kamerabild fuer Tafel/Tuerspion: nur Kameras dieser Tafel, eingepasst in w×h (Baseline-JPEG)."""
+    p = _panel(tok, request)
+    if not panel.allowed(p, "dev:" + cid) or not cameras.cam(cid):
+        raise HTTPException(404, "Kamera gehört nicht zu dieser Tafel")
+    try:
+        img = await asyncio.to_thread(cameras.snap_fit, cid, w, h)
+    except Exception as e:
+        raise HTTPException(502, f"Kamera: {e}")
+    return Response(img, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/wd/{tok}/door")
+async def wd_door(tok: str, request: Request, after: int = -1, h: str = "", timeout: int = 20):
+    """Tuerspion (Long-Polling): Schloss, Kameras, gerade erkannte Gesichter und neue Klingel-/Gesicht-Ereignisse.
+    Kommt sofort zurueck, wenn es Ereignisse mit seq > after gibt oder sich der Zustand (Hash h) geaendert hat.
+    after=-1: nur aktuelle seq (keine alten Ereignisse); recent = letzte 8 Ereignisse fuer die Verlaufsliste."""
+    p = _panel(tok, request)
+    end = time.time() + max(0, min(timeout, 30))
+    first = after < 0
+    while True:
+        st = await asyncio.to_thread(panel.door_state, p, tok)
+        hs = panel.door_hash(st)
+        evs, seq = cameras.events_after(max(after, 0))
+        mine = panel.door_events(evs, st["cams"])
+        new = [] if first else mine
+        if first or new or hs != h or time.time() >= end or await request.is_disconnected():
+            return {**st, "h": hs, "seq": seq, "events": new, "recent": mine[-8:] if first else [], "ts": time.time()}
+        await asyncio.sleep(0.4)
 
 
 @app.get("/api/climates")
