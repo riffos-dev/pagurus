@@ -22,6 +22,7 @@ import engine
 import shade
 import core
 import victron
+import wiz
 from core import NUKI_OFFLINE_ALERT_AFTER, OFFLINE_ALERT_AFTER, alert, dev_name, now_local, q, today
 
 MQTT_HOST = os.environ.get("MQTT_HOST", "mosquitto")
@@ -280,6 +281,8 @@ class Bus:
             return elevate.forget(dev)
         if victron.is_victron(dev):
             return victron.forget(dev)
+        if wiz.is_wiz(dev):
+            return wiz.forget(dev)
         topics = set(self.topics.pop(dev, set()))
         topics |= {f"{dev}/online", f"{dev}/info", f"{dev}/status/sys", f"{dev}/status/wifi",
                    f"{dev}/status/mqtt", f"{dev}/status/switch:0", f"{dev}/status/switch:1",
@@ -363,6 +366,8 @@ class Bus:
             raise RuntimeError(f"{dev_name(dev)}: Wall Display mit ShellyElevate – nur Schalten und Bildschirm")
         if victron.is_victron(dev):
             raise RuntimeError(f"{dev_name(dev)}: Victron per Bluetooth – nur Messwerte")
+        if wiz.is_wiz(dev):
+            raise RuntimeError(f"{dev_name(dev)}: WiZ-Gerät – wird lokal per WLAN (UDP) gesteuert")
         if not self.connected:
             raise RuntimeError("Keine Verbindung zum MQTT-Broker")
         if is_gen1_sensor(real_id(dev)):
@@ -424,6 +429,8 @@ class Bus:
             return elevate.switch(dev, on, brightness)
         if victron.is_victron(dev):
             raise RuntimeError(f"{dev_name(dev)}: Victron per Bluetooth – nur Messwerte")
+        if wiz.is_wiz(dev):                       # WiZ lokal per UDP 38899
+            return wiz.switch(dev, on, brightness)
         r = q("SELECT comp, status FROM devices WHERE id=?", (dev,), one=True)
         if not r:
             raise RuntimeError(f"Unbekanntes Gerät {dev}")
