@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RiffOS Matter-Bridge – Einrichtung</title>
+<style>
+:root{--bg:#0f1720;--card:#17212d;--fg:#e6edf3;--mut:#8b9bab;--acc:#2f9e8f;--err:#e5534b}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:480px;margin:0 auto;padding:20px}h1{font-size:20px;margin:6px 0 2px}p.s{color:var(--mut);margin:0 0 18px}
+.c{background:var(--card);border-radius:10px;padding:16px;margin-bottom:14px}h2{font-size:15px;margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}input,select{width:100%;padding:9px 10px;border-radius:7px;border:1px solid #2b3a4a;background:#0c131b;color:var(--fg);font-size:15px}
+button{padding:10px 14px;border:0;border-radius:7px;background:var(--acc);color:#fff;font-size:15px;cursor:pointer}button.g{background:#2b3a4a}
+.row{display:flex;gap:8px}.row>*{flex:1}#msg{margin-top:10px;color:var(--mut)}.e{color:var(--err)!important}
+</style></head><body><main>
+<h1>RiffOS Matter-Bridge</h1><p class="s">FRITZ!Box-Geräte für Alexa, Google Home und Apple Home</p>
+<div class="c"><h2>1 · WLAN</h2>
+<label>Netz</label><div class="row"><select id="ssidsel" onchange="ssid.value=this.value"><option value="">– suchen … –</option></select><button class="g" style="flex:0 0 auto" onclick="scan()">Suchen</button></div>
+<label>WLAN-Name</label><input id="ssid" autocomplete="off">
+<label>WLAN-Kennwort</label><input id="pass" type="password">
+</div>
+<div class="c"><h2>2 · FRITZ!Box</h2>
+<label>Adresse</label><input id="host" placeholder="192.168.178.1 oder fritz.box">
+<label>Benutzer (mit Recht „Smart Home“)</label><input id="user" autocomplete="off">
+<label>Kennwort</label><input id="fpass" type="password">
+</div>
+<button onclick="save()" style="width:100%">Speichern und neu starten</button>
+<div id="msg"></div>
+<p class="s" style="margin-top:22px">Lieber das WLAN über die Matter-App (Bluetooth) übergeben? <a href="#" onclick="skip();return false" style="color:var(--acc)">Ohne WLAN starten</a> – die FRITZ!Box trägst du danach in der Weboberfläche ein.</p>
+</main><script>
+const $=id=>document.getElementById(id);
+function msg(t,e){$('msg').textContent=t;$('msg').className=e?'e':''}
+async function scan(){msg('Suche Netze …');try{const r=await(await fetch('/api/scan')).json();const s=$('ssidsel');s.innerHTML='<option value="">– '+r.length+' Netze –</option>';r.sort((a,b)=>b.rssi-a.rssi).forEach(n=>{const o=document.createElement('option');o.value=n.ssid;o.textContent=n.ssid+'  ('+n.rssi+' dBm)';s.appendChild(o)});msg('')}catch(e){msg('Suche fehlgeschlagen',1)}}
+async function save(){const d={ssid:$('ssid').value.trim(),pass:$('pass').value,host:$('host').value.trim(),user:$('user').value.trim(),fpass:$('fpass').value};
+if(!d.ssid){msg('WLAN-Name fehlt',1);return}
+try{const r=await fetch('/api/setup',{method:'POST',body:JSON.stringify(d)});if(!r.ok)throw await r.text();msg('Gespeichert. Die Bridge startet neu und verbindet sich mit „'+d.ssid+'“. Die Weboberfläche findest du danach unter ihrer IP im Heimnetz (siehe FRITZ!Box › Heimnetz).')}catch(e){msg('Fehler: '+e,1)}}
+async function skip(){await fetch('/api/skip',{method:'POST'});msg('Startet ohne WLAN neu. Jetzt in der Matter-App koppeln (Bluetooth).')}
+scan();
+</script></body></html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RiffOS Matter-Bridge</title>
+<style>
+:root{--bg:#0f1720;--card:#17212d;--fg:#e6edf3;--mut:#8b9bab;--acc:#2f9e8f;--ok:#3fb950;--warn:#d29922;--err:#e5534b;--line:#243140}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}header h1{font-size:17px;margin:0}header .v{color:var(--mut);font-size:12px}
+main{max-width:1060px;margin:0 auto;padding:18px;display:grid;gap:14px;grid-template-columns:320px 1fr}@media(max-width:820px){main{grid-template-columns:1fr}}
+.c{background:var(--card);border-radius:10px;padding:16px}.c h2{font-size:14px;margin:0 0 12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border-radius:99px;background:#0c131b;color:var(--mut)}.dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.ok .dot{background:var(--ok)}.warn .dot{background:var(--warn)}.err .dot{background:var(--err)}
+#qr{background:#fff;border-radius:8px;padding:6px;width:100%;max-width:240px;display:block;margin:0 auto 10px}
+.code{font:600 20px ui-monospace,Consolas,monospace;text-align:center;letter-spacing:.06em}.mut{color:var(--mut)}.small{font-size:12px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-size:12px;color:var(--mut);font-weight:500}
+tr.off td{opacity:.45}td.st{white-space:nowrap}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}input{width:100%;padding:8px 9px;border-radius:7px;border:1px solid #2b3a4a;background:#0c131b;color:var(--fg);font-size:14px}
+input[type=checkbox]{width:auto;margin-right:6px}
+button{padding:7px 12px;border:0;border-radius:7px;background:var(--acc);color:#fff;font-size:13px;cursor:pointer}button.g{background:#2b3a4a}button.r{background:#6e2a28}button.l{background:none;color:var(--acc);padding:2px 4px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.full{grid-column:1/-1}
+.sw{width:38px;height:22px;border-radius:11px;background:#2b3a4a;position:relative;display:inline-block;cursor:pointer;vertical-align:middle}.sw.on{background:var(--acc)}.sw::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}.sw.on::after{left:19px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#24313f;padding:9px 14px;border-radius:8px;display:none}
+</style></head><body>
+<header><h1>RiffOS Matter-Bridge</h1><span class="v" id="ver"></span><span style="flex:1"></span>
+<span class="chip" id="cw"><span class="dot"></span><span>WLAN</span></span><span class="chip" id="cf"><span class="dot"></span><span>FRITZ!Box</span></span><span class="chip" id="cm"><span class="dot"></span><span>Matter</span></span></header>
+<main>
+<section class="c"><h2>Matter koppeln</h2>
+<img id="qr" alt="QR-Code">
+<div class="code" id="manual">–</div>
+<p class="mut small" id="mstate"></p>
+<div class="btns"><button class="g" onclick="post('/api/window',{},'Kopplungsfenster 10 min offen – Code im zweiten System eingeben')">Für weiteres System öffnen</button></div>
+</section>
+<section class="c"><h2>Geräte <span class="mut small" id="cnt"></span></h2>
+<table><thead><tr><th>Name</th><th>Typ</th><th>Zustand</th><th></th></tr></thead><tbody id="devs"></tbody></table>
+<p class="mut small" id="fz"></p>
+</section>
+<section class="c"><h2>FRITZ!Box</h2>
+<label>Adresse</label><input id="host" placeholder="192.168.178.1">
+<label>Benutzer (Recht „Smart Home“)</label><input id="user" autocomplete="off">
+<label>Kennwort</label><input id="pass" type="password" placeholder="unverändert">
+<label>Abfrage alle … Sekunden</label><input id="poll" type="number" min="5" max="300">
+<label style="color:var(--fg)"><input type="checkbox" id="plugtemp">Temperatur von Steckdosen als eigenen Fühler</label>
+<div class="btns"><button onclick="saveCfg()">Speichern</button><button class="g" onclick="post('/api/test',{},null)">Anmeldung testen</button></div>
+</section>
+<section class="c"><h2>System</h2>
+<div id="sys" class="small"></div>
+<label>WLAN wechseln: Name</label><input id="wssid"><label>Kennwort</label><input id="wpass" type="password">
+<div class="btns"><button class="g" onclick="wifi()">WLAN speichern + Neustart</button></div>
+<label>Kennwort für diese Seite (leer = keins)</label><input id="webpass" type="password" placeholder="unverändert">
+<div class="btns"><button class="g" onclick="webpass()">Kennwort setzen</button></div>
+<label>Firmware-Update (.bin der passenden Variante)</label><input type="file" id="fw" accept=".bin">
+<div class="btns"><button onclick="ota()">Update laden</button><button class="g" onclick="post('/api/reboot',{},'Neustart …')">Neu starten</button>
+<button class="r" onclick="if(confirm('Matter-Kopplungen und Geräte-Endpunkte löschen? WLAN und FRITZ!Box-Zugang bleiben.'))post('/api/reset',{what:'matter'},'Matter wird zurückgesetzt …')">Matter zurücksetzen</button>
+<button class="r" onclick="if(confirm('Alles löschen (WLAN, FRITZ!Box, Matter)?'))post('/api/reset',{what:'all'},'Werkseinstellungen …')">Alles zurücksetzen</button></div>
+</section>
+</main><div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);let S=null,cfgShown=false;
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',4000)}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function chip(id,cls,txt){const e=$(id);e.className='chip '+cls;e.lastElementChild.textContent=txt}
+async function post(u,d,ok){try{const r=await(await fetch(u,{method:'POST',body:JSON.stringify(d)})).json();toast(r.msg||(r.ok?(ok||'OK'):'Fehler'));setTimeout(load,800);return r}catch(e){toast('Fehler: '+e)}}
+function state(d){
+ if(!d.present)return'<span class="mut">nicht erreichbar</span>';
+ switch(d.kind){
+ case's':return'<span class="sw'+(d.on?' on':'')+'" onclick="sw(\''+d.ain+'\',\'s\','+!d.on+')"></span> '+(d.power!=null?d.power.toFixed(1)+' W':'')+(d.locked?' 🔒':'');
+ case'l':return'<span class="sw'+(d.on?' on':'')+'" onclick="sw(\''+d.ain+'\',\'l\','+!d.on+')"></span> '+(d.on?d.level+' %':'');
+ case'k':return(d.temp!=null?d.temp.toFixed(1)+' °C':'–')+' → '+(d.on?(d.tsoll!=null?d.tsoll.toFixed(1)+' °C':'an'):'aus');
+ case't':return d.temp!=null?d.temp.toFixed(1)+' °C':'–';
+ case'h':return d.hum!=null?d.hum.toFixed(0)+' %':'–';
+ case'c':return d.open?'offen':'zu';}
+ return''}
+function sw(ain,kind,on){post('/api/device',{ain,kind,action:on?'on':'off'},on?'Ein':'Aus')}
+function ren(i){const d=S.devices[i];const n=prompt('Name für Alexa/Google/Apple (leer = Name aus der FRITZ!Box „'+d.fname+'“)',d.name);if(n!==null)post('/api/device',{ain:d.ain,kind:d.kind,action:'rename',name:n.trim()},'Umbenannt')}
+function rem(i){const d=S.devices[i];if(confirm('„'+d.label+'“ aus Matter entfernen?'))post('/api/device',{ain:d.ain,kind:d.kind,action:'remove'},'Entfernt')}
+function add(i){const d=S.devices[i];post('/api/device',{ain:d.ain,kind:d.kind,action:'readd'},'Wieder aufgenommen')}
+function up(s){const m=Math.floor(s/60),h=Math.floor(m/60),d=Math.floor(h/24);return d?d+' d '+h%24+' h':h?h+' h '+m%60+' min':m+' min'}
+async function load(){
+ let s;try{s=await(await fetch('/api/status')).json()}catch(e){chip('cw','err','offline');return}
+ S=s;$('ver').textContent=s.version+' · '+s.chip;
+ chip('cw',s.wifi.ip?'ok':'err',s.wifi.ip?s.wifi.ssid+' '+s.wifi.rssi+' dBm':'kein WLAN');
+ chip('cf',s.fritz.ok?'ok':(s.cfg.host?'err':'warn'),s.fritz.ok?'FRITZ!Box ok':'FRITZ!Box');
+ chip('cm',s.matter.fabrics?'ok':'warn',s.matter.fabrics?'Matter: '+s.matter.fabrics+' System'+(s.matter.fabrics>1?'e':''):'Matter: nicht gekoppelt');
+ if(s.matter.qr&&!$('qr').src)$('qr').src='/api/qr.svg';
+ $('manual').textContent=s.matter.manual.replace(/^(\d{4})(\d{3})(\d+)$/,'$1-$2-$3');
+ $('mstate').textContent=s.matter.window?'Kopplung möglich – QR-Code in der Alexa-, Google-Home- oder Apple-Home-App scannen.':(s.matter.fabrics?'Gekoppelt. Für ein weiteres System das Kopplungsfenster öffnen.':'Noch nicht gekoppelt.');
+ $('fz').textContent=s.fritz.ok?('FRITZ!Box meldet '+s.fritz.devices+' Geräte, Abfrage vor '+s.fritz.age+' s'):(s.fritz.err||'');
+ $('fz').className='small '+(s.fritz.ok?'mut':'');$('fz').style.color=s.fritz.ok?'':'var(--err)';
+ $('cnt').textContent=s.endpoints+' von max. '+s.endpoints_max+' in Matter';
+ $('devs').innerHTML=s.devices.map((d,i)=>'<tr class="'+(d.ignored?'off':'')+'"><td><b>'+esc(d.label)+'</b>'+(d.name?'<div class="mut small">FRITZ: '+esc(d.fname)+'</div>':'')+'<div class="mut small">'+esc(d.model)+(d.battery!=null?' · 🔋 '+d.battery+' %':'')+'</div></td><td>'+d.type+'</td><td class="st">'+(d.ignored?'<span class="mut">nicht in Matter</span>':state(d))+'</td><td style="white-space:nowrap">'+(d.ignored?'<button class="l" onclick="add('+i+')">aufnehmen</button>':'<button class="l" onclick="ren('+i+')">Name</button><button class="l" onclick="rem('+i+')">entfernen</button>')+'</td></tr>').join('')||'<tr><td colspan="4" class="mut">Noch keine Geräte – FRITZ!Box eintragen.</td></tr>';
+ if(!cfgShown){cfgShown=true;$('host').value=s.cfg.host;$('user').value=s.cfg.user;$('poll').value=s.cfg.poll;$('plugtemp').checked=s.cfg.plug_temp;$('pass').placeholder=s.cfg.has_pass?'unverändert':'Kennwort';$('webpass').placeholder=s.cfg.has_webpass?'unverändert':'keins'}
+ $('sys').innerHTML='Version '+s.version+' ('+s.chip+') · läuft seit '+up(s.uptime)+'<br>IP '+(s.wifi.ip||'–')+' · freier RAM '+Math.round(s.heap/1024)+' KB (min. '+Math.round(s.heap_min/1024)+' KB)'+(s.psram?' · PSRAM frei '+Math.round(s.psram/1024)+' KB':'');
+}
+function saveCfg(){const d={host:$('host').value.trim(),user:$('user').value.trim(),poll:+$('poll').value||10,plug_temp:$('plugtemp').checked};if($('pass').value)d.pass=$('pass').value;post('/api/config',d,'Gespeichert');$('pass').value=''}
+function wifi(){const s=$('wssid').value.trim();if(!s)return toast('WLAN-Name fehlt');if(confirm('WLAN auf „'+s+'“ umstellen und neu starten?'))post('/api/wifi',{ssid:s,pass:$('wpass').value},'Neustart …')}
+function webpass(){post('/api/config',{webpass:$('webpass').value},'Kennwort gesetzt (Benutzername beliebig)');$('webpass').value=''}
+async function ota(){const f=$('fw').files[0];if(!f)return toast('Datei wählen');toast('Lade '+Math.round(f.size/1024)+' KB …');try{const r=await(await fetch('/api/ota',{method:'POST',body:f})).json();toast(r.msg)}catch(e){toast('Fehler: '+e)}}
+load();setInterval(load,5000);
+</script></body></html>

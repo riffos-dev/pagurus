@@ -1,0 +1,4 @@
+dependencies:
+  espressif/qrcode: "^0.1.0"
+  idf:
+    version: ">=5.4.0"
