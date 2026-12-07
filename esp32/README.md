@@ -309,6 +309,8 @@ kapazitiver Touch GT911, Netzteil über USB-C/P1). Zeigt dasselbe wie die Gäste
   Wischen oder automatisch; Tipp öffnet die Karte groß. Ohne Gästemappe Standardkarten (An- & Abreise, Hausregeln, Müll,
   Notfall, Gastgeber).
 - Uhr, Datum, Begrüßung, Kopf- und Fußzeile frei einstellbar.
+- **Foto-Diashow** von microSD (bis 32 GB, FAT32): JPG-Dateien (800×480, nicht progressiv) im Ordner `bilder`
+  laufen nach `show_s` Sekunden ohne Berührung im Vollbild, je `slide_s` Sekunden; Antippen beendet sie.
 
 **Bildschirm:** Modus *immer an* (Tag-/Nachthelligkeit) oder *Bewegung*: bei Bewegung oder Berührung hell, nach
 `on_s` gedimmt, nach weiteren `dim_s` aus (`dim_s` 0 = nie aus). Berührung bei dunklem Bildschirm weckt nur auf.
@@ -326,8 +328,8 @@ Cloud Regeln bauen (z. B. Flurlicht bei Bewegung).
 
 | `gast:0` | |
 | :--- | :--- |
-| Status | `screen` (`level`, `target`, `off`, `manual_off`, `mode`, `night`), `motion` (`active`, `pir`, `mqtt`, `pin`, `age_s`), `wlan` (`ok`, `cached`, `aktiv`, `ssid`, `age_s`, `error`), `wetter` (`ok`, `temp`, `icon`), `pegel` (`ok`, `cm`, `steigt`, `hw`, `nw`), `mappe` (`from_net`, `cards`), `touch` |
-| Config | `title`, `eyebrow`, `footer`, `wlan_url`, `ssid`, `pass` (nur schreiben), `heute_url`, `mappe_url`, `page_s`, `mode` (`always`/`motion`), `bright`, `dim`, `night_bright`, `night_from`, `night_to`, `on_s`, `dim_s`, `pir_pin` (-1, 17, 18), `pir_inv`, `motion_topic`, `rot180`, `touch_swap`, `touch_mx`, `touch_my`, `pclk_mhz` (8–20) |
+| Status | `screen` (`level`, `target`, `off`, `manual_off`, `mode`, `night`), `motion` (`active`, `pir`, `mqtt`, `pin`, `age_s`), `wlan` (`ok`, `cached`, `aktiv`, `ssid`, `age_s`, `error`), `wetter` (`ok`, `temp`, `icon`), `pegel` (`ok`, `cm`, `steigt`, `hw`, `nw`), `mappe` (`from_net`, `cards`), `sd` (`ok`, `size_mb`, `fotos`), `touch` |
+| Config | `title`, `eyebrow`, `footer`, `show_s` (0 = keine Diashow), `slide_s`, `wlan_url`, `ssid`, `pass` (nur schreiben), `heute_url`, `mappe_url`, `page_s`, `mode` (`always`/`motion`), `bright`, `dim`, `night_bright`, `night_from`, `night_to`, `on_s`, `dim_s`, `pir_pin` (-1, 17, 18), `pir_inv`, `motion_topic`, `rot180`, `touch_swap`, `touch_mx`, `touch_my`, `pclk_mhz` (8–20) |
 | RPC | `Gast.GetStatus`, `Gast.GetConfig`, `Gast.SetConfig`, `Gast.Refresh` (Daten neu laden), `Gast.Wake`, `Gast.Motion` (`on` true/false), `Light.Set` (`on`, `brightness`), `Light.Toggle`, `Light.GetStatus` |
 
 Erstes Aufspielen per USB (CH340, Taste BOOT nur nötig, wenn esptool nicht verbindet):

@@ -100,7 +100,7 @@
 #define LV_USE_FONT_PLACEHOLDER 1
 
 #define LV_TXT_ENC LV_TXT_ENC_UTF8
-#define LV_TXT_BREAK_CHARS " ,;:-"       /* nicht am Punkt umbrechen (E-Mail- und Webadressen) */
+#define LV_TXT_BREAK_CHARS " ,;:"        /* nicht an Punkt oder Bindestrich umbrechen (E-Mail- und Webadressen) */
 #define LV_TXT_LINE_BREAK_LONG_LEN 0
 #define LV_TXT_COLOR_CMD "#"
 #define LV_USE_BIDI 0

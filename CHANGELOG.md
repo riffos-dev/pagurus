@@ -10,8 +10,12 @@
   - Bewegungsmelder an IO17/IO18 (Stecker P4/P5), über ein MQTT-Topic oder per `Gast.Motion`.
   - Pagurus Cloud: Hintergrundlicht als `light:0`, Bewegungen als Ereignis `motion:0`, Einstellungen in der
     Weboberfläche (Reiter *Anzeige*, *Bildschirm*, *Inhalt*).
+  - Foto-Diashow von microSD (FAT32, Ordner `bilder`, JPG 800×480) nach einstellbarer Zeit ohne Berührung.
   - Erstes Aufspielen per USB mit `pagurus-gast-8048s070-factory.bin` ab 0x0, danach Updates wie bei allen Geräten.
 - Release-Skript: Komplettabbild auch für 16-MB-Flash.
+- ESP32 allgemein: Bei mehreren Access Points mit gleicher SSID (Omada, Mesh) wird der stärkste gewählt statt des
+  ersten gefundenen. Ist der Einrichtungs-WLAN offen, versucht das Gerät die Anmeldung nur noch jede Minute, damit
+  das Handy den Einrichtungs-WLAN zuverlässig sieht.
 
 ## Pagurus Cloud 1.47.2
 - Handy/App: Dialoge erscheinen auf Touch-Geräten als scrollbarer Abschnitt an der aktuellen Stelle der Seite statt
