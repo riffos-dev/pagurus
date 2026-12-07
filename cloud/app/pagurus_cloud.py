@@ -1185,7 +1185,7 @@ async def scene_save(request: Request):
     for a in d.get("actions") or []:
         _target_ok(a.get("target"), scene=False)
         m = str(a.get("mode") or "on")
-        if m not in ("on", "off", "toggle", "unlatch", "unlock", "lock") and not (m.startswith("pos:") and m[4:].isdigit() and int(m[4:]) <= 100):
+        if not engine.mode_ok(m):
             raise HTTPException(400, "Aktion fehlt")
         acts.append({"target": a["target"], "mode": m})
     if not acts:
@@ -1233,7 +1233,7 @@ async def schedule_save(request: Request):
     act = str(d.get("action") or "")
     if d["target"].startswith("scene:"):
         d["action"] = act = "run"
-    if act not in ("on", "off", "toggle", "run", "unlatch", "unlock", "lock") and not (act.startswith("pos:") and act[4:].isdigit() and int(act[4:]) <= 100):
+    if not engine.mode_ok(act, ("run",)):
         raise HTTPException(400, "Aktion fehlt")
     try:
         engine.sched_time(d.get("time"), now_local().date())
@@ -1296,6 +1296,8 @@ async def rule_save(request: Request):
     for a in action:
         if a.get("type") == "switch":
             _target_ok(a.get("target"))
+            if not engine.mode_ok(a.get("mode") or "on"):
+                raise HTTPException(400, "Aktion fehlt")
     vals = (d.get("name") or "Regel", 1 if d.get("enabled", True) else 0, json.dumps(trig), json.dumps(action))
     if d.get("id"):
         r = q("SELECT token FROM rules WHERE id=?", (int(d["id"]),), one=True)

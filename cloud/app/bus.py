@@ -422,7 +422,13 @@ class Bus:
         return res
 
     # ---- Schalten (fuer Oberflaeche, Zeitplaene, Regeln) ----
-    def switch(self, dev, on=None, brightness=None, cover=None, pos=None):
+    def switch(self, dev, on=None, brightness=None, cover=None, pos=None, transition=None, fade=None):
+        """transition: Ueberblendzeit in s (Lampen). fade: nur vom sanften Dimmen (engine._fade) – jedes andere
+        Schalten beendet ein laufendes Dimmen des Geraets."""
+        if fade is None:
+            engine.stop_fade(dev)
+        elif engine.FADES.get(dev) is not fade:
+            return None                           # Dimmen wurde inzwischen abgebrochen
         if fritz.is_fritz(dev):                   # FRITZ!DECT ueber die FRITZ!Box (AHA-HTTP)
             return fritz.switch(dev, on, brightness)
         if elevate.is_elevate(dev):               # Wall Display mit ShellyElevate (eigene MQTT-Topics)
@@ -460,7 +466,14 @@ class Bus:
             p = {"id": int(cid), "brightness": b} if b > 0 else {"id": int(cid), "on": False}
             if b > 0:
                 p["on"] = True
-            res = self.rpc(dev, f"{m}.Set", p)
+            if transition and dev not in NO_TRANSITION:
+                try:
+                    res = self.rpc(dev, f"{m}.Set", {**p, "transition_duration": round(float(transition), 1)})
+                except Exception:
+                    res = self.rpc(dev, f"{m}.Set", p)      # Geraet kennt transition_duration nicht
+                    NO_TRANSITION.add(dev)
+            else:
+                res = self.rpc(dev, f"{m}.Set", p)
         elif on is None:
             res = self.rpc(dev, f"{m}.Toggle", {"id": int(cid)})
         else:
@@ -474,6 +487,7 @@ class Bus:
 
 
 BUS = Bus()
+NO_TRANSITION = set()     # Geraete, die Light.Set mit transition_duration abgelehnt haben
 
 
 # ======================= Geraetezustand =======================
