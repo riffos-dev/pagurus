@@ -27,6 +27,7 @@ struct {
   bool mqMotion = false; uint32_t mqMotionAt = 0;
   bool motion = false;                 // gemeldeter Zustand
   bool begun = false;
+  uint32_t blFrom = 0;                 // Licht erst an, wenn WLAN gestartet und das erste Bild steht
   int pirPinActive = -1;
 } gst;
 
@@ -142,6 +143,8 @@ void gastMotionLoop() {
 }
 
 void gastScreenLoop() {
+  if (!gst.blFrom) gst.blFrom = millis() + 1500;
+  if ((int32_t)(millis() - gst.blFrom) < 0 && !gs.updating) return;
   if (gs.touchWake) { gs.touchWake = false; gst.manualOff = false; gs.lastTouch = millis(); }
   int t = gastTarget();
   if ((t > 0) != (gst.target > 0)) mqDirty = true;

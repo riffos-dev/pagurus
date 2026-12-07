@@ -53,7 +53,9 @@ static bool panelBegin() {
   return true;
 }
 
-// Kopie des Bildes im PSRAM fuer /screen.bmp (Fernkontrolle ohne Kamera)
+// Bildschirmfoto fuer /screen.bmp: nur auf Anfrage einmal komplett neu zeichnen und dabei mitschreiben.
+// Dauernd mitschreiben hiesse doppelt so viel PSRAM-Verkehr – das RGB-Panel liest seinen Bildspeicher
+// ebenfalls aus dem PSRAM, zu viel Last laesst das Bild zittern.
 static uint16_t* shadow = nullptr;
 
 static void flushCb(lv_disp_drv_t* drv, const lv_area_t* a, lv_color_t* px) {
@@ -66,10 +68,15 @@ static void flushCb(lv_disp_drv_t* drv, const lv_area_t* a, lv_color_t* px) {
 }
 
 uint16_t* gastScreenCopy() {
-  if (!shadow) return nullptr;
-  uint16_t* c = (uint16_t*)heap_caps_malloc(G_W * G_H * 2, MALLOC_CAP_SPIRAM);
+  uint16_t* c = (uint16_t*)heap_caps_calloc(G_W * G_H, 2, MALLOC_CAP_SPIRAM);
   if (!c) return nullptr;
-  gastUiLock(); memcpy(c, shadow, G_W * G_H * 2); gastUiUnlock();
+  gastUiLock();
+  shadow = c;
+  lv_obj_invalidate(lv_scr_act());
+  lv_obj_invalidate(lv_layer_top());
+  lv_refr_now(nullptr);
+  shadow = nullptr;
+  gastUiUnlock();
   return c;
 }
 
@@ -174,7 +181,6 @@ bool gastHwBegin() {
   touchBegin();
 
   lv_init();
-  shadow = (uint16_t*)heap_caps_calloc(G_W * G_H, 2, MALLOC_CAP_SPIRAM);
   const size_t lines = 40;
   lv_color_t* buf = (lv_color_t*)heap_caps_malloc(G_W * lines * sizeof(lv_color_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   if (!buf) buf = (lv_color_t*)heap_caps_malloc(G_W * lines * sizeof(lv_color_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
