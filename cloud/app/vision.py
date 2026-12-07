@@ -440,6 +440,12 @@ def _report(cid, h, cfg, frame_jpeg):
     if h["known"]:
         rules.on_event(cid, comp, h["slug"])
     _publish(cid, h)
+    if h["kind"] == "face":                         # Kamera-Ereignisliste (Tuerspion, Verlauf in der Oberflaeche)
+        try:
+            import cameras
+            cameras.face_event(cid, h["label"] if h["known"] else "", h["known"])
+        except Exception as e:
+            print("Erkennung/Ereignis:", e, flush=True)
     pk = f"{h['kind']}_{'known' if h['known'] else 'unknown'}"
     if cfg["push"].get(pk):
         import cameras
@@ -450,6 +456,19 @@ def _report(cid, h, cfg, frame_jpeg):
         q("INSERT INTO alerts(ts, dev, kind, text) VALUES(?,?,?,?)", (now, cid, "camera", text))
         if "camera" in (setting("push_kinds", core.DEFAULT_PUSH) or []):
             cameras.push_photo("Erkennung", text, _draw(frame_jpeg, [h]), 4)
+
+
+def current_faces(cid, max_age=None):
+    """Gesichter im zuletzt ausgewerteten Bild der Kamera (leer, wenn aelter als ein paar Durchlaeufe)."""
+    last = _last.get(cid)
+    if not last:
+        return []
+    if max_age is None:
+        max_age = max(8.0, float(conf().get("interval_s") or 1) * 4)
+    if time.time() - last["ts"] > max_age:
+        return []
+    return [{"name": h["label"] if h["known"] else "", "known": bool(h["known"])}
+            for h in last["hits"] if h.get("kind") == "face"]
 
 
 def _process(cid, cc, cfg):

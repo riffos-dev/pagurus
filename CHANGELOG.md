@@ -1,5 +1,29 @@
 # Änderungen
 
+## Pagurus OS 1.29.0
+- **Neu: Türspion 7"** (`pagurus-tuer-8048s070`) für das Sunton ESP32-8048S070 (ESP32-S3, 800×480, Touch GT911).
+  Zeigt den Zustand der Haustür (Nuki: zu/auf/offen, Tür, Akku, schläft) und die letzten Klingel- und
+  Gesichts-Ereignisse. Beim Klingeln springt der Bildschirm an und zeigt das Kamerabild als Einzelbilder
+  (640×360, je nach Kamera 2–3 Bilder/s) mit erkanntem Namen oder „Unbekannt“.
+  - Tür öffnen, auf- und abschließen per Touch. Öffnen und Aufschließen fragen die Tür-PIN der Wandtafel ab
+    (Ziffernblock), ohne PIN eine Rückfrage. Nach 5 falschen PINs ist die Tafel 5 Minuten gesperrt.
+  - Daten kommen aus einer Wandtafel der Pagurus Cloud (Kamera + Schloss, „Schalten erlaubt“), gebunden an die
+    IP des Geräts oder über den Schlüssel. Ereignisse kommen sofort per Long-Poll.
+  - Bildschirm wie bei der Gästeanzeige (immer an oder bei Bewegung, Nachtzeit), Hintergrundlicht als `light:0`,
+    Bewegung als `motion:0`, Status `tuer:0`, RPC `Tuer.*`.
+  - Erstes Aufspielen per USB mit `pagurus-tuer-8048s070-factory.bin` ab 0x0.
+
+## Pagurus Cloud 1.48.0
+- **Türspion / Wandtafeln:** Kameras und Nuki-Schlösser lassen sich als Kacheln auf Wandtafeln legen (zwei Felder
+  breit). Kamera-Kachel mit laufend erneuertem Standbild, Schloss-Kachel mit Öffnen/Auf/Zu.
+- Neue **Tür-PIN** je Wandtafel (4–8 Ziffern, gespeichert als Hash). Öffnen und Aufschließen über die Tafel
+  verlangen die PIN, Abschließen nicht. 5 Fehlversuche sperren 5 Minuten. Jede Öffnung über eine Tafel landet als
+  Meldung im Protokoll.
+- Neue Schnittstellen für Anzeigen: `/wd/<tafel>/door` (Schloss, Kameras, erkannte Gesichter, Klingel- und
+  Gesichts-Ereignisse per Long-Poll) und `/wd/<tafel>/snap/<kamera>.jpg?w=&h=` (verkleinertes Baseline-JPEG).
+- Erkennung: bekannte und unbekannte Gesichter erscheinen als Ereignis in der Kamera-Liste; beim Klingeln wird
+  mitgeschickt, wer gerade erkannt ist.
+
 ## Pagurus OS 1.28.0
 - **Neu: Gästeanzeige 7"** (`pagurus-gast-8048s070`) für das Sunton ESP32-8048S070 (ESP32-S3, 800×480, Touch GT911),
   gedacht für die Ferienwohnung Haus Elbstrom. Zeigt Gäste-WLAN mit Name, Passwort und QR-Code (aus dem

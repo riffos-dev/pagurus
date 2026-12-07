@@ -2,7 +2,14 @@
 # Copyright (C) 2026 D.Koch – Pagurus OS
 """Wandtafeln: eigene Bedienseite fuer das Shelly Wall Display (Einstellungen -> Home Assistant -> URL) oder
 jedes andere Tablet. Zugang ueber einen geheimen Schluessel in der Adresse, ohne Anmeldung – deshalb sieht und
-bedient die Seite nur die Kacheln, die fuer diese Tafel ausgewaehlt sind."""
+bedient die Seite nur die Kacheln, die fuer diese Tafel ausgewaehlt sind.
+
+Tuerspion (Pagurus-Anzeige ESP32-8048S070 oder Tablet): eine Tafel mit Kamera(s) und Nuki-Schloss. /wd/<key>/door
+liefert Schloss, Kameras, Klingel- und Gesichts-Ereignisse (Long-Polling), /wd/<key>/snap/<kamera>.jpg das Bild.
+Oeffnen/Aufschliessen ueber eine Tafel verlangt die Tuer-PIN der Tafel, wenn eine gesetzt ist (5 Fehlversuche ->
+5 min Sperre)."""
+import hashlib
+import hmac
 import json
 import secrets
 import time
@@ -18,6 +25,8 @@ def init_db():
     cols = [r["name"] for r in q("PRAGMA table_info(panels)")]
     if "bind" not in cols:                                     # an ein Geraet (Wall Display) oder eine IP gebunden
         q("ALTER TABLE panels ADD COLUMN bind TEXT")
+    if "pin" not in cols:                                      # Tuer-PIN (salt$sha256) fuer Oeffnen/Aufschliessen
+        q("ALTER TABLE panels ADD COLUMN pin TEXT")
 
 
 def bind_ip(bind):
@@ -30,7 +39,8 @@ def bind_ip(bind):
 
 def all_panels():
     return [{"id": r["id"], "name": r["name"], "token": r["token"], "tiles": json.loads(r["tiles"] or "[]"),
-             "control": bool(r["control"]), "bind": r["bind"] or "", "bind_ip": bind_ip(r["bind"])}
+             "control": bool(r["control"]), "bind": r["bind"] or "", "bind_ip": bind_ip(r["bind"]),
+             "pin_set": bool(r["pin"])}
             for r in q("SELECT * FROM panels ORDER BY name")]
 
 
@@ -57,12 +67,21 @@ def save(d):
     name = str(d.get("name") or "Wandtafel").strip()[:40]
     ctl = 1 if d.get("control", True) else 0
     bind = str(d.get("bind") or "").strip()[:80] or None
+    pin = str(d.get("pin") or "").strip()
+    if pin and not (pin.isdigit() and 4 <= len(pin) <= 8):
+        raise ValueError("Tür-PIN: 4 bis 8 Ziffern")
     if d.get("id"):
-        q("UPDATE panels SET name=?, tiles=?, control=?, bind=? WHERE id=?",
-          (name, json.dumps(tiles), ctl, bind, int(d["id"])))
-        return int(d["id"])
-    return qid("INSERT INTO panels(name, token, tiles, control, created, bind) VALUES(?,?,?,?,?,?)",
-               (name, secrets.token_urlsafe(18), json.dumps(tiles), ctl, time.time(), bind))
+        pid = int(d["id"])
+        q("UPDATE panels SET name=?, tiles=?, control=?, bind=? WHERE id=?", (name, json.dumps(tiles), ctl, bind, pid))
+    else:
+        pid = qid("INSERT INTO panels(name, token, tiles, control, created, bind) VALUES(?,?,?,?,?,?)",
+                  (name, secrets.token_urlsafe(18), json.dumps(tiles), ctl, time.time(), bind))
+    if pin:
+        q("UPDATE panels SET pin=? WHERE id=?", (_pin_hash(pin), pid))
+        _fails.pop(pid, None)
+    elif d.get("pin_clear"):
+        q("UPDATE panels SET pin=NULL WHERE id=?", (pid,))
+    return pid
 
 
 def new_token(pid):
@@ -72,6 +91,10 @@ def new_token(pid):
 def kind(d):
     c = d.get("comp") or ""
     s = d.get("status") or {}
+    if c == "camera:0":
+        return "camera"
+    if c == "lock:0":
+        return "lock"
     if c.startswith("cover:"):
         return "cover"
     if c.startswith("climate:"):
@@ -117,6 +140,10 @@ def _tile(d):
                  fans=s.get("fans") or ["auto", "low", "low_mid", "mid", "mid_high", "high"], step=s.get("step_C") or 1,
                  min=s.get("min_C") or 16, max=s.get("max_C") or 31,
                  paused=(d.get("winopen") or {}).get("reason") if (d.get("winopen") or {}).get("paused") else None)
+    elif k == "lock":
+        t.update(lock_view(d["id"], s))
+    elif k == "camera":
+        t["motion"] = bool(s.get("motion"))
     elif k == "sensor":
         tc = s.get("temperature")
         hu = s.get("humidity")
@@ -139,7 +166,7 @@ def state(p, devices):
             tiles.append(_tile(by[v]))
         elif k == "scene" and v.isdigit() and int(v) in scenes:
             sc.append({"id": t, "name": scenes[int(v)]})
-    return {"name": p["name"], "control": bool(p["control"]), "tiles": tiles, "scenes": sc,
+    return {"name": p["name"], "control": bool(p["control"]), "tiles": tiles, "scenes": sc, "pin": bool(p["pin"]),
             "outdoor": _outdoor(), "ts": time.time()}
 
 
@@ -154,3 +181,101 @@ def _outdoor():
 
 def allowed(p, tile_id):
     return tile_id in json.loads(p["tiles"] or "[]")
+
+
+# ======================= Tuer-PIN =======================
+_fails = {}                  # Tafel-ID -> [Fehlversuche, gesperrt bis]
+PIN_TRIES, PIN_BLOCK_S = 5, 300
+
+
+def _pin_hash(pin, salt=None):
+    salt = salt or secrets.token_hex(8)
+    return salt + "$" + hashlib.pbkdf2_hmac("sha256", pin.encode(), salt.encode(), 20000).hex()
+
+
+def check_pin(p, pin):
+    """None = ok, sonst Fehlertext. Ohne gesetzte PIN immer ok."""
+    if not p["pin"]:
+        return None
+    f = _fails.setdefault(p["id"], [0, 0])
+    if time.time() < f[1]:
+        return f"Zu viele falsche PINs – gesperrt für {int(f[1] - time.time()) // 60 + 1} min"
+    salt, _, h = p["pin"].partition("$")
+    if pin and hmac.compare_digest(_pin_hash(str(pin), salt), p["pin"]):
+        _fails.pop(p["id"], None)
+        return None
+    f[0] += 1
+    if f[0] >= PIN_TRIES:
+        f[0], f[1] = 0, time.time() + PIN_BLOCK_S
+        return "PIN falsch – 5 Fehlversuche, 5 min gesperrt"
+    return f"PIN falsch (noch {PIN_TRIES - f[0]} Versuche)"
+
+
+# ======================= Tuerspion =======================
+def lock_view(dev, s):
+    """Nuki-Zustand fuer Tafel/Tuerspion."""
+    try:
+        import nuki
+        pending = nuki._pending.get(dev)
+    except Exception:
+        pending = None
+    return {"state": s.get("state"), "txt": s.get("state_txt") or "unbekannt", "door": s.get("door"),
+            "door_txt": s.get("door_txt"), "bat": s.get("battery"), "bat_crit": bool(s.get("battery_critical")),
+            "sleep": s.get("connected") is False, "pending": pending[1] if pending else None,
+            "opener": s.get("type") == 2}
+
+
+def _devs(ids):
+    if not ids:
+        return {}
+    rows = q(f"SELECT id, name, online, status, comp FROM devices WHERE id IN ({','.join('?' * len(ids))})", tuple(ids))
+    return {r["id"]: r for r in rows}
+
+
+def door_state(p, tok):
+    """Zustand fuer den Tuerspion: erstes Schloss der Tafel, alle Kameras der Tafel, aktuell erkannte Gesichter."""
+    ids = [t.partition(":")[2] for t in json.loads(p["tiles"] or "[]") if t.startswith("dev:")]
+    rows = _devs(ids)
+    lock, cams = None, []
+    for i in ids:
+        r = rows.get(i)
+        if not r:
+            continue
+        st = json.loads(r["status"] or "{}")
+        if r["comp"] == "lock:0" and not lock:
+            lock = {"id": "dev:" + i, "name": r["name"] or i, "online": bool(r["online"]), **lock_view(i, st)}
+        elif r["comp"] == "camera:0":
+            cams.append({"id": i, "name": r["name"] or i, "online": bool(r["online"]),
+                         "snap": f"/wd/{tok}/snap/{i}.jpg"})
+    faces = {}
+    try:
+        import vision
+        for c in cams:
+            f = vision.current_faces(c["id"])
+            if f:
+                faces[c["id"]] = f
+    except Exception:
+        pass
+    return {"name": p["name"], "control": bool(p["control"]), "pin": bool(p["pin"]), "lock": lock, "cams": cams,
+            "faces": faces}
+
+
+def door_events(evs, cams):
+    """Klingel/Gesicht-Ereignisse, die diese Tafel betreffen (Kameras der Tafel; Klingel ohne Kamera immer)."""
+    cids = {c["id"] for c in cams}
+    now = time.time()
+    out = []
+    for e in evs:
+        if e["kind"] not in ("ring", "face"):
+            continue
+        ec = set(e.get("cams") or [])
+        if e["kind"] == "face" and e.get("cam") not in cids:
+            continue
+        if e["kind"] == "ring" and ec and cids and not (ec & cids):
+            continue
+        out.append({**e, "age": round(now - e["ts"], 1)})
+    return out
+
+
+def door_hash(st):
+    return hashlib.md5(json.dumps(st, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
