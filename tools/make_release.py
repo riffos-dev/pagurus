@@ -37,7 +37,7 @@ version = re.search(r'FW_VERSION=\\"([0-9.]+)\\"', ini).group(1)
 
 subprocess.run(["pio", "run"], cwd=ROOT, check=True)
 
-# ESP32 (Klimaanlagen TCL und Midea, Heizungsanzeige AZ-Touch, IR-Sender, Tuya-BLE-Gateway): eigenes PlatformIO-Projekt in esp32/, gleiche Versionsnummer
+# ESP32 (Klimaanlagen TCL und Midea, Heizungsanzeige AZ-Touch, IR-Sender, Tuya-BLE-Gateway, Gaesteanzeige 7"): eigenes PlatformIO-Projekt in esp32/, gleiche Versionsnummer
 e32 = ROOT / "esp32"
 e32ini = (e32 / "platformio.ini").read_text()
 e32ini = re.sub(r' -DFW_VERSION_OVR=\\"[0-9.]+\\"', '', e32ini)   # Vorab-Version einer Variante endet mit dem Release
@@ -60,7 +60,7 @@ for env, name in VARIANTS.items():
     files[name] = {"url": f"bin/{name}.bin", "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
 
 # ESP32: Programm fuer OTA (update.json) und Komplettabbild fuer das erste Flashen per Kabel (ab 0x0).
-# Env -> (Name, Chip, Adresse des Bootloaders: ESP32 0x1000, ESP32-C3/-S3 0x0)
+# Env -> (Name, Chip, Adresse des Bootloaders: ESP32 0x1000, ESP32-C3/-S3 0x0[, Flash-Groesse, Standard 4MB])
 ESP32 = {"tclac": ("pagurus-tclac-esp32", "esp32", "0x1000"),
          "midea_c3": ("pagurus-midea-esp32c3", "esp32c3", "0x0"),
          "midea_s3": ("pagurus-midea-esp32s3", "esp32s3", "0x0"),
@@ -68,10 +68,11 @@ ESP32 = {"tclac": ("pagurus-tclac-esp32", "esp32", "0x1000"),
          "irsend": ("pagurus-ir-esp32", "esp32", "0x1000"),
          "bwwp_s3": ("pagurus-bwwp-esp32s3", "esp32s3", "0x0"),
          "bwwp": ("pagurus-bwwp-esp32", "esp32", "0x1000"),
+         "gast_8048s070": ("pagurus-gast-8048s070", "esp32s3", "0x0", "16MB"),
          "ir_d1mini": ("pagurus-ir-d1mini", "esp8266", None)}   # ESP8266: firmware.bin ab 0x0 ist schon komplett
 boot_app0 = next(pathlib.Path.home().glob(".platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"))
 esptool = str(next(pathlib.Path.home().glob(".platformio/packages/tool-esptoolpy/esptool.py")))
-for env, (name, chip, boot) in ESP32.items():
+for env, (name, chip, boot, *fsize) in ESP32.items():
     b32 = e32 / ".pio" / "build" / env
     shutil.copy(b32 / "firmware.bin", bindir / f"{name}.bin")
     data = (bindir / f"{name}.bin").read_bytes()
@@ -79,7 +80,7 @@ for env, (name, chip, boot) in ESP32.items():
     if chip == "esp8266":
         continue
     subprocess.run([sys.executable, esptool, "--chip", chip, "merge_bin", "-o", str(bindir / f"{name}-factory.bin"),
-                    "--flash_mode", "dio", "--flash_size", "4MB",
+                    "--flash_mode", "dio", "--flash_size", (fsize or ["4MB"])[0],
                     boot, str(b32 / "bootloader.bin"), "0x8000", str(b32 / "partitions.bin"),
                     "0xe000", str(boot_app0), "0x10000", str(b32 / "firmware.bin")], check=True, stdout=subprocess.DEVNULL)
 
@@ -108,7 +109,7 @@ for name, lname in ONE_MB.items():
 # Uebergang: bis 1.21 hiessen die Varianten hermit-… (AZ-Touch bis 1.19.4). Alte Firmware fragt in update.json
 # und update/<variante>.json nach ihrem alten Namen – der zeigt auf die neue Datei. Dazu bin/hermit-*.bin als
 # Kopie fuer aeltere Flash-Tools (gleicher Inhalt, kostet im Repo keinen Platz). Siehe docs/UMBENENNUNG.md.
-NEU_SEIT_PAGURUS = ("pagurus-ir-", "pagurus-tuyable-", "pagurus-bwwp-")       # gab es nie als hermit-…
+NEU_SEIT_PAGURUS = ("pagurus-ir-", "pagurus-tuyable-", "pagurus-bwwp-", "pagurus-gast-")       # gab es nie als hermit-…
 for name in [n for n in files if n.startswith("pagurus-") and not n.startswith(NEU_SEIT_PAGURUS)]:
     files["hermit-" + name[len("pagurus-"):]] = dict(files[name])
 for f in sorted(bindir.glob("pagurus-*.bin*")):
@@ -149,6 +150,7 @@ EXTRA = {"Klima-TCL-ESP32": ["pagurus-tclac-esp32.bin", "pagurus-tclac-esp32-fac
          "IR-Sender-ESP32": ["pagurus-ir-esp32.bin", "pagurus-ir-esp32-factory.bin"],
          "Warmwasser-WP-Modbus-ESP32-S3": ["pagurus-bwwp-esp32s3.bin", "pagurus-bwwp-esp32s3-factory.bin"],
          "Warmwasser-WP-Modbus-ESP32": ["pagurus-bwwp-esp32.bin", "pagurus-bwwp-esp32-factory.bin"],
+         "Gaesteanzeige-ESP32-8048S070": ["pagurus-gast-8048s070.bin", "pagurus-gast-8048s070-factory.bin"],
          "IR-Sender-D1-mini": ["pagurus-ir-d1mini.bin"]}
 dist = ROOT / "dist"
 dist.mkdir(exist_ok=True)

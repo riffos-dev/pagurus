@@ -1,4 +1,4 @@
-# Pagurus OS für ESP32 – Klimaanlagen, Heizungsanzeige, IR-Sender
+# Pagurus OS für ESP32 – Klimaanlagen, Heizungsanzeige, IR-Sender, Gästeanzeige
 
 Ersetzt das WLAN-Modul bzw. ESPHome auf einem ESP32 am UART der Klimaanlage. Spricht dieselbe
 Schnittstelle wie Pagurus OS auf den Shellys (JSON-RPC über HTTP und MQTT im Gen2-Format) und
@@ -294,3 +294,54 @@ Status `bwwp:0` (auch MQTT `<prefix>/status/bwwp:0`): `online`, `tC` (Speicher T
 `fan`, `valve`, `condenser`, `pressostat`, `fan_v`, `status`, `alarm` (Bitfelder roh), `rest_days`, `fw`, `clock`,
 `write_allowed`, `error`, `age_s`.
 
+
+## Gästeanzeige 7" (`pagurus-gast-8048s070`)
+
+Gästeanzeige für die Ferienwohnung auf dem Sunton **ESP32-8048S070** (ESP32-S3 N16R8, 7" 800×480 RGB,
+kapazitiver Touch GT911, Netzteil über USB-C/P1). Zeigt dasselbe wie die Gäste-App auf dem TV-Stick:
+
+- **Gäste-WLAN** mit Name, Passwort und QR-Code zum Verbinden. Quelle ist das Gäste-WLAN-Programm
+  (`http://<LXC>:8080/tv/<tv_token>.json`), ersatzweise fest eingetragene Zugangsdaten. Der letzte Stand bleibt
+  im Flash gespeichert und wird auch ohne Netz angezeigt.
+- **Wetter** (heute, morgen, Wind in Beaufort) und **Ebbe/Flut** mit Pegel aus `heute.php`; Tipp auf eine der
+  Karten öffnet den Verlauf der letzten 48 Stunden.
+- **Hausinfos** aus der Gästemappe (`div.card` mit Überschrift `h3`), zwei Karten nebeneinander, blättern per
+  Wischen oder automatisch; Tipp öffnet die Karte groß. Ohne Gästemappe Standardkarten (An- & Abreise, Hausregeln, Müll,
+  Notfall, Gastgeber).
+- Uhr, Datum, Begrüßung, Kopf- und Fußzeile frei einstellbar.
+- **Foto-Diashow** von microSD (bis 32 GB, FAT32): JPG-Dateien (800×480, nicht progressiv) im Ordner `bilder`
+  laufen nach `show_s` Sekunden ohne Berührung im Vollbild, je `slide_s` Sekunden; Antippen beendet sie.
+
+**Bildschirm:** Modus *immer an* (Tag-/Nachthelligkeit) oder *Bewegung*: bei Bewegung oder Berührung hell, nach
+`on_s` gedimmt, nach weiteren `dim_s` aus (`dim_s` 0 = nie aus). Berührung bei dunklem Bildschirm weckt nur auf.
+Nachtzeit (`night_from`–`night_to`) begrenzt die Helligkeit.
+
+**Bewegungsmelder:** Stecker **P5** (bzw. P4): IO17 (Standard) oder IO18 als Eingang, 3,3 V, GND. Ausgang des
+Melders an IO17. Ein HC-SR501 braucht 5 V Versorgung (P1 oder USB-5 V), sein Ausgang liefert 3,3 V. AM312 läuft
+direkt an 3,3 V. Signal *invertiert* für Melder mit Ausgang aktiv-low. Statt Kabel geht auch ein MQTT-Topic
+(z. B. ein Shelly-Bewegungsmelder; erkannt werden `true`/`on`/`motion`/`1` oder JSON mit `motion`, `presence`,
+`occupancy`, `state` …) oder `Gast.Motion` per RPC.
+
+**Pagurus Cloud:** MQTT wie bei den anderen Geräten. Die Hintergrundbeleuchtung erscheint als `light:0`
+(an/aus, Helligkeit), Bewegungen als Ereignis `motion:0` (`motion` / `no_motion`) – damit lassen sich in der
+Cloud Regeln bauen (z. B. Flurlicht bei Bewegung).
+
+| `gast:0` | |
+| :--- | :--- |
+| Status | `screen` (`level`, `target`, `off`, `manual_off`, `mode`, `night`), `motion` (`active`, `pir`, `mqtt`, `pin`, `age_s`), `wlan` (`ok`, `cached`, `aktiv`, `ssid`, `age_s`, `error`), `wetter` (`ok`, `temp`, `icon`), `pegel` (`ok`, `cm`, `steigt`, `hw`, `nw`), `mappe` (`from_net`, `cards`), `sd` (`ok`, `size_mb`, `fotos`), `touch` |
+| Config | `title`, `eyebrow`, `footer`, `show_s` (0 = keine Diashow), `slide_s`, `wlan_url`, `ssid`, `pass` (nur schreiben), `heute_url`, `mappe_url`, `page_s`, `mode` (`always`/`motion`), `bright`, `dim`, `night_bright`, `night_from`, `night_to`, `on_s`, `dim_s`, `pir_pin` (-1, 17, 18), `pir_inv`, `motion_topic`, `rot180`, `touch_swap`, `touch_mx`, `touch_my`, `pclk_mhz` (8–20) |
+| RPC | `Gast.GetStatus`, `Gast.GetConfig`, `Gast.SetConfig`, `Gast.Refresh` (Daten neu laden), `Gast.Wake`, `Gast.Motion` (`on` true/false), `Light.Set` (`on`, `brightness`), `Light.Toggle`, `Light.GetStatus` |
+
+Erstes Aufspielen per USB (CH340, Taste BOOT nur nötig, wenn esptool nicht verbindet):
+
+```
+esptool.py --chip esp32s3 --port COM7 -b 921600 write_flash 0x0 pagurus-gast-8048s070-factory.bin
+```
+
+Danach mit `pagurus-gast-xxxxxx` verbinden (das Display zeigt den QR-Code dafür) → `http://192.168.33.1` →
+*WLAN* → Netz und Passwort. Nach dem Neustart unter der neuen IP: Reiter *Inhalt* (Adresse der WLAN-Schnittstelle,
+Gästemappe, Texte), *Bildschirm* (Modus, Helligkeit, Bewegungsmelder) und *MQTT* (Cloud, Passwort selbst eintragen).
+Spätere Versionen per Update oder *System* → *Firmware-Datei hochladen* (`pagurus-gast-8048s070.bin`).
+
+Am Gerät: 5× auf die Uhr tippen → Version, IP, MQTT, Stand der Datenquellen, *Daten neu laden*. `http://<IP>/screen.bmp` liefert ein
+Bildschirmfoto. Flackert das Bild, `pclk_mhz` senken (Standard 14).

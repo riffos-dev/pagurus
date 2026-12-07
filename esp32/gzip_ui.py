@@ -1,11 +1,11 @@
 # Vor dem Bauen: Weboberflaechen aus src/webui*.h gepackt nach src/webui*_gz.h (PlatformIO extra_script)
 #   webui.h -> webui_gz.h (Klima), webui_disp.h -> webui_disp_gz.h (Heizungsanzeige),
 #   webui_ir.h -> webui_ir_gz.h (IR-Sender), webui_tuya.h -> webui_tuya_gz.h (Tuya-BLE-Gateway),
-#   webui_bwwp.h -> webui_bwwp_gz.h (Brauchwasser-Waermepumpe)
+#   webui_bwwp.h -> webui_bwwp_gz.h (Brauchwasser-Waermepumpe), webui_gast.h -> webui_gast_gz.h (Gaesteanzeige)
 import gzip, pathlib, re
 Import("env")  # noqa: F821
 src = pathlib.Path(env.subst("$PROJECT_DIR")) / "src"  # noqa: F821
-for name in ("webui", "webui_disp", "webui_ir", "webui_tuya", "webui_bwwp"):
+for name in ("webui", "webui_disp", "webui_ir", "webui_tuya", "webui_bwwp", "webui_gast"):
     f = src / f"{name}.h"
     if not f.exists():
         continue
