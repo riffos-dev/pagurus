@@ -1,5 +1,18 @@
 # Änderungen
 
+## Pagurus OS 1.28.0
+- **Neu: Gästeanzeige 7"** (`pagurus-gast-8048s070`) für das Sunton ESP32-8048S070 (ESP32-S3, 800×480, Touch GT911),
+  gedacht für die Ferienwohnung Haus Elbstrom. Zeigt Gäste-WLAN mit Name, Passwort und QR-Code (aus dem
+  Gäste-WLAN-Programm oder fest eingetragen), Wetter heute/morgen, Ebbe/Flut mit Pegel und 48-Stunden-Verlauf,
+  Hausinfos aus der Gästemappe als blätterbare Karten, Uhr und Datum. Letzter Stand bleibt im Flash und wird
+  auch ohne Netz angezeigt.
+  - Bildschirm *immer an* (Tag/Nacht) oder *bei Bewegung*: hell bei Bewegung oder Berührung, dann gedimmt, dann aus.
+  - Bewegungsmelder an IO17/IO18 (Stecker P4/P5), über ein MQTT-Topic oder per `Gast.Motion`.
+  - Pagurus Cloud: Hintergrundlicht als `light:0`, Bewegungen als Ereignis `motion:0`, Einstellungen in der
+    Weboberfläche (Reiter *Anzeige*, *Bildschirm*, *Inhalt*).
+  - Erstes Aufspielen per USB mit `pagurus-gast-8048s070-factory.bin` ab 0x0, danach Updates wie bei allen Geräten.
+- Release-Skript: Komplettabbild auch für 16-MB-Flash.
+
 ## Pagurus Cloud 1.47.2
 - Handy/App: Dialoge erscheinen auf Touch-Geräten als scrollbarer Abschnitt an der aktuellen Stelle der Seite statt
   als Fenster mit fester Höhe. Damit spielt es keine Rolle mehr, welche Bildschirmhöhe die Android-WebView meldet
