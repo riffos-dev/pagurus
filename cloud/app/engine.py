@@ -55,7 +55,7 @@ def _total(st, dev, now, p):
     """Zaehlerstand in Wh; ohne aenergy wird die Leistung aufintegriert."""
     tot = (st.get("aenergy") or {}).get("total")
     m = _ap_mem.setdefault(dev, {"acc_wh": 0.0, "last_ts": now})
-    m["acc_wh"] += p * max(0.0, now - m["last_ts"]) / 3600.0
+    m["acc_wh"] += p * max(0.0, now - (m.get("last_ts") or now)) / 3600.0
     m["last_ts"] = now
     return float(tot) if tot is not None else m["acc_wh"]
 
@@ -138,13 +138,14 @@ def appliance_view(a):
     dev = a["dev"]
     d = q("SELECT name, online, status FROM devices WHERE id=?", (dev,), one=True)
     st = json.loads(d["status"] or "{}") if d else {}
+    live = bool(d and d["online"])
     hist = q("""SELECT end-start AS dur, wh FROM runs WHERE dev=? AND end IS NOT NULL AND end-start>300
                 ORDER BY id DESC LIMIT 10""", (dev,))
     avg_dur = sum(h["dur"] for h in hist) / len(hist) if hist else None
     avg_wh = sum(h["wh"] or 0 for h in hist) / len(hist) if hist else None
     out = {"dev": dev, "name": (d["name"] if d and d["name"] else dev), "online": bool(d and d["online"]),
            "type": a["type"], "label": a["label"], "state": a["state"], "since": a["since"],
-           "apower": st.get("apower"), "avg_dur": avg_dur, "avg_wh": avg_wh,
+           "apower": st.get("apower") if live else None, "avg_dur": avg_dur, "avg_wh": avg_wh,
            "cfg": {k: a[k] for k in ("start_w", "start_s", "end_w", "end_s", "remind_min")}}
     if a["state"] == "running" and a["run_id"]:
         r = q("SELECT * FROM runs WHERE id=?", (a["run_id"],), one=True)
@@ -606,6 +607,25 @@ def on_event(dev, comp, ev):
             # "single_push", "input.single_push" oder mit Komponente "rf:3.button" (RF Bridge: Code Nr. 3)
             if t.get("event") in (ev, f"{comp.split(':')[0]}.{ev}", f"{comp}.{ev}") and (not t.get("comp") or t["comp"] == comp):
                 _try_fire(r, t, f"{dev_name(dev)}: {ev}")
+    except Exception as e:
+        print("Automatik:", e, flush=True)
+
+
+def went_offline(dev):
+    """Aus bus.seen: Geraet ist gerade offline gegangen (Last Will oder Watchdog). Der letzte Stand bleibt in der
+    Datenbank, aber nichts soll mit ihm weiterrechnen: Leistungsregeln mit „seit N min ueber/unter X W“ beginnen
+    nach dem Wiederkommen neu (die Zeit offline zaehlt nicht mit), die Fertig-Erkennung rechnet die Leistung nicht
+    ueber die Luecke hoch, und beim Kuehlgeraet endet der offene Kompressorlauf hier (sonst „Dauerlauf“ bzw.
+    „kein Kuehlen“ gleich nach dem Wiederkommen, gerechnet ab der Zeit vor dem Ausfall)."""
+    try:
+        for r, _t in _rules(dev, "power"):
+            _rule_since.pop(r["id"], None)
+        m = _ap_mem.get(dev)
+        if m:
+            m["last_ts"] = None
+            m["was_on"] = False
+            m.pop("step_ts", None)
+        fridge.went_offline(dev)
     except Exception as e:
         print("Automatik:", e, flush=True)
 

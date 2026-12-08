@@ -1,5 +1,24 @@
 # Änderungen
 
+## Pagurus Cloud 1.51.1
+- **Offline-Geräte zeigen keinen alten Stand mehr.** Wird ein Gerät im Betrieb vom Strom getrennt, stand die Karte
+  bisher weiter auf „AN“ mit der letzten Leistung, Spannung und Gerätetemperatur (z. B. „offline seit 6 h · 1.633,7 W“).
+  Jetzt zeigt der Knopf gestrichelt „OFFLINE“, Leistung „–“, Spannung, Strom, interne Temperatur und Helligkeit
+  verschwinden. Der Verbrauch *heute* (kWh/€) bleibt stehen. Rollos zeigen „offline · zuletzt 40 %“, Klimaanlagen
+  und Ventilatoren „offline“.
+  - Gilt überall, wo Geräte angezeigt werden: Geräte, Rollos, Klima, Wandtafel, Fernzugang-Portal, TV- und
+    Handy-App (`/api/devices` liefert für Offline-Geräte Schaltzustand und Messwerte als `null`).
+  - Raumzeile („1 von 3 an · ⚡ 245 W“) zählt Offline-Geräte nicht mehr als an und nicht mehr in die Leistung.
+  - Kombinierte Kanäle (2PM/2.5) und Energiemesser von Klimaanlagen: offline ebenfalls „–“.
+- **Automatik rechnet nicht mit dem eingefrorenen Wert weiter:**
+  - Leistungsregeln mit Dauer („seit 10 min über 1000 W“): die Zeit offline zählt nicht mehr mit, nach dem
+    Wiederkommen beginnt die Dauer neu (vorher konnte die Regel sofort auslösen).
+  - Kühlschrank-Überwachung: der laufende Kompressorlauf endet beim Offline-Gehen; nach dem Wiederkommen gab es
+    sonst sofort „Dauerlauf“ bzw. „kein Kühlen“, gerechnet ab der Zeit vor dem Ausfall.
+  - Fertig-Erkennung (Waschmaschine & Co.): Leistung wird nicht über die Lücke hochgerechnet, „jetzt“ zeigt offline „–“.
+  - Energiezählung war nicht betroffen (zählt nur echte Zählerstände), Matter meldet Offline-Geräte schon als
+    „nicht erreichbar“.
+
 ## Pagurus Cloud 1.51.0
 - **Neu: eigene Rubrik „Rollos“** (Hauptmenü neben *Geräte*). Alle Rollläden/Rollos nach Räumen, je Rollo ein Bild
   der aktuellen Stellung, Position in %, ▲ Auf / ■ Stopp / ▼ Zu, Schieber und 25/50/75 %. Beim Fahren zeigt die
