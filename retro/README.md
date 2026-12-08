@@ -16,6 +16,8 @@ Bauen geholt.
 | `rg_input.c` | Touch-Gamepad als Eingabetreiber (`RG_GAMEPAD_TOUCHPAD`) |
 | `rg_network.c` | WLAN nimmt bei gleicher SSID den stärksten AP (Omada) |
 | `tools/pad_preview.c` | Gamepad am PC rendern und Trefferzonen prüfen |
+| `rg_system.c` | Uhr ohne WLAN: unplausible RTC-Zeit wird durch die Bauzeit ersetzt |
+| `stella-go/` | Neue App **Atari 2600**: Kern aus Stella 3.9.3, eigene Anpassungsschicht (`components/stella/port/`: Konsole, Ton, Spielstände, Einstellungen ohne OSystem/SDL), Startseiten-Reiter `a26` |
 
 Aufteilung des Panels:
 
@@ -32,14 +34,31 @@ Aufteilung des Panels:
 Panel: 16 MHz Pixeltakt, Herstellertiming (HSYNC 30/16/210, VSYNC 13/10/22), etwa 29 Hz.
 Datenpins wie `esp32/src/gast/gast_hw.cpp` (auf dem Gerät farbrichtig geprüft).
 
+## Atari 2600 (stella-go)
+
+Der Emulationskern ist Stella 3.9.3 (GPLv2+, Stand 2014, schlank genug für den ESP32-S3).
+`build.sh` holt `stella_3.9.3.orig.tar.gz` aus dem Debian-Snapshot-Archiv (SHA-256 geprüft), entpackt nur
+die nötigen Dateien nach `stella-go/components/stella/stella/` und spielt `stella-3.9.3-esp32.patch` ein:
+ohne C++-Exceptions, 32-Bit-Typen für IDF 5, Datenbank-Tabelle im Flash, große TIA-Tabelle im PSRAM, C++20.
+
+Modultyp, Controller, NTSC/PAL und Nachleuchten kommen aus Stellas eingebauter Datenbank (MD5).
+Tasten: Steuerkreuz/A = Joystick und Feuer, B = zweiter Knopf (Booster-Grip/Genesis, sonst auch Feuer),
+START = Reset, SELECT = Select. Schwierigkeit links/rechts, Farbe/SW und Nachleuchten unter OPTION.
+
+`tools/mk_a26_testrom.py` erzeugt `riffos-test.a26`, ein eigenes 4-KB-Testprogramm (Farbverlauf, Rahmen,
+bewegliches Symbol, Ton auf Feuer) zum Prüfen von Bild, Ton und Tasten.
+
 ## Bauen
 
 ```
-./build.sh test1
+./build.sh test2
 ```
 
-Braucht Docker (Image `espressif/idf:v5.3.2`) und Netz für GitHub. Ergebnis:
-`out/riffos-retro-8048s070-test1-factory.bin`, ab 0x0 mit 460800 Baud flashen.
+Braucht Docker (Image `espressif/idf:v5.3.2`) und Netz für GitHub und snapshot.debian.org. Ergebnis:
+`out/riffos-retro-8048s070-test2-factory.bin`, ab 0x0 mit 460800 Baud flashen.
+
+Stella-Anpassung ändern: Dateien unter `work/retro-go/stella-go/components/stella/stella/` bearbeiten und
+den Unterschied zum Original als `stella-3.9.3-esp32.patch` speichern (Pfade `a/emucore/…`, `-p1`).
 
 Patch ändern: `work/retro-go` bearbeiten, committen, dann
 `git -C work/retro-go format-patch -1 --stdout > retro-go-8048s070.patch`.
@@ -47,4 +66,5 @@ Labels des Gamepads neu erzeugen: `python3 tools/mk_pad_labels.py components/ret
 
 ## Lizenz
 
-Retro-Go und dieser Patch: GPLv2. Das Flashpaket enthält Patch, Bauskript und Lizenztext.
+Retro-Go und dieser Patch: GPLv2. Stella: GPLv2 oder später. Das Flashpaket enthält Patches,
+Bauskript und Lizenztexte.

@@ -1,8 +1,8 @@
-From 0e99432c1111eda425421dd1a87ba6cd669908af Mon Sep 17 00:00:00 2001
+From 98c601900295d6dc41d11d8b5988730eb5bf99b0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 8 Dec 2026 08:42:42 +0000
-Subject: [PATCH] Ziel esp32-8048s070: RGB-Panel, Touch-Gamepad, SD, I2S
- (Pagurus/RiffOS-Test)
+Subject: [PATCH] Ziel esp32-8048s070: RGB-Panel, Touch-Gamepad, SD, I2S, App
+ stella-go (Atari 2600) (Pagurus/RiffOS-Test)
 
 ---
  components/retro-go/CMakeLists.txt            |   4 +-
@@ -15,17 +15,64 @@ Subject: [PATCH] Ziel esp32-8048s070: RGB-Panel, Touch-Gamepad, SD, I2S
  components/retro-go/rg_network.c              |   3 +
  components/retro-go/rg_system.c               |   9 +-
  .../retro-go/targets/esp32-8048s070/config.h  |  72 ++++
- .../retro-go/targets/esp32-8048s070/env.py    |   9 +
+ .../retro-go/targets/esp32-8048s070/env.py    |  10 +
  .../retro-go/targets/esp32-8048s070/sdkconfig | 187 ++++++++++
+ launcher/main/applications.c                  |   2 +-
+ launcher/main/images.c                        | 241 +++++++++----
+ rg_tool.py                                    |   1 +
+ stella-go/CMakeLists.txt                      |   5 +
+ stella-go/components/stella/.gitignore        |   1 +
+ stella-go/components/stella/CMakeLists.txt    |  10 +
+ stella-go/components/stella/port/Console.cxx  | 307 +++++++++++++++++
+ stella-go/components/stella/port/Console.hxx  |  74 ++++
+ stella-go/components/stella/port/FSNode.hxx   |  12 +
+ stella-go/components/stella/port/Font.hxx     |   5 +
+ stella-go/components/stella/port/OSystem.cxx  |  13 +
+ stella-go/components/stella/port/OSystem.hxx  |  22 ++
+ .../components/stella/port/Serializer.cxx     | 115 ++++++
+ .../components/stella/port/Serializer.hxx     |  60 ++++
+ stella-go/components/stella/port/Settings.cxx |  27 ++
+ stella-go/components/stella/port/Settings.hxx |  25 ++
+ stella-go/components/stella/port/Sound.cxx    |  83 +++++
+ stella-go/components/stella/port/Sound.hxx    |  43 +++
+ .../components/stella/port/StellaEmu.cxx      | 150 ++++++++
+ .../components/stella/port/StellaEmu.hxx      |  63 ++++
+ .../components/stella/port/stella_port.h      |  35 ++
+ stella-go/main/CMakeLists.txt                 |   5 +
+ stella-go/main/main.cpp                       | 293 ++++++++++++++++
+ themes/default/background_a26.png             | Bin 0 -> 1329 bytes
+ themes/default/banner_a26.png                 | Bin 0 -> 1060 bytes
  tools/mk_pad_labels.py                        |  30 ++
  tools/pad_preview.c                           |  45 +++
- 14 files changed, 1213 insertions(+), 3 deletions(-)
+ 39 files changed, 2744 insertions(+), 65 deletions(-)
  create mode 100644 components/retro-go/drivers/display/rgb_pad.h
  create mode 100644 components/retro-go/drivers/display/rgb_pad_labels.h
  create mode 100644 components/retro-go/drivers/display/rgb_panel.h
  create mode 100644 components/retro-go/targets/esp32-8048s070/config.h
  create mode 100644 components/retro-go/targets/esp32-8048s070/env.py
  create mode 100644 components/retro-go/targets/esp32-8048s070/sdkconfig
+ create mode 100644 stella-go/CMakeLists.txt
+ create mode 100644 stella-go/components/stella/.gitignore
+ create mode 100644 stella-go/components/stella/CMakeLists.txt
+ create mode 100644 stella-go/components/stella/port/Console.cxx
+ create mode 100644 stella-go/components/stella/port/Console.hxx
+ create mode 100644 stella-go/components/stella/port/FSNode.hxx
+ create mode 100644 stella-go/components/stella/port/Font.hxx
+ create mode 100644 stella-go/components/stella/port/OSystem.cxx
+ create mode 100644 stella-go/components/stella/port/OSystem.hxx
+ create mode 100644 stella-go/components/stella/port/Serializer.cxx
+ create mode 100644 stella-go/components/stella/port/Serializer.hxx
+ create mode 100644 stella-go/components/stella/port/Settings.cxx
+ create mode 100644 stella-go/components/stella/port/Settings.hxx
+ create mode 100644 stella-go/components/stella/port/Sound.cxx
+ create mode 100644 stella-go/components/stella/port/Sound.hxx
+ create mode 100644 stella-go/components/stella/port/StellaEmu.cxx
+ create mode 100644 stella-go/components/stella/port/StellaEmu.hxx
+ create mode 100644 stella-go/components/stella/port/stella_port.h
+ create mode 100644 stella-go/main/CMakeLists.txt
+ create mode 100644 stella-go/main/main.cpp
+ create mode 100644 themes/default/background_a26.png
+ create mode 100644 themes/default/banner_a26.png
  create mode 100644 tools/mk_pad_labels.py
  create mode 100644 tools/pad_preview.c
 
@@ -1090,10 +1137,10 @@ index 00000000..7a9fc418
 +#define RG_GPIO_SND_I2S_DATA        GPIO_NUM_17
 diff --git a/components/retro-go/targets/esp32-8048s070/env.py b/components/retro-go/targets/esp32-8048s070/env.py
 new file mode 100644
-index 00000000..e9108b75
+index 00000000..dee6d243
 --- /dev/null
 +++ b/components/retro-go/targets/esp32-8048s070/env.py
-@@ -0,0 +1,9 @@
+@@ -0,0 +1,10 @@
 +# Sunton ESP32-8048S070 (ESP32-S3, 16 MB Flash, 8 MB OPI-PSRAM)
 +IDF_TARGET = "esp32s3"
 +FW_FORMAT = "none"
@@ -1103,6 +1150,7 @@ index 00000000..e9108b75
 +PROJECT_APPS['prboom-go'][2] = 1048576
 +PROJECT_APPS['gwenesis'][2] = 1048576 + 524288
 +PROJECT_APPS['fmsx'][2] = 1048576
++PROJECT_APPS['stella-go'][2] = 2 * 1048576
 diff --git a/components/retro-go/targets/esp32-8048s070/sdkconfig b/components/retro-go/targets/esp32-8048s070/sdkconfig
 new file mode 100644
 index 00000000..337bbd29
@@ -1296,6 +1344,1831 @@ index 00000000..337bbd29
 +CONFIG_ESPTOOLPY_BAUD_921600B=n
 +CONFIG_ESPTOOLPY_BAUD_460800B=y
 +CONFIG_ESPTOOLPY_BAUD=460800
+diff --git a/launcher/main/applications.c b/launcher/main/applications.c
+index 6af4768c..a943bf29 100644
+--- a/launcher/main/applications.c
++++ b/launcher/main/applications.c
+@@ -702,7 +702,7 @@ void applications_init(void)
+     application("Coleco ColecoVision", "col", "col rom zip", "retro-core", 0);
+     application("NEC PC Engine", "pce", "pce zip", "retro-core", 0);
+     application("Atari Lynx", "lnx", "lnx zip", "retro-core", 64);
+-    // application("Atari 2600", "a26", "a26 zip", "stella-go", 0);
++    application("Atari 2600", "a26", "a26 bin zip", "stella-go", 0);
+     // application("Neo Geo Pocket Color", "ngp", "ngp ngc zip", "ngpocket-go", 0);
+     application("DOOM", "doom", "wad zip", "prboom-go", 0);
+     application("MSX", "msx", "rom mx1 mx2 dsk", "fmsx", 0);
+diff --git a/launcher/main/images.c b/launcher/main/images.c
+index 147c5f62..1618a9c1 100644
+--- a/launcher/main/images.c
++++ b/launcher/main/images.c
+@@ -58,6 +58,64 @@ static const binfile_t background_2600 = {"background_2600.png", 1329, {
+ }
+ };
+ 
++static const binfile_t background_a26 = {"background_a26.png", 1329, {
++"\x89\x50\x4E\x47\x0D\x0A\x1A\x0A\x00\x00\x00\x0D\x49\x48\x44\x52\x00\x00\x01\x40\x00\x00\x00\xF0\x01"
++"\x03\x00\x00\x00\x4B\xE3\x2F\x28\x00\x00\x00\x01\x73\x52\x47\x42\x00\xAE\xCE\x1C\xE9\x00\x00\x00\x04"
++"\x67\x41\x4D\x41\x00\x00\xB1\x8F\x0B\xFC\x61\x05\x00\x00\x00\x06\x50\x4C\x54\x45\x8F\x42\xAE\x99\x54"
++"\xB5\x52\x18\x26\xF1\x00\x00\x00\x09\x70\x48\x59\x73\x00\x00\x0D\xD6\x00\x00\x0D\xD6\x01\x90\x6F\x79"
++"\x9C\x00\x00\x04\xB4\x49\x44\x41\x54\x68\xDE\xED\xD8\x3D\xB2\x9C\x38\x10\x00\x60\xF4\x08\x08\x39\x02"
++"\x47\xC1\xA9\xD3\xAD\x7D\xB1\x8F\x82\x02\xDF\xC3\x76\xEC\x4B\x10\xEE\x05\x36\x27\xD8\x03\x50\x8E\x54"
++"\xB5\x58\x18\xF4\xDB\x52\x77\x4B\x9A\x79\x6F\x83\xAD\xF2\x24\x9E\x61\xBE\xD7\xB4\x7E\x50\xF7\xB8\x3B"
++"\x1B\x5F\xBF\xE1\x6F\xF8\xDF\xC1\x7F\xF5\xF7\x57\xF3\x02\xF0\xEF\xD7\x3F\xBA\xC2\x2B\xB8\xBD\x2B\xBF"
++"\x02\xFC\xD0\x08\x55\xD7\x08\xF7\x56\xB8\xBE\x3B\xEC\xDE\x1B\xEA\x77\x87\xC7\xBB\x43\xF5\x18\x7C\x39"
++"\xBF\xD6\xA0\x5D\xC1\x4F\xE7\xCF\x26\x28\xAE\x37\xB2\x05\x8E\xA5\x64\x21\x9C\x4B\xC3\x87\xB0\xB8\x96"
++"\x00\xF6\xE6\x9D\x2C\xC3\xED\x7A\x3B\x84\x77\x15\x38\x15\xA7\x1E\xC0\xB9\xB8\x98\x20\xC7\xA5\xB8\x8F"
++"\x62\x44\x51\xDE\xC2\x18\xCA\x1A\x1C\xDC\xDB\xB5\x15\x6E\x35\x78\xCF\xCE\xB7\x85\x3D\x0A\x12\xA8\xEE"
++"\xB0\xAA\x06\x67\x93\x1E\x3B\x91\x11\x2E\x66\x66\xA6\x3A\xB4\xB1\x46\x6E\x22\x21\xBC\xB3\x1B\xAA\x50"
++"\xD8\x89\x11\xDC\x8C\x43\xB8\xDA\x0B\x15\xD8\x3B\xB1\x30\x33\x0E\xA1\xB9\x30\xD7\xE0\xE0\x36\xD8\xC4"
++"\x2C\x4D\x80\xA3\x83\x63\x1D\x2A\x07\x55\x1B\x1C\x98\xA5\x09\xD0\xE7\xD6\xB7\x43\x5D\x83\x76\x5A\x04"
++"\xB3\x86\x8F\xC3\xD9\x3F\x2C\xCC\x1A\x52\x70\xAD\x40\xF9\x20\x5C\xE8\xA5\x09\x70\x79\x02\xAA\x0A\xEC"
++"\x3C\x3C\xDA\x22\xCE\xF4\xD2\x50\x11\xCF\x36\x38\xD3\x33\x4E\x46\x5C\x5B\x23\x6E\xAD\x11\xF7\xD6\x88"
++"\x47\x6B\x44\x5D\x86\x61\x65\xC8\x61\x93\x11\xA9\xD1\x50\xBB\x87\x3C\x75\xE9\x5B\x5F\xD1\xC5\xA7\xF3"
++"\xCF\x7A\xC4\xF3\x87\xB8\xFF\xF9\x41\xC3\x35\xB9\xE2\x2E\xF3\x50\x40\xA8\x5B\x21\x08\x19\x2E\x80\xE7"
++"\x1A\xBC\x7E\x52\x11\x29\x18\x37\x12\x88\xE8\xCF\x9E\xE4\xB5\x13\xD0\x1F\x7B\x27\x39\x9C\x00\x47\x1A"
++"\x86\x7B\x03\x68\x37\xD7\x78\xD2\xF7\x0E\x30\x1E\xF6\xE9\xEB\xE0\xE0\x9C\xC1\x33\x87\xB1\x20\xD1\x49"
++"\x22\x98\x3B\x9F\x64\x80\xB1\x68\xD2\x49\x42\xB8\xE3\xF9\x8E\x49\x06\xE8\xEA\xF5\x88\xE1\x8A\xA0\x26"
++"\x66\xE7\xF4\x3B\x28\x7E\xB0\x67\x0E\x76\x6E\xC5\x12\xA8\xA8\x14\xDD\x68\x22\xBC\xB2\xD3\x72\x21\xE0"
++"\x99\xC1\x3C\xBB\x7F\x3E\x7F\x71\xEF\x64\x0A\xB3\x6D\xF3\x57\x1C\xD9\x56\x82\x30\xB1\x3D\x85\xE9\x9A"
++"\x48\xB0\x39\x55\x01\x2A\xB8\x67\x74\x0A\x93\x29\xF4\xFB\xDA\x66\xC9\xC3\xF0\xA4\xC4\x26\x1E\xC0\x19"
++"\xDF\xD9\x6D\xCF\x95\x85\xB1\x2C\x8C\x7E\xD8\x00\x82\x19\xEF\x52\xA8\x52\x18\x77\x18\x3C\xEC\xFD\x67"
++"\x12\xC2\x03\x77\xC1\x70\x20\x52\x74\x7F\x9E\xC2\xB8\xC5\x60\x51\x18\xDC\x05\x0A\xDA\x59\x7C\xF9\x18"
++"\x93\x5C\x13\x28\x92\xB1\x5C\x91\x74\x80\x1B\x0D\x37\x3F\x08\xE5\x57\x71\x4F\x60\x07\xC7\x32\x86\x64"
++"\xDD\x8F\x40\x0A\x4A\xBF\x74\x26\x64\x6F\x93\xC9\xEF\xE6\x26\xA3\x8F\xC3\xE2\xE1\x01\x96\xD3\x6F\x87"
++"\x14\xBA\x5D\xA1\x40\x70\xFF\x9E\x84\x5B\x36\xA5\x93\x49\x1B\xC2\x29\xDC\x2E\x2E\xBB\xB4\x1F\x56\x0A"
++"\x4A\xB8\x35\xDD\xE3\xB9\x25\x70\x0C\x83\x0E\xEE\x4E\xF2\xCE\x63\x27\xE0\x91\x3C\x90\xDA\xFE\x99\xA2"
++"\x21\x3C\x0B\x28\x68\xBF\xDF\xD3\x63\x68\x75\x0D\x0E\x09\x61\x09\xB1\x07\xA2\x26\xE0\x9A\x1E\x05\xCA"
++"\xA6\x94\xC0\xDE\xC1\xE4\x70\x39\x58\x98\x55\x06\x6D\x3F\x93\x30\xAD\x0C\x92\x81\x47\x7E\xF6\xDA\x54"
++"\x12\x28\x1C\x4C\xEB\xA6\x7D\x5E\x30\x54\x79\xDD\xDC\x6D\xDB\x8B\xE0\x9E\x97\x43\xC5\xC0\x2D\x87\x36"
++"\x69\x0A\xE6\x45\x89\x81\x2B\xAA\x9B\xD2\xFC\x44\x46\x50\x12\x70\xA0\x20\x2E\x61\xAB\xF9\xB9\x0A\xA1"
++"\x7B\x30\xF3\xF6\x63\x43\xF0\x8E\xA8\x71\x25\x36\x13\x86\x22\x1E\x18\x2A\x04\x85\xBF\x9A\xBE\x8E\x7B"
++"\xC6\x51\x44\xA2\xB6\x6B\x04\x85\x49\x08\x37\x01\x64\xC4\x1D\xB5\x7B\x76\x22\x50\xC4\x8D\x68\x68\xE4"
++"\x35\xB5\x04\xC4\x0D\xCD\x4A\xC1\x95\x84\x23\x05\x51\x5F\x68\xD2\x41\x50\xE2\xBE\xD0\x0C\x10\x41\xA2"
++"\x81\x34\xFF\x0D\x84\x9E\x42\xAA\xE9\xBA\x17\x21\x8F\xA8\x89\x06\x12\xC3\x9E\x81\xC7\x75\x11\x43\xA2"
++"\x8D\xD3\x04\x3C\x68\xD8\x11\x10\x2F\xB5\x19\x61\x7E\x3E\x2A\x06\x2E\x18\x12\x4D\xEE\xBD\x0A\xF9\x61"
++"\xBF\x03\x38\x00\x38\x63\x18\xF6\x44\x28\x04\x66\x03\xE4\x10\xEC\xB2\xFB\x47\x53\x80\x13\x86\x73\xBC"
++"\xDF\x08\xFE\x26\xAF\x85\x11\xBA\xB3\xDB\x7D\x3B\xE5\x30\x6E\x47\xD0\x8F\xDD\x99\x63\xB8\x84\x2F\xE3"
++"\x29\x74\xCD\x05\x0F\xEF\x26\x81\x83\x33\xA8\xF4\x67\xAC\x27\x66\xBD\x58\x78\x84\x73\xD0\x40\x3E\xA2"
++"\xED\x0C\x17\x3E\xA2\x80\x17\xFC\x14\x1C\x19\xBC\xAB\x84\x00\x63\x09\xC5\xEE\xDA\xA5\x2C\x34\xCE\x8F"
++"\x86\x82\xA0\xD7\xEA\xC2\x68\x34\x82\xE1\x91\x49\x7E\x02\x94\xA0\xFF\xC5\x3A\xD7\xA0\xFF\x49\x3F\x91"
++"\x10\x3C\xAD\xBE\x6F\xF6\x3D\x93\x40\xD0\xED\x7F\x99\x40\x8D\xE0\x91\xC3\x81\x89\x78\xD0\x11\xCF\xE6"
++"\x88\x12\xC3\xD8\xF1\xF1\x50\x14\x60\xD7\x18\xB1\xEB\xB8\x88\x3E\xC7\x9E\x8A\x28\xC0\xD1\x53\xBC\xF5"
++"\x23\xF0\x68\x8F\x38\xA5\x30\x2E\x7D\xDB\xAD\xEB\xD0\x45\xFC\x50\xBD\x35\x1F\xF1\x59\xD8\xBF\x7D\xD4"
++"\xFF\xDF\x1C\xE5\x1B\x72\x1C\x5B\x6F\xDD\xBC\xD6\xCF\xEE\x1E\x7E\x87\x37\x8F\x9A\xCE\xF1\xC9\x67\xA6"
++"\x6B\x7D\xAE\x1F\x3B\x29\x9A\x4F\xB3\x67\x0F\xD2\x37\x9F\xB8\xBA\x1D\x66\xE5\xC3\xD7\x19\xF1\x5C\x41"
++"\x22\x4A\xDC\x52\x83\xB5\xA2\x79\xC6\xC2\x6B\x5E\xEE\x53\xBD\xB0\x0F\x34\x9C\xF9\x56\x61\x60\x61\xB1"
++"\xF9\x78\xA8\x9D\x69\x6A\x90\xA6\xBC\xE5\xF2\xCD\xEB\xD3\x4D\x1C\x6A\x0B\xE7\xF0\xED\xF8\x5C\xA3\x39"
++"\xB6\xB6\xAE\x7C\x33\xDC\x4D\xBF\x00\x05\x07\xDE\x14\xCF\x58\x72\xE9\x00\x00\x00\x00\x49\x45\x4E\x44"
++"\xAE\x42\x60\x82"
++}
++};
++
+ static const binfile_t background_col = {"background_col.png", 1587, {
+ "\x89\x50\x4E\x47\x0D\x0A\x1A\x0A\x00\x00\x00\x0D\x49\x48\x44\x52\x00\x00\x01\x40\x00\x00\x00\xF0\x01"
+ "\x03\x00\x00\x00\x4B\xE3\x2F\x28\x00\x00\x00\x01\x73\x52\x47\x42\x00\xAE\xCE\x1C\xE9\x00\x00\x00\x04"
+@@ -776,68 +834,80 @@ static const binfile_t background_md = {"background_md.png", 1908, {
+ }
+ };
+ 
+-static const binfile_t background_msx = {"background_msx.png", 1523, {
++static const binfile_t background_msx = {"background_msx.png", 1816, {
+ "\x89\x50\x4E\x47\x0D\x0A\x1A\x0A\x00\x00\x00\x0D\x49\x48\x44\x52\x00\x00\x01\x40\x00\x00\x00\xF0\x01"
+-"\x03\x00\x00\x00\x4B\xE3\x2F\x28\x00\x00\x00\x04\x67\x41\x4D\x41\x00\x00\xB1\x8F\x0B\xFC\x61\x05\x00"
+-"\x00\x00\x01\x73\x52\x47\x42\x00\xAE\xCE\x1C\xE9\x00\x00\x00\x06\x50\x4C\x54\x45\x34\x98\xDB\x29\x80"
+-"\xB9\x94\x0D\x40\x31\x00\x00\x00\x09\x70\x48\x59\x73\x00\x00\x0E\xC3\x00\x00\x0E\xC3\x01\xC7\x6F\xA8"
+-"\x64\x00\x00\x05\x76\x49\x44\x41\x54\x68\xDE\xA5\x9A\x4D\x92\xDC\x28\x10\x85\x21\x58\x30\x3B\xBC\xF4"
+-"\x4E\x57\xF0\x01\x26\x42\x57\x99\x23\xF8\x04\x46\xBB\xB9\x96\x22\xE6\x22\xDC\x60\xB4\xD4\x82\x90\x46"
+-"\x5D\x12\x90\xBF\x08\xC7\xD4\xA2\x5D\xDD\xF5\xD5\x43\x90\x8F\x04\x12\x9B\xF3\x5C\x8D\x31\xE1\xAC\x2F"
+-"\xA3\xBC\xCE\x73\xB9\xFF\x29\xAF\x6D\x14\x3C\x55\xD0\x10\x30\x8D\x82\x87\x02\x1E\x14\x54\x24\x05\x30"
+-"\xCB\x60\x66\xE0\x67\xC0\x38\xB8\x73\x30\x8F\x82\xA2\xE4\x33\xC0\x5F\x1F\xCF\x15\xDC\xBB\xE0\xE1\x9A"
+-"\xE4\x22\x80\xA9\x82\x26\xF6\x24\x1B\x98\x8D\xEF\x49\x3E\x0F\x7E\xAB\xC4\x8E\x35\x10\xE8\x3B\xD6\x78"
+-"\x1A\x79\x44\x3A\x6E\x3B\x0D\x04\x83\x6E\x8D\x06\x26\x3C\xF0\xD4\x1A\x07\x06\xA3\x2A\x79\xFF\x6E\x4B"
+-"\xDC\xA2\x1A\xC7\x5C\x15\x3F\x1F\xCC\xAA\x35\x1A\xB8\x10\x45\x22\xB9\x57\xD0\x50\x30\x8F\x82\x58\x72"
+-"\x2B\x9D\x39\x38\x88\xAC\x91\x8A\xA2\x00\x22\x6B\x54\x30\x0B\x20\x94\x5C\x4B\xD3\x12\x78\x32\xD0\x94"
+-"\x6F\x13\x10\x58\x63\x29\x8A\x9B\x04\x9E\x14\x34\x1A\xC8\xDD\xF6\xB8\x85\x82\xC7\x28\x48\xDD\x66\x4B"
+-"\x18\x6E\xF0\x1F\xD5\x6D\x18\xDC\x3E\xB6\x13\x25\x6D\x89\x42\x7C\xBA\x3A\x69\x6E\x83\xE0\xFE\x38\x59"
+-"\x74\x5B\x19\xB1\xC8\x1D\x9C\x71\xD3\x47\x03\x3F\xDA\x4E\x96\x84\xE0\xF3\x4E\xC9\x6D\xA5\x81\x58\xFF"
+-"\x2E\x27\x22\x0B\xC0\x32\x1E\x72\x6E\x2B\xBF\xC4\xF6\x48\xA2\xA4\x05\xE0\xD2\x46\x82\x5B\xC3\x96\xF7"
+-"\x11\xC4\x4C\xCA\x6D\x00\xCC\x70\x70\xB9\x64\xE9\x42\x84\x4F\x2E\x2C\xCE\xB6\x74\x21\x22\xAB\x72\x6B"
+-"\x00\x10\xBA\x65\x62\x6E\xB3\xA5\xAF\x91\x04\x8C\xB6\xAD\x80\x40\xB2\x82\x35\x1C\x68\xE1\x70\xAC\x37"
+-"\x47\x05\xB1\x4F\x67\xAA\x58\x41\x32\x47\x1C\x05\xB3\x02\x56\x49\x06\xD2\xB5\xDA\x13\x70\xD7\xC0\xE2"
+-"\x36\x06\xB2\x75\xD5\x63\xB0\x04\x2E\xF2\xD5\x32\x8E\x82\x01\x81\xD5\xFF\x49\xDA\x43\x01\x70\xED\x80"
+-"\x61\x14\x34\x10\x2C\x11\x8E\xD2\x4E\x66\x1A\x05\x1D\x00\xCD\x6F\x83\xC2\x8E\xE7\xE3\x5F\x36\xBA\xFF"
+-"\x0B\x34\x12\x68\x46\xC1\xDF\x53\xF4\x2B\xF3\xC5\xF5\xF3\x1B\x07\xE7\x3C\x08\x92\x49\xFB\x35\x1F\xAE"
+-"\x9F\x3F\x24\x30\xBF\x81\xBF\xD0\x9E\x05\x83\x3F\x99\xA2\xA5\x19\x7E\xE2\xE0\xAF\x9A\x72\x16\x06\x6E"
+-"\xA2\x22\x92\x0C\x5F\xA0\xDD\xD8\x56\xCD\xD2\xFD\x84\x00\xB6\xA6\x61\x46\xFD\x80\x4E\x69\x1A\x4A\x7A"
+-"\x0E\xC2\x43\x4B\xC2\xA0\x57\xC1\x03\x5A\x9C\x82\x11\xE6\x9B\x84\xC0\x20\x80\x33\x91\xFC\x80\x93\x00"
+-"\x4E\x64\xA5\xB6\x1C\x3C\x51\x9E\xCD\x10\x9C\x0B\xF8\x0D\xEC\xB6\x67\x22\xC9\xC1\x67\x2A\x78\x22\xF9"
+-"\x05\xD6\x44\xF7\x03\x9C\x08\xEA\xAA\xBE\x08\xE0\x4F\x08\x06\xBC\xF8\x7F\xAD\x2A\x35\xA6\x7F\xA1\x59"
+-"\x88\x25\x2F\xB0\xAE\xD4\xB7\xDD\xEA\xE3\x07\xB4\x52\xCF\x3A\x68\xD0\xB2\x0A\xC1\x3B\x3B\x37\x70\x82"
+-"\x0B\xCC\x05\x3A\x0C\xC6\x44\x17\xB7\xE7\x5B\xD7\x88\x3D\xA0\x4B\x70\xCB\xD0\xDA\xFE\xF4\x66\x3A\x00"
+-"\xB8\x81\x63\x22\x88\xCE\x07\x0C\xF9\xEA\xDD\xF3\x91\x4F\x04\x9C\x20\xB8\x37\xF0\xB6\x1B\x98\x7C\x1E"
+-"\x84\x3B\xA4\xEB\x7B\x05\x4C\x04\x74\x00\xBC\xD2\x5B\x05\xA7\x04\x77\x7D\x64\xE6\xF8\xE5\x7A\x64\x15"
+-"\x8C\x0D\x74\x60\x47\x74\xDB\x0D\x6E\xA7\x67\x34\x71\x1A\x98\xE0\x5E\xB7\x75\x7B\x33\xF8\x90\xF0\xC4"
+-"\x04\xEE\x52\x82\x0C\x96\x93\xE6\x42\xC6\x67\xD7\xC0\x95\x8C\x0F\x05\x6D\x01\x13\xD9\x99\x71\x70\x43"
+-"\x0D\x54\x30\x13\xD0\x15\xC5\x9D\x8C\xB8\x0A\xD2\x11\x3F\x08\xE8\x0B\x48\x47\x9C\x82\xA1\x1E\xC4\x87"
+-"\xC1\x85\x84\x46\x05\xD7\x3E\x38\x55\x70\x93\xF7\x50\x6D\x8A\xA7\x56\xAF\x40\xE0\xA2\x81\xF4\x0C\xC0"
+-"\x8E\x98\xB5\xFC\xB0\x60\x70\x55\x41\x92\x03\x08\x08\x0A\x1A\x59\x01\x13\x05\x6B\xDB\x0E\xCE\x85\x47"
+-"\xD1\x42\x70\x47\xF6\x49\x48\xD1\xA1\x5A\xCA\x02\xC1\x0D\x29\x62\x70\xD7\x41\x8F\xAB\x33\xD0\x90\x5D"
+-"\x70\x03\xE0\x8E\x9E\x31\x90\x7A\xCF\x2B\x38\xA1\xA3\x13\x9C\x0B\x0D\x48\xF0\x4C\xB4\x0B\x8A\xDB\x63"
+-"\xE6\x04\xD3\xE7\x01\xCF\xEF\x22\xE8\x18\x88\x07\xBC\x1D\x6E\x67\xD0\x9B\x88\x6C\x46\x40\x07\x82\x13"
+-"\xB9\xC3\x81\xBB\x66\x0C\x1E\xB8\x92\x01\x40\x8F\xC1\x8C\x40\x0B\xFD\x1A\x4F\x58\x1C\xDB\x75\xD0\x23"
+-"\xC5\x84\x40\x87\x36\x4E\x11\x82\x6D\x5B\x91\x19\x18\x20\xB8\x18\x58\x59\xF3\xB8\x68\x02\x41\xF0\xB7"
+-"\xFD\xD6\x48\x64\x1B\x78\x83\x19\x9F\x7E\x08\x68\x5A\x08\x77\x08\x6E\x1F\x2B\xA0\x13\x78\x36\x34\x13"
+-"\xDD\x81\xA5\xA0\x4D\x86\x84\xE1\x06\xD3\x2C\x57\xB7\x4F\x5A\xB5\x38\x74\xB0\x53\x38\x40\xE0\x31\x04"
+-"\x5A\xB8\x46\xBC\x80\xFB\x28\x98\x04\x70\x95\xCE\x83\xEB\x90\xA2\x83\x6B\xC9\x0B\x68\x86\x40\x2F\xD7"
+-"\x74\x56\x01\xDC\x85\xD2\x86\x50\x7E\x0F\xF0\x04\xD2\xAB\x95\x07\xF4\x38\x9D\xF2\xFB\x84\xCE\x53\x1D"
+-"\xC9\xE9\x94\x4A\x1B\x42\xBF\xE7\x43\xA8\x43\x48\x05\xD1\x39\x0B\x75\x08\x49\x92\xD6\x4B\x54\x49\xF6"
+-"\x2C\x8A\xA4\x65\x31\x98\xB4\xEA\xE5\x22\x14\x03\x84\x38\xBA\x53\x2C\x6D\x70\x49\x9F\xC5\xFA\x02\xAF"
+-"\x5E\x86\xD2\xE9\x3F\x5E\xAC\x51\x4F\x63\xDF\xA5\x42\x1A\x90\x9C\xCB\x18\xFC\x69\xFA\x92\xF5\x10\x94"
+-"\x4D\x57\xD2\xB2\x5A\x99\xE2\x36\x77\xD0\x37\x8A\xDB\xEA\xE8\xF8\xC3\x74\x25\xA7\xF2\xB4\xD3\x8B\xDB"
+-"\xE6\xB6\x94\x75\xAD\xD1\x2C\x41\x4B\x8D\x44\xD2\x81\x85\x63\xD1\x24\x57\xF8\x64\x8E\x81\xD8\x1A\xD5"
+-"\xC5\x9E\x81\xC8\x6D\xA1\x86\x28\x9C\x1D\x03\x9F\xFF\xB6\x81\x9F\x38\x68\xC5\xAB\x87\x59\x48\x4B\xB3"
+-"\x74\x8B\x23\x25\x3A\x27\x5C\xA4\x58\x31\x23\xCE\xFC\x7A\xC4\x89\x97\x82\x9E\x5F\x5E\x79\xF9\x62\x99"
+-"\x57\xF4\x27\x19\xE4\x6E\x9B\x95\x5B\x53\xE6\xB6\xA8\x80\xCC\x6D\xFA\xD5\x2E\x1E\x71\xA7\x82\x01\xF7"
+-"\xDB\x77\xEE\x9F\x91\x64\xD0\xEF\xBE\xB1\xDB\x26\x1D\xC4\xB9\x6D\xEE\x5C\xD0\x4F\x70\xD0\x7B\x37\xF9"
+-"\x30\x6B\xD8\xEE\x95\x3F\x48\x44\x4E\xBD\xA6\x26\x92\x7F\x77\x41\x7E\xD1\xA6\x81\x9E\x82\xAB\x19\x94"
+-"\x54\x41\xDF\xBF\xE3\xD3\x25\x75\x30\x8C\x82\xE6\xE5\xC6\x52\x93\xEC\x80\x76\x14\x84\x89\x48\x9E\x34"
+-"\xA2\x64\x0F\x44\x92\xB9\x07\xBA\x51\xB0\x73\xDF\xAE\x4B\x1E\x66\x50\xF2\x05\xF4\xEF\xFF\xA3\xE6\x7D"
+-"\xDF\xA6\x49\x1E\xC3\x92\x2F\x60\x18\x05\xCD\x30\x18\x46\x41\x3B\x0A\xE2\x52\xE9\x88\xA4\x19\x95\x34"
+-"\xA3\x92\xEF\x60\x37\x95\x0A\x6E\x33\xA3\x92\x23\xA0\x1F\x05\xD1\x59\xF7\x55\x72\x08\x34\xC3\xE0\x65"
+-"\x8D\xFF\x00\x1C\xCE\x24\x2B\xFD\x44\x69\xBB\x00\x00\x00\x00\x49\x45\x4E\x44\xAE\x42\x60\x82"
++"\x03\x00\x00\x00\x4B\xE3\x2F\x28\x00\x00\x00\x01\x73\x52\x47\x42\x00\xAE\xCE\x1C\xE9\x00\x00\x00\x04"
++"\x67\x41\x4D\x41\x00\x00\xB1\x8F\x0B\xFC\x61\x05\x00\x00\x00\x06\x50\x4C\x54\x45\x20\x77\xB0\x34\x98"
++"\xDB\x7F\xB0\x88\xBE\x00\x00\x00\x09\x70\x48\x59\x73\x00\x00\x0E\xC2\x00\x00\x0E\xC2\x01\x15\x28\x4A"
++"\x80\x00\x00\x00\x18\x74\x45\x58\x74\x53\x6F\x66\x74\x77\x61\x72\x65\x00\x50\x61\x69\x6E\x74\x2E\x4E"
++"\x45\x54\x20\x35\x2E\x31\x2E\x38\x1B\x69\xEA\xA8\x00\x00\x00\xB6\x65\x58\x49\x66\x49\x49\x2A\x00\x08"
++"\x00\x00\x00\x05\x00\x1A\x01\x05\x00\x01\x00\x00\x00\x4A\x00\x00\x00\x1B\x01\x05\x00\x01\x00\x00\x00"
++"\x52\x00\x00\x00\x28\x01\x03\x00\x01\x00\x00\x00\x02\x00\x00\x00\x31\x01\x02\x00\x10\x00\x00\x00\x5A"
++"\x00\x00\x00\x69\x87\x04\x00\x01\x00\x00\x00\x6A\x00\x00\x00\x00\x00\x00\x00\xF2\x76\x01\x00\xE8\x03"
++"\x00\x00\xF2\x76\x01\x00\xE8\x03\x00\x00\x50\x61\x69\x6E\x74\x2E\x4E\x45\x54\x20\x35\x2E\x31\x2E\x38"
++"\x00\x03\x00\x00\x90\x07\x00\x04\x00\x00\x00\x30\x32\x33\x30\x01\xA0\x03\x00\x01\x00\x00\x00\x01\x00"
++"\x00\x00\x05\xA0\x04\x00\x01\x00\x00\x00\x94\x00\x00\x00\x00\x00\x00\x00\x02\x00\x01\x00\x02\x00\x04"
++"\x00\x00\x00\x52\x39\x38\x00\x02\x00\x07\x00\x04\x00\x00\x00\x30\x31\x30\x30\x00\x00\x00\x00\xCC\x6E"
++"\x16\x7C\x4A\x53\xE8\x1C\x00\x00\x05\xB5\x49\x44\x41\x54\x68\xDE\xAD\xD9\x4D\x92\x9C\x38\x10\x05\x60"
++"\x08\x16\x2C\x99\x1B\x70\x91\x89\xA8\x6B\x79\x07\x3E\x81\x8F\x30\x57\x21\x62\x0E\x30\x57\x60\x37\x4B"
++"\x6B\x37\x5A\x28\xD0\x74\x81\x32\xF3\x65\xEA\xA7\xE4\x08\xB3\x70\xB7\xBB\x3E\x1E\x42\x4A\x04\xA8\x86"
++"\x61\x78\xC5\x18\xDD\xC0\x5B\x2C\x6F\x5F\x9F\x6C\xE9\x67\xDA\x96\x5E\x38\x54\x61\x34\x70\xED\x85\x63"
++"\x05\x8E\x16\x96\x23\x4B\x70\x2A\xC3\x29\x83\x77\x87\xE5\x70\xCE\xE1\xD4\x0B\x4B\x91\xD4\xC1\xEF\x8F"
++"\x0F\x86\x73\x13\x8E\x41\x22\xB7\x02\x5C\x19\xC6\xBD\x11\x09\x70\x8A\xBE\x11\x49\x0D\x7F\x52\x24\x72"
++"\x69\x43\x88\xCC\xE1\x46\x70\x89\xAD\x6A\xA3\x5D\xD3\x47\x52\xC0\x63\x1D\xAE\x51\x45\x9A\xD2\xA0\x3D"
++"\xE9\x93\xBD\x16\x99\xFE\x7F\xD1\xB8\xED\xB5\x71\xA4\x02\xA0\x0F\x64\x18\x4D\x69\x00\xDC\x4C\xA2\x8E"
++"\xA4\xC1\xA2\x9E\x43\x38\xF5\x42\x15\x99\x3A\xF6\xA2\xB3\x54\x10\x4B\x83\xBA\xAB\x08\xB1\x34\x04\x4E"
++"\x05\x08\x91\xA9\x1D\x57\x19\x0E\x19\xE4\x6B\xC7\x40\x29\x8D\xD4\x8C\x8B\xFE\x66\xE0\x60\x61\xAC\x41"
++"\x8E\xA4\x5D\xA8\x5A\x2C\x1C\x7B\x21\x57\x5B\x82\x17\x0D\xC3\x03\xFF\xCC\xAB\xAD\x08\x97\xBB\xEC\x74"
++"\xA4\xC0\x4D\xE0\xD7\xCF\x93\xE1\x64\xDB\x28\x70\x7E\xF6\xA4\xED\x65\x60\x64\x68\x2A\x78\xD2\x87\x1E"
++"\x05\xDE\xD9\xC1\x44\x16\x60\xFA\xCD\xCC\x6D\x7C\xE8\x89\x61\x2A\x19\x33\x11\x71\xA2\x40\xEA\x62\x3D"
++"\xB7\x71\xE2\xCC\x9F\xD2\x05\xA0\x23\x39\x51\x20\x97\xB5\x2A\x0D\x86\x0B\x41\x99\x21\xD4\xDC\x96\x43"
++"\xB8\x48\x31\x92\xDB\xB8\x12\x84\xEB\x04\x6F\xCE\x9C\xF8\x22\x88\x13\x23\x94\x46\x0E\x71\xBA\x93\xD2"
++"\x18\x19\x6E\x04\x71\x7A\x80\xD2\x68\x43\x88\x64\x18\x09\xAA\x1B\x47\xB0\x30\x8E\x0C\xA3\xDA\x0E\x9B"
++"\xC8\xD0\xCC\xC8\xC1\xC2\xA9\x02\x25\xD2\x42\x7B\xAF\xF6\x06\xCE\x35\xC8\xD5\x66\x61\x76\x5F\xF5\x1A"
++"\xD2\xC0\xED\xF9\x83\xD4\xDE\x0B\x9D\x82\x5C\xFF\x85\x87\x1E\x05\x5F\x0D\xE8\x7A\x61\x44\x48\x23\xBC"
++"\x97\x1E\x8E\xCE\x5E\x18\x00\xC6\x5F\x86\x5B\x01\x5E\x50\x66\xBF\x07\xC6\x12\x8C\xBD\xF0\xD7\x12\xBD"
++"\x39\xF7\xFD\x86\x3F\x73\x78\x4C\x9D\xD0\x5C\xB4\xF7\xF5\x10\xE3\x3F\x25\x38\x7D\x82\xDF\xEF\x7F\x07"
++"\xF3\x5C\xF8\xC0\x1F\x59\xE2\xBB\x83\xD5\x25\x71\xE6\xF0\x3B\x41\x15\xF9\xC0\xA5\x98\xA8\x22\xDF\xA5"
++"\x2B\x97\xCB\xBD\x8D\x0C\xB1\x87\x0B\x50\x0E\x8D\x33\xEA\x0D\x43\xE5\xD0\x18\xE9\x73\x88\x2F\x2D\xAB"
++"\x86\xBE\x0A\x65\xBE\x0A\x39\xA4\x91\xD1\x91\x37\x74\x05\x78\x98\xC8\x1B\x9E\x05\x48\x53\x37\x95\xC6"
++"\x95\xC3\x81\x13\xDE\xDB\x84\xF0\x20\xF8\x53\x20\xCF\xB3\x14\x99\xC3\x74\x29\x78\x13\xF9\x86\x3C\xD1"
++"\xDD\xE5\x26\xF7\x9B\x67\xDB\x0A\xF0\x07\x42\xBA\x5F\xCA\x6D\x3C\xF2\x98\xFE\x05\x87\xB6\x91\x5F\xFF"
++"\xE3\x3B\xF5\x53\x6E\xDC\x7C\x8A\x5C\xE8\xE4\x6A\x90\x6E\xC1\x63\x06\x9F\xD9\x59\x20\x75\x3A\xC1\xA0"
++"\xE1\xAE\xC6\x97\xE1\xD7\x5E\x9E\x60\x78\x12\xA5\xB6\xF0\x6C\xCE\x11\xE0\xD3\x46\x19\xD0\x34\x3A\x37"
++"\x74\xD3\xE0\xE8\x23\xBF\x1A\x98\x1A\xF9\xC0\x59\xE0\x53\x6E\x70\xF1\xA5\x61\xBC\xCF\xCE\xAD\xC3\xC9"
++"\x70\x35\x30\x9D\xCD\x0D\xFD\x4B\xE0\xF9\xC0\xEC\xF9\xE8\xFE\xB3\xDF\xBE\x5E\x81\xAB\x70\x17\x18\xE2"
++"\xC0\x4F\x44\x4F\xB9\xE1\xCB\xDB\x81\x17\x0E\xC0\xF4\x5E\x18\xCD\x69\x2F\xDC\x0E\x7A\x7C\x4B\xEF\x85"
++"\x02\x5D\x19\xD2\x9B\xA6\xCC\x62\x1E\x2B\x32\x87\x32\x29\x87\x22\xBC\x08\xCA\x60\x5F\x15\xF8\x9C\x35"
++"\x8C\xE1\x85\xD7\x17\xC3\x40\x89\xF8\x42\xD6\x84\xB6\xC7\x47\x03\x3D\x41\xDB\xE3\x16\x3A\x7E\x11\xEF"
++"\x86\xD2\x91\xA7\x5C\x0B\x25\xF8\x6A\xC3\x93\xA1\xF4\x8F\x2B\xC1\x83\xE1\x6C\xE0\x56\x83\xF6\x1D\xC0"
++"\xC0\x5D\x96\x1F\x36\x0D\x5F\x55\x68\xE6\x00\x03\x61\x41\x63\xAA\xC0\xD5\x42\x3E\x76\x80\x6B\x81\x12"
++"\x2F\x84\x74\xDE\x97\x86\x6B\xDA\x19\xD6\x52\x36\x84\x8B\x4A\xD4\x70\xAE\x43\xAF\x57\x67\xD2\xB1\x3F"
++"\xC3\x05\xE0\xAC\xDA\xE8\xCC\x7A\xCF\x47\x48\x13\xF2\x2A\x70\x52\xF0\x4C\x3F\xE9\x9D\x68\x2E\x24\xDE"
++"\xED\x39\x28\x24\x45\xC2\x82\xC9\x52\x86\x21\x83\xBA\xC3\xE5\xE5\xF6\x80\xB3\xD9\xA5\xF7\x73\x18\x60"
++"\x70\x76\xD5\x01\x0B\xEE\xC0\x91\x0C\xCD\x32\x18\x40\xAF\xE1\xA4\xE0\x05\xF0\x39\x20\x2F\x8E\xCD\x75"
++"\xE8\x55\xE2\xAA\x60\x40\x28\x4B\x0B\xBC\x18\x11\x63\x6A\x84\x86\x0E\xA1\x3C\x2C\xBC\x7F\xF5\x0A\xAA"
++"\xE5\x36\xF9\xD3\xBB\xB9\x4E\x43\x27\x1D\x0E\xCF\x29\xEF\x3F\x1A\x18\x65\x08\x67\x84\xCB\x5D\x0A\xEA"
++"\x0D\x9C\x6B\x6B\x41\x38\x64\xF0\xD2\x95\xC0\x70\x3D\x86\xE2\xEA\xB6\x9C\x34\x3D\x52\xD6\x61\x54\x70"
++"\x18\x6A\x70\xEC\x82\x17\xCC\x43\x9F\xE0\xDC\x0B\xD7\x02\xCC\xDF\x08\xC3\x90\x3D\x81\x95\x13\x43\x71"
++"\x4D\xA7\x0C\x63\x17\xF4\x70\x63\x6C\xB6\xD1\xC3\xAD\xA4\xB9\xA2\xEF\x70\x45\xB3\xB1\x56\x4E\xB7\xBD"
++"\x07\xB6\x96\xDF\x4F\xB8\x81\x0E\xAD\xE5\xF7\x13\x57\x5D\x71\x21\xCD\x9E\xF7\x31\x2A\x58\x5F\x7E\xC7"
++"\x37\xD3\x77\x78\xB5\x2B\x71\xBD\xE4\x0D\xAB\x91\xEA\x0A\x8E\xF5\xC8\x0B\xC7\xE0\x86\xD9\x82\x28\xC1"
++"\xCD\xC0\xAB\x3C\x8E\x01\xFB\x8B\x9F\xC7\x0B\x91\x7E\xCA\x20\x44\xC2\xD1\x1C\x9D\xF4\x7F\x0C\x63\xB1"
++"\x34\xF8\x6D\xEC\x5F\x81\xC5\x2F\x7B\x0E\xEA\x83\xBF\x05\x16\x23\xF9\x25\x68\x02\x58\x88\xE4\x65\xBC"
++"\x0B\x61\xA1\xDA\xC2\x88\xBF\x30\xCC\xAB\x8D\x7B\xC7\x2B\x98\x47\x9E\xD4\xDA\x53\xC3\xAC\x34\xF8\xA4"
++"\x8F\x41\x41\x5B\x1A\x52\x12\xBB\x81\x26\x32\xC0\x1C\xBA\x29\x18\x75\x69\xDC\x2D\x7B\xF6\xB0\x50\x97"
++"\x06\x57\xB1\xCF\xA0\xAA\x36\xC7\x43\xE4\xEE\x23\xA8\x4B\x14\xD6\x58\xFF\x90\x8E\x3F\x73\x88\xCB\xB6"
++"\xEA\x46\x6F\x21\x7E\x27\xA5\x6E\x1C\xAB\x85\x01\x21\x1C\x26\x83\x18\xC9\x25\x31\xE0\xC2\x79\x94\xAE"
++"\xC0\x2E\xA2\x3F\xE5\xB0\xF0\x6D\xE5\x59\x86\x79\xB5\x1D\xCF\x4E\xD9\x54\x97\x55\xDB\x5E\x81\x59\xB5"
++"\xA5\xF6\xE6\xF3\xB1\xE9\xF1\x50\x85\x4E\x9F\xB7\xAF\x42\x13\xE9\x52\x2B\x0A\x50\x57\xDB\x59\x87\x7A"
++"\x6E\x3B\x52\x57\x15\x20\x44\xCE\xFC\x74\x52\x84\x38\x6B\x5C\x2D\x88\x13\x11\x3F\x9F\x16\x21\x44\x7E"
++"\x6B\xC2\xFC\x8B\xB6\x1A\xF4\x16\xBE\x2A\x30\x8B\xAC\x42\x1B\xB9\xD6\xA0\x8D\xAC\x43\xD7\x0B\xA3\x86"
++"\x4B\x1D\xBA\x5E\x78\xF5\x42\x9C\x88\xDE\xD5\x51\x87\x2A\xB2\x05\x55\xE4\xD4\x82\x38\x11\x35\xA1\xFE"
++"\xBE\xBD\x05\x21\x72\x6C\x42\x88\xFC\x00\x71\x22\x6A\x42\x9C\x88\xDA\x50\x22\xC7\x36\xC4\x6A\x6B\x43"
++"\xD7\x0B\x63\x37\x74\xBD\xF0\xEA\x85\x52\x1A\xB1\x37\x32\xF6\x46\xC6\xDE\xC8\x8F\x50\xBD\x99\x37\xB7"
++"\xD0\x0B\x79\x76\xFE\xB8\xF9\x5E\x88\x4B\x01\x1D\x91\x3D\x30\x76\x43\x37\x0C\xFF\x03\x8E\xD5\x38\x82"
++"\x87\x19\xC2\x7D\x00\x00\x00\x00\x49\x45\x4E\x44\xAE\x42\x60\x82"
+ }
+ };
+ 
+@@ -1166,6 +1236,53 @@ static const binfile_t background_snes = {"background_snes.png", 1080, {
+ }
+ };
+ 
++static const binfile_t banner_a26 = {"banner_a26.png", 1060, {
++"\x89\x50\x4E\x47\x0D\x0A\x1A\x0A\x00\x00\x00\x0D\x49\x48\x44\x52\x00\x00\x01\x10\x00\x00\x00\x18\x08"
++"\x03\x00\x00\x00\x05\xF0\x52\xFE\x00\x00\x03\x00\x50\x4C\x54\x45\xFF\x00\xFF\xF8\xFC\xF8\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
++"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x9E\x68\x84\x49\x00\x00\x00\xDF\x49\x44\x41\x54\x78\xDA\xED\x97"
++"\x6D\x0F\xC3\x20\x08\x84\xB9\xFF\xFF\xA7\xB7\x64\x4E\xBD\x03\x4D\x9B\x25\x4D\xE9\xB8\x2F\xD6\xB7\xA4"
++"\x3C\x22\xA0\x59\xA9\x54\xFA\x4D\x78\xAB\x35\x4D\xD3\xE8\x98\xE8\x1D\xDE\x39\xFA\x90\x2D\xEE\x33\x11"
++"\x0F\x0F\x04\x0E\x48\xE7\x24\x3C\xDA\x80\xC2\xE4\x4F\xFC\x09\x90\x69\xDD\xA7\xFD\xEE\x9D\xFD\x4E\xDC"
++"\x2A\x05\x0F\x77\x21\xE4\xEC\xC7\x94\xB3\x0D\x34\xAD\x23\x83\x6E\x26\x20\x16\x02\xB1\xD3\x40\x68\x3D"
++"\xF9\xC6\x03\x81\x60\x03\x44\x62\x45\x6E\x20\xA0\x4B\x3E\x47\xC8\xC8\x56\x6F\x9A\x0B\x40\x0F\x00\x62"
++"\x21\x10\x3B\x04\x24\x0A\x34\xF9\x3D\xC4\xE7\x10\x4D\x38\xAB\x2B\xA3\xE1\x38\x23\x10\x84\xD5\x03\xFF"
++"\x38\x3C\x90\xD0\x34\x4E\x2D\xEB\x84\x3B\x65\x19\xDC\x4B\x1B\x07\x39\x00\x04\x8B\xC2\xAC\x4F\x03\xD9"
++"\xEB\x10\x70\x14\xD5\x03\x75\xB1\x75\x0D\xC4\x02\xBF\x4B\x58\xA9\x92\x2B\xBB\x10\x2B\xE7\xBB\x07\x42"
++"\x8F\x96\xD4\x6F\x99\x52\xA9\x54\x2A\x95\x4A\xA5\x6B\xF4\x02\x1F\xBC\x03\x55\x3F\x3A\x22\x49\x00\x00"
++"\x00\x00\x49\x45\x4E\x44\xAE\x42\x60\x82"
++}
++};
++
+ static const binfile_t banner_col = {"banner_col.png", 357, {
+ "\x89\x50\x4E\x47\x0D\x0A\x1A\x0A\x00\x00\x00\x0D\x49\x48\x44\x52\x00\x00\x01\x10\x00\x00\x00\x18\x02"
+ "\x03\x00\x00\x00\x4F\x40\x4A\x5F\x00\x00\x00\x01\x73\x52\x47\x42\x00\xAE\xCE\x1C\xE9\x00\x00\x00\x04"
+@@ -2357,6 +2474,7 @@ static const binfile_t logo_snes = {"logo_snes.png", 1348, {
+ 
+ 
+ const binfile_t *builtin_images[] = {&background_2600,
++&background_a26,
+ &background_col,
+ &background_collections,
+ &background_doom,
+@@ -2374,6 +2492,7 @@ const binfile_t *builtin_images[] = {&background_2600,
+ &background_recent,
+ &background_sms,
+ &background_snes,
++&banner_a26,
+ &banner_col,
+ &banner_doom,
+ &banner_favorite,
+diff --git a/rg_tool.py b/rg_tool.py
+index e5837816..8d3f1579 100755
+--- a/rg_tool.py
++++ b/rg_tool.py
+@@ -24,6 +24,7 @@ PROJECT_APPS = {
+   'prboom-go':    [0, 16, 786432],
+   'gwenesis':     [0, 16, 1048576],
+   'fmsx':         [0, 16, 589824],
++  'stella-go':    [0, 16, 1048576],
+ }
+ # PROJECT_APPS = {}
+ # for t in glob.glob("*/CMakeLists.txt"):
+diff --git a/stella-go/CMakeLists.txt b/stella-go/CMakeLists.txt
+new file mode 100644
+index 00000000..d0a04f5a
+--- /dev/null
++++ b/stella-go/CMakeLists.txt
+@@ -0,0 +1,5 @@
++cmake_minimum_required(VERSION 3.5)
++set(COMPONENTS "main retro-go stella")
++set(RG_ENABLE_NETWORKING 0)
++include(../base.cmake)
++project(stella-go)
+diff --git a/stella-go/components/stella/.gitignore b/stella-go/components/stella/.gitignore
+new file mode 100644
+index 00000000..f66303b2
+--- /dev/null
++++ b/stella-go/components/stella/.gitignore
+@@ -0,0 +1 @@
++stella/
+diff --git a/stella-go/components/stella/CMakeLists.txt b/stella-go/components/stella/CMakeLists.txt
+new file mode 100644
+index 00000000..60a5f3cc
+--- /dev/null
++++ b/stella-go/components/stella/CMakeLists.txt
+@@ -0,0 +1,10 @@
++# Stella 3.9.3 Emulationskern (GPLv2+). Die Quellen unter stella/ holt build.sh
++# (stella_3.9.3.orig.tar.gz) und spielt stella-3.9.3-esp32.patch ein.
++file(GLOB stella_srcs "port/*.cxx" "stella/emucore/*.cxx" "stella/common/*.cxx")
++idf_component_register(SRCS ${stella_srcs}
++                       INCLUDE_DIRS "port" "stella/emucore" "stella/common"
++                       REQUIRES retro-go esp_timer)
++target_compile_definitions(${COMPONENT_LIB} PUBLIC HAVE_INTTYPES BSPF_UNIX THUMB_SUPPORT)
++target_compile_options(${COMPONENT_LIB} PRIVATE
++    -include ${CMAKE_CURRENT_LIST_DIR}/port/stella_port.h
++    -O2 -w)
+diff --git a/stella-go/components/stella/port/Console.cxx b/stella-go/components/stella/port/Console.cxx
+new file mode 100644
+index 00000000..9b65492b
+--- /dev/null
++++ b/stella-go/components/stella/port/Console.cxx
+@@ -0,0 +1,307 @@
++// Schlanke Konsole fuer Retro-Go. Logik und Paletten aus Stella 3.9.3 Console.cxx
++// (c) 1995-2014 Bradford W. Mott, Stephen Anthony und das Stella-Team, GPLv2+
++#include "Booster.hxx"
++#include "Cart.hxx"
++#include "CartCM.hxx"
++#include "CompuMate.hxx"
++#include "Control.hxx"
++#include "Driving.hxx"
++#include "Genesis.hxx"
++#include "Joystick.hxx"
++#include "Keyboard.hxx"
++#include "M6502.hxx"
++#include "M6532.hxx"
++#include "MindLink.hxx"
++#include "OSystem.hxx"
++#include "Paddles.hxx"
++#include "Settings.hxx"
++#include "Sound.hxx"
++#include "Switches.hxx"
++#include "System.hxx"
++#include "TIA.hxx"
++#include "TrackBall.hxx"
++#include "Console.hxx"
++
++Console::Console(OSystem& osystem, Sound& sound, Event& event, Cartridge* cart, const Properties& props)
++  : myOSystem(osystem),
++    mySound(sound),
++    myEvent(event),
++    myProperties(props),
++    myTIA(0),
++    myRiot(0),
++    mySwitches(0),
++    mySystem(0),
++    myCart(cart),
++    myCMHandler(0),
++    myFramerate(60.0)
++{
++  Settings& settings = myOSystem.settings();
++
++  mySwitches = new Switches(myEvent, myProperties);
++  mySystem = new System(13, 6);
++
++  // Vorlaeufige Joysticks; die echten Controller kommen nach der Formaterkennung
++  myControllers[0] = new Joystick(Controller::Left, myEvent, *mySystem);
++  myControllers[1] = new Joystick(Controller::Right, myEvent, *mySystem);
++
++  M6502* m6502 = new M6502(1, settings);
++  myRiot = new M6532(*this, settings);
++  myTIA  = new TIA(*this, mySound, settings);
++
++  mySystem->attach(m6502);
++  mySystem->attach(myRiot);
++  mySystem->attach(myTIA);
++  mySystem->attach(myCart);
++
++  // NTSC/PAL automatisch erkennen
++  myDisplayFormat = myProperties.get(Display_Format);
++  if(myDisplayFormat == "AUTO")
++  {
++    mySystem->reset(true);
++    for(int i = 0; i < 60; ++i)
++      myTIA->update();
++    myDisplayFormat = myTIA->isPAL() ? "PAL" : "NTSC";
++  }
++
++  setTIAProperties();
++  setControllers(myProperties.get(Cartridge_MD5));
++  mySystem->reset();
++  mySound.clearSamples();
++}
++
++Console::~Console()
++{
++  delete mySystem;
++  delete mySwitches;
++  delete myCMHandler;
++  delete myControllers[0];
++  delete myControllers[1];
++}
++
++bool Console::save(Serializer& out) const
++{
++  if(!mySystem->save(out))
++    return false;
++  if(!(myControllers[0]->save(out) && myControllers[1]->save(out) && mySwitches->save(out)))
++    return false;
++  return !out.error();
++}
++
++bool Console::load(Serializer& in)
++{
++  if(!mySystem->load(in))
++    return false;
++  if(!(myControllers[0]->load(in) && myControllers[1]->load(in) && mySwitches->load(in)))
++    return false;
++  return !in.error();
++}
++
++const uInt32* Console::palette() const
++{
++  const uInt32* base = ourNTSCPalette;
++  if(myDisplayFormat.compare(0, 3, "PAL") == 0)
++    base = ourPALPalette;
++  else if(myDisplayFormat.compare(0, 5, "SECAM") == 0)
++    base = ourSECAMPalette;
++
++  // Ungerade Eintraege (PAL-Farbverlust) als Graustufen der geraden
++  uInt32* pal = const_cast<uInt32*>(myPalette);
++  for(int i = 0; i < 256; i += 2)
++  {
++    uInt32 c = base[i];
++    uInt8 r = (c >> 16) & 0xff, g = (c >> 8) & 0xff, b = c & 0xff;
++    uInt8 y = (uInt8)(r * 0.2989 + g * 0.5870 + b * 0.1140);
++    pal[i] = c;
++    pal[i + 1] = (y << 16) | (y << 8) | y;
++  }
++  return myPalette;
++}
++
++void Console::setTIAProperties()
++{
++  uInt32 ystart = atoi(myProperties.get(Display_YStart).c_str());
++  if(ystart > 64) ystart = 64;
++  uInt32 height = atoi(myProperties.get(Display_Height).c_str());
++  if(height < 210)      height = 210;
++  else if(height > 256) height = 256;
++
++  if(myDisplayFormat == "NTSC" || myDisplayFormat == "PAL60" || myDisplayFormat == "SECAM60")
++  {
++    myFramerate = 60.0;
++    mySound.setCpuClock(1193191.66666667);
++  }
++  else
++  {
++    myFramerate = 50.0;
++    mySound.setCpuClock(1182298.0);
++    height = BSPF_max(height, 250u);
++  }
++
++  myTIA->setYStart(ystart);
++  myTIA->setHeight(height);
++}
++
++Controller* Console::createController(const string& name, Controller::Jack jack, bool swapPaddles)
++{
++  if(name == "BOOSTERGRIP")
++    return new BoosterGrip(jack, myEvent, *mySystem);
++  if(name == "DRIVING")
++    return new Driving(jack, myEvent, *mySystem);
++  if(name == "KEYBOARD" || name == "KEYPAD")
++    return new Keyboard(jack, myEvent, *mySystem);
++  if(BSPF_startsWithIgnoreCase(name, "PADDLES"))
++  {
++    bool swapAxis = false, swapDir = false;
++    if(name == "PADDLES_IAXIS")      swapAxis = true;
++    else if(name == "PADDLES_IDIR")  swapDir = true;
++    else if(name == "PADDLES_IAXDR") swapAxis = swapDir = true;
++    return new Paddles(jack, myEvent, *mySystem, swapPaddles, swapAxis, swapDir);
++  }
++  if(name == "TRACKBALL22")
++    return new TrackBall(jack, myEvent, *mySystem, Controller::TrackBall22);
++  if(name == "TRACKBALL80")
++    return new TrackBall(jack, myEvent, *mySystem, Controller::TrackBall80);
++  if(name == "AMIGAMOUSE")
++    return new TrackBall(jack, myEvent, *mySystem, Controller::AmigaMouse);
++  if(name == "GENESIS")
++    return new Genesis(jack, myEvent, *mySystem);
++  if(name == "MINDLINK")
++    return new MindLink(jack, myEvent, *mySystem);
++  // ATARIVOX/SAVEKEY (serieller EEPROM) werden als Joystick behandelt
++  return new Joystick(jack, myEvent, *mySystem);
++}
++
++void Console::setControllers(const string& rommd5)
++{
++  delete myControllers[0];
++  delete myControllers[1];
++
++  const string& left  = myProperties.get(Controller_Left);
++  const string& right = myProperties.get(Controller_Right);
++
++  if(left == "COMPUMATE" || right == "COMPUMATE")
++  {
++    delete myCMHandler;
++    myCMHandler = new CompuMate(*((CartridgeCM*)myCart), myEvent, *mySystem);
++    myControllers[0] = myCMHandler->leftController();
++    myControllers[1] = myCMHandler->rightController();
++    return;
++  }
++
++  int leftPort = 0, rightPort = 1;
++  if(myProperties.get(Console_SwapPorts) != "NO")
++  {
++    leftPort = 1; rightPort = 0;
++  }
++  bool swapPaddles = myProperties.get(Controller_SwapPaddles) == "YES";
++
++  myControllers[leftPort]  = createController(left, Controller::Left, swapPaddles);
++  myControllers[rightPort] = createController(right, Controller::Right, swapPaddles);
++}
++
++// Paletten aus Stella 3.9.3
++const uInt32 Console::ourNTSCPalette[256] = {
++  0x000000, 0, 0x4a4a4a, 0, 0x6f6f6f, 0, 0x8e8e8e, 0,
++  0xaaaaaa, 0, 0xc0c0c0, 0, 0xd6d6d6, 0, 0xececec, 0,
++  0x484800, 0, 0x69690f, 0, 0x86861d, 0, 0xa2a22a, 0,
++  0xbbbb35, 0, 0xd2d240, 0, 0xe8e84a, 0, 0xfcfc54, 0,
++  0x7c2c00, 0, 0x904811, 0, 0xa26221, 0, 0xb47a30, 0,
++  0xc3903d, 0, 0xd2a44a, 0, 0xdfb755, 0, 0xecc860, 0,
++  0x901c00, 0, 0xa33915, 0, 0xb55328, 0, 0xc66c3a, 0,
++  0xd5824a, 0, 0xe39759, 0, 0xf0aa67, 0, 0xfcbc74, 0,
++  0x940000, 0, 0xa71a1a, 0, 0xb83232, 0, 0xc84848, 0,
++  0xd65c5c, 0, 0xe46f6f, 0, 0xf08080, 0, 0xfc9090, 0,
++  0x840064, 0, 0x97197a, 0, 0xa8308f, 0, 0xb846a2, 0,
++  0xc659b3, 0, 0xd46cc3, 0, 0xe07cd2, 0, 0xec8ce0, 0,
++  0x500084, 0, 0x68199a, 0, 0x7d30ad, 0, 0x9246c0, 0,
++  0xa459d0, 0, 0xb56ce0, 0, 0xc57cee, 0, 0xd48cfc, 0,
++  0x140090, 0, 0x331aa3, 0, 0x4e32b5, 0, 0x6848c6, 0,
++  0x7f5cd5, 0, 0x956fe3, 0, 0xa980f0, 0, 0xbc90fc, 0,
++  0x000094, 0, 0x181aa7, 0, 0x2d32b8, 0, 0x4248c8, 0,
++  0x545cd6, 0, 0x656fe4, 0, 0x7580f0, 0, 0x8490fc, 0,
++  0x001c88, 0, 0x183b9d, 0, 0x2d57b0, 0, 0x4272c2, 0,
++  0x548ad2, 0, 0x65a0e1, 0, 0x75b5ef, 0, 0x84c8fc, 0,
++  0x003064, 0, 0x185080, 0, 0x2d6d98, 0, 0x4288b0, 0,
++  0x54a0c5, 0, 0x65b7d9, 0, 0x75cceb, 0, 0x84e0fc, 0,
++  0x004030, 0, 0x18624e, 0, 0x2d8169, 0, 0x429e82, 0,
++  0x54b899, 0, 0x65d1ae, 0, 0x75e7c2, 0, 0x84fcd4, 0,
++  0x004400, 0, 0x1a661a, 0, 0x328432, 0, 0x48a048, 0,
++  0x5cba5c, 0, 0x6fd26f, 0, 0x80e880, 0, 0x90fc90, 0,
++  0x143c00, 0, 0x355f18, 0, 0x527e2d, 0, 0x6e9c42, 0,
++  0x87b754, 0, 0x9ed065, 0, 0xb4e775, 0, 0xc8fc84, 0,
++  0x303800, 0, 0x505916, 0, 0x6d762b, 0, 0x88923e, 0,
++  0xa0ab4f, 0, 0xb7c25f, 0, 0xccd86e, 0, 0xe0ec7c, 0,
++  0x482c00, 0, 0x694d14, 0, 0x866a26, 0, 0xa28638, 0,
++  0xbb9f47, 0, 0xd2b656, 0, 0xe8cc63, 0, 0xfce070, 0
++};
++
++const uInt32 Console::ourPALPalette[256] = {
++  0x000000, 0, 0x2b2b2b, 0, 0x525252, 0, 0x767676, 0,
++  0x979797, 0, 0xb6b6b6, 0, 0xd2d2d2, 0, 0xececec, 0,
++  0x000000, 0, 0x2b2b2b, 0, 0x525252, 0, 0x767676, 0,
++  0x979797, 0, 0xb6b6b6, 0, 0xd2d2d2, 0, 0xececec, 0,
++  0x805800, 0, 0x96711a, 0, 0xab8732, 0, 0xbe9c48, 0,
++  0xcfaf5c, 0, 0xdfc06f, 0, 0xeed180, 0, 0xfce090, 0,
++  0x445c00, 0, 0x5e791a, 0, 0x769332, 0, 0x8cac48, 0,
++  0xa0c25c, 0, 0xb3d76f, 0, 0xc4ea80, 0, 0xd4fc90, 0,
++  0x703400, 0, 0x89511a, 0, 0xa06b32, 0, 0xb68448, 0,
++  0xc99a5c, 0, 0xdcaf6f, 0, 0xecc280, 0, 0xfcd490, 0,
++  0x006414, 0, 0x1a8035, 0, 0x329852, 0, 0x48b06e, 0,
++  0x5cc587, 0, 0x6fd99e, 0, 0x80ebb4, 0, 0x90fcc8, 0,
++  0x700014, 0, 0x891a35, 0, 0xa03252, 0, 0xb6486e, 0,
++  0xc95c87, 0, 0xdc6f9e, 0, 0xec80b4, 0, 0xfc90c8, 0,
++  0x005c5c, 0, 0x1a7676, 0, 0x328e8e, 0, 0x48a4a4, 0,
++  0x5cb8b8, 0, 0x6fcbcb, 0, 0x80dcdc, 0, 0x90ecec, 0,
++  0x70005c, 0, 0x841a74, 0, 0x963289, 0, 0xa8489e, 0,
++  0xb75cb0, 0, 0xc66fc1, 0, 0xd380d1, 0, 0xe090e0, 0,
++  0x003c70, 0, 0x195a89, 0, 0x2f75a0, 0, 0x448eb6, 0,
++  0x57a5c9, 0, 0x68badc, 0, 0x79ceec, 0, 0x88e0fc, 0,
++  0x580070, 0, 0x6e1a89, 0, 0x8332a0, 0, 0x9648b6, 0,
++  0xa75cc9, 0, 0xb76fdc, 0, 0xc680ec, 0, 0xd490fc, 0,
++  0x002070, 0, 0x193f89, 0, 0x2f5aa0, 0, 0x4474b6, 0,
++  0x578bc9, 0, 0x68a1dc, 0, 0x79b5ec, 0, 0x88c8fc, 0,
++  0x340080, 0, 0x4a1a96, 0, 0x5f32ab, 0, 0x7248be, 0,
++  0x835ccf, 0, 0x936fdf, 0, 0xa280ee, 0, 0xb090fc, 0,
++  0x000088, 0, 0x1a1a9d, 0, 0x3232b0, 0, 0x4848c2, 0,
++  0x5c5cd2, 0, 0x6f6fe1, 0, 0x8080ef, 0, 0x9090fc, 0,
++  0x000000, 0, 0x2b2b2b, 0, 0x525252, 0, 0x767676, 0,
++  0x979797, 0, 0xb6b6b6, 0, 0xd2d2d2, 0, 0xececec, 0,
++  0x000000, 0, 0x2b2b2b, 0, 0x525252, 0, 0x767676, 0,
++  0x979797, 0, 0xb6b6b6, 0, 0xd2d2d2, 0, 0xececec, 0
++};
++
++const uInt32 Console::ourSECAMPalette[256] = {
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0, 
++  0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff50ff, 0, 
++  0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0
++};
++
+diff --git a/stella-go/components/stella/port/Console.hxx b/stella-go/components/stella/port/Console.hxx
+new file mode 100644
+index 00000000..4545f63e
+--- /dev/null
++++ b/stella-go/components/stella/port/Console.hxx
+@@ -0,0 +1,74 @@
++// Schlanke Konsole fuer Retro-Go (ersetzt Stellas Console, ohne OSystem/FrameBuffer/EventHandler).
++// Aufbau der Geraete und Controller-Auswahl folgen Stella 3.9.3 (Console.cxx).
++#ifndef CONSOLE_HXX
++#define CONSOLE_HXX
++
++class Cartridge;
++class CompuMate;
++class M6532;
++class OSystem;
++class Sound;
++class Switches;
++class System;
++class TIA;
++
++#include "bspf.hxx"
++#include "Control.hxx"
++#include "Event.hxx"
++#include "Props.hxx"
++#include "Serializer.hxx"
++
++class Console
++{
++  public:
++    Console(OSystem& osystem, Sound& sound, Event& event, Cartridge* cart, const Properties& props);
++    virtual ~Console();
++
++    Controller& controller(Controller::Jack jack) const
++      { return (jack == Controller::Left) ? *myControllers[0] : *myControllers[1]; }
++    Switches& switches() const { return *mySwitches; }
++    System& system() const { return *mySystem; }
++    TIA& tia() const { return *myTIA; }
++    M6532& riot() const { return *myRiot; }
++    Cartridge& cartridge() const { return *myCart; }
++    const Properties& properties() const { return myProperties; }
++
++    float getFramerate() const { return myFramerate; }
++    void setFramerate(float framerate) { myFramerate = framerate; }
++
++    const string& displayFormat() const { return myDisplayFormat; }
++    bool isPALLike() const { return myFramerate < 55.0; }
++    // 256 Eintraege 0xRRGGBB fuer das aktuelle Fernsehformat
++    const uInt32* palette() const;
++
++    bool save(Serializer& out) const;
++    bool load(Serializer& in);
++
++  private:
++    void setTIAProperties();
++    void setControllers(const string& rommd5);
++    Controller* createController(const string& name, Controller::Jack jack, bool swapPaddles);
++
++    OSystem& myOSystem;
++    Sound& mySound;
++    Event& myEvent;
++    Properties myProperties;
++    Controller* myControllers[2];
++    TIA* myTIA;
++    M6532* myRiot;
++    Switches* mySwitches;
++    System* mySystem;
++    Cartridge* myCart;
++    CompuMate* myCMHandler;
++    string myDisplayFormat;
++    float myFramerate;
++    uInt32 myPalette[256];
++
++    static const uInt32 ourNTSCPalette[256];
++    static const uInt32 ourPALPalette[256];
++    static const uInt32 ourSECAMPalette[256];
++
++    Console(const Console&);
++    Console& operator = (const Console&);
++};
++#endif
+diff --git a/stella-go/components/stella/port/FSNode.hxx b/stella-go/components/stella/port/FSNode.hxx
+new file mode 100644
+index 00000000..ccda22c2
+--- /dev/null
++++ b/stella-go/components/stella/port/FSNode.hxx
+@@ -0,0 +1,12 @@
++// Stub: Dateizugriff erledigt Retro-Go
++#ifndef FS_NODE_HXX
++#define FS_NODE_HXX
++#include "bspf.hxx"
++class FilesystemNode
++{
++  public:
++    FilesystemNode() {}
++    FilesystemNode(const string&) {}
++    uInt32 read(uInt8*& image) const { image = 0; return 0; }
++};
++#endif
+diff --git a/stella-go/components/stella/port/Font.hxx b/stella-go/components/stella/port/Font.hxx
+new file mode 100644
+index 00000000..1f1965fb
+--- /dev/null
++++ b/stella-go/components/stella/port/Font.hxx
+@@ -0,0 +1,5 @@
++// Stub: GUI-Fonts werden ohne Debugger nicht gebraucht
++#ifndef FONT_HXX
++#define FONT_HXX
++namespace GUI { class Font; }
++#endif
+diff --git a/stella-go/components/stella/port/OSystem.cxx b/stella-go/components/stella/port/OSystem.cxx
+new file mode 100644
+index 00000000..7463dd99
+--- /dev/null
++++ b/stella-go/components/stella/port/OSystem.cxx
+@@ -0,0 +1,13 @@
++#include "OSystem.hxx"
++#ifdef ESP_PLATFORM
++#include <esp_timer.h>
++uInt64 OSystem::getTicks() const { return (uInt64)esp_timer_get_time(); }
++#else
++#include <sys/time.h>
++uInt64 OSystem::getTicks() const
++{
++  struct timeval now;
++  gettimeofday(&now, 0);
++  return (uInt64)now.tv_sec * 1000000 + now.tv_usec;
++}
++#endif
+diff --git a/stella-go/components/stella/port/OSystem.hxx b/stella-go/components/stella/port/OSystem.hxx
+new file mode 100644
+index 00000000..faf7e1c9
+--- /dev/null
++++ b/stella-go/components/stella/port/OSystem.hxx
+@@ -0,0 +1,22 @@
++// Minimaler Ersatz fuer Stellas OSystem
++#ifndef OSYSTEM_HXX
++#define OSYSTEM_HXX
++#include "bspf.hxx"
++class Settings;
++
++class OSystem
++{
++  public:
++    OSystem(Settings& settings) : mySettings(settings) {}
++    Settings& settings() const { return mySettings; }
++    // Verzeichnis fuer Flash-/EEPROM-Dateien einzelner Module (FA2, CTY), mit '/' am Ende
++    const string& nvramDir() const { return myNVRamDir; }
++    void setNVRamDir(const string& dir) { myNVRamDir = dir; }
++    // Mikrosekunden
++    uInt64 getTicks() const;
++
++  private:
++    Settings& mySettings;
++    string myNVRamDir;
++};
++#endif
+diff --git a/stella-go/components/stella/port/Serializer.cxx b/stella-go/components/stella/port/Serializer.cxx
+new file mode 100644
+index 00000000..26a232f9
+--- /dev/null
++++ b/stella-go/components/stella/port/Serializer.cxx
+@@ -0,0 +1,115 @@
++#include <cstdio>
++#include "Serializer.hxx"
++
++Serializer::Serializer(const string& filename, bool readonly)
++  : myPos(0), myValid(false), myError(false), myDirty(false)
++{
++  bool exists = loadFile(filename);
++  if(readonly)
++    myValid = exists;
++  else
++  {
++    myValid = true;
++    myFilename = filename;
++  }
++}
++
++Serializer::Serializer(void)
++  : myPos(0), myValid(true), myError(false), myDirty(false)
++{
++  myData.reserve(4096);
++}
++
++Serializer::~Serializer(void)
++{
++  if(myDirty && !myFilename.empty())
++    saveFile(myFilename);
++}
++
++bool Serializer::loadFile(const string& filename)
++{
++  FILE* fp = fopen(filename.c_str(), "rb");
++  if(!fp)
++    return false;
++  myData.clear();
++  uInt8 buf[512];
++  size_t n;
++  while((n = fread(buf, 1, sizeof(buf), fp)) > 0)
++    myData.insert(myData.end(), buf, buf + n);
++  fclose(fp);
++  myPos = 0;
++  myError = false;
++  return true;
++}
++
++bool Serializer::saveFile(const string& filename) const
++{
++  FILE* fp = fopen(filename.c_str(), "wb");
++  if(!fp)
++    return false;
++  bool ok = myData.empty() || fwrite(&myData[0], myData.size(), 1, fp) == 1;
++  ok = (fclose(fp) == 0) && ok;
++  return ok;
++}
++
++bool Serializer::read(void* dst, uInt32 len)
++{
++  if(myPos + len > myData.size())
++  {
++    memset(dst, 0, len);
++    myPos = (uInt32)myData.size();
++    myError = true;
++    return false;
++  }
++  if(len)
++    memcpy(dst, &myData[myPos], len);
++  myPos += len;
++  return true;
++}
++
++void Serializer::write(const void* src, uInt32 len)
++{
++  if(myPos + len > myData.size())
++    myData.resize(myPos + len);
++  if(len)
++    memcpy(&myData[myPos], src, len);
++  myPos += len;
++  myDirty = true;
++}
++
++uInt8 Serializer::getByte(void) { uInt8 v = 0; read(&v, 1); return v; }
++void Serializer::getByteArray(uInt8* array, uInt32 size) { read(array, size); }
++uInt16 Serializer::getShort(void) { uInt16 v = 0; read(&v, 2); return v; }
++void Serializer::getShortArray(uInt16* array, uInt32 size) { read(array, size * 2); }
++uInt32 Serializer::getInt(void) { uInt32 v = 0; read(&v, 4); return v; }
++void Serializer::getIntArray(uInt32* array, uInt32 size) { read(array, size * 4); }
++
++string Serializer::getString(void)
++{
++  uInt32 len = getInt();
++  if(myError || len > myData.size() - myPos)
++  {
++    myError = true;
++    return EmptyString;
++  }
++  string str((const char*)&myData[myPos], len);
++  myPos += len;
++  return str;
++}
++
++bool Serializer::getBool(void) { return getByte() == TruePattern; }
++
++void Serializer::putByte(uInt8 value) { write(&value, 1); }
++void Serializer::putByteArray(const uInt8* array, uInt32 size) { write(array, size); }
++void Serializer::putShort(uInt16 value) { write(&value, 2); }
++void Serializer::putShortArray(const uInt16* array, uInt32 size) { write(array, size * 2); }
++void Serializer::putInt(uInt32 value) { write(&value, 4); }
++void Serializer::putIntArray(const uInt32* array, uInt32 size) { write(array, size * 4); }
++
++void Serializer::putString(const string& str)
++{
++  putInt((uInt32)str.length());
++  write(str.data(), (uInt32)str.length());
++}
++
++void Serializer::putBool(bool b) { putByte(b ? TruePattern : FalsePattern); }
+diff --git a/stella-go/components/stella/port/Serializer.hxx b/stella-go/components/stella/port/Serializer.hxx
+new file mode 100644
+index 00000000..73c77944
+--- /dev/null
++++ b/stella-go/components/stella/port/Serializer.hxx
+@@ -0,0 +1,60 @@
++// Ersatz fuer Stellas Serializer: Speicherpuffer statt iostream, keine Exceptions.
++// Datei-Modus: Inhalt wird beim Oeffnen gelesen und (falls geaendert) beim Zerstoeren geschrieben.
++#ifndef SERIALIZER_HXX
++#define SERIALIZER_HXX
++#include <vector>
++#include "bspf.hxx"
++
++class Serializer
++{
++  public:
++    Serializer(const string& filename, bool readonly = false);
++    Serializer(void);
++    virtual ~Serializer(void);
++
++    bool isValid(void) { return myValid; }
++    void reset(void) { myPos = 0; myError = false; }
++
++    uInt8 getByte(void);
++    void getByteArray(uInt8* array, uInt32 size);
++    uInt16 getShort(void);
++    void getShortArray(uInt16* array, uInt32 size);
++    uInt32 getInt(void);
++    void getIntArray(uInt32* array, uInt32 size);
++    string getString(void);
++    bool getBool(void);
++
++    void putByte(uInt8 value);
++    void putByteArray(const uInt8* array, uInt32 size);
++    void putShort(uInt16 value);
++    void putShortArray(const uInt16* array, uInt32 size);
++    void putInt(uInt32 value);
++    void putIntArray(const uInt32* array, uInt32 size);
++    void putString(const string& str);
++    void putBool(bool b);
++
++    // Port-Erweiterungen
++    bool error(void) const { return myError; }
++    const uInt8* data(void) const { return myData.empty() ? 0 : &myData[0]; }
++    uInt32 size(void) const { return (uInt32)myData.size(); }
++    void setData(const uInt8* data, uInt32 size) { myData.assign(data, data + size); myPos = 0; myError = false; }
++    bool saveFile(const string& filename) const;
++    bool loadFile(const string& filename);
++
++  private:
++    bool read(void* dst, uInt32 len);
++    void write(const void* src, uInt32 len);
++
++    std::vector<uInt8> myData;
++    uInt32 myPos;
++    bool myValid;
++    bool myError;
++    bool myDirty;
++    string myFilename;
++
++    enum { TruePattern = 0xfe, FalsePattern = 0x01 };
++
++    Serializer(const Serializer&);
++    Serializer& operator = (const Serializer&);
++};
++#endif
+diff --git a/stella-go/components/stella/port/Settings.cxx b/stella-go/components/stella/port/Settings.cxx
+new file mode 100644
+index 00000000..5550ff4c
+--- /dev/null
++++ b/stella-go/components/stella/port/Settings.cxx
+@@ -0,0 +1,27 @@
++#include "Settings.hxx"
++
++Settings::Settings()
++{
++  myInts["ramrandom"] = 0;
++  myInts["cpurandom"] = 0;
++  myInts["tiadriven"] = 0;
++  myInts["framerate"] = 0;   // <= 0: TIA ermittelt die Bildrate selbst
++  myInts["colorloss"] = 0;
++  myInts["rominfo"] = 0;
++  myInts["romloadcount"] = 0;
++  myInts["fastscbios"] = 1;  // Supercharger-Ladebalken abkuerzen
++  myInts["thumb.trapfatal"] = 0;
++  myStrings["palette"] = "standard";
++}
++
++int Settings::getInt(const string& key) const
++{
++  std::map<string, int>::const_iterator it = myInts.find(key);
++  return it == myInts.end() ? 0 : it->second;
++}
++
++const string& Settings::getString(const string& key) const
++{
++  std::map<string, string>::const_iterator it = myStrings.find(key);
++  return it == myStrings.end() ? EmptyString : it->second;
++}
+diff --git a/stella-go/components/stella/port/Settings.hxx b/stella-go/components/stella/port/Settings.hxx
+new file mode 100644
+index 00000000..83c898e4
+--- /dev/null
++++ b/stella-go/components/stella/port/Settings.hxx
+@@ -0,0 +1,25 @@
++// Minimaler Ersatz fuer Stellas Settings (nur die Schluessel, die der Kern liest)
++#ifndef SETTINGS_HXX
++#define SETTINGS_HXX
++#include <map>
++#include "bspf.hxx"
++class OSystem;
++
++class Settings
++{
++  public:
++    Settings();
++    bool getBool(const string& key) const { return getInt(key) != 0; }
++    int getInt(const string& key) const;
++    const string& getString(const string& key) const;
++    void setValue(const string& key, int value) { myInts[key] = value; }
++    void setValue(const string& key, unsigned int value) { myInts[key] = (int)value; }
++    void setValue(const string& key, bool value) { myInts[key] = value ? 1 : 0; }
++    void setValue(const string& key, const string& value) { myStrings[key] = value; }
++    void setValue(const string& key, const char* value) { myStrings[key] = value; }
++
++  private:
++    std::map<string, int> myInts;
++    std::map<string, string> myStrings;
++};
++#endif
+diff --git a/stella-go/components/stella/port/Sound.cxx b/stella-go/components/stella/port/Sound.cxx
+new file mode 100644
+index 00000000..863ab465
+--- /dev/null
++++ b/stella-go/components/stella/port/Sound.cxx
+@@ -0,0 +1,83 @@
++#include "Serializer.hxx"
++#include "Sound.hxx"
++
++Sound::Sound()
++  : myTIASound(31400),
++    myLastCycle(0),
++    myCpuHz(1193191.66666667),
++    myRate(31400),
++    myFraction(0),
++    myCount(0)
++{
++  myTIASound.channels(2, false);  // Mono, als L/R-Paar ausgegeben
++}
++
++void Sound::setSampleRate(uInt32 rate)
++{
++  myRate = rate;
++  myTIASound.outputFrequency(rate);
++}
++
++void Sound::reset()
++{
++  myTIASound.reset();
++  myLastCycle = 0;
++  myFraction = 0;
++  myCount = 0;
++}
++
++void Sound::produce(Int32 cycle)
++{
++  Int32 delta = cycle - myLastCycle;
++  myLastCycle = cycle;
++  if(delta <= 0)
++    return;
++
++  myFraction += (double)delta * myRate / myCpuHz;
++  uInt32 n = (uInt32)myFraction;
++  myFraction -= n;
++  if(myCount + n > MAX_SAMPLES)
++    n = MAX_SAMPLES - myCount;
++  if(n > 0)
++  {
++    myTIASound.process(myBuffer + myCount * 2, n);
++    myCount += n;
++  }
++}
++
++void Sound::set(uInt16 address, uInt8 value, Int32 cycle)
++{
++  produce(cycle);
++  myTIASound.set(address, value);
++}
++
++uInt32 Sound::finishFrame(Int32 cycle)
++{
++  produce(cycle);
++  return myCount;
++}
++
++bool Sound::save(Serializer& out) const
++{
++  out.putString(name());
++  for(uInt16 reg = 0x15; reg <= 0x1a; ++reg)
++    out.putByte(myTIASound.get(reg));
++  out.putInt(myLastCycle);
++  return !out.error();
++}
++
++bool Sound::load(Serializer& in)
++{
++  if(in.getString() != name())
++    return false;
++  uInt8 regs[6];
++  for(int i = 0; i < 6; ++i)
++    regs[i] = in.getByte();
++  myLastCycle = (Int32)in.getInt();
++  if(in.error())
++    return false;
++  for(int i = 0; i < 6; ++i)
++    myTIASound.set(0x15 + i, regs[i]);
++  myCount = 0;
++  return true;
++}
+diff --git a/stella-go/components/stella/port/Sound.hxx b/stella-go/components/stella/port/Sound.hxx
+new file mode 100644
+index 00000000..92858835
+--- /dev/null
++++ b/stella-go/components/stella/port/Sound.hxx
+@@ -0,0 +1,43 @@
++// Ton: TIA-Register werden zyklusgenau mitgeschrieben, Samples entstehen direkt
++// (keine Warteschlange/kein eigener Audio-Thread wie bei SoundSDL).
++#ifndef SOUND_HXX
++#define SOUND_HXX
++#include "bspf.hxx"
++#include "TIASnd.hxx"
++class Serializer;
++
++class Sound
++{
++  public:
++    enum { MAX_SAMPLES = 2048 };  // Stereo-Paare pro Bild (32 kHz / 50 Hz = 640)
++
++    Sound();
++    void setSampleRate(uInt32 rate);
++    void setCpuClock(double hz) { myCpuHz = hz; }
++    void setVolume(uInt32 percent) { myTIASound.volume(percent); }
++
++    void reset();
++    void adjustCycleCounter(Int32 amount) { myLastCycle += amount; }
++    void set(uInt16 address, uInt8 value, Int32 cycle);
++
++    // Samples bis 'cycle' erzeugen; liefert Anzahl Stereo-Paare im Puffer
++    uInt32 finishFrame(Int32 cycle);
++    const Int16* samples() const { return myBuffer; }
++    void clearSamples() { myCount = 0; }
++
++    bool save(Serializer& out) const;
++    bool load(Serializer& in);
++    string name() const { return "TIASound"; }
++
++  private:
++    void produce(Int32 cycle);
++
++    TIASound myTIASound;
++    Int32 myLastCycle;
++    double myCpuHz;
++    double myRate;
++    double myFraction;
++    uInt32 myCount;
++    Int16 myBuffer[MAX_SAMPLES * 2];
++};
++#endif
+diff --git a/stella-go/components/stella/port/StellaEmu.cxx b/stella-go/components/stella/port/StellaEmu.cxx
+new file mode 100644
+index 00000000..0f8499d4
+--- /dev/null
++++ b/stella-go/components/stella/port/StellaEmu.cxx
+@@ -0,0 +1,150 @@
++#include "Cart.hxx"
++#include "Console.hxx"
++#include "M6532.hxx"
++#include "MD5.hxx"
++#include "Random.hxx"
++#include "System.hxx"
++#include "TIA.hxx"
++#include "DefProps.hxx"
++#include "StellaEmu.hxx"
++
++bool stella_lookup_properties(const string& md5, Properties& properties)
++{
++  properties.setDefaults();
++  int low = 0, high = DEF_PROPS_SIZE - 1;
++  while(low <= high)
++  {
++    int i = (low + high) / 2;
++    int cmp = BSPF_compareIgnoreCase(md5, DefProps[i][Cartridge_MD5]);
++    if(cmp == 0)
++    {
++      for(int p = 0; p < LastPropType; ++p)
++        if(DefProps[i][p][0] != 0)
++          properties.set((PropertyType)p, DefProps[i][p]);
++      return true;
++    }
++    else if(cmp < 0)
++      high = i - 1;
++    else
++      low = i + 1;
++  }
++  properties.set(Cartridge_MD5, md5);
++  return false;
++}
++
++StellaEmu::StellaEmu()
++  : myOSystem(mySettings),
++    myConsole(0),
++    myCart(0),
++    myImage(0),
++    myAudioCount(0)
++{
++  Random::setSystem(&myOSystem);
++}
++
++StellaEmu::~StellaEmu()
++{
++  unload();
++}
++
++void StellaEmu::unload()
++{
++  delete myConsole;  // System gibt alle angehaengten Geraete (auch das Modul) frei
++  myConsole = 0;
++  myCart = 0;
++  delete[] myImage;
++  myImage = 0;
++}
++
++bool StellaEmu::load(const uInt8* image, uInt32 size, const string& nvramDir, uInt32 sampleRate)
++{
++  unload();
++  if(!image || size == 0)
++    return false;
++
++  myImage = new uInt8[size];
++  memcpy(myImage, image, size);
++
++  myOSystem.setNVRamDir(nvramDir);
++  mySound.setSampleRate(sampleRate);
++
++  string md5 = MD5(myImage, size);
++  stella_lookup_properties(md5, myProperties);
++
++  string type = myProperties.get(Cartridge_Type);
++  string id;
++  myCart = Cartridge::create(myImage, size, md5, type, id, myOSystem, mySettings);
++  if(!myCart)
++    return false;
++  myCartType = myCart->about();
++
++  myConsole = new Console(myOSystem, mySound, myEvent, myCart, myProperties);
++  myAudioCount = 0;
++  return true;
++}
++
++void StellaEmu::runFrame()
++{
++  if(!myConsole)
++    return;
++  mySound.clearSamples();
++  myConsole->riot().update();   // Controller und Konsolenschalter einlesen
++  myConsole->tia().update();
++  myAudioCount = mySound.finishFrame(myConsole->system().cycles());
++}
++
++void StellaEmu::reset()
++{
++  if(myConsole)
++  {
++    myConsole->system().reset();
++    mySound.clearSamples();
++  }
++}
++
++const uInt8* StellaEmu::frame() const
++{
++  return myConsole ? myConsole->tia().currentFrameBuffer() : 0;
++}
++
++const uInt8* StellaEmu::previousFrame() const
++{
++  return myConsole ? myConsole->tia().previousFrameBuffer() : 0;
++}
++
++uInt32 StellaEmu::height() const
++{
++  return myConsole ? myConsole->tia().height() : 210;
++}
++
++const uInt32* StellaEmu::palette() const
++{
++  return myConsole ? myConsole->palette() : 0;
++}
++
++float StellaEmu::framerate() const
++{
++  return myConsole ? myConsole->getFramerate() : 60.0f;
++}
++
++bool StellaEmu::isPAL() const
++{
++  return myConsole ? myConsole->isPALLike() : false;
++}
++
++bool StellaEmu::saveState(Serializer& out) const
++{
++  if(!myConsole)
++    return false;
++  out.putString(myProperties.get(Cartridge_MD5));
++  return myConsole->save(out);
++}
++
++bool StellaEmu::loadState(Serializer& in)
++{
++  if(!myConsole)
++    return false;
++  if(in.getString() != myProperties.get(Cartridge_MD5))
++    return false;
++  return myConsole->load(in);
++}
+diff --git a/stella-go/components/stella/port/StellaEmu.hxx b/stella-go/components/stella/port/StellaEmu.hxx
+new file mode 100644
+index 00000000..338c33ba
+--- /dev/null
++++ b/stella-go/components/stella/port/StellaEmu.hxx
+@@ -0,0 +1,63 @@
++// Einfache Huelle um den Stella-Kern fuer Retro-Go
++#ifndef STELLA_EMU_HXX
++#define STELLA_EMU_HXX
++#include "bspf.hxx"
++#include "Event.hxx"
++#include "OSystem.hxx"
++#include "Props.hxx"
++#include "Serializer.hxx"
++#include "Settings.hxx"
++#include "Sound.hxx"
++
++class Cartridge;
++class Console;
++
++class StellaEmu
++{
++  public:
++    StellaEmu();
++    ~StellaEmu();
++
++    // ROM laden und Konsole aufbauen; image wird kopiert
++    bool load(const uInt8* image, uInt32 size, const string& nvramDir, uInt32 sampleRate);
++    void unload();
++
++    void runFrame();
++    void reset();
++
++    // Bild: 8-Bit-Palettenindizes, 160 Pixel breit
++    const uInt8* frame() const;
++    const uInt8* previousFrame() const;
++    uInt32 width() const { return 160; }
++    uInt32 height() const;
++    const uInt32* palette() const;
++    float framerate() const;
++    bool isPAL() const;
++
++    // Ton dieses Bildes (Stereo-Paare)
++    const Int16* audio() const { return mySound.samples(); }
++    uInt32 audioCount() const { return myAudioCount; }
++
++    Event& event() { return myEvent; }
++    const Properties& properties() const { return myProperties; }
++    const string& cartType() const { return myCartType; }
++
++    bool saveState(Serializer& out) const;
++    bool loadState(Serializer& in);
++
++  private:
++    Settings mySettings;
++    OSystem myOSystem;
++    Sound mySound;
++    Event myEvent;
++    Properties myProperties;
++    Console* myConsole;
++    Cartridge* myCart;
++    uInt8* myImage;
++    uInt32 myAudioCount;
++    string myCartType;
++};
++
++// Eingebaute Stella-Datenbank (DefProps) nach MD5 durchsuchen
++bool stella_lookup_properties(const string& md5, Properties& properties);
++#endif
+diff --git a/stella-go/components/stella/port/stella_port.h b/stella-go/components/stella/port/stella_port.h
+new file mode 100644
+index 00000000..9c183073
+--- /dev/null
++++ b/stella-go/components/stella/port/stella_port.h
+@@ -0,0 +1,35 @@
++// Retro-Go / ESP32 Port von Stella 3.9.3 (GPLv2+)
++// Wird per -include vor jede Stella-Datei gesetzt: erst alle Standard-Header,
++// dann try/catch auf if-Konstrukte abbilden (ESP-IDF baut ohne C++-Exceptions).
++#ifndef STELLA_PORT_H
++#define STELLA_PORT_H
++#ifdef __cplusplus
++#include <algorithm>
++#include <iostream>
++#include <iomanip>
++#include <string>
++#include <sstream>
++#include <fstream>
++#include <cstring>
++#include <cctype>
++#include <cstdio>
++#include <cstdlib>
++#include <cassert>
++#include <map>
++#include <vector>
++#include <cmath>
++#include <ctime>
++#include <strings.h>
++// grosse, selten genutzte Tabellen ins PSRAM
++#ifdef ESP_PLATFORM
++#include <esp_attr.h>
++#define STELLA_EXT_BSS EXT_RAM_BSS_ATTR
++#else
++#define STELLA_EXT_BSS
++#endif
++#if !defined(__cpp_exceptions)
++#define try if (true)
++#define catch(...) if (false)
++#endif
++#endif
++#endif
+diff --git a/stella-go/main/CMakeLists.txt b/stella-go/main/CMakeLists.txt
+new file mode 100644
+index 00000000..49b7c4fb
+--- /dev/null
++++ b/stella-go/main/CMakeLists.txt
+@@ -0,0 +1,5 @@
++set(COMPONENT_SRCDIRS ".")
++set(COMPONENT_ADD_INCLUDEDIRS ".")
++set(COMPONENT_REQUIRES "retro-go stella")
++register_component()
++rg_setup_compile_options(-O2)
+diff --git a/stella-go/main/main.cpp b/stella-go/main/main.cpp
+new file mode 100644
+index 00000000..3188c2eb
+--- /dev/null
++++ b/stella-go/main/main.cpp
+@@ -0,0 +1,293 @@
++// Atari 2600 fuer Retro-Go (stella-go): Stella 3.9.3 Kern, Touch-/Tasten-Gamepad
++extern "C" {
++#include <rg_system.h>
++#include <stdlib.h>
++#include <string.h>
++}
++#include "StellaEmu.hxx"
++
++#define AUDIO_SAMPLE_RATE (32000)
++#define MAX_HEIGHT 256
++
++static rg_app_t *app;
++static rg_surface_t *updates[2];
++static rg_surface_t *currentUpdate;
++static StellaEmu *emu;
++
++static uint16_t pal_be[256];   // RGB565 big-endian fuer die Anzeige
++static uint16_t pal_ne[256];   // RGB565 nativ fuer das Nachleuchten
++static bool fire_on_b;
++
++// Konsolenschalter (Optionen-Menue)
++static bool left_diff_a, right_diff_a, color_tv;
++static int phosphor_mode;      // 0 = Auto (laut Datenbank), 1 = an, 2 = aus
++static bool phosphor;
++
++static const char *SETTING_PHOSPHOR = "Phosphor";
++
++static void update_palette(void)
++{
++    const uInt32 *pal = emu->palette();
++    for (int i = 0; i < 256; ++i)
++    {
++        uint32_t c = pal[i];
++        uint16_t v = ((c >> 8) & 0xF800) | ((c >> 5) & 0x07E0) | ((c >> 3) & 0x001F);
++        pal_ne[i] = v;
++        pal_be[i] = (v >> 8) | (v << 8);
++    }
++}
++
++static void update_phosphor(void)
++{
++    if (phosphor_mode == 1)
++        phosphor = true;
++    else if (phosphor_mode == 2)
++        phosphor = false;
++    else
++        phosphor = emu->properties().get(Display_Phosphor) == "YES";
++}
++
++static void render_frame(rg_surface_t *surface)
++{
++    const uint8_t *src = emu->frame();
++    const uint8_t *prev = emu->previousFrame();
++    uint32_t height = emu->height();
++    if (height > MAX_HEIGHT)
++        height = MAX_HEIGHT;
++    surface->height = height;
++    uint16_t *dst = (uint16_t *)surface->data;
++    size_t count = 160 * height;
++
++    if (phosphor && prev)
++    {
++        for (size_t i = 0; i < count; ++i)
++        {
++            uint16_t a = pal_ne[src[i]], b = pal_ne[prev[i]];
++            uint16_t m = (uint16_t)((((a ^ b) & 0xF7DE) >> 1) + (a & b));
++            dst[i] = (m >> 8) | (m << 8);
++        }
++    }
++    else
++    {
++        for (size_t i = 0; i < count; ++i)
++            dst[i] = pal_be[src[i]];
++    }
++}
++
++static void apply_input(uint32_t joystick)
++{
++    Event &ev = emu->event();
++    bool a = joystick & RG_KEY_A, b = joystick & RG_KEY_B;
++
++    ev.set(Event::JoystickZeroUp, (joystick & RG_KEY_UP) ? 1 : 0);
++    ev.set(Event::JoystickZeroDown, (joystick & RG_KEY_DOWN) ? 1 : 0);
++    ev.set(Event::JoystickZeroLeft, (joystick & RG_KEY_LEFT) ? 1 : 0);
++    ev.set(Event::JoystickZeroRight, (joystick & RG_KEY_RIGHT) ? 1 : 0);
++    ev.set(Event::JoystickZeroFire, (a || (fire_on_b && b)) ? 1 : 0);
++    ev.set(Event::JoystickZeroFire5, b ? 1 : 0);
++    ev.set(Event::JoystickZeroFire9, b ? 1 : 0);
++
++    ev.set(Event::ConsoleReset, (joystick & RG_KEY_START) ? 1 : 0);
++    ev.set(Event::ConsoleSelect, (joystick & RG_KEY_SELECT) ? 1 : 0);
++
++    ev.set(Event::ConsoleLeftDiffA, left_diff_a ? 1 : 0);
++    ev.set(Event::ConsoleLeftDiffB, left_diff_a ? 0 : 1);
++    ev.set(Event::ConsoleRightDiffA, right_diff_a ? 1 : 0);
++    ev.set(Event::ConsoleRightDiffB, right_diff_a ? 0 : 1);
++    ev.set(Event::ConsoleColor, color_tv ? 1 : 0);
++    ev.set(Event::ConsoleBlackWhite, color_tv ? 0 : 1);
++}
++
++static rg_gui_event_t left_diff_cb(rg_gui_option_t *option, rg_gui_event_t event)
++{
++    if (event == RG_DIALOG_PREV || event == RG_DIALOG_NEXT)
++        left_diff_a = !left_diff_a;
++    strcpy(option->value, left_diff_a ? "A (schwer)" : "B (leicht)");
++    return RG_DIALOG_VOID;
++}
++
++static rg_gui_event_t right_diff_cb(rg_gui_option_t *option, rg_gui_event_t event)
++{
++    if (event == RG_DIALOG_PREV || event == RG_DIALOG_NEXT)
++        right_diff_a = !right_diff_a;
++    strcpy(option->value, right_diff_a ? "A (schwer)" : "B (leicht)");
++    return RG_DIALOG_VOID;
++}
++
++static rg_gui_event_t tv_type_cb(rg_gui_option_t *option, rg_gui_event_t event)
++{
++    if (event == RG_DIALOG_PREV || event == RG_DIALOG_NEXT)
++        color_tv = !color_tv;
++    strcpy(option->value, color_tv ? "Farbe" : "S/W");
++    return RG_DIALOG_VOID;
++}
++
++static rg_gui_event_t phosphor_cb(rg_gui_option_t *option, rg_gui_event_t event)
++{
++    if (event == RG_DIALOG_PREV || event == RG_DIALOG_NEXT)
++    {
++        phosphor_mode = (phosphor_mode + (event == RG_DIALOG_NEXT ? 1 : 2)) % 3;
++        rg_settings_set_number(NS_APP, SETTING_PHOSPHOR, phosphor_mode);
++        update_phosphor();
++    }
++    static const char *names[] = {"Auto", "An", "Aus"};
++    strcpy(option->value, names[phosphor_mode]);
++    return RG_DIALOG_VOID;
++}
++
++static void options_handler(rg_gui_option_t *dest)
++{
++    *dest++ = (rg_gui_option_t){0, "Schwierigkeit links", (char *)"-", RG_DIALOG_FLAG_NORMAL, &left_diff_cb};
++    *dest++ = (rg_gui_option_t){0, "Schwierigkeit rechts", (char *)"-", RG_DIALOG_FLAG_NORMAL, &right_diff_cb};
++    *dest++ = (rg_gui_option_t){0, "Fernseher", (char *)"-", RG_DIALOG_FLAG_NORMAL, &tv_type_cb};
++    *dest++ = (rg_gui_option_t){0, "Nachleuchten", (char *)"-", RG_DIALOG_FLAG_NORMAL, &phosphor_cb};
++    *dest++ = (rg_gui_option_t)RG_DIALOG_END;
++}
++
++static void event_handler(int event, void *arg)
++{
++    if (event == RG_EVENT_REDRAW)
++        rg_display_submit(currentUpdate, 0);
++}
++
++static bool screenshot_handler(const char *filename, int width, int height)
++{
++    return rg_surface_save_image_file(currentUpdate, filename, width, height);
++}
++
++static bool save_state_handler(const char *filename)
++{
++    Serializer state;
++    if (!emu->saveState(state))
++        return false;
++    return state.saveFile(filename);
++}
++
++static bool load_state_handler(const char *filename)
++{
++    Serializer state;
++    bool ret = state.loadFile(filename) && emu->loadState(state);
++    if (!ret)
++        emu->reset();
++    return ret;
++}
++
++static bool reset_handler(bool hard)
++{
++    emu->reset();
++    return true;
++}
++
++extern "C" void app_main(void)
++{
++    const rg_handlers_t handlers = {
++        .loadState = &load_state_handler,
++        .saveState = &save_state_handler,
++        .reset = &reset_handler,
++        .screenshot = &screenshot_handler,
++        .event = &event_handler,
++        .memRead = NULL,
++        .memWrite = NULL,
++        .options = &options_handler,
++        .about = NULL,
++    };
++
++    app = rg_system_init(AUDIO_SAMPLE_RATE, &handlers, NULL);
++
++    // Beim ersten Start das Bild auf die ganze Spielflaeche ziehen (160 Pixel sind sehr breit)
++    if (rg_settings_get_number(NS_APP, "DispScaling", -1) < 0)
++        rg_display_set_scaling(RG_DISPLAY_SCALING_FULL);
++
++    updates[0] = rg_surface_create(160, MAX_HEIGHT, RG_PIXEL_565_BE, MEM_FAST);
++    updates[1] = rg_surface_create(160, MAX_HEIGHT, RG_PIXEL_565_BE, MEM_FAST);
++    currentUpdate = updates[0];
++
++    void *data = NULL;
++    size_t size = 0;
++    bool loaded;
++    if (rg_extension_match(app->romPath, "zip"))
++        loaded = rg_storage_unzip_file(app->romPath, NULL, &data, &size, 0);
++    else
++        loaded = rg_storage_read_file(app->romPath, &data, &size, 0);
++    if (!loaded)
++        RG_PANIC("ROM-Datei konnte nicht gelesen werden!");
++
++    const char *nvram = RG_BASE_PATH_SAVES "/a26";
++    rg_storage_mkdir(nvram);
++
++    emu = new StellaEmu();
++    if (!emu->load((const uInt8 *)data, size, string(nvram) + "/", AUDIO_SAMPLE_RATE))
++        RG_PANIC("Unbekanntes oder defektes Atari-2600-Modul!");
++    free(data);
++
++    const Properties &props = emu->properties();
++    RG_LOGI("Modul: %s, %s, %s, %.0f Hz", props.get(Cartridge_Name).c_str(), emu->cartType().c_str(),
++            props.get(Controller_Left).c_str(), emu->framerate());
++
++    const string &left = props.get(Controller_Left);
++    fire_on_b = !(left == "GENESIS" || left == "BOOSTERGRIP");
++    left_diff_a = props.get(Console_LeftDifficulty) == "A";
++    right_diff_a = props.get(Console_RightDifficulty) == "A";
++    color_tv = props.get(Console_TelevisionType) != "BW";
++    phosphor_mode = (int)rg_settings_get_number(NS_APP, SETTING_PHOSPHOR, 0);
++    if (phosphor_mode < 0 || phosphor_mode > 2)
++        phosphor_mode = 0;
++    update_phosphor();
++    update_palette();
++
++    rg_system_set_tick_rate((int)(emu->framerate() + 0.5f));
++
++    if (app->bootFlags & RG_BOOT_RESUME)
++        rg_emu_load_state(app->saveSlot);
++
++    int skipFrames = 0;
++    bool slowFrame = false;
++
++    while (true)
++    {
++        uint32_t joystick = rg_input_read_gamepad();
++
++        if (joystick & (RG_KEY_MENU | RG_KEY_OPTION))
++        {
++            if (joystick & RG_KEY_MENU)
++                rg_gui_game_menu();
++            else
++                rg_gui_options_menu();
++            continue;
++        }
++
++        int64_t startTime = rg_system_timer();
++        bool drawFrame = !skipFrames;
++
++        apply_input(joystick);
++        emu->runFrame();
++
++        if (drawFrame)
++        {
++            render_frame(currentUpdate);
++            slowFrame = !rg_display_sync(false);
++            rg_display_submit(currentUpdate, 0);
++            currentUpdate = updates[currentUpdate == updates[0]];
++        }
++
++        rg_system_tick(rg_system_timer() - startTime);
++
++        if (emu->audioCount() > 0)
++            rg_audio_submit((const rg_audio_frame_t *)emu->audio(), emu->audioCount());
++
++        if (skipFrames == 0)
++        {
++            int elapsed = rg_system_timer() - startTime;
++            if (app->frameskip > 0)
++                skipFrames = app->frameskip;
++            else if (elapsed > app->frameTime + 1500)
++                skipFrames = 1;
++            else if (drawFrame && slowFrame)
++                skipFrames = 1;
++        }
++        else if (skipFrames > 0)
++        {
++            skipFrames--;
++        }
++    }
++}
+diff --git a/themes/default/background_a26.png b/themes/default/background_a26.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..d6689fa8cf32438c93c5aa1bc77f9ab0391c0a7f
+GIT binary patch
+literal 1329
+zcmV-11<v}3P)<h;3K|Lk000e1NJLTq00BS%008g-0{{R3OXDvn00001b5ch_0Itp)
+z=>Px#1ZP1_K>z@;j|==^1poj522e~?MUO(RnN+n>7$)%m000SaNLh0L01egv01egw
+zkZ*aM000EENkl<ZXx{DEJ+hoQ5CCBG2naa>N5QGnt$neNf&$;ecI-<K?gcg{*aJ|G
+zRJB+b^xIN*OPYCagRSx;o?*V%w0=<cxH}tPzu|BA-@$+N_gC`*@bA|@y22~Cy(_;0
+z{Llzh*9iAkxV}5=-W%$7hsV1^^%#6Pzt*5#!B6MUCMd2qvIUN%WFeeO!-ufAmH_tV
+zoh-xcdOL)76*v{A9>BS{m>|ccxQ}8)QQpEB${HNp+qD&LHF(d?w}m|l5~%L5ss?A1
+z9y^f{E@oz?I<&DyZXzMPvm2^V*ohI`j6=BE3l-Qqu`n|Zp}8>E;NUjc#4JsKql04|
+zDhE{?9GImE(C5~-LtTS*S_HF(kHgtNEX*2GaIHZ3AYACB32=D=stW8pJlZ18^wLlf
+z&o(&IGfqZaTO)3*5%<=JM{7h~hGAvMVUrQ5(NMdGJay??U(v;<^Ur$3^M|<q`9Z@q
+zx#BMKP(Y|#AqW{Rfae;#eo_%B7&j7#=+B<ywG+@EdnY-Z07n{zdjn`U*Lc$R4lo|}
+z>FeO&oWV1Pu^`b&BA7d$WPq_~(n&(N<N1zB2I%Vbh~bK$CT8dKJ1BmzXAX95#S*Bf
+z6y0bdyt31BA>f(8JiC8Be{t_*3bSqVR~*?^f-tc?h3T3|usKx$D!6BK3X>`H``Tv7
+z!|<fUCLX{U-`Q=?m4&e^jDFYvf*J2ps8Ser7(DF#XA;5#cfoKVQgnZw!nnm?Q5f6>
+z3fftG`52R26DX3gT#<Bu8x1!<2<2CCPhbbfGKOT`k3b4azjP*KZ<ERI<|d<$!{Xrq
+zmeX&C6uMoZKyd$_gj+VHlSv!GDcmkDyR;ux3QD*&-Q&3>a14VE?oRT~V<+H|JdoP{
+znW7;)3n*y6-_v7gbqx*)VF|GZq9)*)9tFy#l)&D><ZwAym{kUCKa()643dFIe)if_
+z5-1!@>!y8PFjRTn+-=*7;GUO5#lS6xHfajxMTvncs+-dML`F~&aG)SAVXOJM3ZZ*2
+z^Y&vy@Q$c)B{ma=A|4nj1ckqvzK(mwQADD)YXpT!2sZ&_#2vMJb|O&3jc91(HMIo9
+z4b4iym4qV&QD11%K~Unp&<qekqJcF34TPRTs_D8HA&;nu1`@-bfyZ?bL!yn-1UzWi
+z5fCr68DV}tDh4hX5>4*C3i)Bb12_OUV;J^CC<JB$<Phw#`$toN6NYoV-w6IDuZ0o1
+zv)g?;<uGnX(2w1jW4MGb<0*8_1rP5gfrB%s^k=LmX1!Q=gmch9KBDam7e1nZ7yJ|)
+z8N9260AmTo?%Jg+G|rEPf}q#x!e}&t;gLyx0+gWt#X8rZ|4BcQ5In8EZ}vTtK+x@f
+znLv%;k;8$Bc+e5g=7<u**zxgD6kyjFvFo^qKF6MlD8SKEy!9jSXpcChFfM)Dt?ST5
+z{7}6$AMsh(zkSsI-yG!|avWQ4-MrS%?jC-JH;<am@yTbVYkjUCJ1Lq^vu6*|H=nq=
+z9cJaj*BS9#K_W`rQiHXkdB(zPUhY%9un#nx`Bq_IVX^smsGVtQkfyxl^3ChhO&n?q
+n=kV?LT%$R*wyu0L+)cj#1qa>~&scKl00000NkvXXu0mjfiJNZX
+
+literal 0
+HcmV?d00001
+
+diff --git a/themes/default/banner_a26.png b/themes/default/banner_a26.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..7f70a1d7f3f3c2fab4f3b8cd1bfd78da1a927fc2
+GIT binary patch
+literal 1060
+zcmeAS@N?(olHy`uVBq!ia0y~yU=#qdB{-OYB<qKue+&%F3;{kNuKyYS|M>F*C^!m6
+zLtq4kz`TqWPoTH&d%8G=RNQ(yJ(vHm0!Pcv|Nob7Px0H!>^oc4_vH@#YulIDC@qLw
+z8S=}wVzsI7<rgzv$lkO3H9_~Cu^>M`3!lex6`NZPho1QV;hd0pclqCUbN~9?(PHH<
+zSA6p3_>|4OCTo?O^VAf?m^NN^$gur+jJYv^*(J#}Pho+#o%@LsVfnMT9rziN6a}nV
+zRJcrj+8%i>;A^p3d+|dHWr3Ef%>ONHCR{M_(|z4yoho_9TbkXHfu;M<8h_@SuLTN3
+zt}>TyEag4IwBI{o<s|Lh0@}}avpe-qyOKXMXl01jRIjDkUzp_gFo)V(DS^Do;OXk;
+Jvd$@?2>?1dbrApn
+
+literal 0
+HcmV?d00001
+
 diff --git a/tools/mk_pad_labels.py b/tools/mk_pad_labels.py
 new file mode 100644
 index 00000000..13729fbc
