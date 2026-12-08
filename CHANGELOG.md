@@ -1,5 +1,8 @@
 # Änderungen
 
+## Pagurus Werkzeug 1.0.4
+- USB-Flasher bietet Türspion 7" und Gästeanzeige 7" (ESP32-8048S070) an, nur bei ESP32-S3 mit 16 MB Flash.
+
 ## Pagurus Cloud 1.50.0
 - **Zeitpläne, Regeln und Szenen: Helligkeit für Dimmer.** Neue Aktion *einschalten mit Helligkeit* (1–100 %) für
   Dimmer, Weißton- und RGBW-Lampen (Shelly/Pagurus, WiZ, FRITZ!DECT). Bei Räumen gilt die Helligkeit für die

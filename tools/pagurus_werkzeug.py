@@ -35,7 +35,7 @@ else:
 sys.path.insert(0, str(HERE))
 import pagurus_scanner as ps  # noqa: E402
 
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
 PORT = 8270
 UA = f"PagurusWerkzeug/{VERSION}"
@@ -67,6 +67,8 @@ USB_VARIANTS = [
     ("pagurus-bwwp-esp32s3", "ESP32-S3", "pagurus-bwwp-esp32s3-factory.bin", "Warmwasser-WP Modbus (ESP32-S3)", None),
     ("pagurus-midea-esp32c3", "ESP32-C3", "pagurus-midea-esp32c3-factory.bin", "Klima Midea/Dimstal (ESP32-C3)", None),
     ("pagurus-midea-esp32s3", "ESP32-S3", "pagurus-midea-esp32s3-factory.bin", "Klima Midea/Dimstal (ESP32-S3 Mini)", None),
+    ("pagurus-tuer-8048s070", "ESP32-S3", "pagurus-tuer-8048s070-factory.bin", "Türspion 7\" (ESP32-8048S070)", 16),
+    ("pagurus-gast-8048s070", "ESP32-S3", "pagurus-gast-8048s070-factory.bin", "Gästeanzeige 7\" (ESP32-8048S070)", 16),
 ]
 NAME_OK = re.compile(r"^[A-Za-z0-9._-]+$")
 
