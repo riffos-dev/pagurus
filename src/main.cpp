@@ -1729,22 +1729,14 @@ void stopAP() {
   updateLed();
 }
 
-// Staerksten AP mit unserem Namen suchen (blockiert ca. 2 s)
-bool pickBestAp() {
-  int n = WiFi.scanNetworks(false, false);
-  int best = -1; int32_t br = -1000;
-  for (int i = 0; i < n; i++)
-    if (WiFi.SSID(i) == cfg.ssid && WiFi.RSSI(i) > br) { best = i; br = WiFi.RSSI(i); }
-  if (best >= 0) { memcpy(apBssid, WiFi.BSSID(best), 6); apChan = WiFi.channel(best); }
-  WiFi.scanDelete();
-  return best >= 0;
-}
+// Staerksten AP mit unserem Namen suchen (blockiert ca. 2 s). APs ohne Adresse/Netz meiden (netfallback.h).
+bool pickBestAp() { return nf.pickAp(cfg.ssid, apBssid, apChan); }
 
 // Ergebnis der Hintergrundsuche bei schwachem Empfang: deutlich besseren AP merken
 void onRoamScan(int n) {
   int best = -1; int32_t br = -1000;
   for (int i = 0; i < n; i++)
-    if (WiFi.SSID(i) == cfg.ssid && WiFi.RSSI(i) > br) { best = i; br = WiFi.RSSI(i); }
+    if (WiFi.SSID(i) == cfg.ssid && !nf.banned(WiFi.BSSID(i)) && WiFi.RSSI(i) > br) { best = i; br = WiFi.RSSI(i); }
   if (best >= 0 && WiFi.status() == WL_CONNECTED && memcmp(WiFi.BSSID(best), WiFi.BSSID(), 6) != 0
       && br >= WiFi.RSSI() + 8) {
     memcpy(apBssid, WiFi.BSSID(best), 6); apChan = WiFi.channel(best); apTarget = true;
@@ -1768,7 +1760,8 @@ void startSTA(bool scan = true) {
   } else {
     WiFi.config(0U, 0U, 0U);
   }
-  if (cfg.roam && (!scan || pickBestAp()) && apChan) {
+  bool sw = nf.takeSwitch();                  // AP ohne Adresse/Netz gemieden: gezielt einen anderen nehmen
+  if ((cfg.roam || sw) && (!scan || pickBestAp()) && apChan) {
     apTarget = true;
     WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str(), apChan, apBssid);
   } else {
@@ -1791,6 +1784,7 @@ void onWifiUp() {
 }
 
 void applyCand(size_t i);
+bool mqLinkOk();
 void handleWifi() {
   uint32_t now = millis();
   if (pendingReconnect) {
@@ -1801,8 +1795,8 @@ void handleWifi() {
     startSTA();
   }
   bool up = WiFi.status() == WL_CONNECTED;
-  if (!candActive && nf.loop(!cfg.staticIp, up && (uint32_t)WiFi.localIP() != 0, cfg.ssid)) {
-    LOGLN(nf.active ? "DHCP antwortet nicht: Ersatz-IP" : "DHCP wieder da");
+  if (!candActive && nf.loop(!cfg.staticIp, up && (uint32_t)WiFi.localIP() != 0, cfg.ssid, mqLinkOk())) {
+    LOGLN(nf.active ? "DHCP antwortet nicht: Ersatz-IP" : nf.switchAp ? "AP ohne Adresse/Netz: anderer AP" : "DHCP wieder da");
     pendingReconnect = true;
     return;
   }
@@ -2430,6 +2424,8 @@ String applyHook(Hook& h, JsonVariantConst p) {
 //   <prefix>/info                 Shelly.GetDeviceInfo + IP (retained, Pagurus-Erweiterung)
 WiFiClient mqNet;
 PubSubClient mq(mqNet);
+// MQTT-Server erreichbar oder nicht eingerichtet (Pruefung der Ersatz-IP, netfallback.h)
+bool mqLinkOk() { return !cfg.mqEnable || !cfg.mqServer.length() || safeMode || mq.connected(); }
 uint32_t mqNextTry = 0, mqLastStatus = 0, mqBackoff = 5000;
 void tlsFreeRam() {
   if (mq.connected()) mq.disconnect();

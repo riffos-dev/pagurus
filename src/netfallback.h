@@ -9,6 +9,12 @@
 //
 // Das Hauptprogramm liefert nur das Speichern: nfLoadLease()/nfSaveLease() und nimmt in startSTA() nf.addr() als
 // statische Adresse, wenn nf.active gesetzt ist.
+//
+// Ab 1.30.0: Gibt ein AP keine Adresse, liegt es oft am AP selbst (falsches VLAN, defekt) und nicht am DHCP-Server.
+// Dann wird der AP 15 min gemieden und erst ein anderer AP mit gleichem Namen probiert (bis zu NF_SWITCH_MAX),
+// bevor die Ersatz-IP kommt. Mit Ersatz-IP prueft das Geraet, ob es den MQTT-Server erreicht; geht das
+// NF_RECHECK_MS lang nicht, haengt es vermutlich an einem AP ohne Netz: AP meiden, neu suchen (DHCP).
+// Vorher blieb es mit der Ersatz-IP fuer immer an so einem AP haengen und war nirgends mehr erreichbar.
 #pragma once
 #include <WiFiUdp.h>
 
@@ -16,6 +22,12 @@
 #define NF_WAIT_MS 20000UL       // so lange ohne DHCP-Antwort warten (verbunden mit dem AP)
 #endif
 #define NF_PROBE_MS 60000UL      // Abstand der DHCP-Nachfragen bei aktiver Ersatz-IP
+#define NF_BAN_MS 900000UL       // AP ohne Adresse bzw. ohne Netz so lange meiden
+#define NF_BAN_N 4               // so viele APs merken
+#define NF_SWITCH_MAX 2          // so viele andere APs probieren, bevor die Ersatz-IP kommt
+#ifndef NF_RECHECK_MS
+#define NF_RECHECK_MS 900000UL   // Ersatz-IP und Server nicht erreichbar: nach dieser Zeit neu suchen
+#endif
 
 struct NfAddr {
   uint32_t ip = 0, mask = 0, gw = 0, dns = 0;
@@ -36,6 +48,48 @@ struct NetFallback {
   uint32_t probeMs = 0, xid = 0, activeSince = 0, uses = 0;
   bool udpOpen = false;
   WiFiUDP udp;
+  volatile uint8_t curBssid[6] = {0}; // AP der laufenden Verbindung (aus dem Verbunden-Ereignis)
+  volatile bool curBssidOk = false;
+  uint8_t banBssid[NF_BAN_N][6] = {{0}};
+  uint32_t banAt[NF_BAN_N] = {0};
+  uint8_t switches = 0;          // andere APs probiert seit der letzten Adresse
+  uint32_t apSwitches = 0;       // Zaehler fuer den Status
+  uint32_t linkMs = 0;           // zuletzt Server erreichbar (bei aktiver Ersatz-IP)
+  bool switchAp = false;         // Aufrufer: gezielt einen anderen AP waehlen (pickAp)
+
+  // ---- APs meiden, die keine Adresse geben bzw. kein Netz haben ----
+  bool banned(const uint8_t* b) const {
+    for (int i = 0; i < NF_BAN_N; i++)
+      if (banAt[i] && millis() - banAt[i] < NF_BAN_MS && memcmp(banBssid[i], b, 6) == 0) return true;
+    return false;
+  }
+  bool hasBan() const {
+    for (int i = 0; i < NF_BAN_N; i++) if (banAt[i] && millis() - banAt[i] < NF_BAN_MS) return true;
+    return false;
+  }
+  void banCurrent() {
+    if (!curBssidOk) return;
+    uint8_t b[6]; for (int i = 0; i < 6; i++) b[i] = curBssid[i];
+    uint32_t now = millis();
+    int slot = -1;
+    for (int i = 0; i < NF_BAN_N && slot < 0; i++) if (banAt[i] && memcmp(banBssid[i], b, 6) == 0) slot = i;  // Zeit erneuern
+    for (int i = 0; i < NF_BAN_N && slot < 0; i++) if (!banAt[i] || now - banAt[i] >= NF_BAN_MS) slot = i;     // frei
+    if (slot < 0) { slot = 0; for (int i = 1; i < NF_BAN_N; i++) if (now - banAt[i] > now - banAt[slot]) slot = i; }  // aeltester
+    memcpy(banBssid[slot], b, 6); banAt[slot] = now | 1;           // 0 = frei
+  }
+  // Staerksten AP mit diesem Namen suchen, gemiedene auslassen (blockiert ca. 2 s). false = keiner gefunden.
+  bool pickAp(const String& ssid, uint8_t* bssid, int32_t& chan) {
+    int n = WiFi.scanNetworks(false, false);
+    if (n < 0) { delay(200); n = WiFi.scanNetworks(false, false); }   // ESP32: direkt nach disconnect() evtl. noch belegt
+    int best = -1; int32_t br = -1000;
+    for (int i = 0; i < n; i++)
+      if (WiFi.SSID(i) == ssid && !banned(WiFi.BSSID(i)) && WiFi.RSSI(i) > br) { best = i; br = WiFi.RSSI(i); }
+    if (best >= 0) { memcpy(bssid, WiFi.BSSID(best), 6); chan = WiFi.channel(best); }
+    WiFi.scanDelete();
+    return best >= 0;
+  }
+  // Aufrufer fragt nach dem Neuverbinden-Signal von loop(), ob gezielt gewaehlt werden soll
+  bool takeSwitch() { bool s = switchAp || hasBan(); switchAp = false; return s; }
 
   // Adresse, die als Ersatz genommen wird (ungueltig = keine Ersatz-IP moeglich)
   NfAddr addr(const String& ssid) const {
@@ -47,10 +101,16 @@ struct NetFallback {
   void begin() {
 #ifdef ESP8266
     static WiFiEventHandler h1, h2;
-    h1 = WiFi.onStationModeConnected([this](const WiFiEventStationModeConnected&) { assoc = true; assocMs = millis(); });
+    h1 = WiFi.onStationModeConnected([this](const WiFiEventStationModeConnected& e) {
+      for (int i = 0; i < 6; i++) curBssid[i] = e.bssid[i];
+      curBssidOk = true; assoc = true; assocMs = millis();
+    });
     h2 = WiFi.onStationModeDisconnected([this](const WiFiEventStationModeDisconnected&) { assoc = false; });
 #else
-    WiFi.onEvent([this](WiFiEvent_t, WiFiEventInfo_t) { assoc = true; assocMs = millis(); }, ARDUINO_EVENT_WIFI_STA_CONNECTED);
+    WiFi.onEvent([this](WiFiEvent_t, WiFiEventInfo_t info) {
+      for (int i = 0; i < 6; i++) curBssid[i] = info.wifi_sta_connected.bssid[i];
+      curBssidOk = true; assoc = true; assocMs = millis();
+    }, ARDUINO_EVENT_WIFI_STA_CONNECTED);
     WiFi.onEvent([this](WiFiEvent_t, WiFiEventInfo_t) { assoc = false; }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
 #endif
   }
@@ -100,21 +160,38 @@ struct NetFallback {
     return hit;
   }
 
-  // Im loop() aufrufen. dhcp = Geraet ist auf DHCP eingestellt, up = hat eine IP.
-  // true = Adressmodus wechseln (Aufrufer verbindet neu, startSTA() beachtet active).
-  bool loop(bool dhcp, bool up, const String& ssid) {
+  // Im loop() aufrufen. dhcp = Geraet ist auf DHCP eingestellt, up = hat eine IP, link = Server (MQTT)
+  // erreichbar bzw. nicht eingerichtet.
+  // true = neu verbinden (startSTA() beachtet active; takeSwitch() sagt, ob gezielt ein anderer AP gewaehlt wird).
+  bool loop(bool dhcp, bool up, const String& ssid, bool link = true) {
     uint32_t now = millis();
     if (!dhcp) { if (active) { active = false; closeUdp(); } return false; }
     if (!active) {
-      if (mode != "off" && assoc && !up && now - assocMs > NF_WAIT_MS && addr(ssid).ok()) {
-        active = true; activeSince = now; uses++; probeMs = now - NF_PROBE_MS + 15000UL;
-        return true;
+      if (up || (switches && !hasBan())) switches = 0;   // Adresse da bzw. Sperren abgelaufen: wieder von vorn
+      if (up) return false;
+      if (assoc && now - assocMs > NF_WAIT_MS) {
+        // Verbunden, aber keine Adresse: erst andere APs mit gleichem Namen probieren (der hier hat evtl. kein Netz)
+        if (switches < NF_SWITCH_MAX && curBssidOk) {
+          banCurrent(); switches++; apSwitches++; switchAp = true; assocMs = now;
+          return true;
+        }
+        if (mode != "off" && addr(ssid).ok()) {
+          active = true; activeSince = linkMs = now; uses++; switches = 0; probeMs = now - NF_PROBE_MS + 15000UL;
+          return true;
+        }
       }
       return false;
     }
     if (mode == "off" || !addr(ssid).ok()) { active = false; closeUdp(); return true; }
     if (!up) return false;
     if (gotReply()) { active = false; closeUdp(); return true; }   // DHCP wieder da
+    if (link) linkMs = now;
+    else if (now - linkMs > NF_RECHECK_MS) {
+      // Ersatz-IP, aber nicht einmal der Server antwortet: haengt vermutlich an einem AP ohne Netz. Meiden, neu suchen.
+      banCurrent(); apSwitches++; switchAp = true;
+      active = false; closeUdp();
+      return true;
+    }
     if (now - probeMs > NF_PROBE_MS) {
       probeMs = now; sendDiscover();
       // Port 68 nicht zu bekommen (sollte nicht vorkommen): dann alle 30 min DHCP direkt versuchen
@@ -152,5 +229,6 @@ struct NetFallback {
     o["fallback"] = active;
     if (active) o["fallback_s"] = (millis() - activeSince) / 1000;
     o["fallback_uses"] = uses;
+    o["ap_switches"] = apSwitches;
   }
 };

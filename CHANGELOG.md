@@ -1,5 +1,19 @@
 # Änderungen
 
+## Pagurus OS 1.30.0
+- **Kein Hängenbleiben mehr an einem AP ohne Netz** (alle Varianten, ESP8266 und ESP32). Bisher: Gab ein AP keine
+  Adresse (z. B. falsches VLAN oder AP defekt), nahm das Gerät nach 20 s die Ersatz-IP fest und blieb damit für immer
+  an diesem AP – im Netz nicht mehr erreichbar, kein MQTT, kein Setup-AP. Anlass: Der IR-Sender Schlafzimmer
+  (D1 mini, 1.26.0) war nach 2,5 Tagen Laufzeit spurlos aus dem Netz verschwunden.
+  - Gibt ein AP 20 s keine Adresse, wird er 15 min gemieden und erst der stärkste **andere AP mit gleichem Namen**
+    probiert (bis zu zwei). Erst wenn auch dort keine Adresse kommt, gilt der DHCP-Server als ausgefallen und die
+    Ersatz-IP greift.
+  - Mit Ersatz-IP prüft das Gerät, ob es den MQTT-Server erreicht. Klappt das 15 min lang nicht, wird der AP
+    gemieden und neu gesucht (DHCP). Ohne eingerichtetes MQTT bleibt es wie bisher.
+  - Gemiedene APs gelten auch für die AP-Suche (Roaming) der Shellys und für die Anmeldeversuche im Setup-Modus.
+  - `WiFi.GetStatus` meldet `ap_switches` (so oft AP ohne Adresse/Netz gemieden). ESP32-/D1-mini-Varianten
+    zusätzlich `bssid` und `channel` und schicken `status/wifi` per MQTT (RSSI, AP und Ersatz-IP in der Cloud).
+
 ## Pagurus Cloud 1.51.1
 - **Offline-Geräte zeigen keinen alten Stand mehr.** Wird ein Gerät im Betrieb vom Strom getrennt, stand die Karte
   bisher weiter auf „AN“ mit der letzten Leistung, Spannung und Gerätetemperatur (z. B. „offline seit 6 h · 1.633,7 W“).

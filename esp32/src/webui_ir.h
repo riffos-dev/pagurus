@@ -115,7 +115,7 @@ function render(){const d=S['ir:0']||{},E=(C&&C['ir:0'].entries)||[];
   <button class="bt" onclick='toForm("",${JSON.stringify(e).replace(/'/g,"&#39;")})'>✎</button> <button class="bt" onclick="delE(${e.id})">✕</button></td></tr>`}).join('');
  $('rc_c').style.display=d.rx_pin>=0?'':'none';const R=d.recent||[];$('rc0').style.display=R.length?'none':'';
  $('rc').innerHTML=R.map(r=>`<tr><td class="c">${esc(r.code)}</td><td class="l" style="white-space:nowrap">vor ${r.ago_s} s</td><td style="white-space:nowrap;text-align:right"><button class="bt" onclick='run(()=>rpc("IR.Send",{code:${JSON.stringify(r.code)}}),"Gesendet")'>Senden</button> <button class="bt p" onclick='toForm(${JSON.stringify(r.code)})'>Speichern</button></td></tr>`).join('');
- const wi=S.wifi;$('ws').textContent=wi.sta_ip?`Verbunden mit ${wi.ssid} · ${wi.sta_ip}${wi.fallback?' (Ersatz-IP, DHCP fehlt)':''} · ${wi.rssi} dBm`:'Nicht verbunden'+(wi.ap?' – Zugangspunkt aktiv':'');
+ const wi=S.wifi;$('ws').textContent=wi.sta_ip?`Verbunden mit ${wi.ssid} · ${wi.sta_ip}${wi.fallback?' (Ersatz-IP, DHCP fehlt)':''} · ${wi.rssi} dBm${wi.bssid?' · AP '+wi.bssid:''}${wi.ap_switches?' · '+wi.ap_switches+'× AP ohne Netz gemieden':''}`:'Nicht verbunden'+(wi.ap?' – Zugangspunkt aktiv':'');
  $('qs').textContent=S.mqtt.connected?'MQTT verbunden':'MQTT nicht verbunden';
  const u=S.sys;$('fv').innerHTML=`Version ${C?C._ver:''} · Laufzeit ${Math.floor(u.uptime/3600)} h ${Math.floor(u.uptime%3600/60)} min · RAM frei ${Math.round(u.ram_free/1024)} KB`+(u.available_updates&&u.available_updates.stable?` · <b>neu: ${u.available_updates.stable.version}</b>`:'')+(u.upd_error?` · <span class="warn">${u.upd_error}</span>`:'');
  $('ui').style.display=u.available_updates&&u.available_updates.stable?'':'none'}
