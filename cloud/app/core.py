@@ -163,6 +163,26 @@ def dev_name(dev):
     return (r["name"] if r and r["name"] else dev)
 
 
+# Offline-Geraete: Schaltzustand und Messwerte gelten nur, solange das Geraet erreichbar ist
+LIVE_KINDS = ("switch", "light", "cct", "rgbw", "cover", "pm1", "climate", "fan")
+LIVE_KEYS = ("output", "apower", "voltage", "current", "freq", "pf", "temperature", "compressor")
+
+
+def offline_status(comp, st):
+    """Zustand eines Offline-Geraets fuer Oberflaeche, Wandtafel, Portal und Apps: Schaltzustand, Leistung,
+    Spannung, Strom und Temperatur der Elektronik sind unbekannt (None statt des letzten Werts – sonst stuende ein
+    im Betrieb abgezogener Stecker weiter mit „AN, 1633 W“ da). Die Schluessel bleiben, weil Oberflaeche und Apps
+    daran die Art des Geraets erkennen (Schalter, Messung, Licht). Zaehlerstand, Helligkeit, Rollo-Position und
+    Einstellungen bleiben; ein fahrendes Rollo steht. Die Datenbank behaelt den letzten Stand (Regeln vergleichen
+    beim Wiederkommen damit)."""
+    if (comp or "").split(":")[0] not in LIVE_KINDS or not isinstance(st, dict):
+        return st
+    out = {**st, **{k: None for k in LIVE_KEYS if k in st}}
+    if out.get("state") in ("opening", "closing", "calibrating"):
+        out["state"] = "stopped"
+    return out
+
+
 def fmt_kwh(wh):
     return f"{wh / 1000:.2f} kWh".replace(".", ",") if wh >= 1000 else f"{wh:.0f} Wh"
 

@@ -128,14 +128,14 @@ function tile(t){const id=esc(t.id),cls=['t',t.k,BUSY[t.id]?'busy':'',t.online?'
  const w=t.w!=null?`${num(t.w,t.w<10?1:0)} W`:'';
  if(t.k=='switch'||t.k=='light'){if(t.on)cls.push('on');
   return `<div class="${cls.join(' ')}" data-id="${id}" ${t.bri!=null?'data-bri="1"':''} onclick="tap('${id}')">${hd(t)}
-  <div class="v">${t.on?'An':'Aus'}</div><div class="s">${t.bri!=null&&t.on?t.bri+' %':''}${w&&t.on?(t.bri!=null?' · ':'')+w:''}${t.online?'':'offline'}</div>
+  <div class="v">${!t.online?'–':t.on?'An':'Aus'}</div><div class="s">${t.bri!=null&&t.on?t.bri+' %':''}${w&&t.on?(t.bri!=null?' · ':'')+w:''}${t.online?'':'offline'}</div>
   ${t.bri!=null&&t.on?`<div class="bri" style="width:${t.bri}%"></div>`:''}</div>`}
  if(t.k=='cover'){const st={open:'offen',closed:'zu',opening:'öffnet …',closing:'schließt …',stopped:'gestoppt'}[t.state]||t.state||'';
-  return `<div class="${cls.join(' ')}">${hd(t)}<div class="s">${esc(st)}${t.pos!=null?' · '+t.pos+' %':''}</div>
+  return `<div class="${cls.join(' ')}">${hd(t)}<div class="s">${t.online?esc(st):'offline'}${t.pos!=null?' · '+t.pos+' %':''}</div>
   <div class="btns"><div class="b" onclick="act('${id}','cover','open')">▲</div><div class="b" onclick="act('${id}','cover','stop')">■</div><div class="b" onclick="act('${id}','cover','close')">▼</div></div></div>`}
  if(t.k=='climate'){cls.push('w2');if(t.on&&t.mode=='heat')cls.push('heat');else if(t.on&&t.mode=='cool')cls.push('cool');else if(t.on)cls.push('on');
   const tg=t.target??22,st=t.step||1,ic=t.mode=='heat'?'☀':'❄';
-  const sub=!t.link?'<span class="err">Klimagerät antwortet nicht</span>':t.paused?`<span class="warn">Pausiert – ${esc(t.paused)}</span>`:
+  const sub=!t.online?'offline':!t.link?'<span class="err">Klimagerät antwortet nicht</span>':t.paused?`<span class="warn">Pausiert – ${esc(t.paused)}</span>`:
    `${t.on?esc(MODE[t.mode]||t.mode)+' · Lüfter '+esc(fanTxt(t,t.fan)):'aus'}${t.room_C!=null?' · Raum '+num(t.room_C,1)+' °C':''}${t.hum!=null?' · '+num(t.hum,0)+' %':''}`;
   return `<div class="${cls.join(' ')}">${hd(t,ic)}<div class="s">${sub}</div>
   <div class="tgt"><div class="b" onclick="act('${id}','climate',{target_C:${Math.max(t.min,tg-st)}})">−</div><div class="v">${num(tg,st<1?1:0)} °C</div>

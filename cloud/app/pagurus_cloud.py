@@ -347,6 +347,8 @@ def is_pagurus(r):
 
 def dev_row(r, latest=None):
     st = json.loads(r["status"] or "{}")
+    if not r["online"]:                           # offline: kein „AN“ und keine Leistung vom letzten Stand
+        st = core.offline_status(r["comp"], st)
     e = q("SELECT wh FROM energy WHERE dev=? AND day=?", (r["id"], today()), one=True)
     wh = round(e["wh"], 1) if e else 0.0
     pag = is_pagurus(r)
@@ -382,7 +384,7 @@ def dev_row(r, latest=None):
             me = q("SELECT wh FROM energy WHERE dev=? AND day=?", (m["id"], today()), one=True)
             mwh = round(me["wh"], 1) if me else 0.0
             out["meter"] = {"id": m["id"], "name": m["name"] or m["id"], "online": bool(m["online"]),
-                            "apower": ms.get("apower"), "today_wh": mwh,
+                            "apower": ms.get("apower") if m["online"] else None, "today_wh": mwh,
                             "today_cost": round(mwh / 1000 * price_eur_kwh(), 2), "hide": bool(r["meter_hide"])}
     if (r["comp"] or "").startswith("climate:"):
         w = winopen.view(r["id"])

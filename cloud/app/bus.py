@@ -527,6 +527,7 @@ def seen(dev, online=None):
     if online is False:
         if r["online"]:
             q("UPDATE devices SET online=0, off_since=?, off_alerted=0 WHERE id=?", (time.time(), dev))
+            engine.went_offline(dev)               # Regel-Zeiten, Fertig-Erkennung, Kuehlgeraet: nicht weiterrechnen
         return
     if not r["online"]:
         q("UPDATE devices SET online=1, last_seen=?, off_since=NULL, off_alerted=0 WHERE id=?", (time.time(), dev))

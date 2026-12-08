@@ -68,6 +68,15 @@ def step(dev, st):
     q("UPDATE fridges SET state=?, since=?, alarm_run=0, alarm_off=0 WHERE dev=?", (new, now, dev))
 
 
+def went_offline(dev):
+    """Messgeraet offline: offenen Kompressorlauf jetzt beenden und Zustand vergessen. Nach dem Wiederkommen beginnt
+    die Erkennung mit der ersten Messung neu – die Zeit offline zaehlt weder als Lauf noch als Pause."""
+    if not get(dev):
+        return
+    q("UPDATE fridge_cycles SET end=? WHERE dev=? AND end IS NULL", (time.time(), dev))
+    q("UPDATE fridges SET state=NULL, since=NULL WHERE dev=?", (dev,))
+
+
 def checks():
     """Regelmaessig (Hintergrund): Dauerlauf, Stillstand, auffaelliger Tagesverbrauch."""
     now = time.time()
@@ -136,7 +145,7 @@ def view(f):
     return {
         "dev": dev, "name": (d["name"] if d and d["name"] else dev), "online": bool(d and d["online"]),
         "type": f["type"], "label": f["label"], "state": f["state"] or "off", "since": f["since"],
-        "apower": st.get("apower"), "alarm": bool(f["alarm_run"] or f["alarm_off"]),
+        "apower": st.get("apower") if d and d["online"] else None, "alarm": bool(f["alarm_run"] or f["alarm_off"]),
         "alarm_text": "Dauerlauf" if f["alarm_run"] else ("kein Kühlen" if f["alarm_off"] else None),
         "duty": on_s / 86400 if tracked > 3600 else None, "duty_hours": min(24, tracked / 3600),
         "cycles": len(starts), "avg_on": avg_on, "avg_off": avg_off,
