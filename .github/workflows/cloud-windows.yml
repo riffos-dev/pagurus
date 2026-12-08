@@ -1,5 +1,5 @@
 # Baut die Pagurus Cloud fuer Windows (ohne Docker): portables ZIP + Installer (Inno Setup).
-# Test auf echtem Windows: ZIP auspacken, mit --auto (Demo an) starten, warten bis alle 8 Demo-Geraete online sind;
+# Test auf echtem Windows: ZIP auspacken, mit --auto (Demo an) starten, warten bis mindestens 8 Demo-Geraete online sind;
 # danach den Installer still installieren und pruefen.
 # Neue Cloud-Version (cloud/app/version.json) auf main -> GitHub-Release "cloud-<Version>" mit ZIP, Setup und
 # Quellcode, Sicherung nach Google Drive ("Pagurus Sicherung/Releases/Cloud-<Version>").

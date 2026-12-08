@@ -1,5 +1,21 @@
 # Änderungen
 
+## Pagurus Cloud 1.51.0
+- **Neu: eigene Rubrik „Rollos“** (Hauptmenü neben *Geräte*). Alle Rollläden/Rollos nach Räumen, je Rollo ein Bild
+  der aktuellen Stellung, Position in %, ▲ Auf / ■ Stopp / ▼ Zu, Schieber und 25/50/75 %. Beim Fahren zeigt die
+  Karte „öffnet auf 40 %“ und aktualisiert sich schneller.
+  - **Alle auf / Stopp / Alle zu** oben und je Raum (bei mehreren Rollos im Raum), gleichzeitig statt
+    nacheinander; gesperrte und Offline-Rollos werden übersprungen und genannt.
+  - Je Rollo: welche **Beschattung** es gerade unten hält (☀), ob es währenddessen **von Hand** bewegt wurde (✋),
+    der **nächste Zeitplan** (auch über Raum oder Szene, z. B. „morgen 07:30 öffnen · Morgens auf“) und
+    **Fehler** des Geräts (Hindernis, Überlast, Übertemperatur …).
+  - Szenen, in denen Rollos vorkommen, als Knöpfe; Hinweis bei aktivem Frostschutz und aktiver Beschattung.
+  - Admins: Geräte-Einstellungen und **Kalibrieren** (Laufzeit einmessen) direkt an der Karte.
+- *Beschattung* liegt jetzt unter *Rollos* (vorher unter *Klima*).
+- Einstellung *Rollos auch unter „Geräte“ zeigen* (*Einstellungen → Allgemein → Ansicht*, Standard an).
+- API: `GET /api/covers`, `POST /api/covers/move`, `POST /api/covers/<dev>/calibrate`.
+- Demo-Modus: drei Rollos mehr (Wohnzimmer, Küche, Schlafzimmer).
+
 ## Pagurus Cloud 1.50.1
 - Wandtafel bearbeiten: Kameras (📷, „Kamera“) und Schlösser (🔒) sind in der Geräteliste erkennbar.
 

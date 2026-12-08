@@ -76,6 +76,12 @@ dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 .app.cool .ai svg .drum{animation:spin 14s linear infinite;transform-box:fill-box;transform-origin:center}.tl{position:relative}.app.heat{border-color:#e8833a66}.app.heat .st{color:#e8833a}.app.cool2{border-color:#2f9be066}.app.cool2 .st{color:var(--a)}
 .app.paused{border-color:var(--w)}.app.paused .st{color:var(--w)}.tg{padding:4px 9px;font-size:12px}.cltgt{font-size:22px;font-weight:700;min-width:70px;text-align:center}.tl svg{display:block;width:100%;height:auto}
 .stats4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media(max-width:600px){.stats4{grid-template-columns:repeat(2,1fr)}}
+.cvs{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}.cv{background:var(--c);border-radius:10px;padding:14px;border:1px solid var(--b);display:flex;gap:14px;align-items:flex-start}
+.cv.off{opacity:.6}.cv.err{border-color:var(--e)}.cv.mv{border-color:#2f9be088;box-shadow:0 0 14px #2f9be022}.cvw{flex:none;width:64px}.cvw svg{display:block;width:64px;height:80px}
+.cvb{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.cvp{font-size:22px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.cv.mv .cvp{color:var(--a)}
+.cvbt{display:flex;gap:6px}.cvbt .bt{flex:1;padding:9px 0;font-size:14px}.cvr{display:flex;gap:8px;align-items:center}.cvr .bri{margin:0;flex:1}.cvq{display:flex;gap:4px;flex-wrap:wrap}.cvq a{font-size:12px;padding:2px 8px;border-radius:9px;background:var(--bg);color:var(--fg);cursor:pointer}
+#rl_rooms{display:flex;flex-wrap:wrap;gap:0 12px;align-items:flex-start}#rl_rooms .room{min-width:min(100%,320px)}.cvt{display:flex;gap:4px;flex-wrap:wrap}.roomh .rb{display:flex;gap:4px}.roomh .rb .bt{padding:4px 10px}
+@keyframes cvmv{0%,100%{opacity:.3}50%{opacity:1}}.cv .mvar{animation:cvmv 1s ease-in-out infinite}
 .ro .admin-only{display:none!important}.vo .user-only{display:none!important}
 @media(max-width:600px){.sw{width:58px;height:58px}main{padding:6px}.card{padding:12px}.hm{display:none}header{position:static}}
 @media(max-width:600px){header{padding:8px 12px;gap:6px}h1{font-size:17px}
@@ -157,6 +163,14 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 <div class="card" id="bcard"><h2>Grundlast / Standby – letzte 7 Tage</h2><div class="l" style="margin-bottom:8px">Leistung, die ein Gerät fast immer zieht (10-%-Wert der Minutenwerte), hochgerechnet aufs Jahr.</div><div class="scroll"><table id="btab"></table></div></div>
 </section>
 
+<section class="tab" id="rl">
+<div class="card"><div class="row sp"><div><h2 style="margin:0 0 4px">Alle Rollos</h2><div id="rl_sum" class="l"></div></div>
+<div class="row user-only" style="gap:6px"><button class="bt g" onclick="rlAll('open')">▲ Alle auf</button><button class="bt g" onclick="rlAll('stop')">■ Stopp</button><button class="bt g" onclick="rlAll('close')">▼ Alle zu</button></div></div>
+<div id="rl_note"></div><div class="row" id="rl_scn" style="gap:6px;margin-top:10px"></div></div>
+<div id="rl_rooms"></div>
+<p class="l">Automatisch nach Sonne und Temperatur: Reiter <a class="lk" onclick="goTab('sh')">Beschattung</a>. Zeitpläne, Regeln und Szenen mit Rollos (öffnen, schließen, auf Position): <a class="lk" onclick="goTab('au')">Automatik</a>. Für Sprachsteuerung gibt die Matter-Bridge Rollos als Rollladen frei.</p>
+</section>
+
 <section class="tab" id="sh">
 <div class="card"><div class="row sp"><h2 style="margin:0">Jetzt</h2><button class="bt g s user-only" onclick="shCheck()">Jetzt prüfen</button></div>
 <div class="row" style="align-items:center;gap:18px;margin-top:8px"><div id="shsvg"></div><div class="kv" id="shnow" style="flex:1"></div></div></div>
@@ -190,7 +204,8 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 <section class="tab" id="se">
 <div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="dev">Geräte</a><a data-g="mt">Matter</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
 <div class="row"><span class="l" id="me"></span><button class="bt g s" id="lo" onclick="logout()" style="display:none">Abmelden</button></div></div>
-<div data-sg="allg" class="card admin-only"><h2>Ansicht</h2><label class="ck"><input type="checkbox" id="s_navall" style="width:auto" onchange="saveNavAll()"> Alle Bereiche anzeigen, auch ungenutzte</label><p class="l" style="margin:6px 0 0">Sonst blendet die Cloud Bereiche ohne Geräte aus (z. B. Kameras, Warmwasser, Beschattung) – zum Einrichten hier einschalten.</p></div>
+<div data-sg="allg" class="card admin-only"><h2>Ansicht</h2><label class="ck"><input type="checkbox" id="s_navall" style="width:auto" onchange="saveNavAll()"> Alle Bereiche anzeigen, auch ungenutzte</label><p class="l" style="margin:6px 0 0">Sonst blendet die Cloud Bereiche ohne Geräte aus (z. B. Kameras, Warmwasser, Beschattung) – zum Einrichten hier einschalten.</p>
+<label class="ck" style="margin-top:10px;display:block"><input type="checkbox" id="s_cvdev" style="width:auto" onchange="saveCvDev()"> Rollos auch unter „Geräte“ zeigen</label><p class="l" style="margin:6px 0 0">Aus: Rollos stehen nur in der Rubrik „Rollos“.</p></div>
 <div data-sg="allg" class="card admin-only"><h2>Strom &amp; Standort</h2><div class="f">
 <label>Strompreis</label><div class="row"><input id="s_price" style="width:110px" inputmode="decimal"> <span class="l">ct/kWh</span></div>
 <label>Breitengrad</label><input id="s_lat" placeholder="z. B. 50,45" inputmode="decimal">
@@ -334,9 +349,9 @@ const dt=t=>new Date(t*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digi
 const hm=t=>new Date(t*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
 const devName=id=>{const d=DEVS.find(x=>x.id==id);return d?(d.name||d.id):id};
 // Navigation: Hauptbereiche, darunter Unterreiter; Bereiche ohne Inhalt werden ausgeblendet
-const NAV=[{t:'dv',n:'Geräte'},{g:'kli',n:'Klima',ts:['kl','hz','sh']},{g:'hh',n:'Haushalt',ts:['wa','kg']},{t:'en',n:'Energie'},{t:'km',n:'Kameras'},{g:'aut',n:'Automatik',ts:['au','sc']},{t:'al',n:'Meldungen'},{t:'se',n:'Einstellungen'}];
-const TN={kl:'Heizen/Kühlen',hz:'Warmwasser',sh:'Beschattung',wa:'Wäsche',kg:'Kühlgeräte',au:'Regeln & Zeitpläne',sc:'Scripte'};
-let USED=null,NAV_ALL=false,NAVSIG='',GLAST={};
+const NAV=[{t:'dv',n:'Geräte'},{g:'rol',n:'Rollos',ts:['rl','sh']},{g:'kli',n:'Klima',ts:['kl','hz']},{g:'hh',n:'Haushalt',ts:['wa','kg']},{t:'en',n:'Energie'},{t:'km',n:'Kameras'},{g:'aut',n:'Automatik',ts:['au','sc']},{t:'al',n:'Meldungen'},{t:'se',n:'Einstellungen'}];
+const TN={rl:'Rollos',kl:'Heizen/Kühlen',hz:'Warmwasser',sh:'Beschattung',wa:'Wäsche',kg:'Kühlgeräte',au:'Regeln & Zeitpläne',sc:'Scripte'};
+let USED=null,NAV_ALL=false,CV_IN_DEVS=true,NAVSIG='',GLAST={};
 function tabOn(t){if(t=='sc')return isAdmin();if(NAV_ALL||!USED||!(t in USED))return true;return !!USED[t]||t==TAB}
 function grpOf(t){return NAV.find(x=>x.t==t||(x.ts&&x.ts.includes(t)))}
 function renderNav(){const sig=JSON.stringify([USED,NAV_ALL,isAdmin(),TAB]);if(sig==NAVSIG)return;NAVSIG=sig;
@@ -574,7 +589,7 @@ return `<div class="row" style="gap:12px;flex-wrap:nowrap"><button class="sw sm 
 ${'apower' in cs?`<a class="lk" style="font-size:12px" onclick="showEn('${esc(c.id)}')">Energie</a>`:''}</div>`}
 async function loadDevs(){DEVS=await api('devices');if(TAB!='dv')return;adBar();
 SCN=await api('scenes');$('scbar').innerHTML=SCN.map(x=>`<button class="bt g" onclick="scnRun(${x.id},this)">${esc(x.name)}</button>`).join('');
-const groups={};DEVS.filter(d=>!d.meter_hidden&&!d.combined_into).forEach(d=>(groups[d.room||'']=groups[d.room||'']||[]).push(d));
+const groups={};DEVS.filter(d=>!d.meter_hidden&&!d.combined_into&&(CV_IN_DEVS||!isCv(d))).forEach(d=>(groups[d.room||'']=groups[d.room||'']||[]).push(d));
 const keys=Object.keys(groups).sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'de'));
 ROOMK=keys;const zu=roomsZu(),rn=k=>k?k:(keys.length>1?'Ohne Raum':'Alle Geräte'),rid=k=>'rm_'+encodeURIComponent(k||'-').replace(/%/g,'_');
 $('devs').innerHTML=DEVS.length?(keys.length>2?`<div class="rnav">${keys.map(k=>`<a style="--rc:${roomCol(k)}" onclick="roomGo('${rid(k)}')">${esc(rn(k))}</a>`).join('')}</div>`:'')+keys.map(k=>{const g=groups[k];
@@ -1069,7 +1084,7 @@ function clrAl(){if(confirm('Alle Meldungen löschen?'))run(async()=>{await api(
 
 // ---------- Einstellungen ----------
 async function loadSet(){seTab(document.querySelector('#se_nav a.a')?.dataset.g||'allg');if(!isAdmin())return;const s=await api('settings');
-$('s_price').value=num(s.price_ct,2);$('s_lat').value=s.location.lat!=null?num(s.location.lat,4):'';$('s_lon').value=s.location.lon!=null?num(s.location.lon,4):'';$('s_pub').value=s.public_url||'';$('s_navall').checked=!!s.nav_all;
+$('s_price').value=num(s.price_ct,2);$('s_lat').value=s.location.lat!=null?num(s.location.lat,4):'';$('s_lon').value=s.location.lon!=null?num(s.location.lon,4):'';$('s_pub').value=s.public_url||'';$('s_navall').checked=!!s.nav_all;$('s_cvdev').checked=CV_IN_DEVS;
 const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.token_set?'gesetzt – leer = unverändert':'SYNC_TOKEN aus config.php';
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
 if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';if($('p_lo'))$('p_lo').style.display=s.push.ntfy_url||s.push.tg_chat||s.push.ntfy_token_set||s.push.tg_token_set?'':'none';$('p_ntfy').value=s.push.ntfy_url;$('p_tchat').value=s.push.tg_chat;$('p_ntok').placeholder=s.push.ntfy_token_set?'gesetzt – leer = unverändert':'optional';$('p_ttok').placeholder=s.push.tg_token_set?'gesetzt – leer = unverändert':'optional';
@@ -1114,6 +1129,7 @@ function portalOff(){if(!confirm('Vom Fernzugang-Portal trennen? Adresse und Sch
 run(async()=>{await api('settings',{method:'POST',body:{portal:{clear:true}}});$('po_url').value='';$('po_tok').value='';await loadSet()},'Getrennt')}
 function savePortal(){const p={url:$('po_url').value};if($('po_tok').value)p.token=$('po_tok').value;
 run(async()=>{await api('settings',{method:'POST',body:{portal:p}});$('po_tok').value='';setTimeout(loadSet,3000);await loadSet()},'Gespeichert')}
+function saveCvDev(){const v=$('s_cvdev').checked;run(async()=>{await api('covers/settings',{method:'POST',body:{in_devs:v}});CV_IN_DEVS=v;NAVSIG=''},v?'Rollos auch unter Geräte':'Rollos nur unter Rollos')}
 function saveNavAll(){const v=$('s_navall').checked;run(async()=>{await api('settings',{method:'POST',body:{nav_all:v}});NAV_ALL=v;renderNav()},v?'Alle Bereiche sichtbar':'Ungenutzte Bereiche ausgeblendet')}
 function saveBase(){run(async()=>{const s=await api('settings',{method:'POST',body:{price_ct:$('s_price').value,location:{lat:$('s_lat').value,lon:$('s_lon').value},public_url:$('s_pub').value}});PRICE=s.price_ct},'Gespeichert')}
 function savePush(){const p={ntfy_url:$('p_ntfy').value,tg_chat:$('p_tchat').value};if($('p_ntok').value)p.ntfy_token=$('p_ntok').value;if($('p_ttok').value)p.tg_token=$('p_ttok').value;
@@ -1167,12 +1183,12 @@ function updCfg(){run(async()=>showUpd(await api('update/config',{method:'POST',
 async function waitUpd(){for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,5000));try{const u=await api('update');if(u.current!=window._ur||(!u.running&&u.log.includes('FERTIG'))){location.reload();return}if(!u.running&&u.log.includes('FEHLER')){window._ur=null;showUpd(u);return}}catch(e){}}}
 
 // ---------- Ablauf ----------
-async function loadInfo(){const i=await api('info');ME=i.user;ADDONS=i.addons||{};PRICE=i.price_ct;USED=i.used||null;NAV_ALL=!!i.nav_all;document.body.classList.toggle('ro',!isAdmin());document.body.classList.toggle('vo',!canSw());
+async function loadInfo(){const i=await api('info');ME=i.user;ADDONS=i.addons||{};PRICE=i.price_ct;USED=i.used||null;NAV_ALL=!!i.nav_all;CV_IN_DEVS=i.covers_in_devs!==false;document.body.classList.toggle('ro',!isAdmin());document.body.classList.toggle('vo',!canSw());
 $('hs').textContent=(i.mqtt?'Broker verbunden':'⚠ Broker nicht verbunden')+' · v'+i.version+(i.update&&isAdmin()?' · Update '+i.update:'');
 $('bk').textContent=(i.broker||location.hostname)+':1883';{const b=i.broker||location.hostname;if(!$('g2_br').value)$('g2_br').value=b;if(!$('g2_net').value&&/^\d+\.\d+\.\d+\.\d+$/.test(b))$('g2_net').value=b.replace(/\.\d+$/,'.0/24')}$('me').textContent=ME.open?'Ohne Anmeldung (keine Benutzer angelegt)':'Angemeldet als '+ME.name;$('lo').style.display=ME.open?'none':'';renderNav()}
 let busy=false;
 async function refresh(force){if(busy&&!force)return;busy=true;try{await loadInfo();await loadDevs();await loadAl();
-if(TAB=='km')await loadCams(force);if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='au'&&force)await loadAuto();if(TAB=='sh')await loadShade();if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
+if(TAB=='km')await loadCams(force);if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='au'&&force)await loadAuto();if(TAB=='sh')await loadShade();if(TAB=='rl')await loadRl(force);if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
 refresh(true);setInterval(()=>{if(!$('dlg').open&&!document.hidden)refresh()},5000);
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
@@ -1412,6 +1428,62 @@ const bx=(b[0]-t0)/span*400;ch.setAttribute('x1',bx);ch.setAttribute('x2',bx);ch
 tip(box,`<b>${HZL_H<=24?hm(b[0]):dt(b[0])}</b><br>Speicher ${fmt(b[1],1,'°C')} · Soll ${fmt(b[4],0,'°C')}<br>Kessel ${fmt(b[2],1,'°C')} · Rücklauf ${fmt(b[3],1,'°C')}<br>Brenner ${Math.round(b[5]*100)} % · Pumpe ${Math.round(b[6]*100)} %`,bx*r.width/400,20)};
 svg.onmouseleave=()=>{ch.style.display='none';box.querySelector('.tt').style.display='none'}}
 
+// ---------- Rollos ----------
+let RL=[],RLX={covers:{}},RLG=[],RLH='',RLT=null,RLDRAG=false,RLSCN=null;
+const isCv=d=>(d.comp||'').startsWith('cover:');
+function cvPosOf(s){return s.pos_control&&s.current_pos!=null&&s.current_pos<=100?s.current_pos:s.state=='open'?100:s.state=='closed'?0:null}
+function cvSvg(s,mv){const p=cvPosOf(s),y0=13,h=61,x0=7,w=50,ch=Math.round(h*(100-(p==null?50:p))/100);
+let g=`<svg viewBox="0 0 64 80" aria-hidden="true"><rect x="4" y="10" width="56" height="67" rx="3" fill="#0f151b" stroke="#3a4654" stroke-width="2"/><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="#1d3a52"/><path d="M32 ${y0}V${y0+h}M${x0} ${y0+h/2}H${x0+w}" stroke="#2d4f6b" stroke-width="2"/>`;
+if(ch>0){g+=`<rect x="${x0}" y="${y0}" width="${w}" height="${ch}" fill="#7d8895"${p==null?' opacity=".55"':''}/>`;for(let y=y0+4;y<y0+ch-1;y+=4)g+=`<path d="M${x0} ${y}H${x0+w}" stroke="#5b6570"/>`;g+=`<rect x="${x0}" y="${y0+ch-2}" width="${w}" height="3" fill="#b4bdc6"/>`}
+g+=`<rect x="1" y="2" width="62" height="10" rx="2" fill="#3a4654"/>`;
+if(mv)g+=`<path class="mvar" d="${mv=='opening'?'M32 34l11 12H21z':'M32 54L43 42H21z'}" fill="#2f9be0" stroke="#0f151b" stroke-width="1.5"/>`;
+return g+'</svg>'}
+function cvCount(ds){let o=0,z=0,m=0,mv=0,u=0;for(const d of ds){const s=d.status||{},p=cvPosOf(s);if(s.state=='opening'||s.state=='closing')mv++;if(p==null)u++;else if(p>=98)o++;else if(p<=2)z++;else m++}return{o,z,m,mv,u,n:ds.length}}
+function cvSumTxt(c,all){if(!c.n)return '';const t=[];if(c.o)t.push(c.o==c.n?'alle offen':c.o+' offen');if(c.z)t.push(c.z==c.n?'alle zu':c.z+' zu');if(c.m)t.push(c.m+' dazwischen');if(c.u)t.push(c.u+' angehalten');if(c.mv)t.push(c.mv+' fährt');
+return (all?c.n+(c.n==1?' Rollo':' Rollos')+' · ':'')+t.join(' · ')}
+function cvTile(d){const s=d.status||{},x=RLX.covers[d.id]||{},id=esc(d.id),mv=s.state=='opening'||s.state=='closing'?s.state:'',p=cvPosOf(s),pc=!!s.pos_control,can=d.online&&canSw()&&!d.locked,errs=x.errors||[];
+const st=!d.online?'offline':mv&&s.target_pos!=null&&pc?(mv=='opening'?'öffnet':'schließt')+' auf '+s.target_pos+' %':(CVS[s.state]||s.state||'–');
+const tags=[];for(const r of x.shade||[]){if(r.holds&&!r.manual)tags.push(`<span class="tag y" title="Beschattung fährt auf ${r.pos} %">☀ ${esc(r.name)}</span>`);else if(r.manual)tags.push(`<span class="tag" title="Während der Beschattung von Hand bewegt – die Regel lässt das Rollo bis zum Ende in Ruhe">✋ von Hand · ${esc(r.name)}</span>`);else if(r.paused)tags.push(`<span class="tag">☀ ${esc(r.name)} pausiert</span>`)}
+errs.forEach(e=>tags.push(`<span class="tag r">⚠ ${esc(e)}</span>`));if(d.locked)tags.push('<span class="tag" title="Bedienen von Hand gesperrt – Automatik fährt weiter">🔒 nur Anzeige</span>');
+const q3=[25,50,75].map(v=>`<a onclick="rlPos('${id}',${v})">${v} %</a>`).join('');
+return `<div class="cv ${d.online?'':'off'} ${errs.length?'err':''} ${mv?'mv':''}"><div class="cvw">${cvSvg(s,mv)}</div><div class="cvb">
+<div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><div style="min-width:0"><div class="dn">${esc(d.name||d.id)}</div><div class="dm">${esc(st)}${!pc&&d.online?' · ohne Position':''}</div></div><div class="cvp">${p!=null?p+' %':''}</div></div>
+${tags.length?`<div class="cvt">${tags.join('')}</div>`:''}
+${can?`<div class="cvbt"><button class="bt g" onclick="rlAct('${id}','open')" title="Auf">▲</button><button class="bt g" onclick="rlAct('${id}','stop')" title="Stopp">■</button><button class="bt g" onclick="rlAct('${id}','close')" title="Zu">▼</button></div>
+${pc?`<div class="cvr"><input type="range" class="bri" min="0" max="100" value="${p??0}" aria-label="Position" onpointerdown="RLDRAG=true" onpointerup="RLDRAG=false" oninput="this.nextElementSibling.textContent=this.value+' %'" onchange="RLDRAG=false;rlPos('${id}',+this.value)"><span class="l" style="width:36px;text-align:right">${p??0} %</span></div><div class="cvq">${q3}</div>`:''}`:''}
+${x.next?`<div class="l">⏱ ${esc(x.next.when)} ${esc(x.next.act)}${x.next.name?' · '+esc(x.next.name):''}</div>`:''}
+<div class="links admin-only"><a onclick="devDlg('${id}')">Einstellungen</a>${d.online&&!d.locked&&!/^fritz-|^wiz-/.test(d.id)?`<a onclick="rlCal('${id}')">Kalibrieren</a>`:''}${d.ip?`<a href="http://${esc(d.ip)}/" target="_blank" rel="noopener">Gerät öffnen</a>`:''}</div>
+</div></div>`}
+async function loadRl(force){RLX=await api('covers');
+if(force||!RLSCN)RLSCN=await api('scenes').catch(()=>[]);rlRender()}
+function rlRender(){if(TAB!='rl')return;RL=DEVS.filter(d=>isCv(d)&&!d.meter_hidden);
+const groups={};RL.forEach(d=>(groups[d.room||'']=groups[d.room||'']||[]).push(d));const keys=Object.keys(groups).sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'de'));
+RLG=keys.map(k=>groups[k].sort((a,b)=>(a.name||a.id).localeCompare(b.name||b.id,'de')));const zu=rlZu(),c=cvCount(RL);
+const notes=[];if(RLX.frost)notes.push(`<span class="tag b">❄ Frostschutz: ${RLX.temp!=null?fmt(RLX.temp,1,'°C')+' außen, ':''}unter ${num(RLX.frost_c,1)} °C fährt die Automatik keine Rollos</span>`);
+const act={};Object.values(RLX.covers).forEach(x=>(x.shade||[]).forEach(r=>{if(r.active)act[r.name]=(act[r.name]||0)+(r.holds?1:0)}));
+Object.entries(act).forEach(([n,k])=>notes.push(`<span class="tag y">☀ Beschattung „${esc(n)}“ aktiv${k?' · '+k+(k==1?' Rollo':' Rollos'):''}</span>`));
+const cvIds=new Set(RL.map(d=>d.id)),rooms=new Set(RL.map(d=>d.room).filter(Boolean));
+const scn=(RLSCN||[]).filter(x=>(x.actions||[]).some(a=>{const t=a.target||'';return t.startsWith('dev:')?cvIds.has(t.slice(4)):t.startsWith('room:')?rooms.has(t.slice(5))&&/^(on|off|pos:)/.test(a.mode||'on'):false}));
+const rn=k=>k?k:(keys.length>1?'Ohne Raum':'Alle Rollos');
+const h=RL.length?keys.map((k,i)=>{const g=RLG[i];
+return `<div class="room ${zu.includes(k)?'zu':''}" style="--rc:${roomCol(k)};flex:${g.length} 1 ${Math.min(g.length,3)*302+30}px"><div class="roomh" onclick="rlTog(this,${i})"><span class="ar">▾</span><span class="rn">${esc(rn(k))}</span><span class="rs">${cvSumTxt(cvCount(g))}</span>
+${g.length>1?`<span class="rb user-only" onclick="event.stopPropagation()"><button class="bt g s" onclick="rlRoom(${i},'open')" title="Alle im Raum auf">▲</button><button class="bt g s" onclick="rlRoom(${i},'stop')" title="Stopp">■</button><button class="bt g s" onclick="rlRoom(${i},'close')" title="Alle im Raum zu">▼</button></span>`:''}</div>
+<div class="devs cvs">${g.map(cvTile).join('')}</div></div>`}).join(''):'<div class="card empty">Keine Rollos verbunden. Pagurus OS auf Shelly 2.5 im Rollladenbetrieb oder Shelly Plus/Pro 2PM im Rollladenmodus (Einstellungen → Geräte) – sie erscheinen dann hier.</div>';
+const html=[cvSumTxt(c,true),notes.join(' '),scn.map(x=>`<button class="bt g s" onclick="scnRun(${x.id},this);rlKick()">▶ ${esc(x.name)}</button>`).join(''),h].join('\u0001');
+if(html!=RLH&&!RLDRAG){RLH=html;const [a,b,sc,r]=html.split('\u0001');$('rl_sum').textContent=a;$('rl_note').innerHTML=b?`<div class="row" style="gap:6px;margin-top:10px">${b}</div>`:'';$('rl_scn').innerHTML=sc;$('rl_scn').style.display=sc?'':'none';$('rl_rooms').innerHTML=r}
+clearTimeout(RLT);if(c.mv)RLT=setTimeout(()=>{if(TAB=='rl'&&!document.hidden)api('devices').then(d=>{DEVS=d;rlRender()}).catch(()=>{})},1500)}
+function rlZu(){try{return JSON.parse(localStorage.getItem('rl_zu')||'[]')}catch(e){return []}}
+function rlTog(el,i){const k=RL.length?(RLG[i][0].room||''):'',r=el.parentNode;r.classList.toggle('zu');let z=rlZu().filter(x=>x!==k);if(r.classList.contains('zu'))z.push(k);try{localStorage.setItem('rl_zu',JSON.stringify(z))}catch(e){}RLH=''}
+function rlKick(){clearTimeout(RLT);let n=0;const t=()=>{api('devices').then(d=>{DEVS=d;if(TAB=='rl')rlRender();else if(TAB=='dv')loadDevs()}).catch(()=>{});if(++n<4)RLT=setTimeout(t,n*900)};RLT=setTimeout(t,500)}
+function rlAct(id,a){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/switch',{method:'POST',body:{cover:a}});rlKick()})}
+function rlPos(id,p){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/switch',{method:'POST',body:{pos:p}});rlKick()})}
+function rlMove(ds,a){const ids=ds.filter(d=>d.online&&!d.locked).map(d=>d.id);if(!ids.length)return toast('Kein Rollo bedienbar');
+run(async()=>{const r=await api('covers/move',{method:'POST',body:{ids,action:a}});const w=[...r.errors,...r.skipped];
+toast(w.length?w.join('; '):(a=='stop'?'Gestoppt':(a=='open'?'Öffnet: ':'Schließt: ')+r.moved.length+(r.moved.length==1?' Rollo':' Rollos')),!r.errors.length);rlKick()})}
+function rlAll(a){rlMove(RL,a)}
+function rlRoom(i,a){rlMove(RLG[i]||[],a)}
+function rlCal(id){if(!confirm(`${devName(id)} kalibrieren?\n\nDas Rollo fährt ganz auf und ganz zu und misst dabei die Laufzeiten. Danach geht die Position in %.`))return;
+run(async()=>{await api('covers/'+encodeURIComponent(id)+'/calibrate',{method:'POST',body:{}});rlKick()},'Kalibrierfahrt gestartet')}
 // ---------- Beschattung ----------
 let SH=null;
 const DIRS=['N','NO','O','SO','S','SW','W','NW'],dirTxt=a=>DIRS[Math.round(((a%360)+360)%360/45)%8];

@@ -36,7 +36,12 @@ DEVICES = [
     ("shellyplusplugs-demo0006", "SNPL-00112EU", "PlusPlugS", "switch:0", "Schreibtisch", "Büro", "pc"),
     ("shellyplus1-demo0007", "SNSW-001X16EU", "Plus1", "switch:0", "Außenlicht", "Garten", "lamp"),
     ("shellyhtg3-demo0008", "S3SN-0U12A", "HTG3", "temperature:0", "Temperatur Garten", "Garten", "ht"),
+    ("shellyplus2pm-demo0009", "SNSW-102P16EU", "Plus2PM", "cover:0", "Rollladen Fenster", "Wohnzimmer", "cover"),
+    ("shellypro2pm-demo0010", "SPSW-202PE16EU", "Pro2PM", "cover:0", "Rollo Küche", "Küche", "cover"),
+    ("shellyplus2pm-demo0011", "SNSW-102P16EU", "Plus2PM", "cover:0", "Rollladen Schlafzimmer", "Schlafzimmer", "cover"),
 ]
+
+COVER_START = {"shellypro2pm-demo0010": 40, "shellyplus2pm-demo0011": 0}   # Startposition, sonst offen
 
 # Waschprogramm: (Dauer s, Leistung W) – Aufheizen, Waschen, Spuelen, Schleudern
 WASH = [(240, 2050), (900, 180), (300, 90), (420, 260), (180, 520), (60, 3)]
@@ -49,9 +54,9 @@ class Dev:
         self.ip = f"10.99.0.{10 + n}"
         self.on = kind in ("fridge", "washer", "pc")
         self.bri = 60
-        self.pos = 100
+        self.pos = COVER_START.get(did, 100)
         self.target = None
-        self.state = "open"
+        self.state = "open" if self.pos == 100 else "closed" if self.pos == 0 else "stopped"
         self.last_dir = "open"
         self.total = random.uniform(5000, 90000)
         self.w = 0.0
@@ -256,6 +261,8 @@ class Demo:
                 d.state, d.target, d.last_dir = "closing", None, "close"
             elif act == "Stop":
                 d.state, d.target = "stopped", None
+            elif act == "Calibrate":                   # Demo: Kalibrierfahrt = einmal ganz zu
+                d.state, d.target, d.last_dir = "closing", None, "close"
             elif act == "GoToPosition":
                 t = max(0, min(100, int(p.get("pos", 0))))
                 if t != d.pos:
