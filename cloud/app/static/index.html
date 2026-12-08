@@ -1100,7 +1100,7 @@ ${p.pin_set?`<label style="font-size:13px"><input type="checkbox" id="pn_pc" sty
 ${id?`<label>Schlüssel</label><label><input type="checkbox" id="pn_k" style="width:auto"> neu erzeugen (alte Adresse wird ungültig)</label>`:''}</div>
 <div style="max-height:calc(var(--vh,1vh)*46);overflow:auto;margin-top:10px;columns:2 220px">
 ${SCN.length?`<div style="break-inside:avoid;margin-bottom:8px"><b>Szenen</b>${SCN.map(x=>box('scene:'+x.id,esc(x.name))).join('')}</div>`:''}
-${rooms.map(r=>`<div style="break-inside:avoid;margin-bottom:8px"><b>${r?esc(r):'Ohne Raum'}</b>${DEVS.filter(d=>(d.room||'')==r&&!d.meter_hidden).map(d=>box('dev:'+d.id,esc(d.name||d.id))).join('')}</div>`).join('')}</div>
+${rooms.map(r=>`<div style="break-inside:avoid;margin-bottom:8px"><b>${r?esc(r):'Ohne Raum'}</b>${DEVS.filter(d=>(d.room||'')==r&&!d.meter_hidden).map(d=>box('dev:'+d.id,(d.comp=='camera:0'?'📷 ':d.comp=='lock:0'?'🔒 ':'')+esc(d.name||d.id)+(d.comp=='camera:0'?' <span class="l">(Kamera)</span>':''))).join('')}</div>`).join('')}</div>
 <p class="l">Reihenfolge auf der Tafel: Räume wie hier, darin nach Name. Klimaanlagen, Kameras und Schlösser belegen zwei Felder.</p>
 <div class="row sp" style="margin-top:14px"><div>${id?`<button class="bt r" onclick="pnDel(${id})">Löschen</button>`:''}</div>
 <div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="pnSave(${id||0})">Speichern</button></div></div>`)}

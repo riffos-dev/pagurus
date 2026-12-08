@@ -1,5 +1,8 @@
 # Änderungen
 
+## Pagurus Cloud 1.50.1
+- Wandtafel bearbeiten: Kameras (📷, „Kamera“) und Schlösser (🔒) sind in der Geräteliste erkennbar.
+
 ## Pagurus Werkzeug 1.0.4
 - USB-Flasher bietet Türspion 7" und Gästeanzeige 7" (ESP32-8048S070) an, nur bei ESP32-S3 mit 16 MB Flash.
 
