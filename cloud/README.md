@@ -90,6 +90,9 @@ Danach gibt es den Befehl `pagurus-cloud`: `status`, `logs`, `update`, `restart`
 in `/opt/pagurus/cloud/data`. Der Update-Knopf in der Oberfläche funktioniert in beiden Arten. Ist `ufw` aktiv,
 gibt das Skript die Ports 8080/tcp, 1883/tcp, 5540/udp und 5353/udp frei.
 
+**Eigener Rechner von Grund auf:** [debian/](debian/README.md) baut einen USB-Stick, der Debian und danach die Cloud
+ohne Rückfragen installiert (Mini-PC, Thin Client, Signage-Player).
+
 **Proxmox:** Debian-12-LXC (1 CPU, 1 GB RAM, 8 GB Disk). Für Docker im LXC unter *Optionen → Features*
 **Nesting** einschalten – oder `--native` nehmen, dann geht es ohne Nesting.
 
