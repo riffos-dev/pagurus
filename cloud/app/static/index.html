@@ -80,7 +80,7 @@ dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 .cv.off{opacity:.6}.cv.err{border-color:var(--e)}.cv.mv{border-color:#2f9be088;box-shadow:0 0 14px #2f9be022}.cvw{flex:none;width:64px}.cvw svg{display:block;width:64px;height:80px}
 .cvb{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.cvp{font-size:22px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.cv.mv .cvp{color:var(--a)}
 .cvbt{display:flex;gap:6px}.cvbt .bt{flex:1;padding:9px 0;font-size:14px}.cvr{display:flex;gap:8px;align-items:center}.cvr .bri{margin:0;flex:1}.cvq{display:flex;gap:4px;flex-wrap:wrap}.cvq a{font-size:12px;padding:2px 8px;border-radius:9px;background:var(--bg);color:var(--fg);cursor:pointer}
-.cvt{display:flex;gap:4px;flex-wrap:wrap}.roomh .rb{display:flex;gap:4px}.roomh .rb .bt{padding:4px 10px}
+#rl_rooms{display:flex;flex-wrap:wrap;gap:0 12px;align-items:flex-start}#rl_rooms .room{min-width:min(100%,320px)}.cvt{display:flex;gap:4px;flex-wrap:wrap}.roomh .rb{display:flex;gap:4px}.roomh .rb .bt{padding:4px 10px}
 @keyframes cvmv{0%,100%{opacity:.3}50%{opacity:1}}.cv .mvar{animation:cvmv 1s ease-in-out infinite}
 .ro .admin-only{display:none!important}.vo .user-only{display:none!important}
 @media(max-width:600px){.sw{width:58px;height:58px}main{padding:6px}.card{padding:12px}.hm{display:none}header{position:static}}
@@ -1466,7 +1466,7 @@ const cvIds=new Set(RL.map(d=>d.id)),rooms=new Set(RL.map(d=>d.room).filter(Bool
 const scn=(RLSCN||[]).filter(x=>(x.actions||[]).some(a=>{const t=a.target||'';return t.startsWith('dev:')?cvIds.has(t.slice(4)):t.startsWith('room:')?rooms.has(t.slice(5))&&/^(on|off|pos:)/.test(a.mode||'on'):false}));
 const rn=k=>k?k:(keys.length>1?'Ohne Raum':'Alle Rollos');
 const h=RL.length?keys.map((k,i)=>{const g=RLG[i];
-return `<div class="room ${zu.includes(k)?'zu':''}" style="--rc:${roomCol(k)}"><div class="roomh" onclick="rlTog(this,${i})"><span class="ar">▾</span><span class="rn">${esc(rn(k))}</span><span class="rs">${cvSumTxt(cvCount(g))}</span>
+return `<div class="room ${zu.includes(k)?'zu':''}" style="--rc:${roomCol(k)};flex:${g.length} 1 ${Math.min(g.length,3)*302+30}px"><div class="roomh" onclick="rlTog(this,${i})"><span class="ar">▾</span><span class="rn">${esc(rn(k))}</span><span class="rs">${cvSumTxt(cvCount(g))}</span>
 ${g.length>1?`<span class="rb user-only" onclick="event.stopPropagation()"><button class="bt g s" onclick="rlRoom(${i},'open')" title="Alle im Raum auf">▲</button><button class="bt g s" onclick="rlRoom(${i},'stop')" title="Stopp">■</button><button class="bt g s" onclick="rlRoom(${i},'close')" title="Alle im Raum zu">▼</button></span>`:''}</div>
 <div class="devs cvs">${g.map(cvTile).join('')}</div></div>`}).join(''):'<div class="card empty">Keine Rollos verbunden. Pagurus OS auf Shelly 2.5 im Rollladenbetrieb oder Shelly Plus/Pro 2PM im Rollladenmodus (Einstellungen → Geräte) – sie erscheinen dann hier.</div>';
 const html=[cvSumTxt(c,true),notes.join(' '),scn.map(x=>`<button class="bt g s" onclick="scnRun(${x.id},this);rlKick()">▶ ${esc(x.name)}</button>`).join(''),h].join('\u0001');
