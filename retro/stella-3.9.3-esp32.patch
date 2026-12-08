@@ -1,0 +1,182 @@
+diff --git a/common/Array.hxx b/common/Array.hxx
+index 982eb42..7e6daaa 100644
+--- a/common/Array.hxx
++++ b/common/Array.hxx
+@@ -42,8 +42,8 @@ class Array
+     typedef const T *const_iterator;
+ 
+   public:
+-    Array<T>() : _capacity(0), _size(0), _data(0) {}
+-    Array<T>(const Array<T>& array) : _capacity(0), _size(0), _data(0)
++    Array() : _capacity(0), _size(0), _data(0) {}
++    Array(const Array<T>& array) : _capacity(0), _size(0), _data(0)
+     {
+       _size = array._size;
+       _capacity = _size + 128;
+@@ -52,7 +52,7 @@ class Array
+         _data[i] = array._data[i];
+     }
+ 
+-    ~Array<T>()
++    ~Array()
+     {
+       if (_data)
+         delete [] _data;
+diff --git a/common/StellaKeys.hxx b/common/StellaKeys.hxx
+index eb08806..a319f36 100644
+--- a/common/StellaKeys.hxx
++++ b/common/StellaKeys.hxx
+@@ -20,7 +20,6 @@
+ #ifndef STELLA_KEYS_HXX
+ #define STELLA_KEYS_HXX
+ 
+-#include <SDL.h>
+ 
+ /**
+   This class implements a thin wrapper around the SDL keysym enumerations,
+diff --git a/common/bspf.hxx b/common/bspf.hxx
+index 3beea16..1c3e253 100644
+--- a/common/bspf.hxx
++++ b/common/bspf.hxx
+@@ -38,8 +38,9 @@
+   typedef int16_t Int16;
+   typedef uint16_t uInt16;
+   // Types for 32-bit signed and unsigned integers
+-  typedef int32_t Int32;
+-  typedef uint32_t uInt32;
++  // ESP-IDF 5: int32_t is 'long'; Stella expects plain int (template deduction)
++  typedef int Int32;
++  typedef unsigned int uInt32;
+   // Types for 64-bit signed and unsigned integers
+   typedef int64_t Int64;
+   typedef uint64_t uInt64;
+diff --git a/emucore/Cart.cxx b/emucore/Cart.cxx
+index eb2984a..a9f2edb 100644
+--- a/emucore/Cart.cxx
++++ b/emucore/Cart.cxx
+@@ -249,13 +249,13 @@ Cartridge* Cartridge::create(const uInt8* image, uInt32 size, string& md5,
+     cartridge = new CartridgeX07(image, size, settings);
+   else if(dtype == "WRONG_SIZE")
+   {
+-    string err = "Invalid cart size for type '" + type + "'";
+-    throw err.c_str();
++    cerr << "Invalid cart size for type '" << type << "'" << endl;
++    return 0;
+   }
+   else
+   {
+-    string err = "Invalid cart type '" + type + "'";
+-    throw err.c_str();
++    cerr << "Invalid cart type '" << type << "'" << endl;
++    return 0;
+   }
+ 
+   if(size < 1024)
+diff --git a/emucore/CartDPCPlus.cxx b/emucore/CartDPCPlus.cxx
+index 4a55c52..a3d308e 100644
+--- a/emucore/CartDPCPlus.cxx
++++ b/emucore/CartDPCPlus.cxx
+@@ -209,19 +209,7 @@ inline void CartridgeDPCPlus::callFunction(uInt8 value)
+     case 254:
+     case 255:
+       // Call user written ARM code (most likely be C compiled for ARM)
+-      try {
+-        myThumbEmulator->run();
+-      }
+-      catch(const string& error) {
+-        if(!mySystem->autodetectMode())
+-        {
+-      #ifdef DEBUGGER_SUPPORT
+-          Debugger::debugger().startWithFatalError(error);
+-      #else
+-          cout << error << endl;
+-      #endif
+-        }
+-      }
++      myThumbEmulator->run();
+       break;
+   #endif
+     // reserved
+diff --git a/emucore/DefProps.hxx b/emucore/DefProps.hxx
+index 5041ef3..642c596 100644
+--- a/emucore/DefProps.hxx
++++ b/emucore/DefProps.hxx
+@@ -29,7 +29,7 @@
+ 
+ #define DEF_PROPS_SIZE 3250
+ 
+-static const char* DefProps[DEF_PROPS_SIZE][21] = {
++static const char* const DefProps[DEF_PROPS_SIZE][21] = {
+   { "000509d1ed2b8d30a9d94be1b3b5febb", "Greg Zumwalt", "", "Jungle Jane (2003) (Greg Zumwalt) (Hack)", "Hack of Pitfall!", "Hack", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" }, 
+   { "0060a89b4c956b9c703a59b181cb3018", "CommaVid, Irwin Gaines - Ariola", "CM-008 - 712 008-720", "Cakewalk (1983) (CommaVid) (PAL)", "AKA Alarm in der Backstube", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" }, 
+   { "007d18dedc1f0565f09c42aa61a6f585", "CCE", "C-843", "Worm War I (1983) (CCE)", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" }, 
+diff --git a/emucore/TIATables.cxx b/emucore/TIATables.cxx
+index b695a5e..37b9c72 100644
+--- a/emucore/TIATables.cxx
++++ b/emucore/TIATables.cxx
+@@ -723,4 +723,4 @@ uInt16 TIATables::CollisionMask[64];
+ uInt8 TIATables::DisabledMask[640];
+ 
+ // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+-Int8 TIATables::PxPosResetWhen[8][160][160];
++STELLA_EXT_BSS Int8 TIATables::PxPosResetWhen[8][160][160];  // 200 KB -> PSRAM
+diff --git a/emucore/Thumbulator.cxx b/emucore/Thumbulator.cxx
+index 64199d9..7780119 100644
+--- a/emucore/Thumbulator.cxx
++++ b/emucore/Thumbulator.cxx
+@@ -64,11 +64,14 @@ Thumbulator::~Thumbulator()
+ string Thumbulator::run( void )
+ {
+   reset();
++  halted = false;
+   for(;;)
+   {
+     if (execute()) break;
+     if (instructions > 500000) // way more than would otherwise be possible
+-      throw "instructions > 500000";
++      break;
++    if (halted)
++      break;
+   }
+ #if defined(THUMB_DISS) || defined(THUMB_DBUG)
+   dump_counters();
+@@ -83,8 +86,6 @@ inline int Thumbulator::fatalError(const char* opcode, uInt32 v1, const char* ms
+   statusMsg << "Thumb ARM emulation fatal error: " << endl
+             << opcode << "(" << Base::HEX8 << v1 << "), " << msg << endl;
+   dump_regs();
+-  if(trapOnFatal)
+-    throw statusMsg.str();
+   return 0;
+ }
+ 
+@@ -95,8 +96,6 @@ inline int Thumbulator::fatalError(const char* opcode, uInt32 v1, uInt32 v2,
+   statusMsg << "Thumb ARM emulation fatal error: " << endl
+             << opcode << "(" << Base::HEX8 << v1 << "," << v2 << "), " << msg << endl;
+   dump_regs();
+-  if(trapOnFatal)
+-    throw statusMsg.str();
+   return 0;
+ }
+ 
+@@ -237,7 +236,8 @@ void Thumbulator::write32 ( uInt32 addr, uInt32 data )
+   {
+     case 0xF0000000: //halt
+       dump_counters();
+-      throw "HALT";// exit(0);
++      halted = true;
++      return;
+ 
+     case 0xE0000000: //periph
+       switch(addr)
+diff --git a/emucore/Thumbulator.hxx b/emucore/Thumbulator.hxx
+index d7ac966..cc42766 100644
+--- a/emucore/Thumbulator.hxx
++++ b/emucore/Thumbulator.hxx
+@@ -142,6 +142,7 @@ class Thumbulator
+     ostringstream statusMsg;
+ 
+     static bool trapOnFatal;
++    bool halted;
+ };
+ 
+ #endif
