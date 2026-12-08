@@ -326,7 +326,7 @@ void wifiStatus(JsonObject o) {
   o["sta_ip"] = c ? WiFi.localIP().toString() : (const char*)nullptr;
   o["status"] = c ? "got ip" : "disconnected";
   o["ssid"] = c ? WiFi.SSID() : (const char*)nullptr;
-  if (c) o["rssi"] = WiFi.RSSI();
+  if (c) { o["rssi"] = WiFi.RSSI(); o["bssid"] = WiFi.BSSIDstr(); o["channel"] = WiFi.channel(); }
 #ifndef ESP8266
   o["tx_dbm"] = WiFi.getTxPower() / 4.0;
 #endif
@@ -401,6 +401,7 @@ void mqPub(const String& topic, JsonDocument& d, bool retain = false) {
 }
 
 void mqStatusAll() {
+  JsonDocument w; wifiStatus(w.to<JsonObject>()); mqPub(mqPre() + "/status/wifi", w, true);   // RSSI/AP in der Cloud
 #ifdef DEV_TUER
   JsonDocument a; tuerLightStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/light:0", a, true);
   JsonDocument g; tuerStatus(g.to<JsonObject>()); mqPub(mqPre() + "/status/tuer:0", g, true);
@@ -773,13 +774,23 @@ void staAddr() {
   else WiFi.config(IPAddress((uint32_t)0), IPAddress((uint32_t)0), IPAddress((uint32_t)0));
 }
 
+// Anmelden; pick = gezielt den staerksten AP nehmen, der nicht gemieden wird (kein Netz/keine Adresse, netfallback.h)
+void staBegin(bool pick) {
+  uint8_t b[6]; int32_t ch = 0;
+  if (pick && nf.pickAp(cfg.ssid, b, ch)) WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str(), ch, b);
+  else WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+}
+
+// MQTT-Server erreichbar oder nicht eingerichtet (Pruefung der Ersatz-IP)
+bool mqLinkOk() { return !cfg.mqEnable || !cfg.mqServer.length() || mq.connected(); }
+
 void handleWifi() {
   if (!cfg.ssid.length()) { startAP(); return; }
   bool up = WiFi.status() == WL_CONNECTED && (uint32_t)WiFi.localIP() != 0;
-  if (nf.loop(true, up, cfg.ssid)) {         // DHCP weg bzw. wieder da: mit passender Adresse neu verbinden
+  if (nf.loop(true, up, cfg.ssid, mqLinkOk())) {   // DHCP weg/wieder da, AP ohne Netz: passend neu verbinden
     WiFi.disconnect();
     staAddr();
-    WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+    staBegin(nf.takeSwitch());
     return;
   }
   if (up && !nf.active && nf.noteLease(cfg.ssid)) nfSaveLease();
@@ -797,7 +808,7 @@ void handleWifi() {
   if (apActive) {
     if (!staPaused) { staPaused = true; WiFi.setAutoReconnect(false); WiFi.disconnect(false); staTryAt = millis(); }
     else if (WiFi.softAPgetStationNum() > 0) staTryAt = millis();
-    else if (millis() - staTryAt > 60000) { staTryAt = millis(); staAddr(); WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str()); }
+    else if (millis() - staTryAt > 60000) { staTryAt = millis(); staAddr(); staBegin(nf.hasBan()); }
     else if (millis() - staTryAt > 15000 && WiFi.status() != WL_DISCONNECTED && WiFi.status() != WL_IDLE_STATUS) WiFi.disconnect(false);
   }
 }
