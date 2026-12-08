@@ -1,4 +1,4 @@
-From 992e76955e91e388b2dfe580bcec1c1586039aea Mon Sep 17 00:00:00 2001
+From 0e99432c1111eda425421dd1a87ba6cd669908af Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 8 Dec 2026 08:42:42 +0000
 Subject: [PATCH] Ziel esp32-8048s070: RGB-Panel, Touch-Gamepad, SD, I2S
@@ -13,12 +13,13 @@ Subject: [PATCH] Ziel esp32-8048s070: RGB-Panel, Touch-Gamepad, SD, I2S
  components/retro-go/rg_display.c              |   2 +
  components/retro-go/rg_input.c                |  14 +
  components/retro-go/rg_network.c              |   3 +
+ components/retro-go/rg_system.c               |   9 +-
  .../retro-go/targets/esp32-8048s070/config.h  |  72 ++++
  .../retro-go/targets/esp32-8048s070/env.py    |   9 +
  .../retro-go/targets/esp32-8048s070/sdkconfig | 187 ++++++++++
  tools/mk_pad_labels.py                        |  30 ++
  tools/pad_preview.c                           |  45 +++
- 13 files changed, 1205 insertions(+), 2 deletions(-)
+ 14 files changed, 1213 insertions(+), 3 deletions(-)
  create mode 100644 components/retro-go/drivers/display/rgb_pad.h
  create mode 100644 components/retro-go/drivers/display/rgb_pad_labels.h
  create mode 100644 components/retro-go/drivers/display/rgb_panel.h
@@ -29,7 +30,7 @@ Subject: [PATCH] Ziel esp32-8048s070: RGB-Panel, Touch-Gamepad, SD, I2S
  create mode 100644 tools/pad_preview.c
 
 diff --git a/components/retro-go/CMakeLists.txt b/components/retro-go/CMakeLists.txt
-index 859badd..b993739 100644
+index 859baddf..b9937399 100644
 --- a/components/retro-go/CMakeLists.txt
 +++ b/components/retro-go/CMakeLists.txt
 @@ -1,9 +1,9 @@
@@ -45,7 +46,7 @@ index 859badd..b993739 100644
      set(COMPONENT_REQUIRES "spi_flash fatfs app_update esp_adc_cal json nvs_flash esp_wifi esp_http_client")
  endif()
 diff --git a/components/retro-go/config.h b/components/retro-go/config.h
-index ad3b70d..05738f6 100644
+index ad3b70df..05738f6a 100644
 --- a/components/retro-go/config.h
 +++ b/components/retro-go/config.h
 @@ -32,6 +32,8 @@
@@ -59,7 +60,7 @@ index ad3b70d..05738f6 100644
  #include "targets/odroid-go/config.h"
 diff --git a/components/retro-go/drivers/display/rgb_pad.h b/components/retro-go/drivers/display/rgb_pad.h
 new file mode 100644
-index 0000000..8692b1b
+index 00000000..8692b1bf
 --- /dev/null
 +++ b/components/retro-go/drivers/display/rgb_pad.h
 @@ -0,0 +1,211 @@
@@ -276,7 +277,7 @@ index 0000000..8692b1b
 +
 diff --git a/components/retro-go/drivers/display/rgb_pad_labels.h b/components/retro-go/drivers/display/rgb_pad_labels.h
 new file mode 100644
-index 0000000..7a25aa7
+index 00000000..7a25aa79
 --- /dev/null
 +++ b/components/retro-go/drivers/display/rgb_pad_labels.h
 @@ -0,0 +1,302 @@
@@ -584,7 +585,7 @@ index 0000000..7a25aa7
 +static const rgb_label_t lbl_right = {19, 20, lbl_right_a};
 diff --git a/components/retro-go/drivers/display/rgb_panel.h b/components/retro-go/drivers/display/rgb_panel.h
 new file mode 100644
-index 0000000..ba9bcf8
+index 00000000..ba9bcf8c
 --- /dev/null
 +++ b/components/retro-go/drivers/display/rgb_panel.h
 @@ -0,0 +1,326 @@
@@ -915,7 +916,7 @@ index 0000000..ba9bcf8
 +    .name = "rgb",
 +};
 diff --git a/components/retro-go/rg_display.c b/components/retro-go/rg_display.c
-index d1b6eac..cecca98 100644
+index d1b6eac4..cecca98a 100644
 --- a/components/retro-go/rg_display.c
 +++ b/components/retro-go/rg_display.c
 @@ -38,6 +38,8 @@ static inline void lcd_send_buffer(uint16_t *buffer, size_t length);
@@ -928,7 +929,7 @@ index d1b6eac..cecca98 100644
  #include "drivers/display/sdl2.h"
  #else
 diff --git a/components/retro-go/rg_input.c b/components/retro-go/rg_input.c
-index b49c05e..87aeede 100644
+index b49c05e9..87aeede1 100644
 --- a/components/retro-go/rg_input.c
 +++ b/components/retro-go/rg_input.c
 @@ -38,6 +38,9 @@ static rg_keymap_serial_t keymap_serial[] = RG_GAMEPAD_SERIAL_MAP;
@@ -967,7 +968,7 @@ index b49c05e..87aeede 100644
      RG_LOGI("Initializing ADC battery driver...");
      if (RG_BATTERY_ADC_UNIT == ADC_UNIT_1)
 diff --git a/components/retro-go/rg_network.c b/components/retro-go/rg_network.c
-index 2c4e96f..c599ddd 100644
+index 2c4e96f4..c599dddd 100644
 --- a/components/retro-go/rg_network.c
 +++ b/components/retro-go/rg_network.c
 @@ -206,6 +206,9 @@ bool rg_network_wifi_start(void)
@@ -980,9 +981,38 @@ index 2c4e96f..c599ddd 100644
          TRY(esp_wifi_set_mode(WIFI_MODE_STA));
          TRY(esp_wifi_set_config(WIFI_IF_STA, &config));
          TRY(esp_wifi_start());
+diff --git a/components/retro-go/rg_system.c b/components/retro-go/rg_system.c
+index 9f077a6c..2cdc02c3 100644
+--- a/components/retro-go/rg_system.c
++++ b/components/retro-go/rg_system.c
+@@ -752,9 +752,15 @@ bool rg_mutex_take(rg_mutex_t *mutex, int timeoutMS)
+ #endif
+ }
+ 
++// RTC-Speicher ist nach dem Einschalten zufaellig (z. B. Jahr 552682): nur Werte ab Bauzeit bis +20 Jahre gelten
++static time_t plausible_time(time_t t)
++{
++    return (t < RG_BUILD_TIME || t > (time_t)RG_BUILD_TIME + 20LL * 365 * 24 * 3600) ? RG_BUILD_TIME : t;
++}
++
+ void rg_system_load_time(void)
+ {
+-    time_t time_sec = RG_MAX(rtcValue, RG_BUILD_TIME);
++    time_t time_sec = plausible_time(rtcValue);
+ #if 0
+     if (rg_i2c_read(0x68, 0x00, data, sizeof(data)))
+     {
+@@ -768,6 +774,7 @@ void rg_system_load_time(void)
+     {
+         RG_LOGI("Time loaded from storage\n");
+     }
++    time_sec = plausible_time(time_sec);
+ #ifdef ESP_PLATFORM
+     settimeofday(&(struct timeval){time_sec, 0}, NULL);
+ #endif
 diff --git a/components/retro-go/targets/esp32-8048s070/config.h b/components/retro-go/targets/esp32-8048s070/config.h
 new file mode 100644
-index 0000000..7a9fc41
+index 00000000..7a9fc418
 --- /dev/null
 +++ b/components/retro-go/targets/esp32-8048s070/config.h
 @@ -0,0 +1,72 @@
@@ -1060,7 +1090,7 @@ index 0000000..7a9fc41
 +#define RG_GPIO_SND_I2S_DATA        GPIO_NUM_17
 diff --git a/components/retro-go/targets/esp32-8048s070/env.py b/components/retro-go/targets/esp32-8048s070/env.py
 new file mode 100644
-index 0000000..e9108b7
+index 00000000..e9108b75
 --- /dev/null
 +++ b/components/retro-go/targets/esp32-8048s070/env.py
 @@ -0,0 +1,9 @@
@@ -1075,7 +1105,7 @@ index 0000000..e9108b7
 +PROJECT_APPS['fmsx'][2] = 1048576
 diff --git a/components/retro-go/targets/esp32-8048s070/sdkconfig b/components/retro-go/targets/esp32-8048s070/sdkconfig
 new file mode 100644
-index 0000000..337bbd2
+index 00000000..337bbd29
 --- /dev/null
 +++ b/components/retro-go/targets/esp32-8048s070/sdkconfig
 @@ -0,0 +1,187 @@
@@ -1268,7 +1298,7 @@ index 0000000..337bbd2
 +CONFIG_ESPTOOLPY_BAUD=460800
 diff --git a/tools/mk_pad_labels.py b/tools/mk_pad_labels.py
 new file mode 100644
-index 0000000..13729fb
+index 00000000..13729fbc
 --- /dev/null
 +++ b/tools/mk_pad_labels.py
 @@ -0,0 +1,30 @@
@@ -1304,7 +1334,7 @@ index 0000000..13729fb
 +open(sys.argv[1], "w").write("\n".join(out))
 diff --git a/tools/pad_preview.c b/tools/pad_preview.c
 new file mode 100644
-index 0000000..99560d3
+index 00000000..99560d39
 --- /dev/null
 +++ b/tools/pad_preview.c
 @@ -0,0 +1,45 @@
