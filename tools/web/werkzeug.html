@@ -199,7 +199,7 @@ $("disc").onclick = async () => { await disconnect(); $("chip").textContent = ""
 function showVariants() {
   if (!INFO) return;
   const all = INFO.usb.filter(v => v.chip === chipName);
-  const fits = v => !v.mb || !flashMB || (flashMB === 1 ? v.mb === 1 : flashMB === 2 ? v.mb === 2 : v.mb >= 2);
+const fits = v => !v.mb || !flashMB || (v.mb >= 16 ? flashMB >= 16 : flashMB === 1 ? v.mb === 1 : flashMB === 2 ? v.mb === 2 : v.mb >= 2);
   const main = all.filter(fits), rest = all.filter(v => !fits(v));
   const card = v => `<div class="v" data-v="${v.variant}"><input type="radio" name="var"><div><b>${v.label}</b><small>${v.variant} · ${v.version || "?"}</small></div></div>`;
   $("vlist").innerHTML = main.map(card).join("") || `<span class="mut">Keine passende Variante – siehe unten.</span>`;
