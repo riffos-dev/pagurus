@@ -14,6 +14,9 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   Stillstand und auffälligem Verbrauch
 - **Energie:** Leistungsverlauf 6 h bis 30 Tage mit Spitzenwerten und Zoom, Energie pro Tag/Monat mit Kosten,
   Verbrauch je Gerät, **Grundlast/Standby** mit Kosten pro Jahr, **CSV-Export** für Excel
+- **Rollos:** eigene Rubrik mit allen Rollläden/Rollos nach Räumen – Auf/Stopp/Zu, Position in %, ganzer Raum
+  oder alle auf einmal, Szenen mit Rollos, welche Beschattung gerade hält, nächster Zeitplan, Fehler (Hindernis,
+  Überlast …), Kalibrieren
 - **Beschattung:** Rollläden nach Sonnenstand und Temperatur – je Fassade Himmelsrichtung und Sonnenhöhe,
   Temperatur von Fühlern (Shelly H&T, Add-on …) oder Wetter (Open-Meteo, ohne Schlüssel), optional Innentemperatur,
   Höchstwert-Vorhersage und Sonneneinstrahlung, Verzögerung, Zeitfenster, Frostschutz. Fährt nur nach unten,
@@ -158,9 +161,24 @@ eigenes Gerät. Temperatur-, Feuchte- und Helligkeitsfühler stehen unter *Besch
 
 Die Geräte erscheinen automatisch, sobald sie verbunden sind.
 
+## Rollos
+
+Die Rubrik **Rollos** sammelt alle Rollläden (Pagurus OS auf Shelly 2.5 im Rollladenbetrieb, Shelly Plus/Pro 2PM
+im Rollladenmodus) nach Räumen. Je Rollo: Bild mit der aktuellen Stellung, Position in % (100 = offen), ▲ ■ ▼,
+Schieber und 25/50/75 %, Hinweis, wenn eine Beschattungsregel das Rollo gerade unten hält (☀) oder es während
+der Beschattung von Hand bewegt wurde (✋), der nächste Zeitplan (auch über Raum oder Szene) und Fehler des Geräts.
+Oben **Alle auf / Stopp / Alle zu**, je Raum mit mehreren Rollos dieselben Tasten und die Szenen, in denen Rollos
+vorkommen. Gesperrte („Nur Anzeige“) und Offline-Rollos werden bei Raum/Alle übersprungen; Frostschutz gilt nur für
+die Automatik, nicht fürs Fahren von Hand. Admins: *Einstellungen* des Geräts und **Kalibrieren** (Laufzeit
+einmessen, danach Position in %).
+
+Ob Rollos zusätzlich unter *Geräte* stehen, steht unter *Einstellungen → Allgemein → Ansicht* (Standard: ja).
+API: `GET /api/covers` (Beschattung, nächster Zeitplan, Fehler je Rollo), `POST /api/covers/move`
+`{"ids": [...], "action": "open|close|stop|pos", "pos": 0–100}`, `POST /api/covers/<dev>/calibrate`.
+
 ## Beschattung
 
-Unter *Einstellungen* den **Standort** eintragen (Breiten-/Längengrad), dann unter *Beschattung* je Fassade
+Unter *Einstellungen* den **Standort** eintragen (Breiten-/Längengrad), dann unter *Rollos → Beschattung* je Fassade
 eine Regel anlegen:
 
 | Einstellung | Bedeutung |

@@ -29,6 +29,7 @@ import blu
 import cameras
 import climate
 import core
+import covers
 import demo
 import energy_view
 import engine
@@ -280,6 +281,7 @@ def startup():
     BUS.start()
     engine.start(BUS)
     shade.start(BUS)
+    covers.start(BUS)
     winopen.start(BUS)
     climate.start(BUS)
     roomctl.start(BUS)
@@ -1379,6 +1381,45 @@ def alerts_clear(request: Request, id: int = 0):
     return {"ok": True}
 
 
+# ======================= Rollos =======================
+@app.get("/api/covers")
+def covers_get():
+    """Rubrik Rollos: Beschattung, naechster Zeitplan und Fehler je Rollo (Zustand kommt aus /api/devices)."""
+    return covers.view()
+
+
+@app.post("/api/covers/move")
+async def covers_move(request: Request):
+    """Mehrere Rollos gleichzeitig: {"ids": [...], "action": "open"|"close"|"stop"|"pos", "pos": 0..100}."""
+    need(request, "user")
+    d = await request.json()
+    try:
+        return await asyncio.to_thread(covers.move_many, d.get("ids") or [], d.get("action"), d.get("pos"))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/covers/{dev}/calibrate")
+async def covers_calibrate(dev: str, request: Request):
+    need(request, "admin")
+    not_locked(get_dev(dev))
+    try:
+        return {"result": await asyncio.to_thread(covers.calibrate, dev)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+
+@app.post("/api/covers/settings")
+async def covers_settings(request: Request):
+    need(request, "admin")
+    d = await request.json()
+    if "in_devs" in d:
+        set_setting("covers_in_devs", bool(d["in_devs"]))
+    return covers.view()
+
+
 # ======================= Beschattung =======================
 @app.get("/api/shade")
 def shade_get():
@@ -1723,6 +1764,7 @@ def used_areas():
             "kl": _has("SELECT 1 FROM devices WHERE comp LIKE 'climate:%' AND hidden=0 LIMIT 1")
                   or any(r.get("on") for r in h["rooms"]),
             "hz": hz,
+            "rl": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1"),
             "sh": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1")
                   or _has("SELECT 1 FROM shades LIMIT 1")}
 
@@ -1732,7 +1774,8 @@ def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0), "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED},
-            "used": used_areas(), "nav_all": bool(setting("nav_all", False))}
+            "used": used_areas(), "nav_all": bool(setting("nav_all", False)),
+            "covers_in_devs": bool(setting("covers_in_devs", True))}
 
 
 @app.get("/api/info/public")
