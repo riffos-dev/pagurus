@@ -1,0 +1,178 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0a0e12"><title>Türspion</title>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later · Copyright (C) 2026 D.Koch – Pagurus OS
+     Tuerspion fuer Tablets (/wd/<tafel>/tuer): Kamerabild, Nuki, PIN-Block, Klingel. Laeuft im Browser oder in der
+     Tuerspion-App (de.pagurus.tuer), die ueber window.TuerApp Bildschirmhelligkeit, Admin-Menue und Ton bereitstellt. -->
+<style>
+:root{--bg:#0a0e12;--c:#161d24;--c2:#232d37;--fg:#f0f3f6;--m:#9aa6b2;--a:#2f9be0;--on:#3fb950;--w:#e0a526;--e:#e5534b}
+*{box-sizing:border-box}
+html{font-size:clamp(11px,2.7vmin,26px)}
+body{margin:0;height:100vh;overflow:hidden;background:var(--bg);color:var(--fg);
+ font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#app{display:grid;grid-template-columns:1fr 21rem;grid-template-rows:auto 1fr;gap:.8rem;height:100vh;padding:.8rem}
+header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
+#title{font-size:1.5rem;font-weight:700}
+#st{color:var(--m);font-size:1rem;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#st.err{color:var(--e)}#st.warn{color:var(--w)}
+#clock{font-size:2.2rem;font-weight:300;font-variant-numeric:tabular-nums}
+#view{position:relative;background:#000;border-radius:1rem;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+#img{flex:1;min-height:0;width:100%;object-fit:contain;display:block}
+#noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--m);font-size:1.1rem;text-align:center;padding:2rem}
+#camname{position:absolute;right:.7rem;top:.6rem;background:#0009;padding:.2rem .6rem;border-radius:.4rem;font-size:.85rem}
+#camsw{position:absolute;left:.7rem;top:.6rem;display:flex;gap:.4rem}
+#camsw div{background:#000a;padding:.45rem .8rem;border-radius:.5rem;font-size:.9rem}#camsw div.a{background:var(--a)}
+#ring{position:absolute;left:50%;top:.6rem;transform:translateX(-50%);background:var(--e);color:#fff;font-weight:700;font-size:1.3rem;
+ padding:.5rem 1.2rem;border-radius:.7rem;display:none;animation:p 1s ease-in-out infinite;white-space:nowrap}
+@keyframes p{50%{filter:brightness(1.35)}}
+#face{display:flex;align-items:center;gap:.7rem;padding:.6rem 1rem;background:var(--c);min-height:3.6rem}
+#face .n{font-size:1.5rem;font-weight:700}#face .s{color:var(--m);font-size:.95rem}
+#face.ok .n{color:#6fd99a}#face.unk .n{color:var(--w)}
+#side{display:flex;flex-direction:column;gap:.8rem;min-height:0}
+.card{background:var(--c);border-radius:1rem;padding:1rem}
+#lock{display:flex;gap:1rem;align-items:center}
+#lock .ic{font-size:3rem;line-height:1}#lock .t{font-size:1.5rem;font-weight:700}#lock .s{color:var(--m);font-size:.95rem;margin-top:.2rem}
+#lock.closed{background:#123826}#lock.unl{background:#3e3315}#lock.open{background:#47241d}
+#hint{color:var(--w);font-size:.9rem;margin-top:.5rem;display:none}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.b{background:var(--c2);border-radius:.8rem;padding:1rem .5rem;text-align:center;font-size:1.2rem;font-weight:600}
+.b:active{filter:brightness(1.35)}.b.big{grid-column:1/3;padding:1.3rem;font-size:1.6rem}
+.b.red{background:#c93c34;color:#fff}.b.dis{opacity:.35;pointer-events:none}
+#rec{flex:1;min-height:0;overflow:hidden}
+#rec h3{margin:0 0 .5rem;font-size:.8rem;letter-spacing:.08em;color:var(--m);font-weight:600}
+#rec .r{display:flex;gap:.7rem;padding:.3rem 0;font-size:1rem;white-space:nowrap;overflow:hidden}
+#rec .r .tm{color:var(--m);font-variant-numeric:tabular-nums}#rec .r .x{overflow:hidden;text-overflow:ellipsis}
+#rec .r.ok .x{color:#6fd99a}
+.ov{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:5}
+.dlg{background:var(--c);border-radius:1.2rem;padding:1.2rem 1.4rem;width:min(26rem,92vw)}
+.dlg h2{margin:0 0 .6rem;font-size:1.5rem;display:flex;justify-content:space-between;align-items:center}
+.dlg h2 span{font-size:1.4rem;padding:.2rem .6rem;border-radius:.5rem;background:var(--c2)}
+#dots{font-size:2.4rem;letter-spacing:.4em;text-align:center;min-height:3rem}
+#pmsg{text-align:center;color:var(--m);min-height:1.5rem;margin-bottom:.5rem}#pmsg.err{color:var(--e)}
+#keys{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem}
+#keys .b{font-size:2rem;padding:.75rem 0}#keys .ok{background:#2a8a4a;color:#fff}
+#conf{display:none}#conf p{color:var(--m);font-size:1.1rem;margin:.4rem 0 1.2rem}
+#dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s;z-index:9}
+#dim.on{opacity:.93;pointer-events:auto}
+#toast{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);background:#000;border:1px solid var(--a);padding:.6rem 1rem;border-radius:.6rem;display:none;z-index:8;max-width:90vw;font-size:1.05rem}
+@media (orientation:portrait){#app{grid-template-columns:1fr;grid-template-rows:auto 42vh 1fr}header{grid-column:1}}
+</style></head><body>
+<div id="app">
+ <header><div id="title">Türspion</div><div id="st"></div><div id="clock" onclick="secret()">--:--</div></header>
+ <div id="view"><img id="img" alt=""><div id="noimg">Keine Kamera auf dieser Tafel</div>
+  <div id="camsw"></div><div id="camname"></div><div id="ring"></div>
+  <div id="face"><div><div class="n" id="fn">–</div><div class="s" id="fs"></div></div></div></div>
+ <div id="side">
+  <div class="card" id="lock"><div class="ic" id="lic">🔒</div><div><div class="t" id="lt">–</div><div class="s" id="ls"></div><div id="hint"></div></div></div>
+  <div class="btns"><div class="b big red" id="bOpen" onclick="ask('unlatch')">🚪 Öffnen</div>
+   <div class="b" id="bUnl" onclick="ask('unlock')">🔓 Auf</div><div class="b" id="bLck" onclick="act('lock','')">🔒 Zu</div></div>
+  <div class="card" id="rec"><h3>ZULETZT</h3><div id="recl"></div></div>
+ </div>
+</div>
+<div class="ov" id="pin"><div class="dlg">
+ <h2><b id="ptitle">Tür öffnen</b><span onclick="closePin()">✕</span></h2>
+ <div id="pinpad"><div id="dots"></div><div id="pmsg"></div>
+  <div id="keys"></div></div>
+ <div id="conf"><p id="ctext"></p><div class="btns"><div class="b" onclick="closePin()">Abbrechen</div><div class="b red" id="cok">Öffnen</div></div></div>
+</div></div>
+<div id="dim" onclick="wake()"></div><div id="toast"></div>
+<script>
+const TOK=location.pathname.split('/').filter(Boolean)[1]||'-',$=i=>document.getElementById(i);
+const Q=new URLSearchParams(location.search),APP=window.TuerApp||null;
+const DIM_S=+(Q.get('dim')||90),RING_S=+(Q.get('ring')||90),FRAME_MS=+(Q.get('frame')||600);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D=null,H='',SEQ=-1,REC=[],CAM='',RING=null,LAST=Date.now(),DIMMED=false,PIN='',PV='',BUSY=false,LIVE=false,ERR='';
+
+function clock(){$('clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}
+function toast(t,ms){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').style.display='none',ms||4000)}
+const hm=ts=>new Date(ts*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+
+// ---- Bildschirm: gedimmt nach DIM_S ohne Beruehrung, hell bei Klingel/Beruehrung
+function wake(){LAST=Date.now();if(DIMMED){DIMMED=false;$('dim').classList.remove('on');try{APP&&APP.hell()}catch(e){}}}
+function idle(){if(!DIMMED&&!RING&&!$('pin').style.display.includes('flex')&&Date.now()-LAST>DIM_S*1000){
+ DIMMED=true;$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
+['touchstart','mousedown','keydown'].forEach(e=>document.addEventListener(e,()=>{if(!DIMMED)LAST=Date.now()},{passive:true,capture:true}));
+let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=5){taps=[];
+ if(APP&&APP.admin)APP.admin();else toast(`Tafel „${D?D.name:''}“ · ${location.host}`)}}
+
+// ---- Daten (Long-Poll)
+async function poll(){for(;;){
+ try{const r=await fetch(`/wd/${TOK}/door?after=${SEQ}&h=${H}&timeout=20`,{cache:'no-store'});
+  if(!r.ok)throw new Error(r.status==404?'Tafel unbekannt – in der Cloud eine Wandtafel anlegen und an dieses Gerät binden':'Cloud: HTTP '+r.status);
+  const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;
+  if(first)REC=j.recent||[];
+  for(const e of j.events||[]){REC.push(e);if(e.kind=='ring'&&e.age<30)ring(e)}
+  REC=REC.slice(-8);
+  if(!CAM||!D.cams.some(c=>c.id==CAM))CAM=(D.cams[0]||{}).id||'';
+  render()}catch(e){ERR=e.message||'keine Verbindung zur Cloud';render();await new Promise(r=>setTimeout(r,3000))}}}
+
+function ring(e){const cs=e.cams||[];if(cs.length&&D.cams.some(c=>c.id==cs[0]))CAM=cs[0];
+ RING={at:Date.now(),name:e.name||'Klingel',ts:e.ts};wake();LAST=Date.now();
+ try{APP&&APP.klingel?APP.klingel(e.name||''):gong()}catch(x){}
+ render();setTimeout(()=>{if(RING&&Date.now()-RING.at>=RING_S*1000-100){RING=null;render()}},RING_S*1000)}
+function gong(){try{const a=gong.c||(gong.c=new (window.AudioContext||window.webkitAudioContext)());
+ [[659,0],[523,.55]].forEach(([f,t])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.type='sine';
+  g.gain.setValueAtTime(.0001,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.5,a.currentTime+t+.02);
+  g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+t+1.4);o.connect(g).connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+1.5)})}catch(e){}}
+
+function render(){if(!D){$('st').textContent=ERR||'Verbinde mit der Cloud …';$('st').className=ERR?'err':'';return}
+ $('title').textContent=D.name||'Türspion';
+ const st=ERR?ERR:!D.control?'Nur Anzeige – in der Cloud bei der Tafel „Schalten erlaubt“ einschalten':'';
+ $('st').textContent=st;$('st').className=ERR?'err':st?'warn':'';
+ // Kamera
+ $('noimg').style.display=CAM&&LIVE?'none':'flex';
+ if(!CAM)$('noimg').textContent='Keine Kamera auf dieser Tafel';else if(!LIVE)$('noimg').textContent='Bild wird geladen …';
+ const c=D.cams.find(x=>x.id==CAM);$('camname').textContent=c?c.name+(c.online?'':' · offline'):'';$('camname').style.display=c?'':'none';
+ $('camsw').innerHTML=D.cams.length>1?D.cams.map(x=>`<div class="${x.id==CAM?'a':''}" onclick="selCam('${esc(x.id)}')">${esc(x.name)}</div>`).join(''):'';
+ $('ring').style.display=RING?'block':'none';if(RING)$('ring').textContent=`🔔 Es klingelt · ${RING.name} · ${hm(RING.ts)}`;
+ const f=(D.faces||{})[CAM]||[],kn=f.filter(x=>x.known).map(x=>x.name);
+ $('face').className=kn.length?'ok':f.length?'unk':'';
+ $('fn').textContent=kn.length?'✔ '+kn.join(', '):f.length?'Unbekannt':(RING?'Kein Gesicht erkannt':'');
+ $('fs').textContent=kn.length?(f.length>kn.length?'und unbekannte Person':'Gesicht erkannt'):f.length?'Gesicht nicht erkannt':'';
+ // Schloss
+ const l=D.lock;let cls='',ic='🔒',t='Kein Schloss',s='In der Cloud der Tafel ein Nuki-Schloss hinzufügen',h='';
+ if(l){const open=l.state==5||l.state==7||l.door==3,unl=l.state==3||l.state==6;cls=open?'open':unl?'unl':l.state==1?'closed':'';
+  ic=open?'🚪':unl?'🔓':'🔒';t=(l.txt||'–').replace(/^./,x=>x.toUpperCase());
+  s=[l.door_txt&&l.door!=1?'Tür '+l.door_txt:'',l.bat!=null?'Akku '+l.bat+' %':'',!l.online&&!l.sleep?'offline':''].filter(Boolean).join(' · ');
+  h=l.pending?'⏳ Befehl wartet – wird beim Aufwachen ausgeführt':l.sleep?'🌙 Schloss schläft – Befehle kommen beim Aufwachen an':'';
+  if(l.bat_crit)h='⚠ Batterie fast leer'+(h?' · '+h:'')}
+ $('lock').className='card '+cls;$('lic').textContent=ic;$('lt').textContent=t;$('ls').textContent=s;$('hint').textContent=h;$('hint').style.display=h?'block':'none';
+ const en=!!(l&&D.control);['bOpen','bUnl','bLck'].forEach(i=>$(i).classList.toggle('dis',!en||BUSY));
+ // Verlauf
+ $('recl').innerHTML=REC.length?REC.slice().reverse().map(e=>{
+  const fs=(e.faces||[]),fn=fs.filter(Boolean);
+  const x=e.kind=='ring'?'🔔 '+(fn.length?esc(fn.join(', ')):fs.length?'Unbekannt':esc(e.name||'Klingel')):(e.known?'👤 '+esc(e.person):'👤 Unbekannt');
+  return `<div class="r ${e.kind=='face'&&e.known?'ok':''}"><span class="tm">${hm(e.ts)}</span><span class="x">${x}</span></div>`}).join('')
+  :'<div class="r" style="color:var(--m)">Noch nicht geklingelt.</div>'}
+function selCam(id){CAM=id;LIVE=false;render()}
+
+// ---- Kamerabild: als Blob laden, flackerfrei tauschen; gedimmt nur alle 10 s
+let IMGU='';async function camLoop(){for(;;){const t0=Date.now();let ok=false;
+ if(CAM&&!document.hidden&&(!DIMMED||t0-(camLoop.l||0)>10000)){camLoop.l=t0;
+  try{const w=Math.min(1280,Math.round($('view').clientWidth*(devicePixelRatio||1))),hh=Math.round(w*9/16);
+   const r=await fetch(`/wd/${TOK}/snap/${encodeURIComponent(CAM)}.jpg?w=${w}&h=${hh}`,{cache:'no-store'});
+   if(r.ok){const u=URL.createObjectURL(await r.blob());$('img').src=u;if(IMGU)URL.revokeObjectURL(IMGU);IMGU=u;ok=true;if(!LIVE){LIVE=true;render()}}}catch(e){}}
+ await new Promise(r=>setTimeout(r,Math.max(150,(ok?FRAME_MS:2000)-(Date.now()-t0))))}}
+
+// ---- Schloss mit PIN/Rueckfrage
+const W={unlatch:['Tür öffnen','Die Tür wird entriegelt und geöffnet.','🚪 Öffnen'],unlock:['Aufschließen','Das Schloss wird aufgeschlossen.','🔓 Aufschließen']};
+function ask(v){PV=v;PIN='';$('ptitle').textContent=W[v][0];$('pin').style.display='flex';
+ $('pinpad').style.display=D.pin?'':'none';$('conf').style.display=D.pin?'none':'';$('ctext').textContent=W[v][1];$('cok').textContent=W[v][2];
+ $('cok').onclick=()=>{closePin();act(v,'')};pinShow('PIN eingeben')}
+function pinShow(m,err){$('dots').textContent='•'.repeat(PIN.length);$('pmsg').textContent=m||'';$('pmsg').className=err?'err':''}
+function key(k){if(k=='⌫')PIN=PIN.slice(0,-1);else if(k=='✔'){if(PIN.length<4){pinShow('Mindestens 4 Ziffern',1);return}const p=PIN;PIN='';closePin();act(PV,p);return}
+ else if(PIN.length<8)PIN+=k;pinShow('')}
+function closePin(){$('pin').style.display='none';PIN='';LAST=Date.now()}
+$('keys').innerHTML=['1','2','3','4','5','6','7','8','9','⌫','0','✔'].map(k=>`<div class="b ${k=='✔'?'ok':''}" onclick="key('${k}')">${k}</div>`).join('');
+async function act(v,pin){if(!D||!D.lock)return;BUSY=true;render();
+ try{const r=await fetch(`/wd/${TOK}/act`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:D.lock.id,a:'lock',v:v||'lock',pin})});
+  const j=await r.json().catch(()=>({}));
+  if(r.status==403){toast(j.detail||'PIN falsch',5000);if(/PIN falsch/.test(j.detail||'')){BUSY=false;ask(PV);pinShow(j.detail,1);return}}
+  else if(!r.ok)throw new Error(j.detail||'HTTP '+r.status);
+  else toast(j.queued?'Schloss schläft – Befehl wird beim Aufwachen ausgeführt':{unlatch:'Tür wird geöffnet',unlock:'Wird aufgeschlossen',lock:'Wird abgeschlossen'}[v||'lock'])}
+ catch(e){toast(e.message,5000)}
+ BUSY=false;H='';render()}
+
+clock();setInterval(clock,5000);setInterval(idle,2000);render();poll();camLoop();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+</script></body></html>

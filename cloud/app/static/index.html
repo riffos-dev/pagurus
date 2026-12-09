@@ -228,7 +228,7 @@ Tür, Schloss und Taster (Türfalle) sind von Haus aus nicht dabei.</p>
 <p class="l">Eigene Bedienseite für das Shelly Wall Display oder ein Tablet: große Kacheln, nach Räumen sortiert, mit Szenen.
 Am Wall Display unter <b>Einstellungen → Home Assistant</b> die Adresse eintragen. Sie enthält einen geheimen Schlüssel – wer sie kennt,
 sieht und bedient genau die ausgewählten Kacheln, ohne Anmeldung.<br>
-<b>Türspion</b> (Pagurus-Anzeige 7"): Tafel mit Kamera(s) und Nuki anlegen, „Schalten erlaubt“ an, Tür-PIN setzen und das Display unter <b>Gerät</b> auswählen – am Display genügt dann die Cloud-Adresse.</p>
+<b>Türspion</b> (Pagurus-Anzeige 7" oder Tablet mit Türspion-App bzw. Adresse …/tuer): Tafel mit Kamera(s) und Nuki anlegen, „Schalten erlaubt“ an, Tür-PIN setzen und das Display unter <b>Gerät</b> auswählen – am Display genügt dann die Cloud-Adresse.</p>
 <div class="scroll"><table id="pntab"></table></div><button class="bt g" style="margin-top:8px" onclick="pnDlg()">Neue Wandtafel</button>
 <div id="pnlog" style="margin-top:10px"></div></div>
 
@@ -1098,7 +1098,8 @@ $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte A
 $('pntab').innerHTML=PN.length?'<tr><th>Tafel</th><th>Kacheln</th><th>Adresse</th><th></th></tr>'+PN.map(p=>{const u=PUB+'/wd/'+p.token;
 return `<tr><td><b>${esc(p.name)}</b>${p.control?'':' <span class="tag">nur Anzeige</span>'}${p.pin_set?' <span class="tag">PIN</span>':''}</td><td>${p.tiles.length}</td>
 <td>${p.bind?`<b>${esc(PUB)}</b> <span class="l">– kurz, nur vom ${p.bind_ip?esc(devName(p.bind)!==p.bind?devName(p.bind)+' ('+p.bind_ip+')':p.bind_ip):'gebundenen Gerät (IP noch unbekannt)'}</span><br>`:''}
-<a class="lk" href="${esc(u)}" target="_blank" rel="noopener" style="word-break:break-all;font-size:12px">${esc(u)}</a></td>
+<a class="lk" href="${esc(u)}" target="_blank" rel="noopener" style="word-break:break-all;font-size:12px">${esc(u)}</a>
+<br><a class="lk" href="${esc(u)}/tuer" target="_blank" rel="noopener" style="font-size:12px">Türspion-Ansicht (Tablet, Türspion-App)</a></td>
 <td class="n" style="white-space:nowrap"><a class="lk" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(p.bind?PUB:u)}').then(()=>toast('Adresse kopiert',1))">Kopieren</a> <a class="lk" onclick="pnDlg(${p.id})">Bearbeiten</a></td></tr>`}).join(''):'<tr><td class="empty">Noch keine Wandtafel.</td></tr>'}
 function pnDlg(id){const p=id?PN.find(x=>x.id==id):{name:'Wall Display',tiles:[],control:true},sel=new Set(p.tiles);
 const rooms=[...new Set(DEVS.map(d=>d.room||''))].sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'de'));
