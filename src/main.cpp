@@ -2036,7 +2036,11 @@ void handleUpdate() {
     updPendingInstall = false;
     // Vor dem Installieren immer frisch pruefen: alte Treffer zeigen sonst auf eine inzwischen ersetzte
     // Datei in bin/ (SHA-256 passt nicht mehr -> Update wird jedes Mal verworfen)
-    if (!updManualUrl.length() && updCheck() && !updAvailVer.length()) { updLastErr = "Keine neuere Version"; return; }
+    // Pruefung fehlgeschlagen (WLAN, HTTP): nicht mit dem alten Treffer installieren
+    if (!updManualUrl.length()) {
+      if (!updCheck()) return;
+      if (!updAvailVer.length()) { updLastErr = "Keine neuere Version"; return; }
+    }
     String url = updManualUrl.length() ? updManualUrl : updAvailUrl;
     String sha = updManualUrl.length() ? String("") : updAvailSha;
     updManualUrl = "";

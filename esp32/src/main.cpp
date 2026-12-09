@@ -566,7 +566,9 @@ bool updCheck() {
 }
 
 String updInstall() {
-  if (!updAvailVer.length() && !updCheck()) return updErr;
+  // Immer frisch pruefen: ein frueherer Treffer zeigt sonst evtl. auf eine inzwischen ersetzte Datei in bin/
+  // (gleiche URL, neue Version) -> SHA-256 passt nicht, Update wird verworfen
+  if (!updCheck()) return updErr;
   if (!updAvailVer.length()) return "Firmware ist aktuell";
   updState = "updating";
   WiFiClientSecure sec; WiFiClient plain; HTTPClient http;
