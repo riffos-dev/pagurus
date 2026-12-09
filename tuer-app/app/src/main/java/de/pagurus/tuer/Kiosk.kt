@@ -42,6 +42,15 @@ object Kiosk {
         try { a.startLockTask() } catch (_: Exception) { }
     }
 
+    /** Mikrofon fuers Gegensprechen: als Device Owner ohne Rueckfrage erlauben. true = erlaubt. */
+    fun mikroErlauben(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 23 || !istOwner(ctx)) return false
+        return try {
+            dpm(ctx).setPermissionGrantState(admin(ctx), ctx.packageName, android.Manifest.permission.RECORD_AUDIO,
+                DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+        } catch (_: Exception) { false }
+    }
+
     /** Kiosk verlassen (Admin-Menue): Lock Task aus, Startbildschirm wieder frei waehlbar. */
     fun aus(a: Activity) {
         try { a.stopLockTask() } catch (_: Exception) { }

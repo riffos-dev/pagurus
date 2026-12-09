@@ -38,6 +38,11 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
 .b{background:var(--c2);border-radius:.8rem;padding:1rem .5rem;text-align:center;font-size:1.2rem;font-weight:600}
 .b:active{filter:brightness(1.35)}.b.big{grid-column:1/3;padding:1.3rem;font-size:1.6rem}
 .b.red{background:#c93c34;color:#fff}.b.dis{opacity:.35;pointer-events:none}
+#talk{display:none}
+#talk .tl{display:flex;align-items:center;gap:.6rem;margin-bottom:.6rem}#talk .tl span{flex:1;color:var(--m);font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#talk .tl span.on{color:#6fd99a}#talk .tl .b{padding:.55rem .8rem;font-size:1rem}
+#bTalk{touch-action:none;padding:1.1rem .5rem;font-size:1.35rem;background:#1f4f78}#bTalk.on{background:#2a8a4a;color:#fff}
+#lvl{height:.35rem;background:var(--c2);border-radius:.2rem;overflow:hidden;margin-top:.5rem}#lvl i{display:block;height:100%;width:0;background:var(--on);transition:width .15s}
 #rec{flex:1;min-height:0;overflow:hidden}
 #rec h3{margin:0 0 .5rem;font-size:.8rem;letter-spacing:.08em;color:var(--m);font-weight:600}
 #rec .r{display:flex;gap:.7rem;padding:.3rem 0;font-size:1rem;white-space:nowrap;overflow:hidden}
@@ -66,6 +71,8 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
   <div class="card" id="lock"><div class="ic" id="lic">🔒</div><div><div class="t" id="lt">–</div><div class="s" id="ls"></div><div id="hint"></div></div></div>
   <div class="btns"><div class="b big red" id="bOpen" onclick="ask('unlatch')">🚪 Öffnen</div>
    <div class="b" id="bUnl" onclick="ask('unlock')">🔓 Auf</div><div class="b" id="bLck" onclick="act('lock','')">🔒 Zu</div></div>
+  <div class="card" id="talk"><div class="tl"><span id="tst">Sprechstelle</span><div class="b" id="bHear" onclick="hear()">🔊 Hören</div></div>
+   <div class="b" id="bTalk" oncontextmenu="return false">🎤 Halten zum Sprechen</div><div id="lvl"><i id="lvi"></i></div></div>
   <div class="card" id="rec"><h3>ZULETZT</h3><div id="recl"></div></div>
  </div>
 </div>
@@ -81,6 +88,7 @@ const TOK=location.pathname.split('/').filter(Boolean)[1]||'-',$=i=>document.get
 const Q=new URLSearchParams(location.search),APP=window.TuerApp||null;
 const DIM_S=+(Q.get('dim')||90),RING_S=+(Q.get('ring')||90),FRAME_MS=+(Q.get('frame')||600);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let TALK=false,TALK_UNTIL=0,PTT=false;
 let D=null,H='',SEQ=-1,REC=[],CAM='',RING=null,LAST=Date.now(),DIMMED=false,PIN='',PV='',BUSY=false,LIVE=false,ERR='';
 
 function clock(){$('clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}
@@ -89,7 +97,7 @@ const hm=ts=>new Date(ts*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute
 
 // ---- Bildschirm: gedimmt nach DIM_S ohne Beruehrung, hell bei Klingel/Beruehrung
 function wake(){LAST=Date.now();if(DIMMED){DIMMED=false;$('dim').classList.remove('on');try{APP&&APP.hell()}catch(e){}}}
-function idle(){if(!DIMMED&&!RING&&!$('pin').style.display.includes('flex')&&Date.now()-LAST>DIM_S*1000){
+function idle(){if(!DIMMED&&!RING&&!TALK&&!$('pin').style.display.includes('flex')&&Date.now()-LAST>DIM_S*1000){
  DIMMED=true;$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
 ['touchstart','mousedown','keydown'].forEach(e=>document.addEventListener(e,()=>{if(!DIMMED)LAST=Date.now()},{passive:true,capture:true}));
 let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=5){taps=[];
@@ -109,6 +117,7 @@ async function poll(){for(;;){
 function ring(e){const cs=e.cams||[];if(cs.length&&D.cams.some(c=>c.id==cs[0]))CAM=cs[0];
  RING={at:Date.now(),name:e.name||'Klingel',ts:e.ts};wake();LAST=Date.now();
  try{APP&&APP.klingel?APP.klingel(e.name||''):gong()}catch(x){}
+ talkOn(RING_S);
  render();setTimeout(()=>{if(RING&&Date.now()-RING.at>=RING_S*1000-100){RING=null;render()}},RING_S*1000)}
 function gong(){try{const a=gong.c||(gong.c=new (window.AudioContext||window.webkitAudioContext)());
  [[659,0],[523,.55]].forEach(([f,t])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.type='sine';
@@ -143,7 +152,32 @@ function render(){if(!D){$('st').textContent=ERR||'Verbinde mit der Cloud …';$
   const fs=(e.faces||[]),fn=fs.filter(Boolean);
   const x=e.kind=='ring'?'🔔 '+(fn.length?esc(fn.join(', ')):fs.length?'Unbekannt':esc(e.name||'Klingel')):(e.known?'👤 '+esc(e.person):'👤 Unbekannt');
   return `<div class="r ${e.kind=='face'&&e.known?'ok':''}"><span class="tm">${hm(e.ts)}</span><span class="x">${x}</span></div>`}).join('')
-  :'<div class="r" style="color:var(--m)">Noch nicht geklingelt.</div>'}
+  :'<div class="r" style="color:var(--m)">Noch nicht geklingelt.</div>';
+ renderTalk()}
+// ---- Gegensprechen mit der Sprechstelle (nur in der Tuerspion-App: Audio laeuft nativ per UDP)
+const talkOk=()=>!!(D&&D.talk&&APP&&APP.talk);
+function talkOn(sec){if(!talkOk())return;TALK_UNTIL=Math.max(TALK_UNTIL,Date.now()+sec*1000);
+ if(!TALK){TALK=true;try{APP.talk(D.talk.ip,D.talk.port,true)}catch(e){}}renderTalk()}
+function talkOff(){if(TALK){TALK=false;PTT=false;TALK_UNTIL=0;try{APP.ptt(false);APP.talk('',0,false)}catch(e){}}renderTalk()}
+function hear(){wake();TALK?talkOff():talkOn(120)}
+function pttDown(e){e.preventDefault();wake();if(!talkOk())return;try{$('bTalk').setPointerCapture(e.pointerId)}catch(x){}talkOn(120);if(!PTT){PTT=true;try{APP.ptt(true)}catch(x){}}renderTalk()}
+function pttUp(){if(!PTT)return;PTT=false;try{APP.ptt(false)}catch(x){}TALK_UNTIL=Math.max(TALK_UNTIL,Date.now()+60000);LAST=Date.now();renderTalk()}
+['pointerdown'].forEach(n=>$('bTalk').addEventListener(n,pttDown));
+['pointerup','pointercancel','pointerleave'].forEach(n=>$('bTalk').addEventListener(n,pttUp));
+function renderTalk(){const ok=talkOk();$('talk').style.display=ok?'block':'none';if(!ok){if(TALK)talkOff();return}
+ if(TALK&&D.talk&&talkRenderIp&&talkRenderIp!=D.talk.ip){try{APP.talk(D.talk.ip,D.talk.port,true)}catch(e){}}talkRenderIp=D.talk.ip;
+ let st={};try{st=JSON.parse(APP.talkState()||'{}')}catch(e){}
+ let t,on=false;
+ if(!TALK)t=`${esc(D.talk.name)} · ${D.talk.online?'bereit':'offline'}`;
+ else if(PTT){t=st.mic===false?'⚠ Mikrofon nicht erlaubt (Admin-Menü → Info)':'🎤 Du sprichst …';on=st.mic!==false}
+ else if(st.rx){t='🔊 Draußen spricht';on=true}
+ else if(st.ok){t='🔊 Verbunden – hört zu';on=true}
+ else t='Verbinde mit '+esc(D.talk.name)+' …';
+ $('tst').innerHTML=t;$('tst').className=on?'on':'';
+ $('bHear').textContent=TALK?'✖ Auflegen':'🔊 Hören';$('bTalk').classList.toggle('on',PTT);
+ $('lvi').style.width=(TALK?(PTT?st.out:st.in)||0:0)+'%'}
+let talkRenderIp='';
+setInterval(()=>{if(TALK&&!PTT&&Date.now()>TALK_UNTIL)talkOff();else if(TALK||talkOk())renderTalk()},400);
 function selCam(id){CAM=id;LIVE=false;render()}
 
 // ---- Kamerabild: als Blob laden, flackerfrei tauschen; gedimmt nur alle 10 s

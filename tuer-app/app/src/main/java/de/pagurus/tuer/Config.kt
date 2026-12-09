@@ -33,6 +33,10 @@ class Config(ctx: Context) {
     var gongs: Int
         get() = p.getInt("gongs", 2)
         set(v) = p.edit().putInt("gongs", v.coerceIn(1, 5)).apply()
+    /** Gegensprechen: Lautstaerke (Medien-Kanal) in Prozent, solange ein Gespraech laeuft */
+    var sprechLaut: Int
+        get() = p.getInt("sprechlaut", 90)
+        set(v) = p.edit().putInt("sprechlaut", v.coerceIn(0, 100)).apply()
     var kiosk: Boolean
         get() = p.getBoolean("kiosk", true)
         set(v) = p.edit().putBoolean("kiosk", v).apply()
@@ -53,6 +57,7 @@ class Config(ctx: Context) {
         e.getString("dunkel")?.toIntOrNull()?.let { dunkel = it; g = true }
         e.getString("laut")?.toIntOrNull()?.let { laut = it; g = true }
         e.getString("gongs")?.toIntOrNull()?.let { gongs = it; g = true }
+        e.getString("sprechlaut")?.toIntOrNull()?.let { sprechLaut = it; g = true }
         e.getString("kiosk")?.let { kiosk = it != "0" && it != "false"; g = true }
         if (g) eingerichtet = true
         return g
