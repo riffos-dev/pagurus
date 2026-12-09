@@ -1,5 +1,16 @@
 # Änderungen
 
+## Pagurus OS 1.30.1
+- **Fehlgeschlagene Updates können ESP8266-Geräte nicht mehr unbrauchbar machen** (alle ESP8266-Varianten: Shellys,
+  Steckdosen, RF-Bridge, IR-Sender D1 mini, Loader). Ursache beim IR-Sender Schlafzimmer (startete nicht mehr,
+  Bootloader `e:2`): Ein Download mit falscher SHA-256 (z. B. veralteter GitHub-Cache direkt nach einem Release)
+  wurde zwar als „verworfen“ gemeldet, der ESP8266-Updater merkte das vollständige Image aber trotzdem für den
+  nächsten Neustart vor. Ein späterer, abgebrochener Download überschrieb den Zwischenbereich nur zur Hälfte, und
+  beim nächsten Neustart kopierte der Bootloader dieses Mischimage (Anfang 1.29.0, Rest 1.27.2).
+  - Nach SHA-Fehler oder Abbruch wird der Kopierbefehl für den Bootloader jetzt gelöscht, ebenso vor jedem neuen
+    Update (Online-Update, Datei-Upload, Loader). ESP32 war nicht betroffen.
+  - Geräte, die schon so hängen, brauchen einmal USB (Image ab 0x0 schreiben, Einstellungen bleiben).
+
 ## Pagurus OS 1.30.0
 - **Kein Hängenbleiben mehr an einem AP ohne Netz** (alle Varianten, ESP8266 und ESP32). Bisher: Gab ein AP keine
   Adresse (z. B. falsches VLAN oder AP defekt), nahm das Gerät nach 20 s die Ersatz-IP fest und blieb damit für immer

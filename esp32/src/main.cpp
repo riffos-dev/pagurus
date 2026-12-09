@@ -40,9 +40,16 @@ typedef BearSSL::WiFiClientSecure WiFiClientSecure;
 #include <ArduinoJson.h>
 #include <time.h>
 #ifdef ESP8266
-inline void updAbort() { Update.end(false); }        // ESP8266: kein abort(), end() ohne Abschluss verwirft
+#include <eboot_command.h>
+// ESP8266 kennt kein abort(). Achtung: end(false) verwirft nur ein UNVOLLSTAENDIGES Image – ein vollstaendiges
+// (z. B. mit falscher SHA-256) wird trotzdem abgeschlossen und der Kopierbefehl fuer eboot im RTC-Speicher gesetzt.
+// Ein spaeter abgebrochener Download ueberschreibt dann den Zwischenbereich, und beim naechsten Neustart kopiert
+// eboot ein Mischimage -> Geraet startet nicht mehr (IR-Sender Schlafzimmer, 1.26.0). Darum den Befehl loeschen.
+inline void updAbort() { Update.end(false); eboot_command_clear(); }
+inline void updPrep() { eboot_command_clear(); }       // vor Update.begin(): kein alter Kopierbefehl
 #else
 inline void updAbort() { Update.abort(); }
+inline void updPrep() {}
 #endif
 #ifdef DEV_DISPLAY
 #include "webui_disp_gz.h"
@@ -568,6 +575,7 @@ String updInstall() {
   int code = http.GET();
   if (code != 200) { http.end(); updState = "idle"; return "Download: HTTP " + String(code); }
   int len = http.getSize();
+  updPrep();
   if (!Update.begin(len > 0 ? len : UPDATE_SIZE_UNKNOWN)) { http.end(); updState = "idle"; return "Kein Platz für das Update"; }
 #ifdef ESP8266
   br_sha256_context ctx; br_sha256_init(&ctx);
@@ -909,7 +917,7 @@ void setup() {
     if (u.status == UPLOAD_FILE_START) gs.updating = true;
     else if (u.status == UPLOAD_FILE_ABORTED) gs.updating = false;
 #endif
-    if (u.status == UPLOAD_FILE_START) Update.begin(UPDATE_SIZE_UNKNOWN);
+    if (u.status == UPLOAD_FILE_START) { updPrep(); Update.begin(UPDATE_SIZE_UNKNOWN); }
     else if (u.status == UPLOAD_FILE_WRITE) Update.write(u.buf, u.currentSize);
     else if (u.status == UPLOAD_FILE_END) Update.end(true);
     else if (u.status == UPLOAD_FILE_ABORTED) updAbort();
