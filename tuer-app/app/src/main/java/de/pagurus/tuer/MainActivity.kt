@@ -1,0 +1,238 @@
+package de.pagurus.tuer
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.text.InputType
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * Tuerspion fuer ein Android-Tablet: zeigt die Seite /wd/<tafel>/tuer der Pagurus Cloud im Vollbild.
+ * Die Seite meldet sich ueber window.TuerApp: hell()/dunkel() (Bildschirm), klingel() (Ton + hell), admin().
+ * Der Bildschirm bleibt immer an (Device Owner: STAY_ON_WHILE_PLUGGED_IN) und wird nur gedimmt –
+ * so reagiert die Seite sofort auf die Klingel, ohne dass Android sie schlafen legt.
+ */
+class MainActivity : Activity() {
+    private lateinit var cfg: Config
+    private lateinit var web: WebView
+    private lateinit var info: TextView
+    private val ui = Handler(Looper.getMainLooper())
+    private var kioskPause = false
+    private var geladen = false
+    private var wake: PowerManager.WakeLock? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+            or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        cfg = Config(this)
+        cfg.ausIntent(intent)
+        WebView.setWebContentsDebuggingEnabled(false)
+        web = WebView(this).apply {
+            setBackgroundColor(Color.parseColor("#0A0E12"))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+            addJavascriptInterface(JsBridge(this@MainActivity), "TuerApp")
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
+                    if (r.isForMainFrame) fehler("Cloud nicht erreichbar (${e.description}) – neuer Versuch in 10 s")
+                }
+                override fun onPageFinished(v: WebView, url: String) {
+                    if (!url.startsWith("data:") && !url.startsWith("about:")) { geladen = true; info.visibility = View.GONE }
+                }
+                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !r.url.toString().startsWith(cfg.cloud)
+            }
+        }
+        info = TextView(this).apply {
+            setTextColor(Color.parseColor("#E5534B")); textSize = 16f; setPadding(32, 24, 32, 24)
+            setBackgroundColor(Color.parseColor("#E6000000")); visibility = View.GONE
+            setOnClickListener { adminFragen() }
+        }
+        val root = android.widget.FrameLayout(this)
+        root.addView(web)
+        root.addView(info, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        setContentView(root)
+        helligkeit(cfg.hell)
+        if (cfg.eingerichtet) laden() else einrichten()
+        ui.postDelayed(object : Runnable {          // Waechter: Seite haengt oder Cloud war weg
+            override fun run() { if (!geladen && cfg.eingerichtet) laden(); ui.postDelayed(this, 10_000) }
+        }, 10_000)
+    }
+
+    fun laden() { geladen = false; web.loadUrl(cfg.url()) }
+
+    private fun fehler(t: String) {
+        geladen = false
+        info.text = "$t\n${cfg.url()}"
+        info.visibility = View.VISIBLE
+        helligkeit(cfg.hell)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (cfg.ausIntent(intent)) laden()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        vollbild()
+        web.onResume()
+        if (cfg.kiosk && !kioskPause && cfg.eingerichtet) Kiosk.an(this)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) vollbild()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vollbild() {
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) return true      // nie beenden
+        return super.dispatchKeyEvent(event)
+    }
+
+    // ---- Bildschirm
+    fun helligkeit(prozent: Int) {
+        val lp = window.attributes
+        lp.screenBrightness = if (prozent <= 0) 0.004f else prozent / 100f
+        window.attributes = lp
+    }
+
+    /** Klingel: Bildschirm sicher an (falls Android ihn doch abgeschaltet hat), hell, Ton */
+    @SuppressLint("WakelockTimeout")
+    @Suppress("DEPRECATION")
+    fun klingel() {
+        helligkeit(cfg.hell)
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!pm.isInteractive) {
+                wake?.let { if (it.isHeld) it.release() }
+                wake = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "tuer:klingel")
+                    .apply { acquire(15_000) }
+            }
+        } catch (_: Exception) { }
+        try {
+            val u: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            RingtoneManager.getRingtone(this, u)?.apply {
+                if (Build.VERSION.SDK_INT >= 21) audioAttributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build()
+                play()
+            }
+        } catch (_: Exception) { }
+    }
+
+    // ---- Einrichtung / Admin
+    private fun feld(hint: String, wert: String, typ: Int = InputType.TYPE_CLASS_TEXT) = EditText(this).apply {
+        this.hint = hint; setText(wert); inputType = typ; setSingleLine()
+    }
+
+    private fun spalte(vararg v: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0)
+        v.forEach { addView(it) }
+    }
+
+    private fun label(t: String) = TextView(this).apply { text = t; setPadding(0, 18, 0, 0) }
+
+    fun einrichten() {
+        val c = feld("http://192.168.4.102:8080", cfg.cloud, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        val k = feld("-", cfg.key)
+        val p = feld("5555", cfg.pin, InputType.TYPE_CLASS_NUMBER)
+        val h = feld("100", cfg.hell.toString(), InputType.TYPE_CLASS_NUMBER)
+        val d = feld("1", cfg.dunkel.toString(), InputType.TYPE_CLASS_NUMBER)
+        AlertDialog.Builder(this)
+            .setTitle("Türspion einrichten")
+            .setView(android.widget.ScrollView(this).apply { addView(spalte(
+                label("Adresse der Pagurus Cloud"), c,
+                label("Schlüssel der Wandtafel („-“, wenn die Tafel an dieses Tablet gebunden ist)"), k,
+                label("Admin-PIN (5× auf die Uhr tippen)"), p,
+                label("Helligkeit hell / gedimmt in %"), h, d)) })
+            .setCancelable(cfg.eingerichtet)
+            .setPositiveButton("Speichern") { _, _ ->
+                cfg.cloud = c.text.toString(); cfg.key = k.text.toString(); cfg.pin = p.text.toString()
+                h.text.toString().toIntOrNull()?.let { cfg.hell = it }
+                d.text.toString().toIntOrNull()?.let { cfg.dunkel = it }
+                cfg.eingerichtet = true
+                helligkeit(cfg.hell)
+                laden()
+                if (cfg.kiosk && !kioskPause) Kiosk.an(this)
+            }
+            .show()
+    }
+
+    fun adminFragen() {
+        val p = feld("PIN", "", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        AlertDialog.Builder(this).setTitle("Admin-PIN").setView(spalte(p))
+            .setPositiveButton("OK") { _, _ -> if (p.text.toString() == cfg.pin) adminMenue() }
+            .setNegativeButton("Abbrechen", null).show()
+    }
+
+    private fun adminMenue() {
+        val owner = Kiosk.istOwner(this)
+        val punkte = arrayOf(
+            "Einstellungen (Cloud, Tafel, Helligkeit)",
+            "Seite neu laden",
+            if (kioskPause || !cfg.kiosk) "Kiosk wieder einschalten" else "Kiosk beenden",
+            "Android-Einstellungen öffnen",
+            "Kiosk dauerhaft aus (Device Owner entfernen)",
+            "Info")
+        AlertDialog.Builder(this).setTitle("Türspion ${BuildConfig.VERSION_NAME}" + if (owner) "" else " · kein Device Owner")
+            .setItems(punkte) { _, i ->
+                when (i) {
+                    0 -> einrichten()
+                    1 -> laden()
+                    2 -> if (kioskPause || !cfg.kiosk) { cfg.kiosk = true; kioskPause = false; Kiosk.an(this) }
+                         else { kioskPause = true; Kiosk.aus(this) }
+                    3 -> { kioskPause = true; Kiosk.aus(this)
+                           try { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { } }
+                    4 -> { cfg.kiosk = false; kioskPause = true; Kiosk.ownerEntfernen(this) }
+                    5 -> AlertDialog.Builder(this).setTitle("Info").setMessage(
+                        "Version ${BuildConfig.VERSION_NAME}\nSeite: ${cfg.url()}\nDevice Owner: ${if (owner) "ja" else "nein"}\n\n" +
+                        "Kiosk einrichten (einmalig, ohne Google-Konto auf dem Tablet):\n" +
+                        "adb shell dpm set-device-owner de.pagurus.tuer/.AdminReceiver").setPositiveButton("OK", null).show()
+                }
+            }.show()
+    }
+}
+
+/** window.TuerApp fuer tuer.html */
+class JsBridge(private val a: MainActivity) {
+    private val cfg = Config(a)
+    @JavascriptInterface fun hell() = a.runOnUiThread { a.helligkeit(cfg.hell) }
+    @JavascriptInterface fun dunkel() = a.runOnUiThread { a.helligkeit(cfg.dunkel) }
+    @JavascriptInterface fun klingel(name: String) = a.runOnUiThread { a.klingel() }
+    @JavascriptInterface fun admin() = a.runOnUiThread { a.adminFragen() }
+    @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+}

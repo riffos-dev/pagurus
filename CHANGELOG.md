@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.52.0
+- **Türspion für Tablets:** neue Ansicht `/wd/<tafel>/tuer` (Link in *Einstellungen → Wandtafeln*). Großes Kamerabild
+  mit erkanntem Namen, Nuki-Zustand, Öffnen/Auf/Zu mit eigenem PIN-Ziffernblock, Klingel-Banner mit Gong,
+  Verlauf der letzten Klingel- und Gesichts-Ereignisse, Kamera umschaltbar. Nach 90 s ohne Berührung dunkel.
+
+## Türspion-App 1.0.0
+- Neue Android-App `de.pagurus.tuer` (tuer-app/) für Tablets: zeigt die Türspion-Ansicht im Vollbild, Kiosk per
+  Device Owner, Bildschirm hell bei Klingel und Berührung, gedimmt im Leerlauf, Klingelton, Admin-Menü (5× Uhr).
+
 ## Pagurus OS 1.30.2
 - **Vor jedem Update wird frisch geprüft.** IR-Sender, Klima, Anzeigen und die anderen ESP32/D1-mini-Varianten nahmen
   beim Update-Knopf bzw. `Shelly.Update` die Version, URL und SHA-256 der letzten Prüfung (bis zu 6 h alt). Lag unter

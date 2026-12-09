@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Tuer" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+    <color name="bg">#FF0A0E12</color>
+</resources>

@@ -624,6 +624,13 @@ def wd_page(tok: str, request: Request):
     return FileResponse(STATIC / "wd.html", headers={"Cache-Control": "no-store"})
 
 
+@app.get("/wd/{tok}/tuer")
+def wd_tuer_page(tok: str, request: Request):
+    """Tuerspion fuer Tablets/Tuerspion-App: Kamera gross, Nuki mit PIN-Block, Klingel."""
+    _panel(tok, request)
+    return FileResponse(STATIC / "tuer.html", headers={"Cache-Control": "no-store"})
+
+
 @app.get("/wd/{tok}/state")
 def wd_state(tok: str, request: Request):
     return panel.state(_panel(tok, request), devices())
