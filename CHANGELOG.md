@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus OS 1.30.2
+- **Vor jedem Update wird frisch geprüft.** IR-Sender, Klima, Anzeigen und die anderen ESP32/D1-mini-Varianten nahmen
+  beim Update-Knopf bzw. `Shelly.Update` die Version, URL und SHA-256 der letzten Prüfung (bis zu 6 h alt). Lag unter
+  derselben URL inzwischen eine neuere Datei, passte die Prüfsumme nicht und das Update wurde verworfen (so beim
+  IR-Sender Schlafzimmer mit 1.27.2/1.29.0). Jetzt wird update.json direkt vor dem Download neu geladen.
+- Shellys: Schlägt diese Prüfung fehl (WLAN, HTTP), wird nicht mehr mit dem alten Treffer installiert.
+
 ## Pagurus OS 1.30.1
 - **Fehlgeschlagene Updates können ESP8266-Geräte nicht mehr unbrauchbar machen** (alle ESP8266-Varianten: Shellys,
   Steckdosen, RF-Bridge, IR-Sender D1 mini, Loader). Ursache beim IR-Sender Schlafzimmer (startete nicht mehr,
