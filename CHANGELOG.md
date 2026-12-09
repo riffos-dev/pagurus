@@ -1,5 +1,18 @@
 # Änderungen
 
+## Pagurus OS 1.31.1
+- **Gratuitous ARP jede Minute** (alle ESP8266-Geräte: Shellys, Plugs, RF Bridge, D1 mini): Das Gerät meldet seine
+  IP und MAC selbst im Netz, zusätzlich sofort nach jedem gescheiterten MQTT-Versuch. Anlass: IR-Sender Schlafzimmer
+  (D1 mini) war nach einem AP-Wechsel 30 min offline. Er beantwortete keine ARP-Anfragen mehr (ESP8266 verpasst dann
+  Broadcasts), der Router auf dem Rückweg vom Broker fand ihn nicht, alle Verbindungsversuche zum Broker liefen ins
+  Leere, während HTTP und Internet weiter gingen. Erst eine ARP-Anfrage des Geräts selbst (DNS) brachte ihn zurück.
+- **MQTT-Wächter** (ESP32-Firmware inkl. D1 mini): Broker bei stehendem WLAN 10 min nicht erreichbar → einmal neu im
+  WLAN anmelden (stärksten AP), nach 30 min einmal neu starten (nur wenn der Broker seit dem Start schon erreichbar
+  war, also kein Neustart-Kreislauf, wenn der Broker selbst weg ist).
+- Diagnose: `MQTT.GetStatus` (auch in `Shelly.GetStatus`) meldet `fails` und `err` (Fehlercode des letzten Versuchs),
+  ESP32/D1 mini zusätzlich `down_s`, `drops`, `rejoins`. `WiFi.GetStatus` meldet `garp` (gesendete ARP-Meldungen).
+  `MQTT.GetStatus` gibt es jetzt auch auf ESP32/D1 mini.
+
 ## Pagurus OS 1.31.0
 - **Neue Variante Sprechstelle** `pagurus-sprech-a1s` für das Ai-Thinker ESP32 Audio Kit (ESP32-A1S, Codec ES8388):
   Sprechstelle an der Haustür mit Mikrofon und Lautsprecher, Gegensprechen mit der Türspion-App (Tablet) über UDP

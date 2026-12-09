@@ -71,6 +71,7 @@ inline void updPrep() {}
 #endif
 
 #include "../../src/netfallback.h"   // Ersatz-IP bei DHCP-Ausfall (gemeinsam mit der ESP8266-Firmware)
+#include "../../src/garp.h"         // Gratuitous ARP jede Minute (ESP8266, gemeinsam mit der Shelly-Firmware)
 
 #ifdef FW_VERSION_OVR                   // einzelne Variante vorab mit eigener Version (platformio.ini)
 #undef FW_VERSION
@@ -199,6 +200,7 @@ DHT dht(PIN_DHT, DHT22);
 String devId, mac;
 bool apActive = false;
 uint32_t apSince = 0, wifiLostAt = 0, rebootAt = 0;
+Garp garp;
 NetFallback nf;
 
 struct Cfg {
@@ -350,13 +352,18 @@ void wifiStatus(JsonObject o) {
   o["tx_dbm"] = WiFi.getTxPower() / 4.0;
 #endif
   o["ap"] = apActive;
+#ifdef ESP8266
+  o["garp"] = garp.sent;
+#endif
   nf.status(o);
 }
+
+void mqttStatus(JsonObject o);   // MQTT-Teil, weiter unten
 
 void fullStatus(JsonObject o) {
   sysStatus(o["sys"].to<JsonObject>());
   wifiStatus(o["wifi"].to<JsonObject>());
-  o["mqtt"]["connected"] = mq.connected();
+  mqttStatus(o["mqtt"].to<JsonObject>());
 #ifdef DEV_SPRECH
   spFullStatus(o);
 #elif defined(DEV_TUER)
@@ -415,6 +422,17 @@ void fullConfig(JsonObject o) {
 
 // ======================= MQTT (Gen2-Format) =======================
 uint32_t mqNext = 0, mqLast = 0, mqBackoff = 5000;
+// Diagnose und Selbsthilfe, wenn der Broker bei stehendem WLAN nicht mehr erreichbar ist (1.31.1)
+uint32_t mqDownAt = 0, mqFails = 0, mqDrops = 0, mqRejoins = 0;
+int mqErr = 0;                                   // PubSubClient::state() beim letzten Abbruch/Fehlversuch
+bool mqUp = false, mqEverUp = false, mqRejoined = false;
+void staAddr(); void staBegin(bool pick);        // weiter unten
+void mqttStatus(JsonObject o) {
+  o["connected"] = mq.connected();
+  if (mqDownAt) o["down_s"] = (millis() - mqDownAt) / 1000;
+  o["fails"] = mqFails; o["drops"] = mqDrops; o["rejoins"] = mqRejoins;
+  if (mqErr) o["err"] = mqErr;   // -4 Zeitueberschreitung, -3 Verbindung verloren, -2 TCP-Aufbau gescheitert, 1-5 Broker lehnt ab
+}
 String mqPre() { return cfg.mqPrefix.length() ? cfg.mqPrefix : devId; }
 
 void mqPub(const String& topic, JsonDocument& d, bool retain = false) {
@@ -501,10 +519,28 @@ void mqCallback(char* topic, uint8_t* payload, unsigned int len) {
   mqDirty = true;
 }
 
+// Broker seit 10 min nicht zu erreichen, obwohl das WLAN steht (Fehlversuche, Internet geht evtl. noch):
+// einmal neu im WLAN anmelden – frische Adresse/ARP, ggf. anderer AP. Hilft das nicht und war der Broker seit dem
+// Start schon erreichbar, nach 30 min einmal neu starten (danach nicht wieder, falls der Broker selbst weg ist).
+bool mqWatch() {
+  if (!mqDownAt || mqFails < 3) return false;
+  uint32_t down = millis() - mqDownAt;
+  if (!mqRejoined && down > 600000UL) {
+    mqRejoined = true; mqRejoins++;
+    WiFi.disconnect(); staAddr(); staBegin(true);
+    return true;
+  }
+  if (mqEverUp && down > 1800000UL && !rebootAt) rebootAt = millis() + 500;
+  return false;
+}
+
 void handleMqtt() {
-  if (!cfg.mqEnable) { if (mq.connected()) mq.disconnect(); return; }
-  if (WiFi.status() != WL_CONNECTED) return;
+  if (!cfg.mqEnable) { if (mq.connected()) mq.disconnect(); mqUp = false; mqDownAt = 0; return; }
+  if (WiFi.status() != WL_CONNECTED) { mqDownAt = 0; return; }   // WLAN weg: zaehlt nicht als Broker-Ausfall
   if (!mq.connected()) {
+    if (mqUp) { mqUp = false; mqDrops++; mqErr = mq.state(); }
+    if (!mqDownAt) mqDownAt = millis();
+    if (mqWatch()) return;
     if ((int32_t)(millis() - mqNext) < 0) return;
     String host = cfg.mqServer; int port = 1883;
     int c = host.lastIndexOf(':');
@@ -517,8 +553,12 @@ void handleMqtt() {
     bool ok = cfg.mqUser.length()
       ? mq.connect(devId.c_str(), cfg.mqUser.c_str(), cfg.mqPass.c_str(), will.c_str(), 0, true, "false")
       : mq.connect(devId.c_str(), nullptr, nullptr, will.c_str(), 0, true, "false");
-    if (!ok) { mqNext = millis() + mqBackoff; mqBackoff = min<uint32_t>(mqBackoff * 2, 30000); return; }
-    mqBackoff = 5000;
+    if (!ok) {
+      mqFails++; mqErr = mq.state();
+      garp.now();                                  // Router findet uns evtl. nicht mehr (ARP): sofort neu melden
+      mqNext = millis() + mqBackoff; mqBackoff = min<uint32_t>(mqBackoff * 2, 30000); return;
+    }
+    mqBackoff = 5000; mqUp = mqEverUp = true; mqDownAt = 0; mqFails = 0; mqRejoined = false;
     mq.publish(will.c_str(), "true", true);
     mq.subscribe((mqPre() + "/rpc").c_str());
 #ifdef DEV_GAST
@@ -658,7 +698,7 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     JsonArray a = o["methods"].to<JsonArray>();
     for (const char* x : {"Shelly.GetDeviceInfo", "Shelly.GetStatus", "Shelly.GetConfig", "Shelly.Reboot",
                           "Shelly.CheckForUpdate", "Shelly.Update", "Sys.GetStatus", "Sys.SetConfig",
-                          "WiFi.GetStatus", "WiFi.SetConfig", "WiFi.Scan", "MQTT.GetConfig", "MQTT.SetConfig",
+                          "WiFi.GetStatus", "WiFi.SetConfig", "WiFi.Scan", "MQTT.GetStatus", "MQTT.GetConfig", "MQTT.SetConfig",
 #ifndef NO_CLIMATE
                           "Climate.GetStatus", "Climate.Set", "Climate.Toggle", "Climate.SetConfig",
 #endif
@@ -701,6 +741,7 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     for (int i = 0; i < n; i++) { JsonObject x = a.add<JsonObject>(); x["ssid"] = WiFi.SSID(i); x["rssi"] = WiFi.RSSI(i); }
     return 0;
   }
+  if (m == "mqtt.getstatus") { mqttStatus(o); return 0; }
   if (m == "mqtt.getconfig") { JsonDocument t; fullConfig(t.to<JsonObject>()); out.set(t["mqtt"]); return 0; }
   if (m == "mqtt.setconfig") {
     JsonVariantConst c = p["config"];
@@ -710,7 +751,7 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     if (c["pass"].is<const char*>()) cfg.mqPass = c["pass"].as<const char*>();
     if (c["topic_prefix"].is<const char*>()) cfg.mqPrefix = c["topic_prefix"].as<const char*>();
     if (cfg.mqPrefix == devId) cfg.mqPrefix = "";
-    saveCfg(); mq.disconnect(); mqNext = 0;
+    saveCfg(); mq.disconnect(); mqNext = 0; mqUp = false; mqDownAt = 0; mqFails = 0; mqRejoined = false;
     o["restart_required"] = false; return 0;
   }
   if (m == "shelly.checkforupdate") {
@@ -824,6 +865,7 @@ void handleWifi() {
     return;
   }
   if (up && !nf.active && nf.noteLease(cfg.ssid)) nfSaveLease();
+  garp.loop(up);
   static bool staPaused = false; static uint32_t staTryAt = 0;
   if (WiFi.status() == WL_CONNECTED) {
     wifiLostAt = 0;
