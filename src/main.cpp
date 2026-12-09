@@ -22,6 +22,7 @@
 #include <eboot_command.h>
 #include "device.h"
 #include "netfallback.h"
+#include "garp.h"                   // Gratuitous ARP jede Minute (Router finden das Geraet sonst evtl. nicht mehr)
 #include "webui_gz.h"          // aus src/webui.h gepackt (esp32/gzip_ui.py vor dem Bauen)
 #include "tasmota_import.h"
 #include "mgos_import.h"
@@ -211,6 +212,7 @@ bool safeMode = false;       // nach mehreren Abstuerzen in Folge: keine Ueberna
 // Erster Start: alle gefundenen WLAN-Zugangsdaten werden der Reihe nach probiert (sichtbare Netze zuerst)
 std::vector<WifiCand> wifiCands;
 NetFallback nf;              // Ersatz-IP bei DHCP-Ausfall (netfallback.h)
+Garp garp;                   // Gratuitous ARP (garp.h)
 size_t candIdx = 0;
 bool candActive = false;
 uint32_t candStartMs = 0;
@@ -1802,6 +1804,7 @@ void handleWifi() {
     return;
   }
   if (up && !cfg.staticIp && !nf.active && nf.noteLease(cfg.ssid)) nfSaveLease();
+  garp.loop(up && (uint32_t)WiFi.localIP() != 0);
   if (candActive) {                          // erster Start: Kandidaten der Reihe nach probieren
     if (!candStartMs) candStartMs = now;
     if (up) { candActive = false; saveCfg(); wifiCands.clear(); }
@@ -2367,6 +2370,7 @@ void wifiStatus(JsonObject o) {
   else { o["sta_ip"] = nullptr; o["status"] = cfg.ssid.length() ? "connecting" : "disconnected"; o["ssid"] = nullptr; o["rssi"] = nullptr; }
   o["ap_active"] = apActive;
   o["roams"] = roamCount;
+  o["garp"] = garp.sent;
   nf.status(o);
 }
 
@@ -2438,7 +2442,8 @@ WiFiClient mqNet;
 PubSubClient mq(mqNet);
 // MQTT-Server erreichbar oder nicht eingerichtet (Pruefung der Ersatz-IP, netfallback.h)
 bool mqLinkOk() { return !cfg.mqEnable || !cfg.mqServer.length() || safeMode || mq.connected(); }
-uint32_t mqNextTry = 0, mqLastStatus = 0, mqBackoff = 5000;
+uint32_t mqNextTry = 0, mqLastStatus = 0, mqBackoff = 5000, mqFails = 0;
+int mqErr = 0;                      // PubSubClient::state() beim letzten Fehlversuch
 void tlsFreeRam() {
   if (mq.connected()) mq.disconnect();
   mqNet.stop();
@@ -2448,7 +2453,11 @@ void tlsFreeRam() {
 bool mqDirty = false;
 
 String mqPre() { return cfg.mqPrefix.length() ? cfg.mqPrefix : devId; }
-void mqttStatus(JsonObject o) { o["connected"] = mq.connected(); }
+void mqttStatus(JsonObject o) {
+  o["connected"] = mq.connected();
+  if (mqFails) o["fails"] = mqFails;
+  if (mqErr) o["err"] = mqErr;      // -4 Zeitueberschreitung, -2 TCP-Aufbau gescheitert, 1-5 Broker lehnt ab
+}
 void mqttConfig(JsonObject o) {
   o["enable"] = cfg.mqEnable; o["server"] = cfg.mqServer.length() ? cfg.mqServer : (const char*)nullptr;
   o["client_id"] = cfg.mqClientId.length() ? cfg.mqClientId : devId;
@@ -4155,7 +4164,12 @@ void handleMqtt() {
     bool ok = cfg.mqUser.length()
       ? mq.connect(cid.c_str(), cfg.mqUser.c_str(), cfg.mqPass.c_str(), will.c_str(), 0, true, "false")
       : mq.connect(cid.c_str(), nullptr, nullptr, will.c_str(), 0, true, "false");
-    if (!ok) { mqNextTry = millis() + mqBackoff; mqBackoff = min<uint32_t>(mqBackoff * 2, 120000); return; }
+    if (!ok) {
+      mqFails++; mqErr = mq.state();
+      garp.now();                   // Router findet uns evtl. nicht mehr (ARP): sofort neu melden
+      mqNextTry = millis() + mqBackoff; mqBackoff = min<uint32_t>(mqBackoff * 2, 120000); return;
+    }
+    mqFails = 0;
     mqBackoff = 5000;
     mq.publish(will.c_str(), "true", true);
     mq.subscribe((mqPre() + "/rpc").c_str());

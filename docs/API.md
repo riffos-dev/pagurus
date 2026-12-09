@@ -179,7 +179,7 @@ Codes: `S:` + 9 Byte (Sync, Low, High je 2 Byte in µs, 3 Byte Daten), `P:` + Pr
 |---|---|
 | `WiFi.GetStatus` | → `sta_ip, status, ssid, rssi, bssid, channel, ap_active, roams` |
 | `WiFi.GetConfig` | → `sta{ssid, ipv4mode, ip, netmask, gw, nameserver, fallback{mode, ip, netmask, gw, nameserver, last{…}}}`, `ap{ssid, is_open}` |
-| `WiFi.SetConfig` | `config.sta{ssid, pass, enable, ipv4mode (dhcp/static), ip, netmask, gw, nameserver}`, `config.ap{pass}`, `config.roam{enable, rssi_thr}` (stärksten AP wählen, unter `rssi_thr` alle 5 min nach besserem suchen); `config.sta.fallback{mode (last/static/off), ip, netmask, gw, nameserver}`: Ersatz-IP, wenn DHCP 20 s nicht antwortet (`last` = zuletzt per DHCP bezogene Adresse). `WiFi.GetStatus` meldet `fallback` (aktiv), `fallback_s`, `fallback_uses`, `ap_switches` (ab 1.30.0: AP ohne Adresse bzw. mit Ersatz-IP 15 min ohne MQTT-Server wird 15 min gemieden und ein anderer AP gleichen Namens genommen) |
+| `WiFi.SetConfig` | `config.sta{ssid, pass, enable, ipv4mode (dhcp/static), ip, netmask, gw, nameserver}`, `config.ap{pass}`, `config.roam{enable, rssi_thr}` (stärksten AP wählen, unter `rssi_thr` alle 5 min nach besserem suchen); `config.sta.fallback{mode (last/static/off), ip, netmask, gw, nameserver}`: Ersatz-IP, wenn DHCP 20 s nicht antwortet (`last` = zuletzt per DHCP bezogene Adresse). `WiFi.GetStatus` meldet `fallback` (aktiv), `fallback_s`, `fallback_uses`, `ap_switches` (ab 1.30.0: AP ohne Adresse bzw. mit Ersatz-IP 15 min ohne MQTT-Server wird 15 min gemieden und ein anderer AP gleichen Namens genommen), `garp` (ab 1.31.1, ESP8266: gesendete Gratuitous ARP, jede Minute und bei MQTT-Fehlversuch) |
 | `WiFi.Scan` | → `results[{ssid, rssi, channel, auth}]` |
 
 ## Webhook (Aktionen)
@@ -228,7 +228,7 @@ Format wie Shelly Gen2/Gen3. Eingeschaltet über die Oberfläche (*System → Cl
 |---|---|---|
 | `MQTT.GetConfig` | – | `enable`, `server`, `client_id`, `user`, `pass_set`, `topic_prefix`, `rpc_ntf`, `status_ntf` |
 | `MQTT.SetConfig` | `config:{enable, server:"host:port", user, pass, client_id, topic_prefix, rpc_ntf, status_ntf}` | sofort wirksam |
-| `MQTT.GetStatus` | – | `connected` |
+| `MQTT.GetStatus` | – | `connected`; ab 1.31.1 `fails` (Fehlversuche seit letzter Verbindung), `err` (PubSubClient-Status beim letzten Fehler: -4 Zeitüberschreitung, -3 Verbindung verloren, -2 TCP-Aufbau gescheitert, 1–5 Broker lehnt ab); ESP32/D1 mini zusätzlich `down_s`, `drops`, `rejoins` |
 
 | Topic | Richtung | Inhalt |
 |---|---|---|
