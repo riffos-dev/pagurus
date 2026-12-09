@@ -19,6 +19,7 @@ die App keinen Schlüssel (`-`). Ohne Bindung den Schlüssel aus der Tafel-Adres
 
 ## Bedienung
 - Nach 90 s ohne Berührung dunkel (Helligkeit `dunkel`, Standard 1 %), Klingel oder Berührung → hell.
+- Klingel: Tür-Gong über den Wecker-Kanal, Lautstärke `laut` (Standard 80 %) und Anzahl `gongs` (Standard 2).
 - 5× auf die Uhr tippen → Admin-PIN → Einstellungen, Neu laden, Kiosk beenden, Android-Einstellungen.
 - Seitenparameter: `…/tuer?dim=90&ring=90&frame=600` (Sekunden bis dunkel, Klingelanzeige, Bildabstand in ms).
 
