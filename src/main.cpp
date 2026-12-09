@@ -19,6 +19,7 @@
 #include <PubSubClient.h>
 #include <time.h>
 #include <vector>
+#include <eboot_command.h>
 #include "device.h"
 #include "netfallback.h"
 #include "webui_gz.h"          // aus src/webui.h gepackt (esp32/gzip_ui.py vor dem Bauen)
@@ -1985,6 +1986,12 @@ String updInstall(const String& url, const String& sha) {
 #endif
 }
 
+// Fehlgeschlagenes Update verwerfen. end(false) verwirft nur ein UNVOLLSTAENDIGES Image; ein vollstaendiges mit
+// falscher SHA-256 wird trotzdem abgeschlossen und der eboot-Kopierbefehl gesetzt. Ein spaeter abgebrochener
+// Download ueberschreibt dann den Zwischenbereich, beim Neustart kopiert eboot ein Mischimage und das Geraet startet
+// nicht mehr. Darum den Kopierbefehl immer loeschen (auch vor jedem neuen Update).
+void updDiscard() { Update.end(false); eboot_command_clear(); }
+
 String updFlash(const String& url, const String& sha) {
   updState = "downloading";
   HTTPClient http; std::unique_ptr<WiFiClient> cl;
@@ -1993,6 +2000,7 @@ String updFlash(const String& url, const String& sha) {
   if (code != 200) { http.end(); updState = "idle"; return "Download: HTTP " + String(code); }
   int len = http.getSize();
   if (len <= 0) { http.end(); updState = "idle"; return "Unbekannte Dateigröße"; }
+  eboot_command_clear();
   if (!Update.begin(len)) { http.end(); updState = "idle"; return "Zu wenig Platz für Update"; }
   br_sha256_context ctx; br_sha256_init(&ctx);
   WiFiClient* st = http.getStreamPtr();
@@ -2010,10 +2018,10 @@ String updFlash(const String& url, const String& sha) {
     yield();
   }
   http.end();
-  if (left > 0) { Update.end(false); updState = "idle"; return "Download abgebrochen"; }
+  if (left > 0) { updDiscard(); updState = "idle"; return "Download abgebrochen"; }
   uint8_t h[32]; br_sha256_out(&ctx, h);
   char hex[65]; for (int i = 0; i < 32; i++) sprintf(hex + i * 2, "%02x", h[i]);
-  if (sha.length() && sha != hex) { Update.end(false); updState = "idle"; return "SHA-256 stimmt nicht – Update verworfen"; }
+  if (sha.length() && sha != hex) { updDiscard(); updState = "idle"; return "SHA-256 stimmt nicht – Update verworfen"; }
   if (!Update.end(true)) { updState = "idle"; return "Flash-Fehler " + String(Update.getError()); }
   updState = "done";
   rebootAt = millis() + 500;

@@ -19,6 +19,10 @@
 #include <ESP8266WebServer.h>
 #include <DNSServer.h>
 #include <Updater.h>
+#include <eboot_command.h>
+// Fehlgeschlagenes Update verwerfen: end(false) schliesst ein vollstaendiges Image (z. B. falsche SHA-256) trotzdem
+// ab und setzt den eboot-Kopierbefehl – den wieder loeschen, sonst kopiert eboot beim Neustart Unbrauchbares.
+inline void updDiscard() { Update.end(false); eboot_command_clear(); }
 #include "tasmota_import.h"
 #ifdef LOADER_AUTO
 #include <ESP8266HTTPClient.h>
@@ -142,6 +146,7 @@ String fetchFlash(const String& url, const uint8_t* sha) {
   if (code != 200) { http.end(); return "HTTP " + String(code); }
   int len = http.getSize();
   if (len <= 0) { http.end(); return "Unbekannte Dateigröße"; }
+  eboot_command_clear();                     // kein alter Kopierbefehl (siehe updDiscard)
   if (!Update.begin(len)) { http.end(); return "Zu wenig Platz (" + String(len / 1024) + " KB)"; }
   br_sha256_context ctx; br_sha256_init(&ctx);
   WiFiClient* st = http.getStreamPtr();
@@ -158,10 +163,10 @@ String fetchFlash(const String& url, const uint8_t* sha) {
     server.handleClient();
   }
   http.end();
-  if (left > 0) { Update.end(false); return "Download abgebrochen"; }
+  if (left > 0) { updDiscard(); return "Download abgebrochen"; }
   uint8_t h[32]; br_sha256_out(&ctx, h);
   bool chk = false; for (int i = 0; i < 32; i++) chk |= sha[i] != 0;
-  if (chk && memcmp(h, sha, 32)) { Update.end(false); return "SHA-256 stimmt nicht"; }
+  if (chk && memcmp(h, sha, 32)) { updDiscard(); return "SHA-256 stimmt nicht"; }
   if (!Update.end(true)) return "Flash-Fehler " + String(Update.getError());
   return "";
 }
@@ -231,10 +236,10 @@ void setup() {
     if (busy) return;                          // automatischer Download laeuft
     if (u.status == UPLOAD_FILE_START) autoAt = 0;
 #endif
-    if (u.status == UPLOAD_FILE_START) Update.begin((ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000);
+    if (u.status == UPLOAD_FILE_START) { eboot_command_clear(); Update.begin((ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000); }
     else if (u.status == UPLOAD_FILE_WRITE) Update.write(u.buf, u.currentSize);
     else if (u.status == UPLOAD_FILE_END) Update.end(true);
-    else if (u.status == UPLOAD_FILE_ABORTED) Update.end(false);
+    else if (u.status == UPLOAD_FILE_ABORTED) updDiscard();
     yield();
   });
 #ifdef LOADER_AUTO
