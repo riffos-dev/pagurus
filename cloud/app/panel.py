@@ -228,7 +228,8 @@ def lock_view(dev, s):
 def _devs(ids):
     if not ids:
         return {}
-    rows = q(f"SELECT id, name, online, status, comp FROM devices WHERE id IN ({','.join('?' * len(ids))})", tuple(ids))
+    rows = q(f"SELECT id, name, online, status, comp, app, ip FROM devices WHERE id IN ({','.join('?' * len(ids))})",
+             tuple(ids))
     return {r["id"]: r for r in rows}
 
 
@@ -257,7 +258,24 @@ def door_state(p, tok):
     except Exception:
         pass
     return {"name": p["name"], "control": bool(p["control"]), "pin": bool(p["pin"]), "lock": lock, "cams": cams,
-            "faces": faces}
+            "faces": faces, "talk": _talk(ids, rows)}
+
+
+TALK_PORT = 7070
+
+
+def _talk(ids, rows):
+    """Sprechstelle (Pagurus OS Intercom, ESP32 Audio Kit): als Kachel auf der Tafel, sonst die einzige/erste im Netz.
+    Das Tablet spricht sie direkt per UDP an (Adresse + Port)."""
+    r = next((rows[i] for i in ids if i in rows and rows[i]["app"] == "Intercom"), None)
+    if not r:
+        r = q("SELECT id, name, online, status, ip FROM devices WHERE app='Intercom' AND hidden=0 "
+              "ORDER BY online DESC, id LIMIT 1", one=True)
+    if not r or not r["ip"]:
+        return None
+    st = json.loads(r["status"] or "{}")
+    return {"id": r["id"], "name": r["name"] or r["id"], "ip": r["ip"], "port": int(st.get("port") or TALK_PORT),
+            "online": bool(r["online"])}
 
 
 def door_events(evs, cams):

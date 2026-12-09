@@ -1,5 +1,28 @@
 # Änderungen
 
+## Pagurus OS 1.31.0
+- **Neue Variante Sprechstelle** `pagurus-sprech-a1s` für das Ai-Thinker ESP32 Audio Kit (ESP32-A1S, Codec ES8388):
+  Sprechstelle an der Haustür mit Mikrofon und Lautsprecher, Gegensprechen mit der Türspion-App (Tablet) über UDP
+  (16 kHz, Port 7070, Wechselsprechen).
+  - Bis zu **4 Klingeltaster** direkt am Board (Standard KEY1, KEY3, KEY4, KEY5 = GPIO 36, 19, 23, 18, gegen GND,
+    Pins in der Weboberfläche änderbar). Jeder Taster meldet sich in der Cloud als eigener Eingang (`input:0` … `input:3`),
+    dazu leiser Gong am Lautsprecher draußen.
+  - Weboberfläche: Pegel Mikrofon/Lautsprecher, Lautstärke, Mikrofon-Verstärkung, Eingang (Board-Mikrofone oder
+    Klinke), ALC, Taster testen. RPC `Intercom.GetStatus/GetConfig/SetConfig/Ring/Tone`.
+  - Board mit Codec AC101 (ältere A1S-Ausführung) wird erkannt und gemeldet, aber noch nicht unterstützt.
+
+## Pagurus Cloud 1.53.0
+- Türspion-Ansicht `/wd/<tafel>/tuer`: **Gegensprechen** mit der Sprechstelle. Die Tafel liefert Adresse und Port der
+  Sprechstelle (Kachel auf der Tafel, sonst die erste Sprechstelle im Netz). In der Türspion-App „🔊 Hören“ und
+  „🎤 Halten zum Sprechen“, beim Klingeln hört das Tablet automatisch nach draußen.
+
+## Türspion-App 1.1.0
+- Gegensprechen mit der Sprechstelle: Audio direkt per UDP (Mikrofon nur, solange die Sprechtaste gehalten wird),
+  Mikrofon-Berechtigung als Device Owner automatisch, Lautstärke fürs Gespräch einstellbar.
+
+## Pagurus Werkzeug 1.0.5
+- Sprechstelle (ESP32 Audio Kit) in der USB-Liste.
+
 ## Türspion-App 1.0.1
 - Klingel: eigener Tür-Gong (Ding-Dong) statt Benachrichtigungston, über den Wecker-Kanal (klingelt auch bei
   stummen Medien). Lautstärke und Anzahl Gongs einstellbar (Admin-Menü → Einstellungen), „Klingelton testen“.

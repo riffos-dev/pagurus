@@ -8,6 +8,7 @@
 // Variante DEV_BWWP: Brauchwasser-Waermepumpe (Vesttherm, Bosch/Buderus BW270 …) per Modbus RTU am RS485 (bwwp.h).
 // Variante DEV_GAST: Gaesteanzeige 7" auf dem ESP32-8048S070 (gast_8048s070.h, Anzeige in src/gast/).
 // Variante DEV_TUER: Tuerspion 7" auf dem ESP32-8048S070 (tuer_8048s070.h, Anzeige/Cloud in src/tuer/).
+// Variante DEV_SPRECH: Sprechstelle Haustuer auf dem ESP32 Audio Kit (ESP32-A1S/ES8388, sprech_a1s.h), 4 Klingeltaster.
 // Spricht dieselbe Schnittstelle wie Pagurus OS auf den Shellys: JSON-RPC ueber HTTP und MQTT
 // (Gen2-Format), Updates aus update.json mit SHA-256-Pruefung.
 //   climate:0      Klimaanlage (output = an/aus, mode, target_C, current_C, fan, swing …)
@@ -63,6 +64,8 @@ inline void updPrep() {}
 #include "webui_gast_gz.h"
 #elif defined(DEV_TUER)
 #include "webui_tuer_gz.h"
+#elif defined(DEV_SPRECH)
+#include "webui_sprech_gz.h"
 #else
 #include "webui_gz.h"
 #endif
@@ -78,7 +81,14 @@ inline void updPrep() {}
 #endif
 #define DEF_UPD_URL "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json"
 
-#if defined(DEV_TUER)
+#if defined(DEV_SPRECH)
+// Sprechstelle Haustuer: Ai-Thinker ESP32 Audio Kit (ESP32-A1S, ES8388), Mikrofon/Lautsprecher per UDP, 4 Klingeltaster
+#define DEV_PREFIX  "pagurus-sprech"
+#define DEV_MODEL   "PAGURUS-SPRECH-A1S"
+#define DEV_VARIANT "pagurus-sprech-a1s"
+#define DEV_APP     "Intercom"
+#define DEF_BEEP    false
+#elif defined(DEV_TUER)
 // Tuerspion 7" Sunton ESP32-8048S070 (ESP32-S3 N16R8, 800x480, GT911) – Serial = UART0 (CH340, USB-C)
 #define DEV_PREFIX  "pagurus-tuer"
 #define DEV_MODEL   "PAGURUS-TUER-8048S070"
@@ -169,7 +179,7 @@ inline void updPrep() {}
 #define DEF_BEEP    true
 #endif
 
-#if defined(DEV_DISPLAY) || defined(DEV_IR) || defined(DEV_TUYA) || defined(DEV_BWWP) || defined(DEV_GAST) || defined(DEV_TUER)
+#if defined(DEV_DISPLAY) || defined(DEV_IR) || defined(DEV_TUYA) || defined(DEV_BWWP) || defined(DEV_GAST) || defined(DEV_TUER) || defined(DEV_SPRECH)
 #define NO_CLIMATE 1                    // keine Klimaanlage: kein climate:0
 #endif
 
@@ -266,7 +276,9 @@ void nfSaveLease() {
 String jstr(JsonVariantConst v, const char* def) { return v.is<const char*>() ? String(v.as<const char*>()) : String(def); }
 int idxOf(const char* const* arr, int n, const String& s) { for (int i = 0; i < n; i++) if (s == arr[i]) return i; return -1; }
 
-#if defined(DEV_TUER)
+#if defined(DEV_SPRECH)
+#include "sprech_a1s.h"
+#elif defined(DEV_TUER)
 #include "tuer_8048s070.h"
 #elif defined(DEV_GAST)
 #include "gast_8048s070.h"
@@ -345,7 +357,9 @@ void fullStatus(JsonObject o) {
   sysStatus(o["sys"].to<JsonObject>());
   wifiStatus(o["wifi"].to<JsonObject>());
   o["mqtt"]["connected"] = mq.connected();
-#ifdef DEV_TUER
+#ifdef DEV_SPRECH
+  spFullStatus(o);
+#elif defined(DEV_TUER)
   tuerLightStatus(o["light:0"].to<JsonObject>());
   tuerStatus(o["tuer:0"].to<JsonObject>());
 #elif defined(DEV_GAST)
@@ -376,7 +390,9 @@ void fullConfig(JsonObject o) {
   m["topic_prefix"] = cfg.mqPrefix.length() ? cfg.mqPrefix : devId;
   o["wifi"]["sta"]["ssid"] = cfg.ssid;
   nf.toJson(o["wifi"]["sta"]["fallback"].to<JsonObject>(), true);
-#ifdef DEV_TUER
+#ifdef DEV_SPRECH
+  spConfig(o["intercom:0"].to<JsonObject>());
+#elif defined(DEV_TUER)
   tuerConfig(o["tuer:0"].to<JsonObject>());
 #elif defined(DEV_GAST)
   gastConfig(o["gast:0"].to<JsonObject>());
@@ -409,7 +425,9 @@ void mqPub(const String& topic, JsonDocument& d, bool retain = false) {
 
 void mqStatusAll() {
   JsonDocument w; wifiStatus(w.to<JsonObject>()); mqPub(mqPre() + "/status/wifi", w, true);   // RSSI/AP in der Cloud
-#ifdef DEV_TUER
+#ifdef DEV_SPRECH
+  spMqStatus();
+#elif defined(DEV_TUER)
   JsonDocument a; tuerLightStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/light:0", a, true);
   JsonDocument g; tuerStatus(g.to<JsonObject>()); mqPub(mqPre() + "/status/tuer:0", g, true);
 #elif defined(DEV_GAST)
@@ -434,7 +452,9 @@ void mqStatusAll() {
   JsonDocument n;
   n["src"] = devId; n["dst"] = mqPre() + "/events"; n["method"] = "NotifyStatus";
   n["params"]["ts"] = (double)time(nullptr);
-#ifdef DEV_TUER
+#ifdef DEV_SPRECH
+  spFullStatus(n["params"].as<JsonObject>());
+#elif defined(DEV_TUER)
   tuerLightStatus(n["params"]["light:0"].to<JsonObject>());
 #elif defined(DEV_GAST)
   gastLightStatus(n["params"]["light:0"].to<JsonObject>());
@@ -849,7 +869,9 @@ void setup() {
   mac = String(b); mac.toUpperCase();
   loadCfg();
   devId = devPrefix() + "-" + String(b);
-#ifdef DEV_TUER
+#ifdef DEV_SPRECH
+  spBegin();
+#elif defined(DEV_TUER)
   tuerBegin();
 #elif defined(DEV_GAST)
   gastBegin();
@@ -946,7 +968,9 @@ void loop() {
 #endif
   if (apActive) dns.processNextRequest();
   handleWifi();
-#ifdef DEV_TUER
+#ifdef DEV_SPRECH
+  spLoop();
+#elif defined(DEV_TUER)
   tuerLoop();
 #elif defined(DEV_GAST)
   gastLoop();

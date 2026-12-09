@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     private var kioskPause = false
     private var geladen = false
     private var wake: PowerManager.WakeLock? = null
+    lateinit var sprech: Sprech
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +53,8 @@ class MainActivity : Activity() {
             or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         cfg = Config(this)
         cfg.ausIntent(intent)
+        sprech = Sprech(this, cfg)
+        mikro()
         WebView.setWebContentsDebuggingEnabled(false)
         web = WebView(this).apply {
             setBackgroundColor(Color.parseColor("#0A0E12"))
@@ -85,6 +88,18 @@ class MainActivity : Activity() {
         ui.postDelayed(object : Runnable {          // Waechter: Seite haengt oder Cloud war weg
             override fun run() { if (!geladen && cfg.eingerichtet) laden(); ui.postDelayed(this, 10_000) }
         }, 10_000)
+    }
+
+    /** Mikrofon fuers Gegensprechen: als Device Owner still erlauben, sonst einmal fragen */
+    fun mikro() {
+        if (sprech.mikroErlaubt()) return
+        if (Kiosk.mikroErlauben(this)) return
+        try { requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7) } catch (_: Exception) { }
+    }
+
+    override fun onDestroy() {
+        sprech.stop()
+        super.onDestroy()
     }
 
     fun laden() { geladen = false; web.loadUrl(cfg.url()) }
@@ -195,6 +210,7 @@ class MainActivity : Activity() {
         val d = feld("1", cfg.dunkel.toString(), InputType.TYPE_CLASS_NUMBER)
         val l = feld("80", cfg.laut.toString(), InputType.TYPE_CLASS_NUMBER)
         val g = feld("2", cfg.gongs.toString(), InputType.TYPE_CLASS_NUMBER)
+        val sl = feld("90", cfg.sprechLaut.toString(), InputType.TYPE_CLASS_NUMBER)
         AlertDialog.Builder(this)
             .setTitle("Türspion einrichten")
             .setView(android.widget.ScrollView(this).apply { addView(spalte(
@@ -202,7 +218,8 @@ class MainActivity : Activity() {
                 label("Schlüssel der Wandtafel („-“, wenn die Tafel an dieses Tablet gebunden ist)"), k,
                 label("Admin-PIN (5× auf die Uhr tippen)"), p,
                 label("Helligkeit hell / gedimmt in %"), h, d,
-                label("Klingel: Lautstärke in % und Anzahl Gongs"), l, g)) })
+                label("Klingel: Lautstärke in % und Anzahl Gongs"), l, g,
+                label("Gegensprechen: Lautstärke in %"), sl)) })
             .setCancelable(cfg.eingerichtet)
             .setPositiveButton("Speichern") { _, _ ->
                 cfg.cloud = c.text.toString(); cfg.key = k.text.toString(); cfg.pin = p.text.toString()
@@ -210,6 +227,7 @@ class MainActivity : Activity() {
                 d.text.toString().toIntOrNull()?.let { cfg.dunkel = it }
                 l.text.toString().toIntOrNull()?.let { cfg.laut = it }
                 g.text.toString().toIntOrNull()?.let { cfg.gongs = it }
+                sl.text.toString().toIntOrNull()?.let { cfg.sprechLaut = it }
                 cfg.eingerichtet = true
                 helligkeit(cfg.hell)
                 laden()
@@ -247,7 +265,8 @@ class MainActivity : Activity() {
                            try { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { } }
                     5 -> { cfg.kiosk = false; kioskPause = true; Kiosk.ownerEntfernen(this) }
                     6 -> AlertDialog.Builder(this).setTitle("Info").setMessage(
-                        "Version ${BuildConfig.VERSION_NAME}\nSeite: ${cfg.url()}\nDevice Owner: ${if (owner) "ja" else "nein"}\n\n" +
+                        "Version ${BuildConfig.VERSION_NAME}\nSeite: ${cfg.url()}\nDevice Owner: ${if (owner) "ja" else "nein"}\n" +
+                        "Mikrofon (Gegensprechen): ${if (sprech.mikroErlaubt()) "erlaubt" else "nicht erlaubt"}\n\n" +
                         "Kiosk einrichten (einmalig, ohne Google-Konto auf dem Tablet):\n" +
                         "adb shell dpm set-device-owner de.pagurus.tuer/.AdminReceiver").setPositiveButton("OK", null).show()
                 }
@@ -263,4 +282,14 @@ class JsBridge(private val a: MainActivity) {
     @JavascriptInterface fun klingel(name: String) = a.runOnUiThread { a.klingel() }
     @JavascriptInterface fun admin() = a.runOnUiThread { a.adminFragen() }
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+    /** Gegensprechen: Verbindung zur Sprechstelle auf/zu (on = false beendet) */
+    @JavascriptInterface fun talk(ip: String, port: Int, on: Boolean) {
+        if (on && ip.isNotEmpty()) { try { a.sprech.start(ip, port) } catch (_: Exception) { } } else a.sprech.stop()
+    }
+    /** Sprechtaste gedrueckt/losgelassen */
+    @JavascriptInterface fun ptt(down: Boolean) {
+        if (down && !a.sprech.mikroErlaubt()) a.runOnUiThread { a.mikro() }
+        a.sprech.ptt = down
+    }
+    @JavascriptInterface fun talkState(): String = a.sprech.zustand()
 }

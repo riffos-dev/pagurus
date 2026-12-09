@@ -378,3 +378,36 @@ esptool.py --chip esp32s3 --port COM5 -b 460800 write_flash 0x0 pagurus-tuer-804
 
 Danach WLAN über `pagurus-tuer-xxxxxx` → `http://192.168.33.1` einrichten (QR-Code auf dem Display).
 5× auf die Uhr tippen → Geräteinfo (IP, Cloud, Bildzeiten, Speicher). `http://<IP>/screen.bmp` liefert ein Bildschirmfoto.
+
+## Sprechstelle Haustür (`pagurus-sprech-a1s`)
+
+Ai-Thinker **ESP32 Audio Kit** (Modul ESP32-A1S, Codec **ES8388**, zwei Mikrofone, 2 × 3-W-Verstärker NS4150).
+Mikrofon und Lautsprecher draußen, Gegensprechen mit der **Türspion-App** auf dem Tablet (ab App 1.1.0, Cloud 1.53.0).
+
+- **Audio:** 16 kHz, 16 Bit mono, 20-ms-Pakete per UDP, Port 7070. Das Tablet meldet sich mit `PGH` (jede Sekunde),
+  die Sprechstelle antwortet `PGK`. Audio `PGA` + Folgenummer (u16 LE) + PCM in beide Richtungen.
+  Wechselsprechen: Solange vom Tablet Audio kommt (+ `hold_ms`), schickt die Sprechstelle kein Mikrofon.
+- **Klingeltaster:** bis zu 4, Standard KEY1, KEY3, KEY4, KEY5 (GPIO 36, 19, 23, 18) – externer Taster parallel
+  zur Board-Taste bzw. vom GPIO gegen GND. Jeder Taster schickt per MQTT `NotifyEvent` `input:N` `single_push`
+  (Taster 1 = `input:0`) und spielt draußen einen Gong.
+- **Lautsprecher** an SPK-L und/oder SPK-R (4–8 Ω), Verstärker-Freigabe GPIO 21. Kopfhörer-Ausgang läuft mit.
+- Fest belegt: I2S MCLK 0, BCLK 27, LRCK 25, DOUT 26, DIN 35, I2C SDA 33 / SCL 32.
+
+**Cloud einrichten:** MQTT an (wie bei allen Geräten). Unter *Kameras* → *Klingel* je Taster eine Klingel anlegen,
+Gerät = Sprechstelle, Eingang 1–4, Kamera(s) anhaken. Die Sprechstelle auf die Wandtafel des Tablets legen (oder
+nicht – ohne Kachel nimmt die Tafel die erste Sprechstelle im Netz). Das Tablet zeigt dann „🔊 Hören“ und
+„🎤 Halten zum Sprechen“; beim Klingeln hört es automatisch nach draußen.
+
+| `intercom:0` | |
+| :--- | :--- |
+| Status | `codec` (`es8388`/`ac101`/`none`), `ok`, `error`, `session`, `peer`, `talk` (`idle`/`listen`/`speak`), `port`, `rx_pkts`, `tx_pkts`, `lost`, `underruns`, `mic_peak`, `spk_peak` (%), `buttons` [4], `last_button`, `last_button_ago_s`, `presses` |
+| Config | `pins` [4] (−1 = aus), `inv` (gegen GND), `vol`, `mic_gain` (0–8 × 3 dB), `mic_in` (0 Board-Mikrofone, 1 LIN2/RIN2), `alc`, `ding`, `ding_vol`, `hold_ms` |
+| RPC | `Intercom.GetStatus`, `Intercom.GetConfig`, `Intercom.SetConfig`, `Intercom.Ring` (`id` 0–3, Taster nachstellen), `Intercom.Tone` (Gong) |
+
+Erstes Aufspielen per USB (Micro-USB „UART“, CP2102/CH340; vor dem Flashen ggf. BOOT halten und RST drücken):
+
+```
+esptool.py --chip esp32 --port COMx -b 460800 write_flash 0x0 pagurus-sprech-a1s-factory.bin
+```
+
+Danach WLAN über `pagurus-sprech-xxxxxx` → `http://192.168.33.1` einrichten.
