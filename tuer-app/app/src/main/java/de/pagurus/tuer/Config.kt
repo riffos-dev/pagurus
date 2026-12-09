@@ -26,6 +26,13 @@ class Config(ctx: Context) {
     var dunkel: Int
         get() = p.getInt("dunkel", 1)
         set(v) = p.edit().putInt("dunkel", v.coerceIn(0, 100)).apply()
+    /** Klingel: Lautstaerke (Wecker-Kanal) in Prozent und wie oft der Gong ertoent */
+    var laut: Int
+        get() = p.getInt("laut", 80)
+        set(v) = p.edit().putInt("laut", v.coerceIn(0, 100)).apply()
+    var gongs: Int
+        get() = p.getInt("gongs", 2)
+        set(v) = p.edit().putInt("gongs", v.coerceIn(1, 5)).apply()
     var kiosk: Boolean
         get() = p.getBoolean("kiosk", true)
         set(v) = p.edit().putBoolean("kiosk", v).apply()
@@ -44,6 +51,8 @@ class Config(ctx: Context) {
         e.getString("pin")?.let { pin = it; g = true }
         e.getString("hell")?.toIntOrNull()?.let { hell = it; g = true }
         e.getString("dunkel")?.toIntOrNull()?.let { dunkel = it; g = true }
+        e.getString("laut")?.toIntOrNull()?.let { laut = it; g = true }
+        e.getString("gongs")?.toIntOrNull()?.let { gongs = it; g = true }
         e.getString("kiosk")?.let { kiosk = it != "0" && it != "false"; g = true }
         if (g) eingerichtet = true
         return g

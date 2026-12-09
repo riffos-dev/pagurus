@@ -1,5 +1,9 @@
 # Änderungen
 
+## Türspion-App 1.0.1
+- Klingel: eigener Tür-Gong (Ding-Dong) statt Benachrichtigungston, über den Wecker-Kanal (klingelt auch bei
+  stummen Medien). Lautstärke und Anzahl Gongs einstellbar (Admin-Menü → Einstellungen), „Klingelton testen“.
+
 ## Pagurus Cloud 1.52.0
 - **Türspion für Tablets:** neue Ansicht `/wd/<tafel>/tuer` (Link in *Einstellungen → Wandtafeln*). Großes Kamerabild
   mit erkanntem Namen, Nuki-Zustand, Öffnen/Auf/Zu mit eigenem PIN-Ziffernblock, Klingel-Banner mit Gong,

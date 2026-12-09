@@ -7,8 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.media.AudioAttributes
-import android.media.RingtoneManager
-import android.net.Uri
+import android.media.AudioManager
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -29,6 +29,7 @@ import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.roundToInt
 
 /**
  * Tuerspion fuer ein Android-Tablet: zeigt die Seite /wd/<tafel>/tuer der Pagurus Cloud im Vollbild.
@@ -144,12 +145,32 @@ class MainActivity : Activity() {
                     .apply { acquire(15_000) }
             }
         } catch (_: Exception) { }
+        gong()
+    }
+
+    private var player: MediaPlayer? = null
+    private var gongBis = 0L
+
+    /** Tuergong ueber den Wecker-Kanal (klingelt auch, wenn Medien stumm sind), Lautstaerke aus den Einstellungen */
+    fun gong() {
+        val jetzt = System.currentTimeMillis()
+        if (jetzt < gongBis) return                    // laeuft schon (doppelte Meldung)
+        gongBis = jetzt + 3000L * cfg.gongs
         try {
-            val u: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            RingtoneManager.getRingtone(this, u)?.apply {
-                if (Build.VERSION.SDK_INT >= 21) audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build()
-                play()
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            am.setStreamVolume(AudioManager.STREAM_ALARM, (max * cfg.laut / 100f).roundToInt().coerceIn(0, max), 0)
+        } catch (_: Exception) { }
+        try {
+            player?.release()
+            var rest = cfg.gongs
+            player = MediaPlayer().apply {
+                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                val fd = resources.openRawResourceFd(R.raw.gong)
+                setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
+                setOnCompletionListener { mp -> if (--rest > 0) mp.start() else { mp.release(); player = null } }
+                prepare(); start()
             }
         } catch (_: Exception) { }
     }
@@ -172,18 +193,23 @@ class MainActivity : Activity() {
         val p = feld("5555", cfg.pin, InputType.TYPE_CLASS_NUMBER)
         val h = feld("100", cfg.hell.toString(), InputType.TYPE_CLASS_NUMBER)
         val d = feld("1", cfg.dunkel.toString(), InputType.TYPE_CLASS_NUMBER)
+        val l = feld("80", cfg.laut.toString(), InputType.TYPE_CLASS_NUMBER)
+        val g = feld("2", cfg.gongs.toString(), InputType.TYPE_CLASS_NUMBER)
         AlertDialog.Builder(this)
             .setTitle("Türspion einrichten")
             .setView(android.widget.ScrollView(this).apply { addView(spalte(
                 label("Adresse der Pagurus Cloud"), c,
                 label("Schlüssel der Wandtafel („-“, wenn die Tafel an dieses Tablet gebunden ist)"), k,
                 label("Admin-PIN (5× auf die Uhr tippen)"), p,
-                label("Helligkeit hell / gedimmt in %"), h, d)) })
+                label("Helligkeit hell / gedimmt in %"), h, d,
+                label("Klingel: Lautstärke in % und Anzahl Gongs"), l, g)) })
             .setCancelable(cfg.eingerichtet)
             .setPositiveButton("Speichern") { _, _ ->
                 cfg.cloud = c.text.toString(); cfg.key = k.text.toString(); cfg.pin = p.text.toString()
                 h.text.toString().toIntOrNull()?.let { cfg.hell = it }
                 d.text.toString().toIntOrNull()?.let { cfg.dunkel = it }
+                l.text.toString().toIntOrNull()?.let { cfg.laut = it }
+                g.text.toString().toIntOrNull()?.let { cfg.gongs = it }
                 cfg.eingerichtet = true
                 helligkeit(cfg.hell)
                 laden()
@@ -204,6 +230,7 @@ class MainActivity : Activity() {
         val punkte = arrayOf(
             "Einstellungen (Cloud, Tafel, Helligkeit)",
             "Seite neu laden",
+            "Klingelton testen",
             if (kioskPause || !cfg.kiosk) "Kiosk wieder einschalten" else "Kiosk beenden",
             "Android-Einstellungen öffnen",
             "Kiosk dauerhaft aus (Device Owner entfernen)",
@@ -213,12 +240,13 @@ class MainActivity : Activity() {
                 when (i) {
                     0 -> einrichten()
                     1 -> laden()
-                    2 -> if (kioskPause || !cfg.kiosk) { cfg.kiosk = true; kioskPause = false; Kiosk.an(this) }
+                    2 -> { gongBis = 0; gong() }
+                    3 -> if (kioskPause || !cfg.kiosk) { cfg.kiosk = true; kioskPause = false; Kiosk.an(this) }
                          else { kioskPause = true; Kiosk.aus(this) }
-                    3 -> { kioskPause = true; Kiosk.aus(this)
+                    4 -> { kioskPause = true; Kiosk.aus(this)
                            try { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { } }
-                    4 -> { cfg.kiosk = false; kioskPause = true; Kiosk.ownerEntfernen(this) }
-                    5 -> AlertDialog.Builder(this).setTitle("Info").setMessage(
+                    5 -> { cfg.kiosk = false; kioskPause = true; Kiosk.ownerEntfernen(this) }
+                    6 -> AlertDialog.Builder(this).setTitle("Info").setMessage(
                         "Version ${BuildConfig.VERSION_NAME}\nSeite: ${cfg.url()}\nDevice Owner: ${if (owner) "ja" else "nein"}\n\n" +
                         "Kiosk einrichten (einmalig, ohne Google-Konto auf dem Tablet):\n" +
                         "adb shell dpm set-device-owner de.pagurus.tuer/.AdminReceiver").setPositiveButton("OK", null).show()
