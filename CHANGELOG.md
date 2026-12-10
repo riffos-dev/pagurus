@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.66.1
+- **Türspion/Wandtafel: HTTP 500 nach Aufschließen/Öffnen behoben.** Seit 1.58.0 merkt sich die Cloud einen offenen
+  Nuki-Befehl anders (mit Gültigkeitsdauer); die Anzeige des wartenden Befehls las noch das alte Format und brach ab.
+  Dadurch lieferten `/wd/<tafel>/door` und die Tafel-Kacheln Fehler 500, bis das Schloss den Befehl bestätigt hatte.
+
 ## Nächstes Pagurus-OS-Release (noch ohne Versionsnummer)
 - **Neue Variante Sprach-Satellit `pagurus-sat-s3`:** ESP32-S3 (SuperMini, DevKitC-1, XIAO) mit I2S-Mikrofon INMP441,
   I2S-Verstärker MAX98357A, Taster und WS2812-LED für das Add-on Sprache der Cloud (ab 1.66.0). Mikrofon per UDP zum

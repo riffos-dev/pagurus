@@ -216,12 +216,13 @@ def lock_view(dev, s):
     """Nuki-Zustand fuer Tafel/Tuerspion."""
     try:
         import nuki
-        pending = nuki._pending.get(dev)
+        p = nuki._pending.get(dev)              # seit 1.58.0 ein dict {nid, action, ts, ttl, resend}
+        pending = p.get("action") if isinstance(p, dict) else None
     except Exception:
         pending = None
     return {"state": s.get("state"), "txt": s.get("state_txt") or "unbekannt", "door": s.get("door"),
             "door_txt": s.get("door_txt"), "bat": s.get("battery"), "bat_crit": bool(s.get("battery_critical")),
-            "sleep": s.get("connected") is False, "pending": pending[1] if pending else None,
+            "sleep": s.get("connected") is False, "pending": pending,
             "opener": s.get("type") == 2}
 
 
