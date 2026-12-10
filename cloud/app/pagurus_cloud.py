@@ -60,7 +60,7 @@ import smoke
 import vision
 import voice
 import winopen
-from bus import BUS, check_offline, seen, set_status
+from bus import BUS, check_offline, ht_overdue, seen, set_status
 from core import (DATA, dev_name, KEEP_POWER_DAYS, OFFLINE_AFTER, TZ, alert, now_local, price_eur_kwh, q, qid,
                   set_setting, setting, today)
 
@@ -257,6 +257,7 @@ def watchdog():
             alive = ping_devices({d.split("~")[0] for d in stale})
             for d in stale:
                 seen(d, online=None if d.split("~")[0] in alive else False)
+            ht_overdue()                          # Shelly H&T mit Pagurus OS: zu lange nichts gemeldet
             check_offline()
             smoke.check()
             q("DELETE FROM power WHERE ts<?", (int(time.time()) - KEEP_POWER_DAYS * 86400,))

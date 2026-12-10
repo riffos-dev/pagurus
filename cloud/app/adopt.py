@@ -285,7 +285,8 @@ def adopt(ip, name="", room="", alexa="keep", door=False, push=0.0, push_label="
         mq["pass"] = os.environ.get("MQTT_PASS", "")
     rpc(ip, "MQTT.SetConfig", {"config": mq}, password=password)
     steps.append("MQTT")
-    q("INSERT OR IGNORE INTO devices(id, first_seen) VALUES(?, ?)", (did, time.time()))
+    from bus import ensure                    # legt an – oder uebernimmt den alten Eintrag (hermit-…, shellyht-…)
+    ensure(did)
     q("""UPDATE devices SET ip=?, model=COALESCE(model, ?), app=COALESCE(app, ?), gen=2, ver=COALESCE(ver, ?),
          mac=COALESCE(mac, ?), name=COALESCE(NULLIF(?, ''), NULLIF(name, ''), ?) WHERE id=?""",
       (ip, sh.get("model"), sh.get("app"), sh.get("ver"), sh.get("mac"), name, sh.get("name"), did))
