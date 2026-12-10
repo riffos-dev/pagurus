@@ -347,7 +347,7 @@ void gastHandleShot() {
 
 // ======================= Start / Schleife =======================
 void gastBegin() {
-  Serial.printf("\n[gast] Pagurus OS %s %s, Reset-Grund %d, Heap %u, PSRAM %u\n", FW_VERSION, DEV_VARIANT,
+  Serial.printf("\n[gast] RiffOS %s %s, Reset-Grund %d, Heap %u, PSRAM %u\n", FW_VERSION, DEV_VARIANT,
                 (int)esp_reset_reason(), ESP.getFreeHeap(), ESP.getFreePsram());
   gastLoadCfg();
   strlcpy(gs.devId, devId.c_str(), sizeof gs.devId);

@@ -610,7 +610,7 @@ static void buildInfo() {
 static void renderInfo() {
   tuerDataLock();
   TuerData& d = tuerData();
-  String s = "Gerät: " + String(gs.devId) + "\nFirmware: Pagurus OS " + gs.ver +
+  String s = "Gerät: " + String(gs.devId) + "\nFirmware: RiffOS " + gs.ver +
              "\nIP: " + (gs.staUp ? String(gs.ip) : String("kein WLAN")) + (gs.mqUp ? "   MQTT verbunden" : "   MQTT getrennt") +
              "\nCloud: " + tuerDoorUrl() + "\nZustand: " + (d.ok ? "verbunden" + String(d.panel.length() ? " · Tafel „" + d.panel + "“" : String("")) : (d.err.length() ? d.err : String("–"))) +
              "\nSchloss: " + (d.lock.ok ? d.lock.name + " (" + d.lock.id + ")" : String("keins")) +

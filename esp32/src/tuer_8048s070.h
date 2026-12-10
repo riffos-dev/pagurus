@@ -323,7 +323,7 @@ void tuerHandleShot() {
 
 // ======================= Start / Schleife =======================
 void tuerBegin() {
-  Serial.printf("\n[tuer] Pagurus OS %s %s, Reset-Grund %d, Heap %u, PSRAM %u\n", FW_VERSION, DEV_VARIANT,
+  Serial.printf("\n[tuer] RiffOS %s %s, Reset-Grund %d, Heap %u, PSRAM %u\n", FW_VERSION, DEV_VARIANT,
                 (int)esp_reset_reason(), ESP.getFreeHeap(), ESP.getFreePsram());
   tuerLoadCfg();
   strlcpy(gs.devId, devId.c_str(), sizeof gs.devId);

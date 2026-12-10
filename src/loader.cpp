@@ -93,22 +93,22 @@ bool waitSta(uint32_t ms) {
 void page() {
   bool sta = WiFi.status() == WL_CONNECTED;
   String h = F("<!DOCTYPE html><html lang=de><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-    "<title>Pagurus Loader</title><style>body{font:15px system-ui;background:#0f1419;color:#e6e9ec;max-width:560px;margin:auto;padding:12px}"
+    "<title>RiffOS Loader</title><meta name=generator content='Pagurus Loader'><style>body{font:15px system-ui;background:#0f1419;color:#e6e9ec;max-width:560px;margin:auto;padding:12px}"
     ".c{background:#1a2129;border-radius:10px;padding:14px;margin:12px 0}input{width:100%;padding:8px;margin:4px 0 10px;box-sizing:border-box;"
     "background:#0f1419;color:#e6e9ec;border:1px solid #2a333c;border-radius:6px}button{padding:9px 14px;border:0;border-radius:6px;background:#2f9be0;"
-    "color:#fff;font:inherit}.m{padding:10px;border-radius:6px;background:#2a333c}small{color:#8a96a3}</style></head><body><h2>&#x1F41A; Pagurus Loader</h2>");
+    "color:#fff;font:inherit}.m{padding:10px;border-radius:6px;background:#2a333c}small{color:#8a96a3}</style></head><body><h2>&#x1F41A; RiffOS Loader</h2>");
   if (msg.length()) h += "<div class=m>" + esc(msg) + "</div>";
   h += "<div class=c><b>WLAN:</b> " + (sta ? esc(WiFi.SSID()) + " &middot; " + WiFi.localIP().toString() : String("nicht verbunden")) + "</div>";
   h += F("<form class=c method=post action=/upload enctype=multipart/form-data onsubmit=\"this.querySelector('button').textContent='L&auml;dt &hellip;'\">"
 #ifdef LOADER_AUTO
-    "<b>Pagurus OS hochladen</b><br><small>" LOADER_VARIANT ".bin.gz</small>"
+    "<b>RiffOS hochladen</b><br><small>" LOADER_VARIANT ".bin.gz</small>"
     "<input type=file name=f accept=.bin,.gz><button>Hochladen &amp; flashen</button></form>");
   if (sta) h += F("<form class=c method=post action=/auto><b>Aus dem Internet</b><br><small>Neueste Version laut update.json</small><br><button>Jetzt installieren</button></form>");
 #else
-    "<b>Pagurus OS hochladen</b><br><small>pagurus-1.bin, pagurus-1pm.bin oder die -addon-Variante (nicht .gz)</small>"
+    "<b>RiffOS hochladen</b><br><small>pagurus-1.bin, pagurus-1pm.bin oder die -addon-Variante (nicht .gz)</small>"
     "<input type=file name=f accept=.bin><button>Hochladen &amp; flashen</button></form>");
 #endif
-  h += F("<form class=c method=post action=/wifi><b>WLAN einrichten</b><br><small>Pagurus OS &uuml;bernimmt diese Daten beim ersten Start.</small><br>SSID<input name=s value='");
+  h += F("<form class=c method=post action=/wifi><b>WLAN einrichten</b><br><small>RiffOS &uuml;bernimmt diese Daten beim ersten Start.</small><br>SSID<input name=s value='");
   h += esc(wSsid) + F("'>Passwort<input name=p type=password><button>Verbinden</button></form></body></html>");
   server.send(200, "text/html; charset=utf-8", h);
 }
@@ -196,7 +196,7 @@ void autoInstall() {
   busy = false;
   if (e.length()) { msg = "Automatische Installation fehlgeschlagen: " + e + " – Datei unten hochladen."; Serial.println(msg); return; }
   updHandoffClear();
-  msg = "OK: Pagurus OS installiert - Neustart ...";
+  msg = "OK: RiffOS installiert - Neustart ...";
   rebootAt = millis() + 1000;
 }
 #endif
@@ -219,7 +219,7 @@ void setup() {
     bool ok = waitSta(20000);
     msg = ok ? "Verbunden mit " + wSsid + " - IP " + WiFi.localIP().toString() : "Verbindung mit " + wSsid + " fehlgeschlagen";
 #ifdef LOADER_AUTO
-    if (ok && !busy) { autoAt = millis() + 60000; msg += " - installiert Pagurus OS in 60 s aus dem Internet (oder Datei hochladen)"; }
+    if (ok && !busy) { autoAt = millis() + 60000; msg += " - installiert RiffOS in 60 s aus dem Internet (oder Datei hochladen)"; }
 #endif
     redirectHome();
   });
@@ -228,7 +228,7 @@ void setup() {
     if (busy) { msg = "Automatische Installation läuft bereits"; redirectHome(); return; }
 #endif
     if (Update.hasError()) msg = "Upload fehlgeschlagen (Fehler " + String(Update.getError()) + ")";
-    else { msg = "OK: Pagurus OS installiert - Neustart ..."; rebootAt = millis() + 1500; }
+    else { msg = "OK: RiffOS installiert - Neustart ..."; rebootAt = millis() + 1500; }
     redirectHome();
   }, []() {
     HTTPUpload& u = server.upload();
@@ -279,7 +279,7 @@ void setup() {
     if (autoFromRtc) { ho.tries++; updHandoffWrite(ho); }
     // vom Update sofort; von Tasmota erst nach 60 s – solange kann das Flash-Tool die eigene Datei hochladen
     autoAt = millis() + (autoFromRtc ? 2000 : 60000);
-    msg += autoFromRtc ? " - installiere Pagurus OS automatisch …" : " - installiert Pagurus OS in 60 s aus dem Internet (oder Datei hochladen)";
+    msg += autoFromRtc ? " - installiere RiffOS automatisch …" : " - installiert RiffOS in 60 s aus dem Internet (oder Datei hochladen)";
   }
 #endif
 }

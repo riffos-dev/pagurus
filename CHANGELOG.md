@@ -5,7 +5,15 @@
   Nuki-Befehl anders (mit Gültigkeitsdauer); die Anzeige des wartenden Befehls las noch das alte Format und brach ab.
   Dadurch lieferten `/wd/<tafel>/door` und die Tafel-Kacheln Fehler 500, bis das Schloss den Befehl bestätigt hatte.
 
-## Nächstes Pagurus-OS-Release (noch ohne Versionsnummer)
+## Pagurus OS 1.34.2
+- **Geräte zeigen jetzt „RiffOS“ statt „Pagurus OS“:** Kopfzeile, Fenstertitel und Versionszeile der
+  Weboberfläche, Rollladen-Hinweis, Loader-Seite (1-MB-Geräte und Tasmota-Umstieg), ESP32-Oberflächen
+  („RiffOS Klima“, „RiffOS IR“, „RiffOS Türspion“ …), Bildschirme von Heizungsanzeige, Gästeanzeige und Türspion,
+  Startmeldung im seriellen Log. Technische Namen bleiben unverändert, damit Updates, Cloud und Flash-Tool weiter
+  funktionieren: Geräte-ID und Zugangspunkt `pagurus-…`, Varianten und Update-Adressen, `fw_id` `pagurus-os/<ver>`,
+  Modell/`app`, RPC `Pagurus.*`, MQTT-Präfix, User-Agent, Name der Alexa-Bridge. Die Loader-Seite trägt
+  „Pagurus Loader“ weiter als unsichtbare Kennung, ältere Flash-Tools erkennen sie also; `tools/pagurus_flash.py`
+  kennt zusätzlich „RiffOS Loader“.
 - **Neue Variante Sprach-Satellit `pagurus-sat-s3`:** ESP32-S3 (SuperMini, DevKitC-1, XIAO) mit I2S-Mikrofon INMP441,
   I2S-Verstärker MAX98357A, Taster und WS2812-LED für das Add-on Sprache der Cloud (ab 1.66.0). Mikrofon per UDP zum
   Sprachdienst (Aktivierungswort dort), Antwort und Durchsagen über den Lautsprecher, Töne und LED für hört zu /

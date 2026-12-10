@@ -4515,7 +4515,7 @@ void setup() {
 #else
   Serial.begin(115200);
 #endif
-  LOGLN(F("\nPagurus OS " FW_VERSION));
+  LOGLN(F("\nRiffOS " FW_VERSION));
   LOGF("Flash: Header %u KB, Chip %u KB, OTA frei %u KB\n",
                 ESP.getFlashChipSize() / 1024, ESP.getFlashChipRealSize() / 1024, ESP.getFreeSketchSpace() / 1024);
   if (ESP.getFlashChipRealSize() < ESP.getFlashChipSize())

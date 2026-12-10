@@ -6,6 +6,9 @@ MQTT-Verbindung oder seine Einstellungen in der Cloud verliert.
 ## Marke
 **RiffOS** ist die Dachmarke (Oberflächen, Installer, Doku). Technische Namen bleiben `pagurus-…`
 (Geräte-IDs, Varianten, Container) – Entscheidung Daniel 04.12.2026, kein weiterer Umbau auf `riffos-…`.
+Ab Pagurus OS 1.34.2 zeigen die Geräte selbst „RiffOS“ (Weboberflächen, Loader, Bildschirme). Unverändert bleiben
+`fw_id` `pagurus-os/<ver>`, `app`/Modell, RPC `Pagurus.*`, User-Agent und der Name der Alexa-Bridge; die Loader-Seite
+enthält „Pagurus Loader“ weiter als Kennung für ältere Flash-Tools.
 
 ## Grundregel
 

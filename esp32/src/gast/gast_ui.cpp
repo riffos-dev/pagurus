@@ -406,7 +406,7 @@ static void renderAdmin() {
     if (s.err.length()) r += " – " + s.err;
     return r;
   };
-  String t = String("Pagurus Gästeanzeige ") + gs.ver + "\n" + gs.devId + "\n\n";
+  String t = String("RiffOS Gästeanzeige ") + gs.ver + "\n" + gs.devId + "\n\n";
   t += gs.staUp ? String("WLAN verbunden, Adresse ") + gs.ip + "\nEinstellungen im Browser: http://" + gs.ip + "\n"
                 : String("WLAN nicht verbunden") + (gs.apActive ? String("\nEinrichtung: WLAN ") + gs.apSsid + ", http://192.168.33.1" : "") + "\n";
   t += String("MQTT ") + (gs.mqUp ? "verbunden" : "nicht verbunden") + "\n\n";
@@ -589,7 +589,7 @@ static void buildOverlays() {
   // Einrichtung (noch kein WLAN eingetragen)
   ovSetup = box(lv_layer_top(), 0, 0, G_W, G_H, NAVY, 0);
   lv_obj_t* lg = lv_img_create(ovSetup); lv_img_set_src(lg, &img_logo_48); lv_obj_set_pos(lg, 40, 36);
-  eyebrow(ovSetup, "RiffOS · Pagurus Gästeanzeige", PEACH, 102, 38);
+  eyebrow(ovSetup, "RiffOS · Gästeanzeige", PEACH, 102, 38);
   t = label(ovSetup, &f_s28, WHITE, 102, 52); lv_label_set_text(t, "Einrichtung");
   lSetupSteps = label(ovSetup, &f_r19, SAND2, 40, 120, 440, LV_LABEL_LONG_WRAP);
   lv_obj_set_style_text_line_space(lSetupSteps, 6, 0);
