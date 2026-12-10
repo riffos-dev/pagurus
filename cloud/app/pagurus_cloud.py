@@ -57,6 +57,7 @@ import notify
 import nuki
 import portal
 import roomctl
+import rolloauto
 import shade
 import smoke
 import vision
@@ -277,6 +278,7 @@ def startup():
     blu.init_db()
     anwesenheit.init_db()
     winopen.init_db()
+    rolloauto.init_db()
     climate.init_db()
     panel.init_db()
     blu.BUS = BUS
@@ -312,6 +314,7 @@ def startup():
     engine.start(BUS)
     shade.start(BUS)
     covers.start(BUS)
+    rolloauto.start(BUS)                        # Automatik je Rollo (Zeiten, Beschattung, Sturm, Aussperrschutz)
     devsched.start(BUS)
     winopen.start(BUS)
     climate.start(BUS)
@@ -1608,6 +1611,124 @@ async def covers_settings(request: Request):
             raise HTTPException(400, "Abstand in Sekunden (0–900)")
     if "stagger_manual" in d:
         set_setting("covers_stagger_manual", bool(d["stagger_manual"]))
+    return covers.view()
+
+
+# ======================= Automatik je Rollo =======================
+def _ra_cover(dev):
+    r = get_dev(dev)
+    if not (r["comp"] or "").startswith("cover:"):
+        raise HTTPException(400, "Kein Rollo")
+    return r
+
+
+@app.get("/api/rolloauto")
+def rolloauto_all():
+    """Automatik aller Rollos (Einstellungen + Zustand), Vorlagen, Grundwerte und Auswahllisten (Fuehler, Kontakte)."""
+    return {"covers": rolloauto.view_all(), "default": rolloauto.DEFAULT, "templates": rolloauto.TEMPLATES,
+            "sources": rolloauto.sources()}
+
+
+@app.get("/api/rolloauto/{dev}")
+def rolloauto_get(dev: str):
+    _ra_cover(dev)
+    r = q("SELECT enabled FROM rollo_auto WHERE dev=?", (dev,), one=True)
+    return {"enabled": bool(r["enabled"]) if r else False, "cfg": rolloauto.get_cfg(dev),
+            "view": rolloauto.view(dev), "existing": rolloauto.existing(dev), "default": rolloauto.DEFAULT,
+            "templates": rolloauto.TEMPLATES, "sources": rolloauto.sources()}
+
+
+@app.post("/api/rolloauto/{dev}")
+async def rolloauto_save(dev: str, request: Request):
+    """Einstellungen speichern: {"enabled": bool, "cfg": {open, close, shade, wind, frost, lock, manual}}."""
+    need(request, "admin")
+    _ra_cover(dev)
+    d = await request.json()
+    try:
+        await asyncio.to_thread(rolloauto.save, dev, d.get("enabled", True), d.get("cfg") or {})
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    return rolloauto_get(dev)
+
+
+@app.delete("/api/rolloauto/{dev}")
+def rolloauto_delete(dev: str, request: Request):
+    need(request, "admin")
+    rolloauto.delete(dev)
+    return {"ok": True}
+
+
+@app.post("/api/rolloauto/{dev}/on")
+async def rolloauto_on(dev: str, request: Request):
+    need(request, "user")
+    d = await request.json() if (await request.body()) else {}
+    try:
+        rolloauto.set_enabled(dev, bool(d.get("on", True)))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    await asyncio.to_thread(rolloauto.step)
+    return rolloauto.view(dev)
+
+
+@app.post("/api/rolloauto/{dev}/pause")
+async def rolloauto_pause(dev: str, request: Request):
+    need(request, "user")
+    d = await request.json() if (await request.body()) else {}
+    try:
+        rolloauto.pause_today(dev, bool(d.get("on", True)))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    await asyncio.to_thread(rolloauto.step)
+    return rolloauto.view(dev)
+
+
+@app.post("/api/rolloauto/{dev}/apply")
+async def rolloauto_apply(dev: str, request: Request):
+    """„Jetzt so fahren“: auf die Soll-Position der Automatik."""
+    need(request, "user")
+    not_locked(_ra_cover(dev))
+    try:
+        res = await asyncio.to_thread(rolloauto.apply_now, dev)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"result": res, "view": rolloauto.view(dev)}
+
+
+@app.post("/api/rolloauto/{dev}/copy")
+async def rolloauto_copy(dev: str, request: Request):
+    """Einstellungen auf andere Rollos uebertragen: {"to": [ids], "parts": ["open", "close", "shade", …]}."""
+    need(request, "admin")
+    _ra_cover(dev)
+    d = await request.json()
+    try:
+        done = await asyncio.to_thread(rolloauto.copy_to, dev, d.get("to") or [], d.get("parts"))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    return {"done": [dev_name(x) for x in done]}
+
+
+@app.post("/api/rolloauto/{dev}/takeover")
+async def rolloauto_takeover(dev: str, request: Request):
+    """Vorhandene Zeitplaene/Regeln/Beschattungsregeln uebernehmen: {"items": [{"kind", "id"}]} – fuer alle
+    betroffenen Rollos; die Quelle wird ausgeschaltet (nicht geloescht)."""
+    need(request, "admin")
+    _ra_cover(dev)
+    d = await request.json()
+    try:
+        res = await asyncio.to_thread(rolloauto.takeover, d.get("items") or [])
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    return {**res, **rolloauto_get(dev)}
+
+
+@app.post("/api/rolloauto-all")
+async def rolloauto_all_on(request: Request):
+    """Automatik aller eingerichteten Rollos an/aus: {"on": bool}."""
+    need(request, "user")
+    d = await request.json()
+    for r in q("SELECT dev FROM rollo_auto"):
+        rolloauto.set_enabled(r["dev"], bool(d.get("on", True)))
+    await asyncio.to_thread(rolloauto.step)
     return covers.view()
 
 

@@ -12,6 +12,32 @@
   (Flanken/s, Telegramme, Rauschen, verworfen), neu `RF.Capture` (Mitschnitt: s Sekunden alle Pulse an `rf/raw`).
   Weboberfläche: Haken „Direktempfang an GPIO4“ unter Funk. Standard aus – ohne Umbau ändert sich nichts.
 
+## Pagurus Cloud 1.71.0
+- **Automatik je Rollo.** Jedes Rollo hat in der Rubrik Rollos eine eigene Steuerung (Zeile „Automatik“ unten in der
+  Karte mit Ein/Aus-Schalter, ⚙ öffnet die Einstellungen). Jeder Baustein einzeln an/aus:
+  - **Öffnen / Schließen:** Uhrzeit, Sonnenauf-/-untergang mit Versatz oder Helligkeit (Dämmerung, Lichtsensor im
+    Zeitfenster, „mindestens N min“), frühestens/spätestens, eigene Zeit am Wochenende, Zufall ± min, Tage, Position.
+  - **Beschattung:** Sonnenstand (Fassade, Höhe – abschaltbar), Temperatur außen/innen mit Ein-/Ausschwelle,
+    Höchstwert-Vorhersage, Helligkeit, Einstrahlung, Bewölkung (neu), Zeitfenster, Tage, Position, Verzögerung,
+    danach öffnen / vorige Position / stehen lassen.
+  - **Sturmschutz:** Wind oder Böen vom Fühler (z. B. Funk-Wetterstation) oder aus dem Wetter, ab km/h → Position,
+    frei erst nach N min unter (Schwelle − Abstand). Fährt sofort; Zeitpläne, Regeln und Szenen fahren das Rollo so lange nicht.
+  - **Aussperrschutz:** Tür-/Fensterkontakte. Offen → keine Automatik (auch Zeitpläne, Regeln, Szenen,
+    Beschattungsregeln, auf Wunsch „Alle zu“) fährt unter die Mindestposition; Tür geht auf → hochfahren; Tür zu →
+    Verpasstes nachholen.
+  - **Frostschutz** je Rollo: wie allgemein, eigene Schwelle (auch mit Fühler) oder aus. Verpasstes wird nachgeholt.
+  - **Von Hand bewegt:** Automatik ruht bis zum nächsten Öffnen/Schließen, bis zum nächsten Schaltpunkt oder N min.
+  - „Heute pausieren“, „Jetzt so fahren“, Protokoll der letzten Fahrten, Anzeige in der Karte (Zeiten heute,
+    Sturmschutz, Tür offen, Automatik ruht, Beschattung, wartet wegen Frost/offline).
+- **Vorlagen:** Tag/Nacht, Heiß (alte Shelly-Szene: 6–16 Uhr, > 25 °C, klar/leicht bewölkt → 30 %), Sturm (alte
+  Szene: Windstärke 10 → zu), Hell (alte Szene „Hell Westen“: > 8.500 lx, 11–22 Uhr → 30 %).
+- **Übernehmen statt doppeln:** Der Dialog zeigt Zeitpläne, Regeln „Messwert“ (Wind/Temperatur/Helligkeit) und
+  Beschattungsregeln, die das Rollo fahren, und übernimmt sie für alle betroffenen Rollos; das Original wird
+  ausgeschaltet (nicht gelöscht). **Auf andere Rollos übertragen** (Teile wählbar).
+- Neue Meldungsart „Rollo-Automatik“ (Sturmschutz). Wetter liefert zusätzlich Wind (Mittel).
+- API: `GET /api/rolloauto`, `GET/POST/DELETE /api/rolloauto/<dev>`, `POST …/on`, `…/pause`, `…/apply`, `…/copy`,
+  `…/takeover`, `POST /api/rolloauto-all`.
+
 ## Pagurus Cloud 1.70.0
 - **Funkfühler und Wetterstationen (433 MHz)** – auch die der Nachbarn. Neuer Reiter Einstellungen → **Funk**:
   RF Bridges mit Direktempfang (an/aus, Flanken/s, Telegramme, Filter, Mitschnitt), weitere Quellen per MQTT

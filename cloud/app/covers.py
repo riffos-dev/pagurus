@@ -13,6 +13,7 @@ from datetime import timedelta
 
 import coverq
 import engine
+import rolloauto
 import shade
 from core import dev_name, now_local, q, setting
 
@@ -112,12 +113,23 @@ def view():
     ids = [r["id"] for r in rows]
     sh = shade_info()
     nx = next_runs(ids)
+    ra = {}
+    for r in q("SELECT * FROM rollo_auto"):
+        try:
+            ra[r["dev"]] = {**rolloauto.view(r["dev"], r), "cfg": rolloauto.get_cfg(r["dev"])}
+        except Exception as e:
+            ra[r["dev"]] = {"error": str(e)}
     out = {}
     for r in rows:
         st = json.loads(r["status"] or "{}")
         errs = [ERR_TXT.get(e, e) for e in (st.get("errors") or [])]
-        out[r["id"]] = {"shade": sh.get(r["id"], []), "next": nx.get(r["id"]), "errors": errs,
-                        "manual_ts": shade.MANUAL.get(r["id"])}
+        a = ra.get(r["id"])
+        n = nx.get(r["id"])
+        an = (a or {}).get("next")
+        if an and (not n or an["ts"] < n["ts"]):          # Automatik je Rollo kommt vor dem naechsten Zeitplan
+            n = {"ts": an["ts"], "when": an["when"], "act": an["act"], "name": "Automatik"}
+        out[r["id"]] = {"shade": sh.get(r["id"], []), "next": n, "errors": errs,
+                        "manual_ts": shade.MANUAL.get(r["id"]), "auto": a}
     f = setting("frost_c", None)
     for dev, ts in coverq.pending().items():
         if dev in out:
@@ -147,6 +159,10 @@ def move_many(ids, action, pos=None):
         st = json.loads(r["status"] or "{}")
         why = ("gesperrt" if r["locked"] else "offline" if not r["online"] else
                "ohne Position" if action == "pos" and not st.get("pos_control") else "")
+        if not why and action in ("close", "pos"):         # Aussperrschutz je Rollo („auch für Alle zu“)
+            p, g = rolloauto.guard(dev, 0 if action == "close" else pos, manual=True)
+            if g:
+                why = g                                     # Tuer offen: stehen lassen
         if why:
             res["skipped"].append(f"{dev_name(dev)}: {why}")
             continue
