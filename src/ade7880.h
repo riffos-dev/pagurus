@@ -50,7 +50,9 @@ struct Phase {
 Phase ph[3];
 double savedSum = 0;          // Stand beim letzten Speichern (act+ret aller Phasen)
 
-int pinIrq0 = -1, pinIrq1 = -1, pinRst = -1;
+int pinIrq0 = -1, pinIrq1 = -1, pinRst = -1, pinSda = -1, pinScl = -1;
+int8_t presentBoot = -1;      // Diagnose: antwortete der Chip beim Start schon vor dem Reset-Impuls?
+uint32_t busClears = 0;
 bool up = false;              // Chip eingerichtet
 bool linecycle = false;       // IRQ0 kommt (sonst Abfrage ohne Linienzyklus)
 uint8_t skip = 0;             // erste Zyklen nach dem Start verwerfen
@@ -148,20 +150,42 @@ bool setupChip() {
   return true;
 }
 
+bool present() { Wire.beginTransmission(ADDR); return Wire.endTransmission() == 0; }
+
+// I2C-Bus freimachen: haengt ein Teilnehmer mit SDA auf LOW (z. B. ESP mitten in einer Uebertragung neu
+// gestartet), SCL bis zu 9x takten, dann STOP – danach Wire neu einrichten
+void busClear() {
+  if (pinSda < 0 || pinScl < 0) return;
+  busClears++;
+  pinMode(pinSda, INPUT_PULLUP); pinMode(pinScl, INPUT_PULLUP);
+  delayMicroseconds(10);
+  for (int i = 0; i < 9 && digitalRead(pinSda) == LOW; i++) {
+    pinMode(pinScl, OUTPUT); digitalWrite(pinScl, LOW); delayMicroseconds(10);
+    pinMode(pinScl, INPUT_PULLUP); delayMicroseconds(10);
+  }
+  pinMode(pinSda, OUTPUT); digitalWrite(pinSda, LOW); delayMicroseconds(10);   // STOP: SDA LOW -> HIGH bei SCL HIGH
+  pinMode(pinSda, INPUT_PULLUP); delayMicroseconds(10);
+  Wire.begin(pinSda, pinScl);
+  Wire.setClock(100000);
+  Wire.setClockStretchLimit(2000);
+}
+
 // Reset-Impuls, auf RSTDONE warten (max. 100 ms), einrichten
 bool begin() {
   inits++;
   lastInitMs = millis();
   if (pinRst >= 0) {
-    pinMode(pinRst, OUTPUT);
+    // wie ESPHome: Reset-Leitung danach aktiv HIGH halten (nicht offen lassen)
+    digitalWrite(pinRst, HIGH); pinMode(pinRst, OUTPUT);
     digitalWrite(pinRst, LOW); delay(1); digitalWrite(pinRst, HIGH);
-    pinMode(pinRst, INPUT);
   }
   skip = 2;
   uint32_t t0 = millis();
   lastErr = 10;
+  bool tried = false;
   while (millis() - t0 < 100) {
     if (pinIrq1 < 0 || digitalRead(pinIrq1) == LOW) {
+      tried = true;
       if (setupChip()) {
         up = true; linecycle = true;
         lastIrqMs = lastCycleMs = millis();
@@ -171,16 +195,24 @@ bool begin() {
     }
     delay(1);
   }
+  if (!tried && setupChip()) {                                       // IRQ1 nicht gesehen: trotzdem versuchen
+    up = true; linecycle = true;
+    lastIrqMs = lastCycleMs = millis();
+    lastErr = 0;
+    return true;
+  }
+  if (!present()) busClear();                                        // naechster Versuch mit freiem Bus
   up = false; initFails++;
   return false;
 }
 
 void init(int sda, int scl, int irq0, int irq1, int rst) {
-  pinIrq0 = irq0; pinIrq1 = irq1; pinRst = rst;
+  pinIrq0 = irq0; pinIrq1 = irq1; pinRst = rst; pinSda = sda; pinScl = scl;
   pinMode(irq0, INPUT); pinMode(irq1, INPUT);
   Wire.begin(sda, scl);
   Wire.setClock(100000);
   Wire.setClockStretchLimit(2000);
+  presentBoot = present() ? 1 : 0;
   begin();
 }
 
@@ -360,6 +392,9 @@ void diag(JsonObject o) {
   o["irq0"] = pinIrq0 >= 0 ? digitalRead(pinIrq0) : -1;
   o["irq1"] = pinIrq1 >= 0 ? digitalRead(pinIrq1) : -1;
   o["since_irq_s"] = (millis() - lastIrqMs) / 1000;
+  o["present_at_boot"] = presentBoot; o["bus_clears"] = busClears;
+  if (pinSda >= 0) { o["sda"] = digitalRead(pinSda); o["scl"] = digitalRead(pinScl); }
+  if (pinRst >= 0) o["rst"] = digitalRead(pinRst);
   o["cal_source"] = calSrc;
   JsonArray a = o["scan"].to<JsonArray>();
   for (uint8_t ad = 1; ad < 127; ad++) { Wire.beginTransmission(ad); if (Wire.endTransmission() == 0) a.add(ad); }
