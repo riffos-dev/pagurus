@@ -167,13 +167,15 @@ def dev_name(dev):
 
 # Offline-Geraete: Schaltzustand und Messwerte gelten nur, solange das Geraet erreichbar ist
 LIVE_KINDS = ("switch", "light", "cct", "rgbw", "cover", "pm1", "climate", "fan", "em")
-LIVE_KEYS = ("output", "apower", "voltage", "current", "freq", "pf", "temperature", "compressor", "phases")
+LIVE_KEYS = ("output", "apower", "voltage", "current", "freq", "pf", "temperature", "compressor", "phases",
+             "current_C", "outlet_C", "outdoor_C", "ext_temperature_C", "ext_humidity")   # Klima: Messwerte
 
 
 def offline_status(comp, st):
     """Zustand eines Offline-Geraets fuer Oberflaeche, Wandtafel, Portal und Apps: Schaltzustand, Leistung,
     Spannung, Strom und Temperatur der Elektronik sind unbekannt (None statt des letzten Werts – sonst stuende ein
-    im Betrieb abgezogener Stecker weiter mit „AN, 1633 W“ da). Die Schluessel bleiben, weil Oberflaeche und Apps
+    im Betrieb abgezogener Stecker weiter mit „AN, 1633 W“ da). Bei Klimaanlagen ebenso Raum-, Ausblas- und
+    Außentemperatur sowie der Fuehler am Dongle (DHT22). Die Schluessel bleiben, weil Oberflaeche und Apps
     daran die Art des Geraets erkennen (Schalter, Messung, Licht). Zaehlerstand, Helligkeit, Rollo-Position und
     Einstellungen bleiben; ein fahrendes Rollo steht. Die Datenbank behaelt den letzten Stand (Regeln vergleichen
     beim Wiederkommen damit)."""
