@@ -35,6 +35,7 @@ services:
       MQTT_V5: ${MQTT_V5:-1}       # 0 = Broker ohne MQTT 5 (dann keine Ablaufzeit fuer Nuki-Befehle)
       CLOUD_PASSWORD: ${CLOUD_PASSWORD:-}
       PUBLIC_BROKER: ${PUBLIC_BROKER:-}
+      WEB_PORT: ${WEB_PORT:-8080}     # Port der Oberflaeche nach aussen (Firmware-Spiegel http://<PUBLIC_BROKER>:<WEB_PORT>/fw/)
       PORTAL_URL: ${PORTAL_URL:-}
       PORTAL_TOKEN: ${PORTAL_TOKEN:-}
       DEMO: ${DEMO:-}
