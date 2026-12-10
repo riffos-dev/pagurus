@@ -77,14 +77,14 @@ const ago=s=>s<90?s+' s':s<5400?Math.round(s/60)+' min':Math.round(s/3600)+' h';
 function render(){
  $('kv').innerHTML=kv([['Codec',esc(I.codec.toUpperCase())+(I.ok?' ✓':'')],['Gegenstelle',I.session?esc(I.peer):'–'],['Sprechen',{idle:'frei',listen:'Tablet spricht',speak:'draußen spricht'}[I.talk]],['Pakete ein/aus',I.rx_pkts+' / '+I.tx_pkts],['verloren',I.lost],['zuletzt',I.last_button?'Taster '+I.last_button+' vor '+ago(I.last_button_ago_s):'–']]);
  $('er').textContent=I.error||'';$('mb').style.width=I.mic_peak+'%';$('sb').style.width=I.spk_peak+'%';
- $('bt').innerHTML=I.buttons.map((b,i)=>`<span class="bn ${b?'on':''}">${i+1}${C&&C.intercom.pins[i]<0?' –':''}</span>`).join('');
+ $('bt').innerHTML=I.buttons.map((b,i)=>`<span class="bn ${b?'on':''}">${i+1}${C&&C['intercom:0'].pins[i]<0?' –':''}</span>`).join('');
  const wi=S.wifi;$('ws').textContent=wi.sta_ip?`Verbunden mit ${wi.ssid} · ${wi.sta_ip}${wi.fallback?' (Ersatz-IP, DHCP fehlt)':''} · ${wi.rssi} dBm`:'Nicht verbunden'+(wi.ap?' – Zugangspunkt aktiv':'');
  $('qs').textContent=S.mqtt.connected?'MQTT verbunden':'MQTT nicht verbunden – Klingeln erreicht die Cloud nicht';
  const u=S.sys;$('fv').innerHTML=`Version ${C?C._ver:''} · Laufzeit ${Math.floor(u.uptime/3600)} h ${Math.floor(u.uptime%3600/60)} min · RAM frei ${Math.round(u.ram_free/1024)} KB`+(u.available_updates&&u.available_updates.stable?` · <b>neu: ${u.available_updates.stable.version}</b>`:'')+(u.upd_error?` · <span class="warn">${u.upd_error}</span>`:'');
  $('ui').style.display=u.available_updates&&u.available_updates.stable?'':'none'}
 async function load(){try{S=await rpc('Shelly.GetStatus');I=S['intercom:0'];render()}catch(e){}}
 async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'Pagurus Sprechstelle';
- $('u_fl').textContent=`Firmware-Datei hochladen (${i.variant}.bin)`;const v=C.intercom;
+ $('u_fl').textContent=`Firmware-Datei hochladen (${i.variant}.bin)`;const v=C['intercom:0'];
  $('v_v').value=v.vol;$('v_d').value=v.ding_vol;$('v_g').innerHTML=[0,1,2,3,4,5,6,7,8].map(g=>`<option value="${g}">+${g*3} dB</option>`).join('');$('v_g').value=v.mic_gain;
  $('v_m').value=v.mic_in;$('v_a').checked=v.alc;$('v_o').checked=v.ding;$('v_i').checked=v.inv;$('v_h').value=v.hold_ms;sl();
  $('pins').innerHTML=v.pins.map((p,i)=>`<div><label>Taster ${i+1}</label><select id="v_p${i}">${GP.map(g=>`<option value="${g}" ${g==p?'selected':''}>${g<0?'– aus –':'GPIO '+g+(KEY[g]?' ('+KEY[g]+')':'')}</option>`).join('')}</select></div>`).join('');

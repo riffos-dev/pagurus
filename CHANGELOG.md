@@ -1,5 +1,14 @@
 # Änderungen
 
+## Nächstes Pagurus-OS-Release (noch ohne Versionsnummer)
+- **Neue Variante Sprach-Satellit `pagurus-sat-s3`:** ESP32-S3 (SuperMini, DevKitC-1, XIAO) mit I2S-Mikrofon INMP441,
+  I2S-Verstärker MAX98357A, Taster und WS2812-LED für das Add-on Sprache der Cloud (ab 1.66.0). Mikrofon per UDP zum
+  Sprachdienst (Aktivierungswort dort), Antwort und Durchsagen über den Lautsprecher, Töne und LED für hört zu /
+  denkt nach / spricht / Fehler. Taste kurz = zuhören bzw. abbrechen, 2 s = Mikrofon aus. Pins, Lautstärke,
+  Mikrofon-Verstärkung, Betriebsart und Sprachdienst in der Weboberfläche. Teileliste und Anschlüsse:
+  `esp32/README.md`. Pagurus Werkzeug kennt die Variante.
+- Sprechstelle Haustür: Weboberfläche las ihre Einstellungen unter falschem Namen (`intercom` statt `intercom:0`).
+
 ## Pagurus Cloud 1.66.0
 - **Sprach-Satelliten** für das Add-on Sprache: Mikrofon und Lautsprecher im Raum (Pagurus OS auf ESP32-S3,
   Firmware folgt als Variante `pagurus-sat-s3`). Der Satellit schickt sein Mikrofon per UDP an den Sprachdienst
