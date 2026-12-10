@@ -48,6 +48,7 @@ import wiz
 import nuki
 import portal
 import roomctl
+import rollout
 import shade
 import smoke
 import vision
@@ -290,11 +291,16 @@ def startup():
     if pk is not None and "smoke" not in pk and not setting("mig_push_smoke"):
         set_setting("push_kinds", pk + ["smoke"])     # Rauchalarm muss auch bei alter Auswahl ankommen
     set_setting("mig_push_smoke", True)
+    pk = setting("push_kinds")
+    if pk is not None and "rollout" not in pk and not setting("mig_push_rollout"):
+        set_setting("push_kinds", pk + ["rollout"])
+    set_setting("mig_push_rollout", True)
     core.start_push()
     BUS.start()
     engine.start(BUS)
     shade.start(BUS)
     covers.start(BUS)
+    rollout.start(BUS)
     winopen.start(BUS)
     climate.start(BUS)
     roomctl.start(BUS)
@@ -1616,8 +1622,56 @@ def firmware():
     out = []
     for r in q("SELECT * FROM devices WHERE hidden=0 AND id NOT LIKE '%~%' ORDER BY COALESCE(NULLIF(name,''), id)"):
         d = dev_row(r, latest)
-        out.append({k: d.get(k) for k in ("id", "name", "model", "ver", "online", "hermit", "fw_new")})
-    return {"hermit_latest": latest, "checked": engine.FW["checked"], "devices": out}
+        x = {k: d.get(k) for k in ("id", "name", "model", "ver", "online", "hermit", "fw_new")}
+        x["ver_prev"] = r["ver_prev"] if pag_ok(r) else None
+        out.append(x)
+    return {"hermit_latest": latest, "checked": engine.FW["checked"], "devices": out, "rollout": rollout.view()}
+
+
+def pag_ok(r):
+    """Pagurus OS ab 1.35.0: kann zurueckrollen (Pagurus.Rollback)."""
+    return is_pagurus(r) and engine.ver_tuple(r["ver"]) >= (1, 35, 0)
+
+
+@app.post("/api/firmware/rollout")
+async def firmware_rollout(request: Request):
+    """Gestaffelte Verteilung: {"action": "start"|"pause"|"resume"|"retry"|"next"|"stop", "skip_test"?: bool}"""
+    need(request, "admin")
+    d = await request.json()
+    a = d.get("action")
+    try:
+        if a == "start":
+            await asyncio.to_thread(rollout.begin, None, bool(d.get("skip_test")))
+        else:
+            await asyncio.to_thread(rollout.control, a)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return rollout.view()
+
+
+@app.post("/api/firmware/rollout/settings")
+async def firmware_rollout_settings(request: Request):
+    need(request, "admin")
+    try:
+        rollout.set_cfg(await request.json())
+    except (TypeError, ValueError) as e:
+        raise HTTPException(400, f"Ungültiger Wert: {e}")
+    return rollout.view()
+
+
+@app.post("/api/firmware/rollback")
+async def firmware_rollback(request: Request):
+    """Von Hand zurueckrollen: {"devices": [...], "version"?: "1.34.1"} (leer = vorige Version)"""
+    need(request, "admin")
+    d = await request.json()
+    res = {}
+    for dev in d.get("devices") or []:
+        try:
+            v = await asyncio.to_thread(rollout.rollback_device, dev, d.get("version") or None)
+            res[dev] = f"gestartet ({v})"
+        except Exception as e:
+            res[dev] = f"Fehler: {e}"
+    return {"result": res}
 
 
 @app.post("/api/firmware/check")

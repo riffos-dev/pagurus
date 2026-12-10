@@ -53,7 +53,8 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
 - **Erkennung in Kamerabildern** (lokal, nur CPU): **Gesichter** (Personen einlernen), **QR-Codes** und
   **Kennzeichen** – als Ereignis für Regeln (z. B. Türfalle öffnen), per MQTT und als Push mit Bild
 - **Meldungen** mit **Push** über ntfy oder Telegram
-- **Firmware-Übersicht** mit Update einzeln oder für alle Geräte
+- **Firmware-Übersicht** mit Update einzeln oder für alle Geräte, **gestaffelter Verteilung** (erst Testgeräte,
+  dann der Rest in Gruppen, mit Prüfung) und **Zurückrollen** (automatisch bei Fehler oder von Hand)
 - **Sicherung** der Geräte-Einstellungen (nachts automatisch) und Zurückspielen, auch auf ein Ersatzgerät
 - **Benutzer** mit Rollen (Administrator, Benutzer, Betrachter)
 - **Handy:** als App auf dem Startbildschirm (PWA)
@@ -388,6 +389,25 @@ wenn es zweimal gleich gelesen wurde.
 Ohne Erkennung bauen (kleineres Image, ~250 MB weniger): `VISION=0` in der `.env`, dann
 `docker compose up -d --build`. Die Linux-Installation ohne Docker installiert sie mit, wenn es für das System
 passende Pakete gibt; das Windows-Paket enthält sie nicht.
+
+## Firmware gestaffelt verteilen
+
+Unter **Einstellungen → Geräte → Firmware → Gestaffelt verteilen** (ab Cloud 1.60.0, Pagurus OS ab 1.35.0):
+
+1. **Einstellungen:** Testgeräte wählen (bekommen neue Versionen zuerst), Geräte auslassen (nie automatisch),
+   Wartezeit nach den Testgeräten (Standard 6 h), Gruppengröße (5), Prüfzeit je Gerät (15 min), automatisch
+   verteilen (bei der täglichen Prüfung um 3 Uhr) und automatisch zurückrollen (Standard an).
+2. **Starten:** erst die Testgeräte. Bestehen alle, läuft die Wartezeit (die Testgeräte werden weiter beobachtet),
+   danach folgen alle übrigen Pagurus-Geräte gruppenweise. **Jetzt alle** überspringt die Wartezeit.
+3. **Prüfung je Gerät:** meldet sich innerhalb von 15 min mit der neuen Version, bleibt online, die Probezeit der
+   Firmware ist bestanden (`Sys.GetStatus` → `probe.state = ok`) und `Shelly.GetStatus` hat dieselben Komponenten
+   und Messwerte wie vor dem Update (Schalter, Eingänge, Leistung, Fühler; fehlt etwas, wird nach 2 min nachgeprüft).
+4. **Fehler:** die Cloud rollt das Gerät zurück (`Pagurus.Rollback`) und hält die Verteilung an (Meldung + Push
+   „Firmware-Verteilung“). Rollt die Firmware selbst zurück (Absturz, kein WLAN/MQTT), sieht die Cloud die alte
+   Version und hält ebenso an. **Weiter** setzt fort (durchgefallene Geräte bleiben, wie sie sind),
+   **Fehlgeschlagene wiederholen** versucht sie erneut.
+
+Zurückrollen von Hand: in der Firmware-Liste der Knopf **↩ &lt;Version&gt;** (Geräte ab 1.35.0, vorige Version bekannt).
 
 ## Update
 

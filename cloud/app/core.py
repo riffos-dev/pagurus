@@ -125,6 +125,7 @@ def init_db():
     _add_col("devices", "combine", "INTEGER DEFAULT 0")    # Kanaele (2PM, 2.5) in einer Karte zusammenfassen
     _add_col("devices", "push", "REAL DEFAULT 0")          # Taster/Tueroeffner: nur fuer N Sekunden einschalten
     _add_col("devices", "push_label", "TEXT")              # Beschriftung des Tasters (Standard „Öffnen“)
+    _add_col("devices", "ver_prev", "TEXT")               # vorige Firmware-Version (Zurueckrollen)
     _add_col("devices", "ch_label", "TEXT")                # Name von Kanal 1 in der zusammengefassten Karte     # nur Anzeige: kein Schalten von Hand (Automatik laeuft)
     DB.commit()
 
@@ -206,9 +207,10 @@ PUSH_KINDS = {
     "lock": "Türschloss", "battery": "Batterie schwach", "doorbell": "Klingel",
     "camera": "Kamera: Person/Fahrzeug erkannt", "adopt": "Neues Gerät gefunden",
     "net": "Netz (DHCP/DNS)", "smoke": "Rauchalarm", "smoke_test": "Rauchmelder-Probealarm",
+    "rollout": "Firmware-Verteilung (angehalten, zurückgerollt)",
 }
 DEFAULT_PUSH = ["overpower", "overtemp", "offline", "finished", "reminder", "fridge", "rule", "window", "heating",
-                "lock", "battery", "doorbell", "camera", "adopt", "net", "smoke"]
+                "lock", "battery", "doorbell", "camera", "adopt", "net", "smoke", "rollout"]
 _pushq = queue.Queue()
 
 

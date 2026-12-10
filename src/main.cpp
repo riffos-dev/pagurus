@@ -196,7 +196,7 @@ static const char* EVENTS[] = {
 static const char* METHODS[] = {
   "Shelly.GetDeviceInfo", "Shelly.GetStatus", "Shelly.GetConfig", "Shelly.ListMethods",
   "Shelly.Reboot", "Shelly.FactoryReset", "Shelly.SetAuth",
-  "Shelly.CheckForUpdate", "Shelly.Update",
+  "Shelly.CheckForUpdate", "Shelly.Update", "Pagurus.Rollback",
 #if IS_COVER
   "Cover.Open", "Cover.Close", "Cover.Stop", "Cover.GoToPosition", "Cover.Calibrate",
   "Cover.GetStatus", "Cover.GetConfig", "Cover.SetConfig", "Cover.ResetCounters",
@@ -2355,6 +2355,7 @@ String updFlash(const String& url, const String& sha) {
 }
 
 // Zeitplan: Pruefung kurz nach dem Start und einmal taeglich zur eingestellten Stunde
+bool probeBlocked(const String& ver);           // zurueckgerollte Version (probe.h)
 void handleUpdate() {
   uint32_t now = millis();
   if (updPendingCheck) { updPendingCheck = false; updCheck(); }
@@ -2380,12 +2381,49 @@ void handleUpdate() {
   if (lt.tm_hour == cfg.updHour && lt.tm_yday != updDoneDay && (int32_t)(now - updNextTryMs) >= 0) {
     updNextTryMs = now + 600000UL;              // alle 10 min erneut, solange die Stunde laeuft
     updCheck();                                 // immer neu: update.json kann sich seit dem letzten Mal geaendert haben
-    if (updAvailVer.length() && cfg.updMode == "install") {
-      updLastErr = updInstall(updAvailUrl, updAvailSha);
-    }
-    if (!updAvailVer.length() || cfg.updMode != "install") updDoneDay = lt.tm_yday;
+    bool inst = updAvailVer.length() && cfg.updMode == "install" && !probeBlocked(updAvailVer);
+    if (inst) updLastErr = updInstall(updAvailUrl, updAvailSha);
+    if (!inst) updDoneDay = lt.tm_yday;
   }
 }
+
+// ======================= Probezeit + Zurueckrollen (1.35.0) =======================
+#include "probe.h"
+Probe probe;
+String probeRead() {
+  File f = LittleFS.open("/probe", "r");
+  if (!f) return "";
+  String s = f.readString(); f.close();
+  return s;
+}
+void probeWrite(const String& s) {
+  File f = LittleFS.open("/probe", "w");
+  if (f) { f.print(s); f.close(); }
+}
+// Version aus der update.json ihres Release-Stands installieren (SHA-256 Pflicht). "" = OK, Neustart folgt.
+String probeInstall(const String& jsonUrl) {
+  if (WiFi.status() != WL_CONNECTED) return "Kein WLAN";
+  JsonDocument filter; filter["version"] = true; filter["files"][DEV_VARIANT] = true;
+  JsonDocument d;
+  {
+    HTTPClient http; std::unique_ptr<WiFiClient> cl;
+    if (!updOpen(http, cl, jsonUrl)) return "URL ungültig oder zu wenig RAM für HTTPS";
+    http.useHTTP10(true);
+    int code = http.GET();
+    if (code != 200) { http.end(); return "update.json: HTTP " + String(code); }
+    DeserializationError e = deserializeJson(d, http.getStream(), DeserializationOption::Filter(filter));
+    http.end();
+    if (e) return String("update.json ungültig (") + e.c_str() + ")";
+  }
+  JsonVariantConst f = d["files"][DEV_VARIANT];
+  if (!f["url"].is<const char*>()) return "Keine Datei für " DEV_VARIANT;
+  String sha = jstr(f["sha256"], ""); sha.toLowerCase();
+  if (sha.length() != 64) return "update.json ohne SHA-256";
+  String url = resolveUrl(jsonUrl, f["url"].as<const char*>());
+  updState = "rollback";
+  return updInstall(url, sha);
+}
+bool probeBlocked(const String& ver) { return probe.blocked(ver); }
 
 #if HAS_ALEXA
 #include "alexa.h"
@@ -2776,6 +2814,7 @@ void sysStatus(JsonObject o) {
   o["cfg_rev"] = cfg.cfgRev; o["webhook_rev"] = cfg.hookRev;
   JsonObject au = o["available_updates"].to<JsonObject>();
   if (updAvailVer.length()) au["stable"]["version"] = updAvailVer;
+  probe.status(o["probe"].to<JsonObject>());
 }
 
 void sysConfig(JsonObject o) {
@@ -2877,6 +2916,7 @@ WiFiClient mqNet;
 PubSubClient mq(mqNet);
 // MQTT-Server erreichbar oder nicht eingerichtet (Pruefung der Ersatz-IP, netfallback.h)
 bool mqLinkOk() { return !cfg.mqEnable || !cfg.mqServer.length() || safeMode || mq.connected(); }
+bool probeMqOk() { return !cfg.mqEnable || !cfg.mqServer.length() || mq.connected(); }   // Probezeit: ohne safeMode
 uint32_t mqNextTry = 0, mqLastStatus = 0, mqBackoff = 5000, mqFails = 0;
 int mqErr = 0;                      // PubSubClient::state() beim letzten Fehlversuch
 void tlsFreeRam() {
@@ -3126,6 +3166,14 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     }
     updPendingInstall = true;
     out.set(nullptr);
+    return 0;
+  }
+  if (m == "pagurus.rollback") {
+    // {} = vorige Version, {"version":"1.34.1"} = diese Version aus ihrem Release-Stand,
+    // optional "url": update.json dieser Version. Laeuft im Hintergrund, Ergebnis in Sys.GetStatus probe.
+    String e = probe.request(jstr(p["version"], ""), jstr(p["url"], ""));
+    if (e.length()) ERR(-114, e);
+    out["started"] = true;
     return 0;
   }
   if (m == "shelly.reboot") {
@@ -4565,6 +4613,8 @@ void setup() {
 #endif
   bool firstBoot = !LittleFS.exists("/config.json") && !LittleFS.exists("/noimport");
   loadCfg();
+  probe.begin(FW_VERSION, cfg.updUrl, safeMode);   // Probezeit nach Update, Zurueckrollen
+  if (probe.active || probe.want) LOGF("Probezeit: %s %s -> %s\n", probe.st.c_str(), probe.from.c_str(), probe.to.c_str());
   if (firstBoot && !cfg.ssid.length() && !safeMode) {   // nur beim allerersten Start: WLAN (und feste IP) uebernehmen
     // Kandidaten: SDK-Speicher (zuletzt vom Chip benutzt) -> Original-Firmware (beide Bereiche) -> Tasmota
     { WifiCand c; if (provWifi(c.ssid, c.pass)) { c.src = "flash-tool"; addCand(wifiCands, c); } }
@@ -4968,6 +5018,13 @@ void loop() {
   }
   server.handleClient();
   if (apActive) dnsServer.processNextRequest();
+  probe.updUrl = cfg.updUrl;
+  probe.loop(WiFi.status() == WL_CONNECTED, probeMqOk());
+  if (probe.crashes && probe.want) {          // neue Firmware stuerzt ab: nur WLAN + Zurueckrollen
+    handleWifi();
+    if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) { delay(100); ESP.restart(); }
+    return;
+  }
   if (mdnsUp) MDNS.update();
   handleWifi();
   handleInput();
@@ -4999,6 +5056,7 @@ void loop() {
 #endif
   handleUpdate();
   if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) {
+    probe.beforeRestart(WiFi.status() == WL_CONNECTED);
     saveEnergy();
     delay(100);
     ESP.restart();

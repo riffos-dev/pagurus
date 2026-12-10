@@ -332,7 +332,7 @@ Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → 
 <div class="row"><button class="bt" onclick="savePush()">Speichern</button><button class="bt g" onclick="testPush()">Testnachricht</button><button class="bt r s" id="p_lo" onclick="pushOff()">Abmelden</button></div></div>
 
 <div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Firmware</h2><div class="row"><button class="bt g" onclick="fwCheck()">Prüfen</button><button class="bt" id="fw_all" onclick="fwAll()">Alle aktualisieren</button></div></div>
-<div class="l" id="fw_s" style="margin:6px 0"></div><div class="scroll"><table id="fwtab"></table></div></div>
+<div class="l" id="fw_s" style="margin:6px 0"></div><div id="fw_ro" style="margin:0 0 10px"></div><div class="scroll"><table id="fwtab"></table></div></div>
 
 <div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Sicherungen der Geräte-Einstellungen</h2><button class="bt" onclick="bkNow()">Jetzt sichern</button></div>
 <p class="l">Jede Nacht automatisch, die letzten 10 je Gerät. Zurückgespielt werden Name, Zeit, LED, Schalter-/Licht-/Eingangs-Einstellungen und Aktionen – kein WLAN, kein MQTT.</p><div class="scroll"><table id="bktab"></table></div></div>
@@ -1127,7 +1127,7 @@ function ruleDel(id){if(!confirm('Regel löschen?'))return;run(async()=>{await a
 function ruleRun(id){run(async()=>{await api('rules/'+id+'/run',{method:'POST'});setTimeout(loadAuto,800)},'Regel ausgeführt')}
 
 // ---------- Meldungen ----------
-const KIND={overpower:'Überlast',overtemp:'Übertemperatur',offline:'Offline',online:'Online',reset:'Reset',overvoltage:'Überspannung',update:'Update',finished:'Fertig',reminder:'Erinnerung',rule:'Regel',fridge:'Kühlgerät',window:'Fenster offen',info:'Hinweis',net:'Netz',smoke:'Rauchalarm',smoke_test:'Probealarm',battery:'Batterie'};
+const KIND={overpower:'Überlast',overtemp:'Übertemperatur',offline:'Offline',online:'Online',reset:'Reset',overvoltage:'Überspannung',update:'Update',finished:'Fertig',reminder:'Erinnerung',rule:'Regel',fridge:'Kühlgerät',window:'Fenster offen',info:'Hinweis',net:'Netz',smoke:'Rauchalarm',rollout:'Firmware',smoke_test:'Probealarm',battery:'Batterie'};
 const QUIET=['online','reset','update','rule','finished'];
 async function loadAl(){const a=await api('alerts');const n=a.filter(x=>!x.ack&&!QUIET.includes(x.kind)).length;$('nb').textContent=n;$('nb').style.display=n?'':'none';
 if(TAB!='al')return;$('atab').innerHTML=a.length?'<tr><th>Zeit</th><th>Art</th><th>Meldung</th><th class="user-only"></th></tr>'+a.map(x=>`<tr class="${x.ack?'ack':''}"><td>${dt(x.ts)}</td>
@@ -1195,11 +1195,42 @@ function testPush(){run(async()=>{await api('push/test',{method:'POST'})},'Testn
 async function loadFw(){const f=await api('firmware');window._FW=f;const upd=f.devices.filter(d=>d.fw_new&&d.online);
 $('fw_s').textContent=(f.hermit_latest?'Aktuelle Pagurus-OS-Version: '+f.hermit_latest:'Pagurus-OS-Version noch nicht geprüft')+(f.checked?' · geprüft '+dt(f.checked):'');
 $('fw_all').disabled=!upd.length;$('fw_all').textContent=upd.length?`Alle aktualisieren (${upd.length})`:'Alle aktuell';
-const fwAll=window._FWALL,fwRows=f.devices.filter(d=>fwAll||(d.fw_new&&d.online));$('fwtab').innerHTML=(f.devices.length?(fwRows.length?'<tr><th>Gerät</th><th>Modell</th><th>Version</th><th></th></tr>':'')+fwRows.map(d=>`<tr><td>${esc(d.name||d.id)}</td><td>${esc(d.model)}</td><td>${esc(d.ver||'–')}${d.fw_new?` → <b>${esc(d.fw_new)}</b>`:''}</td><td class="n">${d.fw_new&&d.online?`<button class="bt s" onclick="fwUpd(['${esc(d.id)}'])">Aktualisieren</button>`:d.online?'<span class="l">aktuell</span>':'<span class="l">offline</span>'}</td></tr>`).join('')+`<tr><td colspan="4"><a class="lk" onclick="window._FWALL=${!fwAll};loadFw()">${fwAll?'Nur Geräte mit Update zeigen':'Alle '+f.devices.length+' Geräte zeigen'}</a></td></tr>`:'<tr><td class="empty">Keine Geräte.</td></tr>')}
+$('fw_ro').innerHTML=f.rollout?roHtml(f.rollout,f):'';
+const fwAll=window._FWALL,fwRows=f.devices.filter(d=>fwAll||(d.fw_new&&d.online));$('fwtab').innerHTML=(f.devices.length?(fwRows.length?'<tr><th>Gerät</th><th>Modell</th><th>Version</th><th></th></tr>':'')+fwRows.map(d=>`<tr><td>${esc(d.name||d.id)}</td><td>${esc(d.model)}</td><td>${esc(d.ver||'–')}${d.fw_new?` → <b>${esc(d.fw_new)}</b>`:''}</td><td class="n">${d.fw_new&&d.online?`<button class="bt s" onclick="fwUpd(['${esc(d.id)}'])">Aktualisieren</button>`:d.online?'<span class="l">aktuell</span>':'<span class="l">offline</span>'}${d.ver_prev&&d.online&&d.ver_prev!=d.ver?` <button class="bt g s" title="Auf die vorige Version ${esc(d.ver_prev)} zurückrollen" onclick="fwBack('${esc(d.id)}','${esc(d.ver_prev)}')">↩ ${esc(d.ver_prev)}</button>`:''}</td></tr>`).join('')+`<tr><td colspan="4"><a class="lk" onclick="window._FWALL=${!fwAll};loadFw()">${fwAll?'Nur Geräte mit Update zeigen':'Alle '+f.devices.length+' Geräte zeigen'}</a></td></tr>`:'<tr><td class="empty">Keine Geräte.</td></tr>')}
 function fwCheck(){run(async()=>{await api('firmware/check',{method:'POST'});await loadFw()},'Geprüft')}
 function fwUpd(devs){if(!confirm(devs.length+' Gerät(e) aktualisieren? Sie starten danach neu, das Relais bleibt im Zustand.'))return;
 run(async()=>{const r=await api('firmware/update',{method:'POST',body:{devices:devs}});const bad=Object.entries(r.result).filter(([k,v])=>v!='gestartet');if(bad.length)toast(bad.map(([k,v])=>devName(k)+': '+v).join('; '));else toast('Update gestartet – die Geräte melden sich in 1–2 Minuten mit der neuen Version',1)})}
 function fwAll(){fwUpd(window._FW.devices.filter(d=>d.fw_new&&d.online).map(d=>d.id))}
+function fwBack(id,v){if(!confirm(devName(id)+' auf Version '+v+' zurückrollen? Das Gerät startet neu; automatische Updates lassen die verworfene Version danach aus.'))return;
+run(async()=>{const r=await api('firmware/rollback',{method:'POST',body:{devices:[id],version:v}});const x=r.result[id]||'';if(x.startsWith('Fehler'))toast(x);else{toast('Zurückrollen gestartet – das Gerät meldet sich in 1–2 Minuten',1);setTimeout(loadFw,90000)}})}
+// Gestaffelte Verteilung (Cloud 1.60.0): erst Testgeraete, dann der Rest, mit Pruefung und Zurueckrollen
+const RO_ST={ring1:'Ring 1 – Testgeräte',wait:'Wartezeit nach den Testgeräten',ring2:'Ring 2 – übrige Geräte',paused:'Angehalten',done:'Fertig',stopped:'Beendet'};
+const RO_TAG={ok:'g',update:'b',probe:'b',rollback:'y',error:'y',failed:'r',rolled_back:'r',offline:'r'};
+function roHtml(ro,f){const c=ro.cfg,r=ro.cur,act=r&&['ring1','wait','ring2','paused'].includes(r.state),tn=c.test.map(devName).join(', ');
+let h=`<div class="row sp"><b>Gestaffelt verteilen</b><div class="row" style="gap:6px">`;
+if(!act)h+=`<button class="bt s" onclick="roAct('start')" ${f.hermit_latest?'':'disabled'}>Starten${f.hermit_latest?' ('+esc(f.hermit_latest)+')':''}</button>`;
+else{h+=r.state=='paused'?`<button class="bt s" onclick="roAct('resume')" title="Weiter, durchgefallene Geräte bleiben, wie sie sind">Weiter</button><button class="bt g s" onclick="roAct('retry')">Fehlgeschlagene wiederholen</button>`:`<button class="bt g s" onclick="roAct('pause')">Anhalten</button>`;
+if(r.state=='wait')h+=`<button class="bt g s" onclick="roAct('next')">Jetzt alle</button>`;h+=`<button class="bt r s" onclick="roAct('stop')">Beenden</button>`}
+h+=`<button class="bt g s" onclick="roCfg()">Einstellungen</button></div></div>`;
+h+=`<div class="l">Testgeräte: ${tn?esc(tn):'<b>keine gewählt</b>'} · danach ${c.wait_h} h warten · je ${c.batch} Geräte · Prüfzeit ${c.probe_min} min · ${c.auto?'neue Versionen automatisch':'Start von Hand'} · ${c.auto_rollback?'bei Fehler automatisch zurückrollen':'kein automatisches Zurückrollen'}</div>`;
+if(r){const fin=!act,L=fin?r.devs.filter(d=>d.st!='ok'):r.devs;
+h+=`<div style="margin-top:6px"><b>${esc(r.ver)}</b> · ${RO_ST[r.state]||esc(r.state)}${r.state=='wait'&&r.next_at?' bis '+dt(r.next_at):''}${r.msg?' – '+esc(r.msg):''}</div>`;
+if(L.length)h+=`<div class="scroll"><table><tr><th>Gerät</th><th>Ring</th><th>Von</th><th>Stand</th></tr>`+L.map(d=>`<tr><td>${esc(d.name)}</td><td>${d.ring}</td><td>${esc(d.from||'–')}</td><td><span class="tag ${RO_TAG[d.st]||''}">${esc(d.label)}</span>${d.msg?' <span class="l">'+esc(d.msg)+'</span>':''}</td></tr>`).join('')+'</table></div>'}
+return h}
+function roAct(a){const t={start:'Gestaffelt verteilen? Erst die Testgeräte, nach der Wartezeit alle übrigen Pagurus-Geräte.',stop:'Verteilung beenden? Noch nicht aktualisierte Geräte bleiben, wie sie sind.',next:'Wartezeit überspringen und jetzt alle übrigen Geräte aktualisieren?'}[a];if(t&&!confirm(t))return;
+run(async()=>{await api('firmware/rollout',{method:'POST',body:{action:a}});await loadFw()},{start:'Gestartet',pause:'Angehalten',resume:'Geht weiter',retry:'Wird wiederholt',next:'Alle übrigen werden aktualisiert',stop:'Beendet'}[a])}
+function roCfg(){const c=window._FW.rollout.cfg,P=window._FW.devices.filter(d=>d.hermit);
+dlg(`<h2>Gestaffelt verteilen – Einstellungen</h2><div class="f">
+<label>Geräte</label><div class="scroll" style="max-height:300px"><table><tr><th>Gerät</th><th title="Bekommt neue Versionen zuerst">Test</th><th title="Wird nie automatisch aktualisiert">Auslassen</th></tr>${P.map(d=>`<tr><td>${esc(d.name||d.id)}<div class="l">${esc(d.model||'')} · ${esc(d.ver||'–')}</div></td><td><input type="checkbox" class="ro_t" value="${esc(d.id)}" ${c.test.includes(d.id)?'checked':''}></td><td><input type="checkbox" class="ro_x" value="${esc(d.id)}" ${c.exclude.includes(d.id)?'checked':''}></td></tr>`).join('')}</table></div>
+<label>Wartezeit</label><div class="row"><input id="ro_w" style="width:70px" value="${c.wait_h}"> h nach bestandenen Testgeräten</div>
+<label>Gruppe</label><div class="row"><input id="ro_b" style="width:70px" value="${c.batch}"> Geräte gleichzeitig</div>
+<label>Prüfzeit</label><div class="row"><input id="ro_p" style="width:70px" value="${c.probe_min}"> min je Gerät (mindestens 12)</div>
+<label>Neue Version</label><label class="row"><input type="checkbox" id="ro_a" ${c.auto?'checked':''}> automatisch verteilen (bei der täglichen Prüfung)</label>
+<label>Bei Fehler</label><label class="row"><input type="checkbox" id="ro_r" ${c.auto_rollback?'checked':''}> automatisch zurückrollen</label>
+</div><p class="l">Geprüft wird je Gerät: kommt mit der neuen Version zurück, bleibt online, besteht die Probezeit der Firmware (2 min WLAN + MQTT, ab Pagurus OS 1.35.0) und meldet dieselben Schalter, Eingänge und Messwerte wie vorher. Fällt ein Gerät durch, wird es zurückgerollt und die Verteilung hält an. Zurückrollen von Hand: Knopf ↩ in der Liste.</p>
+<div class="row sp"><span></span><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="roCfgSave()">Speichern</button></div></div>`)}
+function roCfgSave(){const v=c=>[...document.querySelectorAll('.'+c+':checked')].map(x=>x.value);
+run(async()=>{await api('firmware/rollout/settings',{method:'POST',body:{test:v('ro_t'),exclude:v('ro_x'),wait_h:$('ro_w').value.replace(',','.'),batch:$('ro_b').value,probe_min:$('ro_p').value,auto:$('ro_a').checked,auto_rollback:$('ro_r').checked}});closeDlg();await loadFw()},'Gespeichert')}
 async function loadBk(){const b=await api('backups');window._BK=b;const by={};b.forEach(x=>(by[x.dev]=by[x.dev]||[]).push(x));
 const devs=Object.values(by).sort((a,c)=>String(a[0].name).localeCompare(String(c[0].name),'de'));
 const row=(x,sub)=>`<tr${sub?' class="bk_old" data-dev="'+esc(x.dev)+'" style="display:none"':''}><td>${sub?'<span class="l">↳</span>':esc(x.name)}</td><td>${dt(x.ts)}</td><td>${esc(x.ver||'')}</td><td class="n" style="white-space:nowrap"><a class="lk" href="/api/backups/${x.id}">Laden</a> · <a class="lk" onclick="bkDlg(${x.id})">Zurückspielen</a> · <a class="lk" onclick="bkDel(${x.id})" title="Löschen">✕</a></td></tr>`;

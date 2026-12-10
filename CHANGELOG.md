@@ -1,5 +1,23 @@
 # Änderungen
 
+## Pagurus Cloud 1.60.0
+- **Firmware gestaffelt verteilen:** erst die gewählten Testgeräte, nach einer Wartezeit (Standard 6 h) alle übrigen
+  Pagurus-Geräte in Gruppen (Standard 5). Je Gerät wird geprüft: kommt mit der neuen Version zurück, bleibt online,
+  besteht die Probezeit der Firmware (ab OS 1.35.0) und meldet dieselben Schalter, Eingänge und Messwerte wie vorher.
+  Fällt ein Gerät durch, rollt die Cloud es zurück (`Pagurus.Rollback`) und hält an; Meldung und Push
+  „Firmware-Verteilung“. Optional startet jede neue Version automatisch. Einstellungen → Geräte → Firmware.
+- Firmware-Liste: Knopf **↩ &lt;Version&gt;** rollt ein Gerät von Hand auf die vorige Version zurück
+  (merkt sich die Cloud jetzt je Gerät).
+
+## Pagurus OS 1.35.0
+- **Probezeit nach jedem Update, automatisches Zurückrollen.** Startet eine neuere Version, muss das Gerät innerhalb
+  von 10 min 2 min am Stück WLAN und (falls eingerichtet) MQTT haben; sonst, oder nach mehr als drei Neustarts in
+  der Probezeit, geht es auf die vorige Version zurück. ESP32: anderer App-Slot, die neue Firmware wird erst nach
+  der Probezeit bestätigt – stürzt sie vorher ab, wechselt der Bootloader selbst zurück. ESP8266: die vorige Version
+  wird aus ihrem Release-Stand (`<Version>/update.json`, SHA-256) geladen; drei Abstürze in Folge → nur WLAN und
+  Zurückrollen. Neu: `Pagurus.Rollback` (von Hand, auch auf eine bestimmte Version), `Sys.GetStatus` → `probe`.
+  Eine zurückgerollte Version installieren automatische Updates nicht noch einmal. Siehe docs/API.md.
+
 ## Pagurus Cloud 1.59.0
 - **Rauchmelder (Shelly Plus Smoke) mit Original-Firmware** per MQTT: eigene Karte mit Rauch/kein Rauch, Batterie
   (%, V), letztem Probealarm und Rhythmus („schläft · meldet sich alle 24 h · zuletzt vor …“). Bei Rauch roter Hinweis

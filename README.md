@@ -50,6 +50,9 @@ Energiemessung, Relais bleibt an, Reset nach Überlast nur am Gerät).
 - **Weboberfläche auf Deutsch:** Status, Schalter/Licht, Aktionen, WLAN, System, RPC-Konsole
 - **MQTT im Gen2-Format** (optional) – für die **[Pagurus Cloud](cloud/)**, Home Assistant oder Node-RED
 - **Auto-Update** aus diesem Repo (`update.json`), SHA-256-geprüft, Relais bleibt beim Neustart im Zustand
+- **Probezeit und Zurückrollen** (ab 1.35.0): nach einem Update muss das Gerät innerhalb von 10 min 2 min am Stück
+  WLAN und MQTT haben, sonst geht es auf die vorige Version zurück (ESP32: anderer Slot, ESP8266: aus dem
+  Release-Stand). Von Hand mit `Pagurus.Rollback`; die Cloud verteilt neue Versionen gestaffelt (erst Testgeräte)
 - **WLAN und feste IP werden übernommen** – aus der Original-Firmware, aus Tasmota oder vom Pagurus Loader
 - **Gen1-kompatibel:** `/relay/0`, `/light/0`, `/status`, `/meter/0`, `/shelly`
 - **Zugangspunkt** `pagurus-…` auf **192.168.33.1** mit Captive-Portal, falls kein WLAN erreichbar ist

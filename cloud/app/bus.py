@@ -589,7 +589,9 @@ def check_offline():
 
 def set_info(dev, d, live=True):
     ensure(dev)
-    old = q("SELECT info FROM devices WHERE id=?", (dev,), one=True)
+    old = q("SELECT info, ver FROM devices WHERE id=?", (dev,), one=True)
+    if d.get("ver") and old["ver"] and d["ver"] != old["ver"]:   # vorige Version merken (Zurueckrollen)
+        q("UPDATE devices SET ver_prev=? WHERE id=?", (old["ver"], dev))
     merged = {**json.loads(old["info"] or "{}"), **{k: v for k, v in d.items() if v is not None}}
     q("""UPDATE devices SET info=?, model=COALESCE(?, model), app=COALESCE(?, app), ver=COALESCE(?, ver),
          mac=COALESCE(?, mac), gen=COALESCE(?, gen), ip=COALESCE(?, ip),

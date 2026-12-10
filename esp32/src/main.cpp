@@ -72,6 +72,7 @@ inline void updPrep() {}
 
 #include "../../src/netfallback.h"   // Ersatz-IP bei DHCP-Ausfall (gemeinsam mit der ESP8266-Firmware)
 #include "../../src/garp.h"         // Gratuitous ARP jede Minute (ESP8266, gemeinsam mit der Shelly-Firmware)
+#include "../../src/probe.h"        // Probezeit nach Update, Zurueckrollen (gemeinsam mit der Shelly-Firmware)
 
 #ifdef FW_VERSION_OVR                   // einzelne Variante vorab mit eigener Version (platformio.ini)
 #undef FW_VERSION
@@ -191,6 +192,7 @@ inline void updPrep() {}
 WebServer server(80);
 DNSServer dns;
 Preferences prefs;
+Probe probe;                                     // Probezeit nach Update (probe.h)
 WiFiClient mqNet;
 PubSubClient mq(mqNet);
 #ifdef HAS_DHT
@@ -340,6 +342,7 @@ void sysStatus(JsonObject o) {
   o["restart_required"] = false;
   o["upd_state"] = updState;
   if (updErr.length()) o["upd_error"] = updErr;
+  probe.status(o["probe"].to<JsonObject>());
 }
 
 void wifiStatus(JsonObject o) {
@@ -625,14 +628,20 @@ bool updCheck() {
   return true;
 }
 
+String updFlash(const String& url, const String& sha);
 String updInstall() {
   // Immer frisch pruefen: ein frueherer Treffer zeigt sonst evtl. auf eine inzwischen ersetzte Datei in bin/
   // (gleiche URL, neue Version) -> SHA-256 passt nicht, Update wird verworfen
   if (!updCheck()) return updErr;
   if (!updAvailVer.length()) return "Firmware ist aktuell";
+  return updFlash(updAvailUrl, updAvailSha);
+}
+
+// Laedt und flasht url, prueft SHA-256 (leer = ohne Pruefung). "" = OK, Neustart folgt.
+String updFlash(const String& url, const String& updSha) {
   updState = "updating";
   WiFiClientSecure sec; WiFiClient plain; HTTPClient http;
-  if (!openUrl(http, sec, plain, updAvailUrl)) { updState = "idle"; return "URL ungültig"; }
+  if (!openUrl(http, sec, plain, url)) { updState = "idle"; return "URL ungültig"; }
   http.useHTTP10(true);   // kein Chunked-Encoding (GitHub-Cache liefert beim ersten Abruf sonst Chunks)
   int code = http.GET();
   if (code != 200) { http.end(); updState = "idle"; return "Download: HTTP " + String(code); }
@@ -668,7 +677,7 @@ String updInstall() {
   uint8_t h[32]; mbedtls_sha256_finish(&ctx, h); mbedtls_sha256_free(&ctx);
 #endif
   char hex[65]; for (int i = 0; i < 32; i++) sprintf(hex + i * 2, "%02x", h[i]);
-  if ((len > 0 && got != len) || (updAvailSha.length() && updAvailSha != hex)) {
+  if ((len > 0 && got != len) || (updSha.length() && updSha != hex)) {
     updAbort(); updState = "idle";
     return (len > 0 && got != len) ? "Download abgebrochen (" + String(got) + "/" + String(len) + ")"
                                    : "SHA-256 stimmt nicht – Update verworfen";
@@ -682,7 +691,62 @@ void handleUpdates() {
   if (WiFi.status() != WL_CONNECTED || cfg.updMode == "off") return;
   if ((int32_t)(millis() - updNextCheck) < 0) return;
   updNextCheck = millis() + 6UL * 3600 * 1000;
-  if (updCheck() && updAvailVer.length() && cfg.updMode == "auto") updPending = true;
+  // zurueckgerollte Version nicht automatisch wieder installieren
+  if (updCheck() && updAvailVer.length() && cfg.updMode == "auto" && !probe.blocked(updAvailVer)) updPending = true;
+}
+
+// ======================= Probezeit + Zurueckrollen (probe.h) =======================
+String probeRead() {
+  Preferences pr; pr.begin("probe", true);
+  String s = pr.getString("rec", "");
+  pr.end();
+  return s;
+}
+void probeWrite(const String& s) {
+  Preferences pr; pr.begin("probe", false);
+  pr.putString("rec", s);
+  pr.end();
+}
+// Version aus der update.json ihres Release-Stands laden (SHA-256 Pflicht). "" = OK, Neustart folgt.
+String probeInstall(const String& jsonUrl) {
+  if (WiFi.status() != WL_CONNECTED) return "Kein WLAN";
+  JsonDocument d;
+  {
+    WiFiClientSecure sec; WiFiClient plain; HTTPClient http;
+    if (!openUrl(http, sec, plain, jsonUrl)) return "URL ungültig";
+    http.useHTTP10(true);
+    int code = http.GET();
+    if (code != 200) { http.end(); return "update.json: HTTP " + String(code); }
+    JsonDocument filter; filter["version"] = true; filter["files"][DEV_VARIANT] = true;
+    DeserializationError e = deserializeJson(d, http.getStream(), DeserializationOption::Filter(filter));
+    http.end();
+    if (e) return String("update.json ungültig (") + e.c_str() + ")";
+  }
+  JsonVariantConst f = d["files"][DEV_VARIANT];
+  if (!f["url"].is<const char*>()) return "Keine Datei für " DEV_VARIANT;
+  String sha = jstr(f["sha256"], ""); sha.toLowerCase();
+  if (sha.length() != 64) return "update.json ohne SHA-256";
+  String url = resolveUrl(jsonUrl, f["url"].as<const char*>());
+#ifdef DEV_DISPLAY
+  dispUpdating();
+#endif
+#ifdef DEV_GAST
+  gastUpdating();
+#endif
+#ifdef DEV_TUER
+  tuerUpdating();
+#endif
+  String e = updFlash(url, sha);
+#ifdef DEV_DISPLAY
+  if (e.length()) dispUpdateFailed(e);
+#endif
+#ifdef DEV_GAST
+  if (e.length()) gastUpdateFailed(e);
+#endif
+#ifdef DEV_TUER
+  if (e.length()) tuerUpdateFailed(e);
+#endif
+  return e;
 }
 
 // ======================= RPC =======================
@@ -697,7 +761,7 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
   if (m == "shelly.listmethods") {
     JsonArray a = o["methods"].to<JsonArray>();
     for (const char* x : {"Shelly.GetDeviceInfo", "Shelly.GetStatus", "Shelly.GetConfig", "Shelly.Reboot",
-                          "Shelly.CheckForUpdate", "Shelly.Update", "Sys.GetStatus", "Sys.SetConfig",
+                          "Shelly.CheckForUpdate", "Shelly.Update", "Pagurus.Rollback", "Sys.GetStatus", "Sys.SetConfig",
                           "WiFi.GetStatus", "WiFi.SetConfig", "WiFi.Scan", "MQTT.GetStatus", "MQTT.GetConfig", "MQTT.SetConfig",
 #ifndef NO_CLIMATE
                           "Climate.GetStatus", "Climate.Set", "Climate.Toggle", "Climate.SetConfig",
@@ -760,6 +824,13 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     return 0;
   }
   if (m == "shelly.update") { updPending = true; return 0; }
+  if (m == "pagurus.rollback") {
+    // {} = vorige Version (ESP32: anderer Slot), {"version":"1.34.1"} = diese Version aus ihrem Release-Stand,
+    // optional "url": update.json dieser Version. Laeuft im Hintergrund, Ergebnis in Sys.GetStatus probe.
+    String e = probe.request(jstr(p["version"], ""), jstr(p["url"], ""));
+    if (e.length()) ERR(-114, e);
+    o["started"] = true; return 0;
+  }
 #ifndef NO_CLIMATE
   if (m == "climate.getstatus") { climateStatus(o); return 0; }
   if (m == "climate.set") { String e = acSet(p); if (e.length()) ERR(-103, e); o["was_on"] = acPower(); return 0; }
@@ -910,6 +981,7 @@ void setup() {
   char b[13]; sprintf(b, "%02x%02x%02x%02x%02x%02x", m[0], m[1], m[2], m[3], m[4], m[5]);
   mac = String(b); mac.toUpperCase();
   loadCfg();
+  probe.begin(FW_VERSION, cfg.updUrl);       // Probezeit nach Update (ESP32: Bestaetigung erst danach)
   devId = devPrefix() + "-" + String(b);
 #ifdef DEV_SPRECH
   spBegin();
@@ -1037,6 +1109,8 @@ void loop() {
   }
 #endif
   handleMqtt();
+  probe.updUrl = cfg.updUrl;
+  probe.loop(WiFi.status() == WL_CONNECTED, mqLinkOk());
   handleUpdates();
   if (updPending) {
     updPending = false;
@@ -1061,6 +1135,6 @@ void loop() {
     if (e.length()) tuerUpdateFailed(e);
 #endif
   }
-  if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) ESP.restart();
+  if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) { probe.beforeRestart(WiFi.status() == WL_CONNECTED); ESP.restart(); }
   delay(2);
 }

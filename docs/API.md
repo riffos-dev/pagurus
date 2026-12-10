@@ -32,6 +32,7 @@ POST http://<ip>/rpc                         Body: {"id":1,"src":"script","metho
 | `Shelly.SetAuth` | `pass` (Text oder `null`) | Passwort setzen/entfernen *(Gen2: `ha1`)* |
 | `Shelly.CheckForUpdate` | – | `{"stable":{"version":"x.y.z"}}` oder `{}` |
 | `Shelly.Update` | `stage:"stable"` oder `url` | installiert im Hintergrund, Relais bleibt im Zustand |
+| `Pagurus.Rollback` | – oder `version`, optional `url` (update.json dieser Version) | zurück auf die vorige bzw. genannte Version (ab 1.35.0), läuft im Hintergrund, Stand in `Sys.GetStatus` → `probe` |
 
 ## Switch (Shelly 1 / 1PM / Plug S / Plug)
 
@@ -205,7 +206,7 @@ Gen1-Kompat-API `/status`: `ext_temperature{"0":{hwID, tC, tF}}`, `ext_humidity`
 
 | Methode | Parameter / Ergebnis |
 |---|---|
-| `Sys.GetStatus` | `mac, time, unixtime, uptime, reset_reason, ram_free, fs_size, fs_free, flash_size, flash_real, flash_id, ota_free, cfg_rev, webhook_rev, available_updates` |
+| `Sys.GetStatus` | `mac, time, unixtime, uptime, reset_reason, ram_free, fs_size, fs_free, flash_size, flash_real, flash_id, ota_free, cfg_rev, webhook_rev, available_updates, probe` |
 | `Sys.GetConfig` | `device.name`, `location.tz`, `sntp.server`, `ui.led`, `updates{url, mode, hour, token_set, variant, state, last_error, last_check, available}` |
 | `Sys.SetConfig` | `config.device.name`, `config.location.tz` (POSIX), `config.sntp.server`, `config.ui.led`, `config.updates{url, mode (off/check/install), hour, token}` |
 
@@ -335,3 +336,33 @@ erreichbar (Alexa kann sich nicht anmelden) – nur bei eingeschalteter Emulatio
 - Webhook-Bedingung als Zahl (`threshold`) statt JS-Ausdruck; ein numerisches `condition` wird ebenfalls angenommen
 - Eigene Methoden: `Switch.Calibrate`, `Input.Diag`, `Pagurus.TestImport`, `Pagurus.Gpio`
 - Keine Scripte, Zeitpläne (Schedules) oder KVS auf dem Gerät – das übernimmt ein Gen2/Gen3-Gerät
+
+## Probezeit und Zurückrollen (ab 1.35.0)
+
+Jede Firmware merkt sich die zuletzt gelaufene Version. Startet eine **höhere** Version, beginnt die Probezeit:
+innerhalb von 10 min muss das Gerät 2 min am Stück WLAN und – falls eingerichtet – MQTT haben. Schafft es das nicht
+oder startet es in der Probezeit mehr als dreimal (ESP8266 auch: drei Abstürze in Folge), rollt es zurück:
+
+- **ESP32** (Klima, IR, Anzeigen, Türspion …): auf den anderen App-Slot, dort liegt die vorige Version noch. Die neue
+  Firmware wird erst nach bestandener Probezeit bestätigt; stürzt sie vorher ab oder geht der Strom weg, wechselt der
+  Bootloader beim nächsten Start selbst zurück.
+- **ESP8266** (Shellys, D1 mini): kein zweiter Slot – die vorige Version wird aus ihrem Release-Stand geladen
+  (`…/riffos-dev/pagurus/<Version>/update.json`, SHA-256 geprüft), sobald WLAN da ist. Ohne WLAN geht das nicht;
+  das erste Update auf 1.35.0 kennt die vorige Version noch nicht (die Cloud nennt sie dann).
+
+Ein absichtlicher Neustart in der Probezeit (Einstellungen, `Shelly.Reboot`) mit WLAN gilt als bestanden.
+Die verworfene Version wird für automatische Updates gesperrt, bis eine neuere erscheint; `Shelly.Update` von Hand
+installiert sie trotzdem.
+
+`Sys.GetStatus` → `probe`:
+
+| Feld | Bedeutung |
+|---|---|
+| `state` | `none`, `probe` (läuft), `ok`, `rollback` (Laden der vorigen Version läuft), `rolled_back`, `failed` (Zurückrollen unmöglich) |
+| `from`, `to` | Übergang: bei `probe`/`ok` vorige → diese Version, bei `rolled_back` verworfene → jetzige |
+| `reason` | Grund des Zurückrollens (`kein MQTT`, `kein WLAN`, `Neustarts in der Probezeit`, `von Hand` …) |
+| `blocked` | für automatische Updates gesperrte Version |
+| `left_s`, `boots` | nur in der Probezeit: verbleibende Sekunden, Starts |
+| `slot_ok` | ESP32: anderer Slot startbar |
+| `error` | letzter Fehler beim Zurückrollen |
+
