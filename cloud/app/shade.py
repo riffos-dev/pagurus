@@ -82,7 +82,7 @@ def fetch_weather():
         WX.update(ok=False, err="Standort fehlt" if not loc else "aus")
         return
     url = ("https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-           "&current=temperature_2m,cloud_cover,shortwave_radiation,wind_gusts_10m,is_day"
+           "&current=temperature_2m,cloud_cover,shortwave_radiation,wind_speed_10m,wind_gusts_10m,is_day"
            "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1" % loc)
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "PagurusCloud"}), timeout=15) as r:
@@ -90,6 +90,7 @@ def fetch_weather():
         c, dl = d.get("current") or {}, d.get("daily") or {}
         WX.update(ok=True, ts=time.time(), err="", temp=c.get("temperature_2m"), clouds=c.get("cloud_cover"),
                   radiation=c.get("shortwave_radiation"), gusts=c.get("wind_gusts_10m"),
+                  wind=c.get("wind_speed_10m"),
                   tmax=(dl.get("temperature_2m_max") or [None])[0], tmin=(dl.get("temperature_2m_min") or [None])[0])
     except Exception as e:
         WX.update(ok=WX.get("ok") and time.time() - WX.get("ts", 0) < 3600, err=str(e)[:120])
@@ -125,6 +126,11 @@ def sensor(dev, comp, st, live=True):
             engine.on_value(dev, comp, v)        # Regel-Ausloeser „Messwert“
         except Exception as e:
             print("Regel Messwert:", e, flush=True)
+        try:
+            import rolloauto
+            rolloauto.on_value(dev, comp, v)     # Sturmschutz je Rollo sofort pruefen
+        except Exception as e:
+            print("Rollo-Automatik Messwert:", e, flush=True)
 
 
 def comp_label(comp):
@@ -168,7 +174,8 @@ def source_label(src):
     if not src:
         return "–"
     lab = {"wx:temp": "Außentemperatur (Wetter)", "wx:tmax": "Höchstwert heute (Wetter)",
-           "wx:radiation": "Sonneneinstrahlung (Wetter)", "wx:clouds": "Bewölkung (Wetter)"}
+           "wx:radiation": "Sonneneinstrahlung (Wetter)", "wx:clouds": "Bewölkung (Wetter)",
+           "wx:wind": "Wind (Wetter)", "wx:gusts": "Böen (Wetter)"}
     if src in lab:
         return lab[src]
     dev, _, comp = src[4:].partition("|")
@@ -190,11 +197,17 @@ def _cover(dev):
     return (json.loads(r["status"] or "{}"), bool(r["online"])) if r else ({}, False)
 
 
-def move(dev, pos):
-    """Automatik-Fahrt: Position 0..100 (ohne Positionssteuerung: 0..99 = zu, 100 = auf)."""
+def move(dev, pos, guard=True):
+    """Automatik-Fahrt: Position 0..100 (ohne Positionssteuerung: 0..99 = zu, 100 = auf).
+    guard: Sturm-/Aussperrschutz der Automatik je Rollo beachten (rolloauto.guard)."""
     st, online = _cover(dev)
     if not online:
         raise RuntimeError("offline")
+    if guard:
+        import rolloauto
+        pos, why = rolloauto.guard(dev, pos)
+        if pos is None:
+            raise RuntimeError(why)
     AUTO[dev] = time.time()
     if st.get("pos_control"):
         return BUS.switch(dev, pos=pos)
@@ -236,14 +249,22 @@ def _angle_diff(a, b):
 def evaluate(c, active):
     """-> (Bedingung erfuellt, [Gruende])"""
     why, ok = [], True
-    sun = sun_now()
-    if not sun:
-        return False, ["Standort fehlt (Einstellungen)"]
-    on_face = _angle_diff(sun["azimuth"], float(c["azimuth"])) <= float(c["width"])
-    high = float(c["elev_min"]) <= sun["elevation"] <= float(c["elev_max"])
-    if not (on_face and high):
-        ok = False
-        why.append("Sonne nicht auf der Fassade" if sun["elevation"] > 0 else "Sonne unter dem Horizont")
+    if c.get("sun", True):                       # Automatik je Rollo: Sonnenstand abschaltbar (z. B. nur Temperatur)
+        sun = sun_now()
+        if not sun:
+            return False, ["Standort fehlt (Einstellungen)"]
+        on_face = _angle_diff(sun["azimuth"], float(c["azimuth"])) <= float(c["width"])
+        high = float(c["elev_min"]) <= sun["elevation"] <= float(c["elev_max"])
+        if not (on_face and high):
+            ok = False
+            why.append("Sonne nicht auf der Fassade" if sun["elevation"] > 0 else "Sonne unter dem Horizont")
+    if c.get("clouds_max") not in (None, ""):
+        cl = WX.get("clouds") if WX.get("ok") else None
+        lim = float(c["clouds_max"]) + (15 if active else 0)     # bei kurzen Wolken nicht gleich hochfahren
+        if cl is None:
+            ok = False; why.append("keine Bewölkung (Wetter)")
+        elif cl > lim:
+            ok = False; why.append(f"{cl:.0f} % Wolken > {lim:.0f} %")
     t, err = source_value(c.get("temp_src"))
     if c.get("temp_src"):
         thr = float(c["temp_off"] if active else c["temp_on"])

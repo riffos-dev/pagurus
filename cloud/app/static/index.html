@@ -86,6 +86,12 @@ dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 .cvbt{display:flex;gap:6px}.cvbt .bt{flex:1;padding:9px 0;font-size:14px}.cvr{display:flex;gap:8px;align-items:center}.cvr .bri{margin:0;flex:1}.cvq{display:flex;gap:4px;flex-wrap:wrap}.cvq a{font-size:12px;padding:2px 8px;border-radius:9px;background:var(--bg);color:var(--fg);cursor:pointer}
 #rl_rooms{display:flex;flex-wrap:wrap;gap:0 12px;align-items:flex-start}#rl_rooms .room{min-width:min(100%,320px)}.cvt{display:flex;gap:4px;flex-wrap:wrap}.roomh .rb{display:flex;gap:4px}.roomh .rb .bt{padding:4px 10px}
 @keyframes cvmv{0%,100%{opacity:.3}50%{opacity:1}}.cv .mvar{animation:cvmv 1s ease-in-out infinite}
+.cva{display:flex;gap:10px;align-items:center;padding-top:8px;border-top:1px solid var(--b);flex-wrap:wrap}.cvas{flex:1;min-width:0;font-size:12px;color:var(--fg);cursor:pointer;line-height:1.5}.cvas b{color:var(--a);margin-right:6px}.cva .cvg{font-size:17px;padding:0 2px}
+.tgl{position:relative;display:inline-block;width:40px;height:22px;flex:none;cursor:pointer}.tgl input{opacity:0;width:0;height:0;position:absolute}.tgl i{position:absolute;inset:0;border-radius:11px;background:#3a444f;transition:background .15s}.tgl i:before{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#c8d0d8;transition:transform .15s}.tgl input:checked+i{background:var(--on)}.tgl input:checked+i:before{transform:translateX(18px);background:#fff}.tgl input:disabled+i{opacity:.5}
+.ras{border:1px solid var(--b);border-radius:10px;margin:8px 0;background:var(--bg)}.ras>summary{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer;list-style:none;user-select:none}.ras>summary::-webkit-details-marker{display:none}
+.ras .rai{font-size:17px;width:22px;text-align:center;flex:none}.ras .rat{flex:1;min-width:0;display:flex;flex-direction:column}.ras .rat .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ras .ar{color:var(--m);transition:transform .15s}.ras[open]>summary .ar{transform:rotate(180deg)}.ras>.f{padding:4px 12px 14px}.ras:not(.on) .rat b{color:var(--m)}
+.rast{background:var(--bg);border:1px solid var(--b);border-radius:10px;padding:10px 12px}.ralog{font-size:12px;max-height:220px;overflow:auto;margin-top:4px}.ralog div{padding:2px 0}
+.f input[type=radio]{width:auto}.raex{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--b)}.raex input{margin-top:3px}.raex.ack b{color:var(--m)}
 .ro .admin-only{display:none!important}.vo .user-only{display:none!important}
 @media(max-width:600px){.sw{width:58px;height:58px}main{padding:6px}.card{padding:12px}.hm{display:none}header{position:static}}
 @media(max-width:600px){header{padding:8px 12px;gap:6px}h1{font-size:17px}
@@ -188,14 +194,14 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 <label class="ck" style="margin-top:8px;display:block"><input type="checkbox" id="rl_gapm" style="width:auto" onchange="rlGapSave()"> Auch von Hand („Alle auf/zu“, Raum, Szene)</label>
 <p class="l" style="margin:6px 0 0">Zeitpläne, Regeln, Szenen und Beschattung fahren mehrere Rollos nacheinander, das erste sofort. 0 = alle gleichzeitig. Ein einzelnes Rollo von Hand fährt immer sofort.</p>
 <p class="l" style="margin:6px 0 0">Zeitpläne, die noch direkt auf Shellys liegen, laufen ohne Internet nicht zuverlässig (Uhrzeit fehlt nach einem Neustart): <a class="lk" onclick="devSchDlg()">Zeitpläne auf den Geräten übernehmen</a>.</p></div>
-<p class="l">Automatisch nach Sonne und Temperatur: Reiter <a class="lk" onclick="goTab('sh')">Beschattung</a>. Zeitpläne, Regeln und Szenen mit Rollos (öffnen, schließen, auf Position): <a class="lk" onclick="goTab('au')">Automatik</a>. Für Sprachsteuerung gibt die Matter-Bridge Rollos als Rollladen frei.</p>
+<p class="l">Jedes Rollo hat seine eigene <b>Automatik</b> (Zeile unten in der Karte, ⚙): Öffnen/Schließen nach Uhrzeit, Sonne oder Helligkeit, Beschattung, Sturm-, Frost- und Aussperrschutz, Verhalten nach Handbedienung – Vorlagen „Tag/Nacht“, „Heiß“, „Sturm“, „Hell“. Beschattung für mehrere Rollos einer Fassade: Reiter <a class="lk" onclick="goTab('sh')">Beschattung</a>. Zeitpläne, Regeln und Szenen mit Rollos: <a class="lk" onclick="goTab('au')">Automatik</a>. Für Sprachsteuerung gibt die Matter-Bridge Rollos als Rollladen frei.</p>
 </section>
 
 <section class="tab" id="sh">
 <div class="card"><div class="row sp"><h2 style="margin:0">Jetzt</h2><button class="bt g s user-only" onclick="shCheck()">Jetzt prüfen</button></div>
 <div class="row" style="align-items:center;gap:18px;margin-top:8px"><div id="shsvg"></div><div class="kv" id="shnow" style="flex:1"></div></div></div>
 <div class="card"><div class="row sp"><h2 style="margin:0">Beschattungsregeln</h2><button class="bt admin-only" onclick="shDlg()">Regel anlegen</button></div>
-<div class="l" style="margin:6px 0">Eine Regel je Fassade: Steht die Sonne darauf und ist es warm genug, fahren die Rollläden auf die Beschattungsposition – nur nach unten. Danach wieder hoch, wenn sie noch dort stehen. Von Hand bewegte Rollläden lässt die Regel bis zum Ende der Beschattung in Ruhe.</div>
+<div class="l" style="margin:6px 0">Beschattung für ein einzelnes Rollo geht auch direkt unter <a class="lk" onclick="goTab('rl')">Rollos</a> → Automatik (dort lassen sich diese Regeln übernehmen). Eine Regel je Fassade: Steht die Sonne darauf und ist es warm genug, fahren die Rollläden auf die Beschattungsposition – nur nach unten. Danach wieder hoch, wenn sie noch dort stehen. Von Hand bewegte Rollläden lässt die Regel bis zum Ende der Beschattung in Ruhe.</div>
 <div class="scroll"><table id="shtab"></table></div></div>
 <div class="card"><h2>Rollläden</h2><div class="scroll"><table id="shcv"></table></div></div>
 <div class="card"><h2>Fühler</h2><div class="l" style="margin-bottom:6px">Temperatur-, Feuchte- und Helligkeitswerte, die Geräte per MQTT melden (z. B. Shelly H&amp;T, Plus Add-on, BLU über Gateway).</div><div class="scroll"><table id="shse"></table></div></div>
@@ -2061,7 +2067,7 @@ function cvTile(d){const s=d.status||{},x=RLX.covers[d.id]||{},id=esc(d.id),mv=s
 const st=!d.online?'offline':mv&&s.target_pos!=null&&pc?(mv=='opening'?'öffnet':'schließt')+' auf '+s.target_pos+' %':(CVS[s.state]||s.state||'–');
 const tags=[];for(const r of x.shade||[]){if(r.holds&&!r.manual)tags.push(`<span class="tag y" title="Beschattung fährt auf ${r.pos} %">☀ ${esc(r.name)}</span>`);else if(r.manual)tags.push(`<span class="tag" title="Während der Beschattung von Hand bewegt – die Regel lässt das Rollo bis zum Ende in Ruhe">✋ von Hand · ${esc(r.name)}</span>`);else if(r.paused)tags.push(`<span class="tag">☀ ${esc(r.name)} pausiert</span>`)}
 if(x.queued&&!mv)tags.push(`<span class="tag b" title="Fährt versetzt nach den anderen Rollos">⏳ folgt ca. ${new Date(x.queued*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</span>`);
-errs.forEach(e=>tags.push(`<span class="tag r">⚠ ${esc(e)}</span>`));if(d.locked)tags.push('<span class="tag" title="Bedienen von Hand gesperrt – Automatik fährt weiter">🔒 nur Anzeige</span>');
+tags.push(...cvAutoTags(x.auto));errs.forEach(e=>tags.push(`<span class="tag r">⚠ ${esc(e)}</span>`));if(d.locked)tags.push('<span class="tag" title="Bedienen von Hand gesperrt – Automatik fährt weiter">🔒 nur Anzeige</span>');
 const q3=[25,50,75].map(v=>`<a onclick="rlPos('${id}',${v})">${v} %</a>`).join('');
 return `<div class="cv ${d.online?'':'off'} ${errs.length?'err':''} ${mv?'mv':''}"><div class="cvw">${cvSvg(s,mv)}</div><div class="cvb">
 <div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><div style="min-width:0"><div class="dn">${esc(d.name||d.id)}</div><div class="dm">${esc(st)}${!pc&&d.online?' · ohne Position':''}</div></div><div class="cvp">${p!=null?p+' %':''}</div></div>
@@ -2069,6 +2075,7 @@ ${tags.length?`<div class="cvt">${tags.join('')}</div>`:''}
 ${can?`<div class="cvbt"><button class="bt g" onclick="rlAct('${id}','open')" title="Auf">▲</button><button class="bt g" onclick="rlAct('${id}','stop')" title="Stopp">■</button><button class="bt g" onclick="rlAct('${id}','close')" title="Zu">▼</button></div>
 ${pc?`<div class="cvr"><input type="range" class="bri" min="0" max="100" value="${p??0}" aria-label="Position" onpointerdown="RLDRAG=true" onpointerup="RLDRAG=false" oninput="this.nextElementSibling.textContent=this.value+' %'" onchange="RLDRAG=false;rlPos('${id}',+this.value)"><span class="l" style="width:36px;text-align:right">${p??0} %</span></div><div class="cvq">${q3}</div>`:''}`:''}
 ${x.next?`<div class="l">⏱ ${esc(x.next.when)} ${esc(x.next.act)}${x.next.name?' · '+esc(x.next.name):''}</div>`:''}
+${cvAuto(d,x)}
 <div class="links admin-only"><a onclick="devDlg('${id}')">Einstellungen</a>${d.online&&!d.locked&&!/^fritz-|^wiz-/.test(d.id)?`<a onclick="rlCal('${id}')">Kalibrieren</a>`:''}${d.ip?`<a href="http://${esc(d.ip)}/" target="_blank" rel="noopener">Gerät öffnen</a>`:''}</div>
 </div></div>`}
 async function loadRl(force){RLX=await api('covers');if(document.activeElement!==$('rl_gap'))$('rl_gap').value=RLX.stagger_s??60;$('rl_gapm').checked=RLX.stagger_manual!==false;
@@ -2079,6 +2086,9 @@ RLG=keys.map(k=>groups[k].sort((a,b)=>(a.name||a.id).localeCompare(b.name||b.id,
 const notes=[];if(RLX.frost)notes.push(`<span class="tag b">❄ Frostschutz: ${RLX.temp!=null?fmt(RLX.temp,1,'°C')+' außen, ':''}unter ${num(RLX.frost_c,1)} °C fährt die Automatik keine Rollos</span>`);
 const act={};Object.values(RLX.covers).forEach(x=>(x.shade||[]).forEach(r=>{if(r.active)act[r.name]=(act[r.name]||0)+(r.holds?1:0)}));
 Object.entries(act).forEach(([n,k])=>notes.push(`<span class="tag y">☀ Beschattung „${esc(n)}“ aktiv${k?' · '+k+(k==1?' Rollo':' Rollos'):''}</span>`));
+const ra=Object.values(RLX.covers).map(x=>x.auto).filter(a=>a&&!a.error),raN=ra.filter(a=>a.enabled).length,storm=ra.filter(a=>a.enabled&&a.wind.active).length;
+if(storm)notes.unshift(`<span class="tag r">🌬 Sturmschutz aktiv · ${storm} ${storm==1?'Rollo':'Rollos'}</span>`);
+if(ra.length)notes.push(`<span class="l">Automatik an bei ${raN} von ${RL.length} Rollos<span class="user-only"> · <a class="lk" onclick="raAll(true)">alle an</a> · <a class="lk" onclick="raAll(false)">alle aus</a></span></span>`);
 const cvIds=new Set(RL.map(d=>d.id)),rooms=new Set(RL.map(d=>d.room).filter(Boolean));
 const scn=(RLSCN||[]).filter(x=>(x.actions||[]).some(a=>{const t=a.target||'';return t.startsWith('dev:')?cvIds.has(t.slice(4)):t.startsWith('room:')?rooms.has(t.slice(5))&&/^(on|off|pos:)/.test(a.mode||'on'):false}));
 const rn=k=>k?k:(keys.length>1?'Ohne Raum':'Alle Rollos');
@@ -2103,6 +2113,150 @@ function rlAll(a){rlMove(RL,a)}
 function rlRoom(i,a){rlMove(RLG[i]||[],a)}
 function rlCal(id){if(!confirm(`${devName(id)} kalibrieren?\n\nDas Rollo fährt ganz auf und ganz zu und misst dabei die Laufzeiten. Danach geht die Position in %.`))return;
 run(async()=>{await api('covers/'+encodeURIComponent(id)+'/calibrate',{method:'POST',body:{}});rlKick()},'Kalibrierfahrt gestartet')}
+// ---------- Automatik je Rollo ----------
+let RAD=null,RAO={};
+const RAK={time:'Uhrzeit',sunrise:'Sonnenaufgang',sunset:'Sonnenuntergang',lux:'Helligkeit'};
+const nv=(x,d)=>x==null||x===''||isNaN(+x)?'':String(+(+x).toFixed(d??1)).replace('.',',');
+const raPT=v=>+v>=100?'ganz offen':+v<=0?'ganz zu':v+' % offen';
+function cvAuto(d,x){const a=x.auto,id=esc(d.id);
+if(!a||a.error)return isAdmin()?`<div class="cva"><a class="lk" onclick="raDlg('${id}')">＋ Automatik einrichten</a><span class="l">Zeiten, Beschattung, Sturm, Aussperrschutz</span></div>`:'';
+const c=a.cfg||{},t=a.today||{},ch=[];
+if(c.open&&c.open.on)ch.push('▲ '+esc(t.open||'–'));if(c.close&&c.close.on)ch.push('▼ '+esc(t.close||'–'));if(c.shade&&c.shade.on)ch.push('☀ '+c.shade.pos+' %');
+if(c.wind&&c.wind.on)ch.push('🌬 '+nv(c.wind.kmh,0));if(c.lock&&c.lock.on)ch.push('🚪');if(c.frost&&c.frost.mode=='off')ch.push('❄ aus');
+return `<div class="cva"><label class="tgl" title="Automatik dieses Rollos an/aus"><input type="checkbox" ${a.enabled?'checked':''} ${canSw()?'':'disabled'} onchange="raOn('${id}',this.checked)"><i></i></label><a class="cvas" onclick="raDlg('${id}')"><b>Automatik</b>${a.enabled?(ch.join(' · ')||'–'):'aus'}</a><a class="lk cvg" onclick="raDlg('${id}')" title="Automatik einstellen">⚙</a></div>`}
+function cvAutoTags(a){const t=[];if(!a||a.error||!a.enabled)return t;
+if(a.wind.active)t.push(`<span class="tag r" title="Sturmschutz ab ${nv(a.wind.kmh,0)} km/h">🌬 Sturmschutz${a.wind.v!=null?' · '+nv(a.wind.v,0)+' km/h':''}</span>`);
+if(a.lock.open.length)t.push(`<span class="tag y" title="Aussperrschutz: fährt nicht unter ${a.lock.pos} %">🚪 ${esc(a.lock.open.join(', '))} offen</span>`);
+if(a.paused)t.push('<span class="tag" title="Zeiten und Beschattung ruhen bis morgen, Sturm- und Aussperrschutz bleiben an">⏸ heute pausiert</span>');
+if(a.hold)t.push(`<span class="tag" title="Von Hand bewegt – die Automatik lässt das Rollo in Ruhe">✋ Automatik ruht ${esc(a.hold_txt)}</span>`);
+if(a.shade.active&&!a.wind.active)t.push(`<span class="tag y">☀ Beschattung ${a.shade.pos} %</span>`);
+if(a.pending)t.push(`<span class="tag b">⏳ ${esc(a.pending)}</span>`);
+if(a.loc_missing)t.push('<span class="tag r">Standort fehlt (Einstellungen → Allgemein)</span>');return t}
+function raOn(id,on){run(async()=>{await api('rolloauto/'+encodeURIComponent(id)+'/on',{method:'POST',body:{on}});await loadRl()},on?'Automatik an':'Automatik aus')}
+function raAll(on){if(!confirm(`Automatik aller eingerichteten Rollos ${on?'einschalten':'ausschalten'}?`))return;run(async()=>{RLX=await api('rolloauto-all',{method:'POST',body:{on}});RLH='';rlRender()},on?'Automatik an':'Automatik aus')}
+function raDlg(id){run(async()=>{const r=await api('rolloauto/'+encodeURIComponent(id));RAD={...r,dev:id,cfg:JSON.parse(JSON.stringify(r.cfg||r.default)),isNew:!r.cfg,enabled:r.cfg?r.enabled:true};RAO={};raRender(true)})}
+function raMerge(a,b){const o=JSON.parse(JSON.stringify(a));for(const k in b){if(b[k]&&typeof b[k]=='object'&&!Array.isArray(b[k])&&o[k]&&typeof o[k]=='object')o[k]=raMerge(o[k],b[k]);else o[k]=b[k]}return o}
+function raSrc(list,sel,none,extra){let o=(none?`<option value="">– ${none} –</option>`:'')+(extra||[]).concat(list.map(x=>[x.src,x.label+' ('+nv(x.value,x.unit=='°C'?1:0)+' '+x.unit+')'])).map(([v,t])=>`<option value="${esc(v)}" ${v==sel?'selected':''}>${esc(t)}</option>`).join('');
+if(sel&&!(extra||[]).some(e=>e[0]==sel)&&!list.some(x=>x.src==sel))o+=`<option value="${esc(sel)}" selected>${esc(sel)} (meldet nichts)</option>`;return o}
+const raTemp=(sel,none)=>raSrc(RAD.sources.temp,sel,none,[['wx:temp','Außentemperatur (Wetter)']]);
+const raLux=sel=>raSrc(RAD.sources.lux,sel,'kein Lichtsensor');
+const raWindO=sel=>raSrc(RAD.sources.wind,sel,null,[['wx:gusts','Böen (Wetter, braucht Internet)'],['wx:wind','Wind, Mittel (Wetter, braucht Internet)']]);
+function raPos(id,v){return `<div class="row" style="flex-wrap:nowrap"><input type="range" id="${id}" min="0" max="100" step="5" value="${v}" style="flex:1;min-width:0" oninput="this.nextElementSibling.textContent=raPT(this.value)"><b style="min-width:84px;text-align:right;font-size:13px">${raPT(v)}</b></div>`}
+function raSlotTxt(sl,slot){if(!sl.on)return 'aus';const k=sl.kind,o=+sl.offset||0;let t=k=='time'?sl.time:k=='lux'?(slot=='open'?'bei Helligkeit':'bei Dämmerung'):(k=='sunrise'?'Sonnenaufgang':'Sonnenuntergang')+(o?(o>0?' +':' ')+o+' min':'');
+if(k!='lux'){if(sl.earliest)t+=', frühestens '+sl.earliest;if(sl.latest)t+=', spätestens '+sl.latest}if(sl.we&&sl.we.on)t+=' · Sa/So eigene Zeit';if(sl.days!=127)t+=' · '+daysTxt(sl.days);if(slot=='open'?sl.pos<100:sl.pos>0)t+=' · '+raPT(sl.pos);return t}
+function raWhen(k,p,v,lux){const id=`ra_${k}_${p}`,pre=p?'Sa/So ':'';
+if(v.kind=='time')return `<label>${pre}Uhrzeit</label><div><input type="time" id="${id}t" value="${v.time||''}"></div>`;
+if(v.kind!='lux')return `<label>${pre}Versatz</label><div class="row"><input id="${id}o" inputmode="numeric" style="width:70px" value="${v.offset||0}"> min <span class="l">minus = früher, plus = später</span></div>`;
+if(!lux)return '';const sl=RAD.cfg[k];
+return `<label>Lichtsensor</label><div class="row"><select id="ra_${k}_ls" style="flex:1;min-width:0">${raLux(sl.lux_src)}</select> ${k=='open'?'≥':'≤'} <input id="ra_${k}_lx" inputmode="numeric" style="width:80px" value="${Math.round(sl.lux||0)}"> lx</div>
+<label>Mindestens</label><div class="row"><input id="ra_${k}_lm" inputmode="numeric" style="width:60px" value="${sl.lux_min}"> min lang <span class="l">kurze Schatten und Wolken zählen nicht</span></div>`}
+function raSlot(k){const sl=RAD.cfg[k],w=sl.we||{},o=k=='open',ko=(sel,id)=>`<select id="${id}" onchange="raRead();raRender()">${Object.entries(RAK).map(([v,t])=>`<option value="${v}" ${sel==v?'selected':''}>${t}</option>`).join('')}</select>`;
+let h=`<label>Wann</label>${ko(sl.kind,`ra_${k}_kind`)}`+raWhen(k,'',sl,true);
+h+=`<label>${sl.kind=='lux'?'Zeitfenster':'Frühestens / spätestens'}</label><div class="row"><input type="time" id="ra_${k}_e" value="${sl.earliest||''}"> – <input type="time" id="ra_${k}_l" value="${sl.latest||''}"> <span class="l">${sl.kind=='lux'?'leer = '+(o?'5:00–10:00':'15:00–23:30')+'; spätestens am Ende':'leer = egal'}</span></div>`;
+h+=`<label>Am Wochenende</label><div><label class="ck"><input type="checkbox" id="ra_${k}_we" ${w.on?'checked':''} onchange="raRead();raRender()"> Sa/So andere Zeit</label></div>`;
+if(w.on)h+=`<label>Sa/So wann</label>${ko(w.kind,`ra_${k}_wkind`)}`+raWhen(k,'w',w,sl.kind!='lux')+`<label>Sa/So frühestens / spätestens</label><div class="row"><input type="time" id="ra_${k}_we_e" value="${w.earliest||''}"> – <input type="time" id="ra_${k}_we_l" value="${w.latest||''}"></div>`;
+h+=`<label>Zufällig</label><div class="row">± <input id="ra_${k}_r" inputmode="numeric" style="width:56px" value="${sl.rand||0}"> min <span class="l">jeden Tag etwas anders – sieht bewohnt aus</span></div>`;
+h+=`<label>Tage</label>${daysHtml(sl.days,'ra_'+k+'_d')}<label>Fahren auf</label>${raPos('ra_'+k+'_p',sl.pos)}`;return h}
+function raShade(){const s=RAD.cfg.shade;
+let h=`<label>Beschatten auf</label>${raPos('ra_sh_p',s.pos)}<label>Sonnenstand</label><div><label class="ck"><input type="checkbox" id="ra_sh_sun" ${s.sun?'checked':''} onchange="raRead();raRender()"> nur wenn die Sonne aufs Fenster scheint</label></div>`;
+if(s.sun)h+=`<label>Fenster zeigt nach</label><div class="row"><select id="ra_sh_dir" onchange="$('ra_sh_az').value=this.value">${DIRS.map((d,i)=>`<option value="${i*45}" ${Math.round(s.azimuth/45)%8==i?'selected':''}>${d}</option>`).join('')}</select><input id="ra_sh_az" inputmode="numeric" style="width:60px" value="${nv(s.azimuth,0)}"> ° ± <input id="ra_sh_w" inputmode="numeric" style="width:52px" value="${nv(s.width,0)}"> °</div>
+<label>Sonnenhöhe</label><div class="row"><input id="ra_sh_e1" inputmode="numeric" style="width:52px" value="${nv(s.elev_min,0)}"> bis <input id="ra_sh_e2" inputmode="numeric" style="width:52px" value="${nv(s.elev_max,0)}"> ° <span class="l">tiefe Sonne verdeckt oft ein Nachbarhaus</span></div>`;
+h+=`<label>Temperatur</label><select id="ra_sh_ts" onchange="raRead();raRender()">${raTemp(s.temp_src,'nicht verwenden')}</select>`;
+if(s.temp_src)h+=`<label>ab / aus unter</label><div class="row"><input id="ra_sh_t1" inputmode="decimal" style="width:60px" value="${nv(s.temp_on)}"> °C an, aus unter <input id="ra_sh_t0" inputmode="decimal" style="width:60px" value="${nv(s.temp_off)}"> °C</div>`;
+h+=`<label>Innentemperatur</label><div class="row"><select id="ra_sh_is" style="flex:1;min-width:0">${raTemp(s.in_src,'nicht verwenden')}</select> ≥ <input id="ra_sh_i1" inputmode="decimal" style="width:56px" value="${nv(s.in_on)}"> °C</div>
+<label>Helligkeit</label><div class="row"><select id="ra_sh_ls" style="flex:1;min-width:0">${raLux(s.lux_src)}</select> ≥ <input id="ra_sh_lx" inputmode="numeric" style="width:78px" value="${s.lux_on?Math.round(s.lux_on):''}" placeholder="30000"> lx</div>
+<label>Höchstwert heute</label><div class="row">≥ <input id="ra_sh_fc" inputmode="decimal" style="width:60px" value="${s.fc_on!=null?nv(s.fc_on,0):''}" placeholder="egal"> °C <span class="l">Vorhersage – schon morgens beschatten</span></div>
+<label>Einstrahlung</label><div class="row">≥ <input id="ra_sh_rad" inputmode="numeric" style="width:60px" value="${s.rad_min?Math.round(s.rad_min):''}" placeholder="egal"> W/m² <span class="l">klar ≈ 500–900, bedeckt &lt; 150</span></div>
+<label>Bewölkung</label><div class="row">höchstens <input id="ra_sh_cl" inputmode="numeric" style="width:52px" value="${s.clouds_max!=null?Math.round(s.clouds_max):''}" placeholder="egal"> % <span class="l">klar ≤ 10, leicht bewölkt ≤ 25</span></div>
+<label>Verzögerung</label><div class="row"><input id="ra_sh_d1" inputmode="numeric" style="width:52px" value="${nv(s.delay_on,0)}"> min bis Beschatten, <input id="ra_sh_d0" inputmode="numeric" style="width:52px" value="${nv(s.delay_off,0)}"> min bis Öffnen</div>
+<label>Zeitfenster</label><div class="row"><input type="time" id="ra_sh_f" value="${s.from||''}"> – <input type="time" id="ra_sh_to" value="${s.to||''}"> <span class="l">leer = immer</span></div>
+<label>Tage</label>${daysHtml(s.days,'ra_sh_dy')}
+<label>Danach</label><select id="ra_sh_end"><option value="open" ${s.end=='open'?'selected':''}>wieder öffnen</option><option value="restore" ${s.end=='restore'?'selected':''}>vorige Position</option><option value="none" ${s.end=='none'?'selected':''}>stehen lassen</option></select>
+<div class="l" style="grid-column:1/-1">Alle gewählten Bedingungen müssen erfüllt sein. Beschattet wird nur nach unten – steht das Rollo schon tiefer, bleibt es. Danach fährt es nur zurück, wenn es noch auf der Beschattungsposition steht.</div>`;return h}
+function raWind(){const w=RAD.cfg.wind,a=RAD.view&&RAD.view.wind;
+return `<label>Messwert</label><select id="ra_wi_src">${raWindO(w.src)}</select>
+<label>Ab</label><div class="row"><input id="ra_wi_k" inputmode="numeric" style="width:60px" value="${nv(w.kmh,0)}"> km/h <span class="l">Bft 7 ≈ 50 · 8 ≈ 62 · 9 ≈ 75 · 10 ≈ 89</span></div>
+<label>Wieder frei</label><div class="row">wenn <input id="ra_wi_h" inputmode="numeric" style="width:52px" value="${nv(w.hyst,0)}"> km/h darunter für <input id="ra_wi_r" inputmode="numeric" style="width:52px" value="${w.release_min}"> min</div>
+<label>Fahren auf</label>${raPos('ra_wi_p',w.pos)}
+<label>Ohne Fühlerwert</label><div><label class="ck"><input type="checkbox" id="ra_wi_fb" ${w.fallback?'checked':''}> Böen aus dem Wetter verwenden</label></div>
+<div class="l" style="grid-column:1/-1">Rollladen meist ganz zu (schützt das Fenster), Raffstore/Markise ganz auf. Fährt sofort, nicht versetzt; Zeitpläne und Regeln fahren dieses Rollo solange nicht.${a&&a.v!=null?' Jetzt: '+nv(a.v,0)+' km/h.':''}</div>`}
+function raFrost(){const f=RAD.cfg.frost,S=RAD.sources;
+return `<label>Frostschutz</label><select id="ra_fr_m" onchange="raRead();raRender()"><option value="global" ${f.mode=='global'?'selected':''}>wie allgemein (${S.frost_c!=null?'unter '+nv(S.frost_c)+' °C, Wetter':'dort aus'})</option><option value="own" ${f.mode=='own'?'selected':''}>eigene Schwelle</option><option value="off" ${f.mode=='off'?'selected':''}>aus für dieses Rollo</option></select>
+${f.mode=='own'?`<label>Unter</label><div class="row"><select id="ra_fr_src" style="flex:1;min-width:0">${raTemp(f.src)}</select> &lt; <input id="ra_fr_c" inputmode="decimal" style="width:56px" value="${nv(f.c)}"> °C</div>`:''}
+<div class="l" style="grid-column:1/-1">Bei Frost fährt keine Automatik dieses Rollo (es könnte festgefroren sein) – auch Zeitpläne und Szenen nicht. Verpasstes Öffnen/Schließen holt sie nach, wenn es wärmer ist. Sturmschutz darf schließen. Von Hand geht immer.</div>`}
+function raLock(){const l=RAD.cfg.lock,S=RAD.sources.contacts;
+return `<label>Kontakte</label><div class="days" id="ra_lk_s">${S.map(x=>`<label><input type="checkbox" value="${esc(x.id)}" ${l.sensors.includes(x.id)?'checked':''}>${esc(x.name)}${x.open?' <span class="tag y">offen</span>':''}</label>`).join('')||'<span class="l">Keine Tür-/Fensterkontakte verbunden (BLU Door/Window, Zigbee, FRITZ!DECT …).</span>'}</div>
+<label>Mindestens</label>${raPos('ra_lk_p',l.pos)}
+<label>Tür geht auf</label><div><label class="ck"><input type="checkbox" id="ra_lk_oo" ${l.open_on_open?'checked':''}> Rollo hochfahren, wenn es tiefer steht oder gerade schließt</label></div>
+<label>Auch von Hand</label><div><label class="ck"><input type="checkbox" id="ra_lk_all" ${l.all?'checked':''}> bei „Alle zu“, Raum und Szenen</label></div>
+<label>Tür wieder zu</label><div class="row"><input id="ra_lk_cd" inputmode="numeric" style="width:56px" value="${l.close_delay}"> s warten, dann Verpasstes nachholen</div>
+<div class="l" style="grid-column:1/-1">Solange ein Kontakt offen ist, fährt keine Automatik (auch Zeitpläne, Regeln, Szenen, Beschattungsregeln) das Rollo unter diese Position.</div>`}
+function raMan(){const m=RAD.cfg.manual,r=(v,t)=>`<label class="ck" style="display:block;margin:4px 0"><input type="radio" name="ra_mm" value="${v}" ${m.mode==v?'checked':''}> ${t}</label>`;
+return `<div style="grid-column:1/-1">${r('base','bis zum nächsten Öffnen oder Schließen (Beschattung ruht so lange)')}${r('edge','bis zum nächsten Schaltpunkt – auch Beschattung an/aus')}${r('min',`für <input id="ra_mm_min" inputmode="numeric" style="width:60px" value="${m.min}"> min, danach fährt die Automatik das Rollo wieder auf ihre Position`)}
+<div class="l" style="margin-top:6px">Gilt für Taster am Gerät, App, Sprache und Matter. Sturm- und Aussperrschutz wirken immer.</div></div>`}
+function raSec(k,icon,title,on,sum,body,tgl){return `<details class="ras ${on?'on':''}" ${RAO[k]?'open':''} ontoggle="RAO['${k}']=this.open"><summary>${tgl?`<label class="tgl" onclick="event.stopPropagation()"><input type="checkbox" id="ra_${k}_on" ${on?'checked':''} onchange="raRead();raRender()"><i></i></label>`:''}<span class="rai">${icon}</span><span class="rat"><b>${title}</b><span class="l">${esc(sum)}</span></span><span class="ar">▾</span></summary><div class="f">${body}</div></details>`}
+function raRender(first){const R=RAD,c=R.cfg,a=R.view;
+const shS=c.shade.on?[c.shade.sun?dirTxt(c.shade.azimuth)+'-Sonne':'',c.shade.temp_src?'ab '+nv(c.shade.temp_on)+' °C':'',c.shade.lux_src&&c.shade.lux_on?'ab '+Math.round(c.shade.lux_on)+' lx':'',c.shade.clouds_max!=null?'≤ '+Math.round(c.shade.clouds_max)+' % Wolken':'',c.shade.from&&c.shade.to?c.shade.from+'–'+c.shade.to:''].filter(Boolean).join(', ')+' → '+raPT(c.shade.pos):'aus';
+const frS={global:'wie allgemein',own:'unter '+nv(c.frost.c)+' °C',off:'aus'}[c.frost.mode],mmS={base:'ruht bis zum nächsten Öffnen/Schließen',edge:'ruht bis zum nächsten Schaltpunkt',min:'ruht '+c.manual.min+' min'}[c.manual.mode];
+let st='';if(a&&!R.isNew){const ph=a.phase=='wind'?'Sturmschutz':a.phase=='shade'?'Beschattung':a.base=='open'?'Tag (offen)':a.base=='close'?'Nacht (zu)':'ohne Öffnen/Schließen',tg=cvAutoTags(a);
+const why=[];if(a.shade.on&&!a.shade.active&&a.shade.why.length)why.push('Beschattung: '+a.shade.why.join(' · '));if(a.why.length)why.push(...a.why);
+st=`<div class="rast"><div class="row sp" style="align-items:flex-start"><div style="min-width:0"><div><b>Jetzt:</b> ${a.enabled?ph:'Automatik aus'}${a.enabled&&a.target!=null?' · soll '+raPT(a.target)+(a.target_why=='Aussperrschutz'?' (Aussperrschutz)':''):''}</div>${a.next?`<div class="l">Nächster Schritt: ${esc(a.next.when)} ${esc(a.next.act)}</div>`:''}</div>
+<div class="row user-only" style="gap:6px">${a.enabled&&a.target!=null?'<button class="bt g s" onclick="raApply()">Jetzt so fahren</button>':''}${a.enabled?`<button class="bt g s" onclick="raPause(${!a.paused})">${a.paused?'Pause beenden':'Heute pausieren'}</button>`:''}</div></div>
+${tg.length?`<div class="cvt" style="margin-top:6px">${tg.join('')}</div>`:''}${why.length?`<div class="l" style="margin-top:6px">${esc(why.join(' · '))}</div>`:''}
+${a.log&&a.log.length?`<details style="margin-top:6px"><summary class="l" style="cursor:pointer">Protokoll</summary><div class="ralog">${a.log.map(x=>`<div><span class="l">${dt(x[0])}</span> ${esc(x[1])}</div>`).join('')}</div></details>`:''}</div>`}
+const ex=(R.existing||[]),exOn=ex.filter(e=>e.enabled);
+const exH=ex.length?`<details class="ras" ${RAO.ex||exOn.length?'open':''} ontoggle="RAO.ex=this.open"><summary><span class="rai">↻</span><span class="rat"><b>Vorhandene Zeitpläne und Regeln</b><span class="l">${exOn.length} aktiv für dieses Rollo</span></span><span class="ar">▾</span></summary><div style="padding:4px 12px 12px">
+<p class="l" style="margin:0 0 8px">Damit nichts doppelt fährt: übernehmen – für alle Rollos, die es betrifft. Danach ist das Original ausgeschaltet (nicht gelöscht, unter Automatik wieder einschaltbar).</p>
+${ex.map((e,i)=>`<label class="raex ${e.enabled?'':'ack'}"><input type="checkbox" class="ra_ex" data-i="${i}" ${e.ok?'':'disabled'} ${e.ok&&e.pre?'checked':''}><span><b>${esc(e.name)}</b>${e.enabled?'':' <span class="tag">aus</span>'}<br><span class="l">${esc(e.txt)}${e.to?' · übernehmen als „'+esc(e.to)+'“':''}${e.scope&&e.scope.length>1?' · für '+esc(e.scope.map(x=>x.name).join(', ')):''}${e.why?' · '+esc(e.why):''}</span></span></label>`).join('')}
+<div class="row admin-only" style="margin-top:8px"><button class="bt g s" onclick="raTake()">Ausgewählte übernehmen</button></div></div></details>`:'';
+const tp=(R.templates||[]).map((t,i)=>`<button class="bt g s" title="${esc(t.txt)}" onclick="raTpl(${i})">${esc(t.name)}</button>`).join('');
+const h=`<h2 style="margin-bottom:8px;outline:none" tabindex="-1" autofocus>Automatik · ${esc(devName(R.dev))}</h2>${st}
+<div class="row sp" style="margin:8px 0"><label class="ck"><input type="checkbox" id="ra_en" ${R.enabled?'checked':''}> <b>Automatik für dieses Rollo an</b></label></div>
+<div class="row admin-only" style="gap:6px;margin-bottom:4px"><span class="l">Vorlagen:</span>${tp}</div>
+${raSec('open','▲','Öffnen',c.open.on,raSlotTxt(c.open,'open'),raSlot('open'),1)}
+${raSec('close','▼','Schließen',c.close.on,raSlotTxt(c.close,'close'),raSlot('close'),1)}
+${raSec('shade','☀','Beschattung',c.shade.on,shS,raShade(),1)}
+${raSec('wind','🌬','Sturmschutz',c.wind.on,c.wind.on?'ab '+nv(c.wind.kmh,0)+' km/h → '+raPT(c.wind.pos):'aus',raWind(),1)}
+${raSec('lock','🚪','Aussperrschutz',c.lock.on,c.lock.on?c.lock.sensors.length+' Kontakt'+(c.lock.sensors.length==1?'':'e')+' · mind. '+raPT(c.lock.pos):'aus',raLock(),1)}
+${raSec('frost','❄','Frostschutz',c.frost.mode!='off',frS,raFrost(),0)}
+${raSec('manual','✋','Von Hand bewegt',1,mmS,raMan(),0)}
+${exH}
+<div class="row sp" style="margin-top:14px"><div class="row admin-only" style="gap:6px">${R.isNew?'':'<button class="bt r s" onclick="raDel()">Zurücksetzen</button>'}<button class="bt g s" onclick="raCopyDlg()">Auf andere Rollos …</button></div><div class="row"><button class="bt g" onclick="closeDlg()">Schließen</button><button class="bt admin-only" onclick="raSaveRun()">Speichern</button></div></div>`;
+if(first)return dlg(h);const d=$('dlg'),tt=$('toast');if(tt&&tt.parentNode===d)document.body.appendChild(tt);const sy=d.scrollTop;d.innerHTML=h;d.scrollTop=sy}
+function raRead(){const R=RAD;if(!R||!$('ra_en'))return;const c=R.cfg,g=$,v=i=>g(i)?g(i).value.trim():null,ck=i=>g(i)?g(i).checked:null,n=(i,o,k,e)=>{const x=v(i);if(x!==null)o[k]=x===''&&e!==undefined?e:nIn(x)},s=(i,o,k)=>{const x=v(i);if(x!==null)o[k]=x},b=(i,o,k)=>{const x=ck(i);if(x!==null)o[k]=x};
+R.enabled=ck('ra_en');
+for(const k of ['open','close']){const sl=c[k],w=sl.we;b(`ra_${k}_on`,sl,'on');s(`ra_${k}_kind`,sl,'kind');s(`ra_${k}_t`,sl,'time');n(`ra_${k}_o`,sl,'offset');s(`ra_${k}_ls`,sl,'lux_src');n(`ra_${k}_lx`,sl,'lux');n(`ra_${k}_lm`,sl,'lux_min');
+s(`ra_${k}_e`,sl,'earliest');s(`ra_${k}_l`,sl,'latest');n(`ra_${k}_r`,sl,'rand');if(g(`ra_${k}_d`))sl.days=daysVal(`ra_${k}_d`);n(`ra_${k}_p`,sl,'pos');
+b(`ra_${k}_we`,w,'on');s(`ra_${k}_wkind`,w,'kind');s(`ra_${k}_wt`,w,'time');n(`ra_${k}_wo`,w,'offset');s(`ra_${k}_we_e`,w,'earliest');s(`ra_${k}_we_l`,w,'latest')}
+const sh=c.shade;b('ra_shade_on',sh,'on');n('ra_sh_p',sh,'pos');b('ra_sh_sun',sh,'sun');n('ra_sh_az',sh,'azimuth');n('ra_sh_w',sh,'width');n('ra_sh_e1',sh,'elev_min');n('ra_sh_e2',sh,'elev_max');s('ra_sh_ts',sh,'temp_src');n('ra_sh_t1',sh,'temp_on');n('ra_sh_t0',sh,'temp_off');
+s('ra_sh_is',sh,'in_src');n('ra_sh_i1',sh,'in_on');s('ra_sh_ls',sh,'lux_src');n('ra_sh_lx',sh,'lux_on',0);n('ra_sh_fc',sh,'fc_on',null);n('ra_sh_rad',sh,'rad_min',0);n('ra_sh_cl',sh,'clouds_max',null);n('ra_sh_d1',sh,'delay_on');n('ra_sh_d0',sh,'delay_off');
+s('ra_sh_f',sh,'from');s('ra_sh_to',sh,'to');if(g('ra_sh_dy'))sh.days=daysVal('ra_sh_dy');s('ra_sh_end',sh,'end');
+const w=c.wind;b('ra_wind_on',w,'on');s('ra_wi_src',w,'src');n('ra_wi_k',w,'kmh');n('ra_wi_h',w,'hyst');n('ra_wi_r',w,'release_min');n('ra_wi_p',w,'pos');b('ra_wi_fb',w,'fallback');
+const f=c.frost;s('ra_fr_m',f,'mode');s('ra_fr_src',f,'src');n('ra_fr_c',f,'c');
+const l=c.lock;b('ra_lock_on',l,'on');if(g('ra_lk_s'))l.sensors=[...document.querySelectorAll('#ra_lk_s input:checked')].map(x=>x.value);n('ra_lk_p',l,'pos');b('ra_lk_oo',l,'open_on_open');b('ra_lk_all',l,'all');n('ra_lk_cd',l,'close_delay');
+const mm=document.querySelector('input[name=ra_mm]:checked');if(mm)c.manual.mode=mm.value;n('ra_mm_min',c.manual,'min')}
+function raTpl(i){raRead();const t=RAD.templates[i];RAD.cfg=raMerge(RAD.cfg,t.cfg);let warn='';
+if(t.id=='hell'&&!RAD.cfg.shade.lux_src){if(RAD.sources.lux.length)RAD.cfg.shade.lux_src=RAD.sources.lux[0].src;else warn=' – Lichtsensor fehlt noch'}
+Object.keys(t.cfg).forEach(k=>RAO[k]=true);raRender();toast('Vorlage „'+t.name+'“ eingesetzt'+(warn||' – prüfen und speichern'),!warn)}
+async function raSave(quiet){raRead();const R=RAD;const r=await api('rolloauto/'+encodeURIComponent(R.dev),{method:'POST',body:{enabled:R.enabled,cfg:R.cfg}});
+Object.assign(RAD,{...r,cfg:JSON.parse(JSON.stringify(r.cfg)),isNew:false});loadRl().catch(()=>{});if(!quiet){closeDlg();toast('Automatik gespeichert',1)}}
+function raSaveRun(){run(()=>raSave())}
+function raApply(){run(async()=>{const r=await api('rolloauto/'+encodeURIComponent(RAD.dev)+'/apply',{method:'POST',body:{}});RAD.view=r.view;raRead();raRender();rlKick();toast(r.result||'OK',1)})}
+function raPause(on){run(async()=>{RAD.view=await api('rolloauto/'+encodeURIComponent(RAD.dev)+'/pause',{method:'POST',body:{on}});raRead();raRender();loadRl().catch(()=>{})},on?'Für heute pausiert':'Pause beendet')}
+function raDel(){if(!confirm('Automatik dieses Rollos zurücksetzen? Alle Einstellungen hier gehen verloren.'))return;run(async()=>{await api('rolloauto/'+encodeURIComponent(RAD.dev),{method:'DELETE'});closeDlg();await loadRl()},'Zurückgesetzt')}
+function raTake(){const ex=RAD.existing||[],items=[...document.querySelectorAll('.ra_ex:checked')].map(x=>ex[+x.dataset.i]);if(!items.length)return toast('Nichts ausgewählt');
+const sc=[...new Set(items.flatMap(e=>(e.scope||[]).map(x=>x.name)))];
+if(!confirm(`${items.map(e=>'• '+e.name+(e.to?' → '+e.to:'')).join('\n')}\n\nin die Automatik übernehmen für: ${sc.join(', ')||devName(RAD.dev)}?\n\nDie Originale werden ausgeschaltet. Ungespeicherte Änderungen hier werden vorher gespeichert.`))return;
+run(async()=>{if($('ra_en'))await raSave(true);const r=await api('rolloauto/'+encodeURIComponent(RAD.dev)+'/takeover',{method:'POST',body:{items:items.map(e=>({kind:e.kind,id:e.id}))}});
+Object.assign(RAD,{...r,cfg:JSON.parse(JSON.stringify(r.cfg)),isNew:false,enabled:r.enabled});raRender();loadRl().catch(()=>{});toast('Übernommen: '+r.off.join(', ')+(r.skipped.length?' · nicht: '+r.skipped.join(', '):''),1)})}
+function raCopyDlg(){const others=DEVS.filter(d=>isCv(d)&&d.id!=RAD.dev);if(!others.length)return toast('Keine anderen Rollos');
+run(async()=>{await raSave(true);const P=[['open','▲ Öffnen',1],['close','▼ Schließen',1],['shade','☀ Beschattung',1],['wind','🌬 Sturmschutz',1],['frost','❄ Frostschutz',1],['manual','✋ Von Hand',1],['lock','🚪 Aussperrschutz (Kontakte)',0]];
+dlg(`<h2>Automatik übertragen</h2><p class="l">Von <b>${esc(devName(RAD.dev))}</b> auf andere Rollos. Ausgewählte Teile werden dort ersetzt, der Rest bleibt.</p><div class="f">
+<label>Auf</label><div class="days" id="rac_d">${others.map(d=>`<label><input type="checkbox" value="${esc(d.id)}">${esc(d.name||d.id)}</label>`).join('')}</div>
+<label>Teile</label><div class="days" id="rac_p">${P.map(([k,t,on])=>`<label><input type="checkbox" value="${k}" ${on?'checked':''}>${t}</label>`).join('')}</div></div>
+<div class="row sp" style="margin-top:14px"><button class="bt g" onclick="raDlg('${esc(RAD.dev)}')">Zurück</button><button class="bt" onclick="raCopy()">Übertragen</button></div>`)})}
+function raCopy(){const to=[...document.querySelectorAll('#rac_d input:checked')].map(x=>x.value),parts=[...document.querySelectorAll('#rac_p input:checked')].map(x=>x.value);if(!to.length)return toast('Rollo wählen');if(!parts.length)return toast('Teile wählen');
+run(async()=>{const r=await api('rolloauto/'+encodeURIComponent(RAD.dev)+'/copy',{method:'POST',body:{to,parts}});closeDlg();await loadRl();toast('Übertragen auf '+r.done.join(', '),1)})}
 // ---------- Uhrzeit der Geraete ----------
 let CLK=null;
 function clkShow(res){const L=CLK?CLK.devices:[],r={};(res||[]).forEach(x=>r[x.dev]=x);if(!$('clk_srv').value&&CLK&&CLK.suggest)$('clk_srv').value=CLK.suggest;

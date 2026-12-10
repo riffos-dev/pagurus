@@ -778,6 +778,11 @@ def set_status(dev, comp, st, merge=False, live=True):
     history.on_status(dev, comp, st, new)
     engine.on_status(dev, comp, new, old)
     shade.on_status(dev, comp, new, old)
+    try:
+        import rolloauto
+        rolloauto.on_status(dev, comp, new, old)      # Tuer-/Fensterkontakt: Aussperrschutz sofort
+    except Exception as e:
+        print("Rollo-Automatik:", e, flush=True)
 
 
 EVENT_TEXT = {

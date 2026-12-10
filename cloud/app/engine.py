@@ -319,10 +319,19 @@ def is_cover_dev(dev):
 
 
 def _cover_go(dev, mode):
-    """Rollo fahren (Automatik): pos:NN, on = auf, off = zu, toggle."""
+    """Rollo fahren (Automatik): pos:NN, on = auf, off = zu, toggle. Sturm- und Aussperrschutz der Automatik je
+    Rollo (rolloauto.guard) koennen die Fahrt verhindern oder die Position begrenzen."""
+    import rolloauto
     import shade
     if mode.startswith("pos:"):
         shade.move(dev, max(0, min(100, int(float(mode[4:])))))
+        return
+    want = None if mode == "toggle" else (100 if mode == "on" else 0)
+    pos, why = rolloauto.guard(dev, want)
+    if pos is None and why:
+        raise RuntimeError(why)
+    if want is not None and pos != want:
+        shade.move(dev, pos, guard=False)        # begrenzt (Tuer offen): nur bis zur Mindestoeffnung
         return
     shade.AUTO[dev] = time.time()
     BUS.switch(dev, None if mode == "toggle" else mode == "on")
@@ -335,7 +344,7 @@ def do_switch(target, mode, ttl=None, stagger=None, why=""):
     stagger: Rollos versetzt fahren (coverq) – True immer (Zeitplan, Regel), None nur bei mehreren Rollos in diesem
     Aufruf und „auch von Hand“ an, False nie. Fehler versetzter Fahrten kommen spaeter als Meldung."""
     import coverq
-    import shade
+    import rolloauto
     if (target or "").startswith("scene:"):
         return run_scene(int(target[6:] or 0), ttl, stagger)
     mode, fade = split_mode(mode)
@@ -359,7 +368,7 @@ def do_switch(target, mode, ttl=None, stagger=None, why=""):
             cover = bool(r and (r["comp"] or "").startswith("cover:"))
             if cover and mode.startswith("dim:"):
                 continue                                 # Helligkeit nur fuer Lampen/Schalter
-            if cover and mode != "toggle" and shade.frost_block():
+            if cover and mode != "toggle" and rolloauto.frost(dev):     # Frostschutz (je Rollo einstellbar)
                 errs.append(f"{dev_name(dev)}: Frostschutz – nicht bewegt")
                 continue
             if mode.startswith("pos:") and not cover:
