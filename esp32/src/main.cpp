@@ -84,6 +84,7 @@ inline void updPrep() {}
 #define FW_VERSION "0.0.0"
 #endif
 #define DEF_UPD_URL "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json"
+#include "../../src/fwsafe.h"       // Update mit Rueckweg: Probezeit, zurueck nach Absturz/Zeitablauf (ESP32 + ESP8266)
 
 #if defined(DEV_SAT)
 // Sprach-Satellit: ESP32-S3 (SuperMini, DevKitC-1, XIAO …), Mikrofon INMP441, Verstaerker MAX98357A – Serial = USB
@@ -355,6 +356,7 @@ void sysStatus(JsonObject o) {
   o["restart_required"] = false;
   o["upd_state"] = updState;
   if (updErr.length()) o["upd_error"] = updErr;
+  fws::status(o["rollback"].to<JsonObject>());
 }
 
 void wifiStatus(JsonObject o) {
@@ -660,8 +662,18 @@ String updInstall() {
   int code = http.GET();
   if (code != 200) { http.end(); updState = "idle"; return "Download: HTTP " + String(code); }
   int len = http.getSize();
+#ifdef ESP8266
+  // ESP8266: neue Datei neben die Kopie der laufenden Firmware schreiben (Rueckweg), wenn die Groesse bekannt ist
+  fws::Writer w; const bool useW = len > 0;
+  if (useW) { if (!w.begin(len, 0)) { http.end(); updState = "idle"; return w.err; } }
+  else {
+    updPrep();
+    if (!Update.begin(UPDATE_SIZE_UNKNOWN)) { http.end(); updState = "idle"; return "Kein Platz für das Update"; }
+  }
+#else
   updPrep();
   if (!Update.begin(len > 0 ? len : UPDATE_SIZE_UNKNOWN)) { http.end(); updState = "idle"; return "Kein Platz für das Update"; }
+#endif
 #ifdef ESP8266
   br_sha256_context ctx; br_sha256_init(&ctx);
 #else
@@ -680,7 +692,11 @@ String updInstall() {
 #else
       mbedtls_sha256_update(&ctx, buf, n);
 #endif
+#ifdef ESP8266
+      if (useW ? !w.write(buf, n) : Update.write(buf, n) != (size_t)n) break;
+#else
       if (Update.write(buf, n) != (size_t)n) break;
+#endif
       got += n; last = millis();
     } else delay(2);
   }
@@ -692,11 +708,24 @@ String updInstall() {
 #endif
   char hex[65]; for (int i = 0; i < 32; i++) sprintf(hex + i * 2, "%02x", h[i]);
   if ((len > 0 && got != len) || (updAvailSha.length() && updAvailSha != hex)) {
-    updAbort(); updState = "idle";
-    return (len > 0 && got != len) ? "Download abgebrochen (" + String(got) + "/" + String(len) + ")"
+    String e;
+#ifdef ESP8266
+    if (useW && w.err.length()) e = " – " + w.err;
+    if (useW) w.abort(); else
+#endif
+    updAbort();
+    updState = "idle";
+    return (len > 0 && got != len) ? "Download abgebrochen (" + String(got) + "/" + String(len) + ")" + e
                                    : "SHA-256 stimmt nicht – Update verworfen";
   }
+#ifdef ESP8266
+  if (useW) { if (!w.end(updAvailVer, hex)) { updState = "idle"; return w.err; } }
+  else
+#endif
   if (!Update.end(true)) { updState = "idle"; return "Update fehlgeschlagen (" + String(Update.getError()) + ")"; }
+#ifndef ESP8266
+  fws::installed(updAvailVer);
+#endif
   updState = "done"; rebootAt = millis() + 1500;
   return "";
 }
@@ -705,7 +734,7 @@ void handleUpdates() {
   if (WiFi.status() != WL_CONNECTED || cfg.updMode == "off") return;
   if ((int32_t)(millis() - updNextCheck) < 0) return;
   updNextCheck = millis() + 6UL * 3600 * 1000;
-  if (updCheck() && updAvailVer.length() && cfg.updMode == "auto") updPending = true;
+  if (updCheck() && updAvailVer.length() && cfg.updMode == "auto" && !fws::rejected(updAvailVer)) updPending = true;
 }
 
 // ======================= RPC =======================
@@ -721,6 +750,7 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     JsonArray a = o["methods"].to<JsonArray>();
     for (const char* x : {"Shelly.GetDeviceInfo", "Shelly.GetStatus", "Shelly.GetConfig", "Shelly.Reboot",
                           "Shelly.CheckForUpdate", "Shelly.Update", "Sys.GetStatus", "Sys.SetConfig",
+                          "Pagurus.Rollback", "Pagurus.FwConfirm", "Pagurus.FwSafe",
                           "WiFi.GetStatus", "WiFi.SetConfig", "WiFi.Scan", "MQTT.GetStatus", "MQTT.GetConfig", "MQTT.SetConfig",
 #ifndef NO_CLIMATE
                           "Climate.GetStatus", "Climate.Set", "Climate.Toggle", "Climate.SetConfig",
@@ -783,6 +813,24 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     return 0;
   }
   if (m == "shelly.update") { updPending = true; return 0; }
+  if (m == "pagurus.rollback") {
+    // Zurueck auf die vorige Version. {"reason":"cloud"} wird gemeldet (sys.rollback.last.why)
+    String why = jstr(p["reason"], "manual"), e;
+    if (why.length() > 16) why = why.substring(0, 16);
+    String to = fws::prevVersion();
+    if (!fws::rollbackPrepare(why.c_str(), e)) ERR(-114, e);
+    o["from"] = FW_VERSION; o["to"] = to;
+    rebootAt = millis() + 1000;
+    return 0;
+  }
+  if (m == "pagurus.fwconfirm") { o["confirmed"] = fws::confirmNow(); return 0; }
+  if (m == "pagurus.fwsafe") {
+    fws::details(o);
+#ifdef ESP8266
+    if (p["plan"]["size"].is<uint32_t>()) fws::plan(o["plan"].to<JsonObject>(), p["plan"]["size"], p["plan"]["raw"] | 0);
+#endif
+    return 0;
+  }
 #ifndef NO_CLIMATE
   if (m == "climate.getstatus") { climateStatus(o); return 0; }
   if (m == "climate.set") { String e = acSet(p); if (e.length()) ERR(-103, e); o["was_on"] = acPower(); return 0; }
@@ -933,6 +981,11 @@ void setup() {
   char b[13]; sprintf(b, "%02x%02x%02x%02x%02x%02x", m[0], m[1], m[2], m[3], m[4], m[5]);
   mac = String(b); mac.toUpperCase();
   loadCfg();
+#ifdef ESP8266
+  fws::boot(ESP.getResetInfoPtr()->reason);   // Probezeit nach Update; nach 2 Abstuerzen darin: zurueck
+#else
+  fws::boot((uint32_t)esp_reset_reason());
+#endif
   devId = devPrefix() + "-" + String(b);
 #ifdef DEV_SAT
   satBegin();
@@ -1088,6 +1141,10 @@ void loop() {
     if (e.length()) tuerUpdateFailed(e);
 #endif
   }
-  if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) ESP.restart();
+  {
+    const bool healthy = WiFi.status() == WL_CONNECTED && (!cfg.mqEnable || mq.connected());
+    if (fws::loop(healthy) && !rebootAt) rebootAt = millis() + 300;
+    if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) { fws::onReboot(healthy); ESP.restart(); }
+  }
   delay(2);
 }

@@ -62,6 +62,11 @@ for env, name in VARIANTS.items():
     with gzip.open(bindir / f"{name}.bin.gz", "wb", compresslevel=9) as g:
         g.write(data)
     files[name] = {"url": f"bin/{name}.bin", "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+    if name not in ONE_MB:
+        # Ab 1.36.0 laedt Pagurus OS (2 MB) die gepackte Datei: nur so passen neue und alte Firmware zugleich in den
+        # freien Flash (Rueckweg). Gebaut mit flash_mode dout – eboot entpackt ohne den Flash-Modus anzupassen.
+        gz = (bindir / f"{name}.bin.gz").read_bytes()
+        files[name].update({"gz": f"bin/{name}.bin.gz", "gz_sha256": hashlib.sha256(gz).hexdigest(), "gz_size": len(gz)})
 
 # ESP32: Programm fuer OTA (update.json) und Komplettabbild fuer das erste Flashen per Kabel (ab 0x0).
 # Env -> (Name, Chip, Adresse des Bootloaders: ESP32 0x1000, ESP32-C3/-S3 0x0[, Flash-Groesse, Standard 4MB])
@@ -133,7 +138,7 @@ udir = ROOT / "update"; udir.mkdir(exist_ok=True)
 for old in udir.glob("*.json"):
     old.unlink()
 for name, f in files.items():
-    g = {k: (RAW + v if k in ("url", "loader") else v) for k, v in f.items()}
+    g = {k: (RAW + v if k in ("url", "loader", "gz") else v) for k, v in f.items()}
     (udir / f"{name}.json").write_text(json.dumps({"version": version, "files": {name: g}}, separators=(",", ":")) + "\n")
 
 # hermit-<variante>.json enthaelt zusaetzlich den Eintrag pagurus-<variante>: Geraete, die vor 1.22 mit dieser Adresse

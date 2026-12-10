@@ -32,6 +32,29 @@ POST http://<ip>/rpc                         Body: {"id":1,"src":"script","metho
 | `Shelly.SetAuth` | `pass` (Text oder `null`) | Passwort setzen/entfernen *(Gen2: `ha1`)* |
 | `Shelly.CheckForUpdate` | – | `{"stable":{"version":"x.y.z"}}` oder `{}` |
 | `Shelly.Update` | `stage:"stable"` oder `url` | installiert im Hintergrund, Relais bleibt im Zustand |
+| `Pagurus.Rollback` | `reason` (optional, wird gemeldet) | zurück auf die vorige Version → `{from, to}`, Neustart nach 1 s (ab 1.36.0) |
+| `Pagurus.FwConfirm` | – | Probezeit sofort beenden, neue Version gilt als gut → `{confirmed}` |
+| `Pagurus.FwSafe` | `plan:{size, raw}` (optional, ESP8266) | Stand des Rückwegs; ESP8266 dazu Lage der Kopien im Flash und mit `plan` die Lage eines Updates dieser Größe (es wird nichts geschrieben) |
+
+### Update mit Rückweg (ab 1.36.0)
+
+Eine neu installierte Firmware läuft **15 Minuten auf Probe**. Sie gilt als gut, sobald sie nach mindestens 90 s
+Laufzeit **60 s am Stück gesund** ist: WLAN verbunden und – falls eingerichtet – MQTT verbunden. Sonst geht das Gerät
+selbst auf die vorige Version zurück: nach **zwei Abstürzen** in der Probezeit sofort, sonst am Ende der Probezeit.
+
+- **ESP32:** Bootloader-Rollback (zwei App-Partitionen). Jeder Neustart in der Probezeit, der nicht gewollt ist
+  (Absturz, Watchdog, Stromausfall), startet die vorige Version. Ein gewollter Neustart (Einstellungen, Neustart-Knopf)
+  bestätigt die neue Version, wenn sie gerade gesund ist.
+- **ESP8266 mit 2 MB oder mehr:** Updates kommen gepackt (`.bin.gz`, Felder `gz`/`gz_sha256` in `update.json`). Die neue
+  Datei wird so in den freien Flash geschrieben, dass die Kopie der laufenden Firmware erhalten bleibt; eboot entpackt
+  beim Neustart die neue, beim Rückweg die alte Kopie nach 0. Vor dem Rückweg wird die alte Kopie per SHA-256 geprüft.
+  Den Rückweg gibt es ab dem zweiten Update mit 1.36.0 oder neuer (die Version davor hat keine Kopie hinterlassen).
+- **1-MB-Geräte** (RF Bridge, Steckdose ESP8285, SP112): kein Platz für zwei Kopien, kein Rückweg.
+
+`Sys.GetStatus` (und MQTT `status/sys`) meldet den Stand unter `rollback`:
+`{"trial":true, "trial_left":812, "prev":"1.36.0", "possible":true, "last":{"from":"1.36.1","to":"1.36.0","why":"crash","ts":…}}`
+– `why`: `crash` (Abstürze), `timeout` (nicht gesund geworden), `boot` (Neustart in der Probezeit, ESP32), `manual`, `cloud`.
+`last` bleibt bis zum nächsten Update stehen.
 
 ## Switch (Shelly 1 / 1PM / Plug S / Plug)
 

@@ -162,6 +162,11 @@ Bei der Duo ist das Gehäuse verklebt – dieser Weg ist dort nur mit Aufwand m�
 
 - Quelle ist `update.json` in diesem Repo; jedes Gerät lädt nur die Datei seiner Variante.
 - Vor dem Umschalten wird die **SHA-256** geprüft; stimmt sie nicht, bleibt die alte Firmware.
+- **Rückweg (ab 1.36.0):** Die neue Firmware läuft 15 Minuten auf Probe. Stürzt sie ab oder bekommt WLAN/MQTT nicht hin,
+  geht das Gerät selbst auf die vorige Version zurück. Von Hand: `Pagurus.Rollback` bzw. in der Pagurus Cloud
+  „Zurück auf …“. Details in [API.md](API.md#update-mit-rückweg-ab-1350).
+- **Gestaffelt über die Pagurus Cloud:** Einstellungen → Geräte → Firmware → „Gestaffelt aktualisieren“ – erst die
+  Testgeräte, nach einer Wartezeit der Rest; hält bei Problemen an.
 - **RF Bridge (1 MB):** Update in zwei Schritten über den Pagurus Loader 1 MB, siehe [GERAETE.md](GERAETE.md#sonoff-rf-bridge-433).
 - Das Repo ist öffentlich, ein Token ist nicht nötig. **Nur für einen eigenen privaten Fork:** GitHub-Token
   eintragen (fine-grained, nur dieses Repo, *Contents: Read-only*) und die URL auf den Fork ändern.

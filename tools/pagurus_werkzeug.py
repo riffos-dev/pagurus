@@ -134,6 +134,8 @@ class Firmware:
                 return f.get("sha256")
             if f.get("loader") == "bin/" + name:
                 return f.get("loader_sha256")
+            if f.get("gz") == "bin/" + name:              # ab RiffOS 1.36.0: gepackte Datei (Rueckweg)
+                return f.get("gz_sha256")
         return None
 
     def file(self, name):

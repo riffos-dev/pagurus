@@ -19,6 +19,7 @@ import matter
 import nuki
 import presence
 import roomctl
+import rollout
 import engine
 import shade
 import smoke
@@ -283,6 +284,8 @@ class Bus:
             comp = rest[7:]
             if comp == "wifi" and isinstance(d, dict) and d.get("sta_ip"):
                 set_ip(dev, d["sta_ip"])
+            if comp == "sys":
+                rollout.on_sys(dev, d, live=live)       # Laufzeit + Rueckweg-Stand (gestaffelte Updates)
             if comp.startswith(EM_COMPS) and isinstance(d, dict):
                 em_status(dev, comp, d, live=live)
             elif comp.startswith("smoke:") or (comp.startswith("devicepower:") or comp == "sys") and smoke.is_smoke(dev):
@@ -337,6 +340,8 @@ class Bus:
                 for k, v in p.items():
                     if k == "wifi" and isinstance(v, dict) and v.get("sta_ip"):
                         set_ip(dev, v["sta_ip"])
+                    if k == "sys" and isinstance(v, dict):
+                        rollout.on_sys(dev, v)
                     if isinstance(v, dict) and k.startswith(EM_COMPS):
                         em_status(dev, k, v)
                     elif isinstance(v, dict) and smk and (k.startswith(("smoke:", "devicepower:")) or k == "sys"):
