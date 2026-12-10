@@ -205,9 +205,10 @@ PUSH_KINDS = {
     "window": "Fenster offen (Heizen/Kühlen pausiert)", "heating": "Warmwasser-Störung",
     "lock": "Türschloss", "battery": "Batterie schwach", "doorbell": "Klingel",
     "camera": "Kamera: Person/Fahrzeug erkannt", "adopt": "Neues Gerät gefunden",
+    "net": "Netz (DHCP/DNS)",
 }
 DEFAULT_PUSH = ["overpower", "overtemp", "offline", "finished", "reminder", "fridge", "rule", "window", "heating",
-                "lock", "battery", "doorbell", "camera", "adopt"]
+                "lock", "battery", "doorbell", "camera", "adopt", "net"]
 _pushq = queue.Queue()
 
 

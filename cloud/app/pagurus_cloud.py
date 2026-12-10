@@ -31,6 +31,7 @@ import climate
 import core
 import covers
 import demo
+import dhcp
 import energy_view
 import engine
 import fridge
@@ -277,6 +278,10 @@ def startup():
     if pk is not None and "adopt" not in pk and not setting("mig_push_adopt"):
         set_setting("push_kinds", pk + ["adopt"])
     set_setting("mig_push_adopt", True)
+    pk = setting("push_kinds")
+    if pk is not None and "net" not in pk and not setting("mig_push_net"):
+        set_setting("push_kinds", pk + ["net"])
+    set_setting("mig_push_net", True)
     core.start_push()
     BUS.start()
     engine.start(BUS)
@@ -293,6 +298,7 @@ def startup():
     heizung.start()
     cameras.start()
     adopt.start()
+    dhcp.start(BUS)                             # nur mit DHCP=1: Adressen und Namen selbst verwalten
     matter.start(BUS)
     vision.start()
     scripts.start(BUS)
@@ -307,6 +313,7 @@ app.include_router(heizung.router)
 app.include_router(cameras.router)
 app.include_router(scripts.router)
 app.include_router(adopt.router)
+app.include_router(dhcp.router)
 app.include_router(matter.router)
 app.include_router(vision.router)
 app.include_router(fritz.router)
@@ -1788,7 +1795,8 @@ def used_areas():
 def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
-            "price_ct": setting("price_ct", 30.0), "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED},
+            "price_ct": setting("price_ct", 30.0),
+            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED},
             "used": used_areas(), "nav_all": bool(setting("nav_all", False)),
             "covers_in_devs": bool(setting("covers_in_devs", True))}
 

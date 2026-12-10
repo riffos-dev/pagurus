@@ -1,5 +1,25 @@
 # Änderungen
 
+## Pagurus Cloud 1.55.0
+- **Add-on DHCP + DNS** (Standard aus, `DHCP=1` und `docker-compose.dhcp.yml`): Die Cloud verwaltet die Adressen im
+  Gerätenetz selbst. Anlass: IP-Konflikte im IoT-Netz (IR-Sender/Ventilator auf .116, Display Bad/Ventilator auf
+  .248) und Taster-Aktionen, die auf alte Adressen zeigten.
+  - Eigener Container `pagurus-dhcp` mit eigener Adresse direkt im Gerätenetz (macvlan an einer zweiten
+    Netzwerkkarte mit VLAN-Tag, ohne IP auf dem Rechner). Routing, MQTT und Weboberfläche bleiben unverändert.
+  - Jedes Cloud-Gerät bekommt automatisch eine **feste Adresse** (seine aktuelle) und **DNS-Namen** aus Gerätename und
+    Geräte-ID (`licht-treppe`, `licht-treppe.lan`, `pagurus-ir-cc50e341c04b`). Doppelt vergebene Adressen werden
+    angezeigt.
+  - **Prüfung auf fremde DHCP-Server** (z. B. Technitium): Test-Anfrage alle 5 min bzw. jede Minute, solange einer
+    antwortet, dazu mitgelesene Antworten und Anfragen. Solange ein fremder Server aktiv ist, vergibt Pagurus nichts
+    und meldet es (neue Push-Art „Netz“).
+  - Umstieg ohne Adresswechsel: angefragte Adressen werden übernommen, wenn sie frei sind; neue Geräte bekommen eine
+    freie Adresse aus dem Bereich (Ping + ARP vorher, Geräte mit Ersatz-IP erkennt die ARP-Prüfung).
+  - **Übernahme aus Technitium** (API-Token): Bereich, Gateway, Lease-Dauer, Reservierungen, aktuelle Leases; DHCP-Bereich
+    dort per Knopf ab- und wieder einschalten.
+  - **Aktionen per Name**: Webhooks aller Pagurus-/Shelly-Geräte lesen, IP-URLs auf DNS-Namen umstellen, unbekannte
+    Ziele einem Gerät zuordnen (vorher Sicherung).
+  - Einstellungen → **Netz**: Betriebsart Aus / Nur mitlesen / Aktiv, Netz, Bereich, Lease-Dauer, Domain, DNS-Weiterleitung,
+    Adressliste mit festen Adressen, „neu verbinden“, Protokoll. Native Installation: Dienst `pagurus-dhcp`.
 ## Pagurus OS 1.32.1
 - **Heizungsdisplay (AZ-Touch): Badheizer im Hintergrund.** Auf der Seite HEIZUNG liest das Display den Heizlüfter
   jetzt alle 20 s mit (Soll und Verbrauch alle 60 s, nach einem Fehler erst nach 60 s wieder). Die Seite BAD zeigt
