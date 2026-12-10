@@ -180,8 +180,11 @@ def auto_fix(c=None, st=None):
     taken = {r["ip"]: r["mac"] for r in q("SELECT mac, ip FROM dhcp_res")}
     have = set(taken.values())
     new = 0
-    for m, d in _devices().items():
+    # online zuerst: ein Offline-Geraet mit veralteter IP darf einem aktiven nicht die Adresse wegnehmen
+    for m, d in sorted(_devices().items(), key=lambda x: not x[1]["online"]):
         if m in have:
+            continue
+        if not d["online"] and not (leases.get(m) or {}).get("state") == "bound":
             continue
         l = leases.get(m) or {}
         ip = l.get("ip") if l.get("state") == "bound" and l.get("exp", 0) > time.time() else d["ip"]
@@ -303,7 +306,9 @@ def view():
                "exp": l.get("exp"), "seen": max(l.get("seen") or 0, w.get("seen") or 0) or None,
                "sid": w.get("sid"), "via": l.get("via")}
         row["move"] = bool(r and cur and cur != r["ip"])
-        if cur:
+        # Offline-Geraet ohne Lease: IP ist nur die zuletzt bekannte – zaehlt nicht als doppelt
+        row["stale"] = bool(d and not d["online"] and not l.get("state") == "bound" and not w and cur == d["ip"])
+        if cur and not row["stale"]:
             by_ip.setdefault(cur, []).append(m)
         rows.append(row)
     for row in rows:
