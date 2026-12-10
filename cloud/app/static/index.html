@@ -169,6 +169,10 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 <div class="row user-only" style="gap:6px"><button class="bt g" onclick="rlAll('open')">▲ Alle auf</button><button class="bt g" onclick="rlAll('stop')">■ Stopp</button><button class="bt g" onclick="rlAll('close')">▼ Alle zu</button></div></div>
 <div id="rl_note"></div><div class="row" id="rl_scn" style="gap:6px;margin-top:10px"></div></div>
 <div id="rl_rooms"></div>
+<div class="card admin-only"><h2>Versetzt fahren</h2><div class="row" style="gap:8px"><span class="l">Abstand zwischen zwei Rollos</span><input id="rl_gap" style="width:80px" inputmode="numeric"> <span class="l">s</span><button class="bt g s" onclick="rlGapSave()">Speichern</button></div>
+<label class="ck" style="margin-top:8px;display:block"><input type="checkbox" id="rl_gapm" style="width:auto" onchange="rlGapSave()"> Auch von Hand („Alle auf/zu“, Raum, Szene)</label>
+<p class="l" style="margin:6px 0 0">Zeitpläne, Regeln, Szenen und Beschattung fahren mehrere Rollos nacheinander, das erste sofort. 0 = alle gleichzeitig. Ein einzelnes Rollo von Hand fährt immer sofort.</p>
+<p class="l" style="margin:6px 0 0">Zeitpläne, die noch direkt auf Shellys liegen, laufen ohne Internet nicht zuverlässig (Uhrzeit fehlt nach einem Neustart): <a class="lk" onclick="devSchDlg()">Zeitpläne auf den Geräten übernehmen</a>.</p></div>
 <p class="l">Automatisch nach Sonne und Temperatur: Reiter <a class="lk" onclick="goTab('sh')">Beschattung</a>. Zeitpläne, Regeln und Szenen mit Rollos (öffnen, schließen, auf Position): <a class="lk" onclick="goTab('au')">Automatik</a>. Für Sprachsteuerung gibt die Matter-Bridge Rollos als Rollladen frei.</p>
 </section>
 
@@ -188,7 +192,7 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 
 <section class="tab" id="au">
 <div class="card"><div class="row sp"><h2 style="margin:0">Szenen</h2><button class="bt admin-only" onclick="scnDlg()">Szene anlegen</button></div><p class="l">Mehrere Geräte mit einem Klick – auch als Ziel in Zeitplänen und Regeln, im Portal und für Sprachsteuerung.</p><div class="scroll"><table id="scntab" style="margin-top:8px"></table></div></div>
-<div class="card"><div class="row sp"><h2 style="margin:0">Zeitpläne</h2><button class="bt admin-only" onclick="schDlg()">Zeitplan anlegen</button></div><div class="scroll"><table id="stab" style="margin-top:8px"></table></div></div>
+<div class="card"><div class="row sp"><h2 style="margin:0">Zeitpläne</h2><div class="row admin-only"><button class="bt g" onclick="devSchDlg()" title="Zeitpläne, die direkt auf Shellys liegen, in die Cloud übernehmen">Von Geräten übernehmen</button><button class="bt" onclick="schDlg()">Zeitplan anlegen</button></div></div><div class="scroll"><table id="stab" style="margin-top:8px"></table></div></div>
 <div class="card"><div class="row sp"><h2 style="margin:0">Regeln (Wenn – Dann)</h2><button class="bt admin-only" onclick="ruleDlg()">Regel anlegen</button></div><div class="scroll"><table id="ltab" style="margin-top:8px"></table></div></div>
 </section>
 
@@ -239,7 +243,8 @@ Tür, Schloss und Taster (Türfalle) sind von Haus aus nicht dabei.</p>
 <label>Optionen</label><div><label class="ck" style="display:block"><input type="checkbox" id="nt_dnson" style="width:auto"> DNS-Server an (Namen der Geräte)</label>
 <label class="ck" style="display:block"><input type="checkbox" id="nt_probe" style="width:auto"> regelmäßig auf fremde DHCP-Server prüfen</label>
 <label class="ck" style="display:block"><input type="checkbox" id="nt_auto" style="width:auto"> Geräte der Cloud automatisch fest (aktuelle Adresse)</label>
-<label class="ck" style="display:block"><input type="checkbox" id="nt_dns2" style="width:auto"> „DNS weiter an“ als zweiten DNS mitgeben</label></div></div>
+<label class="ck" style="display:block"><input type="checkbox" id="nt_dns2" style="width:auto"> „DNS weiter an“ als zweiten DNS mitgeben</label>
+<label class="ck" style="display:block"><input type="checkbox" id="nt_ntpo" style="width:auto"> Zeitserver mitgeben (DHCP-Option 42)</label></div></div>
 <div class="row" style="margin-top:8px"><button class="bt" onclick="ntSave()">Speichern</button><button class="bt g s" onclick="ntProbe()">Jetzt auf fremde DHCP-Server prüfen</button><button class="bt g s" onclick="run(loadNt)">Neu laden</button></div>
 <details style="margin-top:10px"><summary class="l" style="cursor:pointer">Protokoll</summary><div id="nt_log" class="scroll" style="max-height:260px;font-size:12px"></div></details></div>
 
@@ -334,6 +339,10 @@ Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → 
 <div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Firmware</h2><div class="row"><button class="bt g" onclick="fwCheck()">Prüfen</button><button class="bt" id="fw_all" onclick="fwAll()">Alle aktualisieren</button></div></div>
 <div class="l" id="fw_s" style="margin:6px 0"></div><div class="scroll"><table id="fwtab"></table></div></div>
 
+<div data-sg="dev" class="card admin-only" id="clk_card"><div class="row sp"><h2 style="margin:0">Uhrzeit der Geräte</h2><button class="bt g" onclick="clkLoad()">Geräte prüfen</button></div>
+<p class="l">Shellys und Pagurus-Geräte holen die Uhrzeit per NTP, ab Werk aus dem Internet. Ohne Internet haben sie nach einem Stromausfall keine Uhrzeit. Mit dem Add-on DHCP/DNS bringt die Cloud einen Zeitserver im Gerätenetz mit. Die Zeitpläne der Cloud brauchen die Uhr der Geräte nicht.</p>
+<div class="row" style="gap:6px;margin-top:6px"><span class="l">Zeitserver</span><input id="clk_srv" style="width:180px" placeholder="z. B. 192.168.3.3"><button class="bt" onclick="clkSet()">Alle Geräte darauf stellen</button></div>
+<div id="clk_list" style="margin-top:8px"></div></div>
 <div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Sicherungen der Geräte-Einstellungen</h2><button class="bt" onclick="bkNow()">Jetzt sichern</button></div>
 <p class="l">Jede Nacht automatisch, die letzten 10 je Gerät. Zurückgespielt werden Name, Zeit, LED, Schalter-/Licht-/Eingangs-Einstellungen und Aktionen – kein WLAN, kein MQTT.</p><div class="scroll"><table id="bktab"></table></div></div>
 
@@ -1317,12 +1326,13 @@ let h=`<div class="l" style="line-height:1.7">`;
 if(!v.alive)h+=`<div style="color:var(--e)">Der Container <code>pagurus-dhcp</code> meldet sich nicht${st.ts?' (zuletzt '+ago(st.ts)+')':''}. In PuTTY im Ordner <code>cloud</code>: <code>docker compose up -d --build dhcp</code></div>`;
 else h+=`Dienst ${esc(st.ver||'')} · Karte <b>${esc(st.iface_eff||c.iface||'– (nur Relay)')}</b>${st.server_ip?' · Adresse '+esc(st.server_ip):''} · ${sx.ack||0} vergeben, ${sx.nak||0} abgelehnt · DNS ${dns.listen&&dns.listen.length?esc(dns.listen.join(', ')):'aus'}: ${dns.q||0} Anfragen, ${dns.local||0} eigene Namen${dns.fail?', '+dns.fail+' Fehler':''}`;
 if(st.dhcp_err)h+=`<div style="color:var(--e)">DHCP: ${esc(st.dhcp_err)}</div>`;if(dns.err)h+=`<div style="color:var(--e)">DNS: ${esc(dns.err)}</div>`;
+const tp=v.ntp||{};if(v.alive)h+=tp.listen?`<div>Zeitserver (NTP): ${tp.server?'<b>'+esc(tp.server)+'</b> · ':''}${tp.q||0} Anfragen von ${tp.clients||0} Geräten · <a class="lk" onclick="seTab('dev');clkLoad()">Uhren der Geräte</a></div>`:`<div${tp.err?' style="color:var(--e)"':''}>Zeitserver (NTP): ${tp.err?esc(tp.err):'aus (Dienst zu alt? docker compose up -d --build dhcp)'}</div>`;
 if(st.block)h+=`<div style="color:var(--e)"><b>${esc(st.block)}</b> – Pagurus vergibt erst Adressen, wenn er nicht mehr antwortet.</div>`;
 h+=`<div>Prüfung auf fremde DHCP-Server: ${pr.ts?ago(pr.ts)+(pr.err?' – '+esc(pr.err):pr.servers&&pr.servers.length?' – <b style="color:var(--e)">Antwort von '+pr.servers.map(x=>esc(x.server)+' (bietet '+esc(x.offer)+')').join(', ')+'</b>':' – <span style="color:var(--on)">keiner antwortet</span>'):'noch nicht'}</div>`;
 if(fo.length)h+=`<div>Gesehen: ${fo.map(([ip,f])=>`<span class="tag ${Date.now()/1000-f.seen<180?'r':''}">${esc(ip)}</span> ${esc(f.via||'')}, ${ago(f.seen)}`).join(' · ')}</div>`;
 $('nt_info').innerHTML=h+'</div>';
 if(!mine){$('nt_net').value=c.net||'';$('nt_gw').value=c.gateway||'';$('nt_pool').value=c.pool||'';$('nt_lease').value=num(c.lease_h||24,c.lease_h%1?1:0);$('nt_dom').value=c.domain||'lan';$('nt_up').value=c.upstream||'';$('nt_dns').value=c.dns||'';
-$('nt_dnson').checked=c.dns_on!==false;$('nt_probe').checked=c.probe!==false;$('nt_auto').checked=c.auto_fix!==false;$('nt_dns2').checked=!!c.dns2;
+$('nt_dnson').checked=c.dns_on!==false;$('nt_probe').checked=c.probe!==false;$('nt_auto').checked=c.auto_fix!==false;$('nt_dns2').checked=!!c.dns2;$('nt_ntpo').checked=c.ntp_opt!==false;
 const ifs=(st.ifaces||[]).filter(x=>x.ip);$('nt_if').innerHTML=`<option value="">automatisch${st.iface_eff?' ('+esc(st.iface_eff)+')':''}</option>`+ifs.map(x=>`<option value="${esc(x.name)}" ${x.name==c.iface?'selected':''}>${esc(x.name)} · ${esc(x.ip)} (${esc(x.net||'')})</option>`).join('')+(c.iface&&!ifs.find(x=>x.name==c.iface)?`<option value="${esc(c.iface)}" selected>${esc(c.iface)} (fehlt)</option>`:'')}
 const t=v.technitium||{};if(!mine){$('nt_tu').value=t.url||'';$('nt_tt').placeholder=t.token_set?'gesetzt – leer = unverändert':'Token'}
 $('nt_tinfo').innerHTML=(t.scope?'Bereich „'+esc(t.scope)+'“':'')+(v.seed?` · ${v.seed} Leases übernommen`:'');
@@ -1336,7 +1346,7 @@ return `<tr><td><code>${esc(r.fixed||r.ip||'–')}</code>${r.fixed?' <span class
 <td style="white-space:nowrap"><a class="lk" onclick="ntEdit('${r.mac}')">${r.fixed?'ändern':'fest …'}</a>${r.fixed?` <a class="lk" onclick="ntDel('${r.mac}')">lösen</a>`:''}${r.move&&r.dev&&r.online?` <a class="lk" onclick="ntRe('${esc(r.dev)}')">neu verbinden</a>`:''}</td></tr>`}).join(''):'<tr><td class="l">Noch keine Geräte gesehen.</td></tr>'}
 function ntMode(m){if(m=='on'&&!confirm('Pagurus vergibt jetzt Adressen im Gerätenetz. Antwortet noch ein anderer DHCP-Server (z. B. Technitium), bleibt Pagurus stumm, bis er aus ist. Weiter?'))return;
 run(async()=>{NT=await api('dhcp/config',{method:'POST',body:{mode:m}});ntShow()},{off:'Aus',watch:'Liest nur mit',on:'Aktiv'}[m])}
-function ntSave(){run(async()=>{NT=await api('dhcp/config',{method:'POST',body:{net:$('nt_net').value,iface:$('nt_if').value,gateway:$('nt_gw').value,pool:$('nt_pool').value,lease_h:$('nt_lease').value,domain:$('nt_dom').value,upstream:$('nt_up').value,dns:$('nt_dns').value,dns_on:$('nt_dnson').checked,probe:$('nt_probe').checked,auto_fix:$('nt_auto').checked,dns2:$('nt_dns2').checked}});ntShow()},'Gespeichert')}
+function ntSave(){run(async()=>{NT=await api('dhcp/config',{method:'POST',body:{net:$('nt_net').value,iface:$('nt_if').value,gateway:$('nt_gw').value,pool:$('nt_pool').value,lease_h:$('nt_lease').value,domain:$('nt_dom').value,upstream:$('nt_up').value,dns:$('nt_dns').value,dns_on:$('nt_dnson').checked,probe:$('nt_probe').checked,auto_fix:$('nt_auto').checked,dns2:$('nt_dns2').checked,ntp_opt:$('nt_ntpo').checked}});ntShow()},'Gespeichert')}
 function ntProbe(){run(async()=>{await api('dhcp/probe',{method:'POST',body:{}});toast('Prüfung läuft …',1);await new Promise(r=>setTimeout(r,6000));await loadNt()})}
 function ntTech(a){if(a=='disable'&&!confirm('DHCP-Bereich im Technitium abschalten? Danach vergibt nur noch Pagurus Adressen (wenn „Aktiv“).'))return;
 run(async()=>{const r=await api('dhcp/technitium',{method:'POST',body:{url:$('nt_tu').value,token:$('nt_tt').value,action:a}});$('nt_tt').value='';NT=r;ntShow();
@@ -1574,6 +1584,7 @@ return (all?c.n+(c.n==1?' Rollo':' Rollos')+' · ':'')+t.join(' · ')}
 function cvTile(d){const s=d.status||{},x=RLX.covers[d.id]||{},id=esc(d.id),mv=s.state=='opening'||s.state=='closing'?s.state:'',p=cvPosOf(s),pc=!!s.pos_control,can=d.online&&canSw()&&!d.locked,errs=x.errors||[];
 const st=!d.online?'offline':mv&&s.target_pos!=null&&pc?(mv=='opening'?'öffnet':'schließt')+' auf '+s.target_pos+' %':(CVS[s.state]||s.state||'–');
 const tags=[];for(const r of x.shade||[]){if(r.holds&&!r.manual)tags.push(`<span class="tag y" title="Beschattung fährt auf ${r.pos} %">☀ ${esc(r.name)}</span>`);else if(r.manual)tags.push(`<span class="tag" title="Während der Beschattung von Hand bewegt – die Regel lässt das Rollo bis zum Ende in Ruhe">✋ von Hand · ${esc(r.name)}</span>`);else if(r.paused)tags.push(`<span class="tag">☀ ${esc(r.name)} pausiert</span>`)}
+if(x.queued&&!mv)tags.push(`<span class="tag b" title="Fährt versetzt nach den anderen Rollos">⏳ folgt ca. ${new Date(x.queued*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</span>`);
 errs.forEach(e=>tags.push(`<span class="tag r">⚠ ${esc(e)}</span>`));if(d.locked)tags.push('<span class="tag" title="Bedienen von Hand gesperrt – Automatik fährt weiter">🔒 nur Anzeige</span>');
 const q3=[25,50,75].map(v=>`<a onclick="rlPos('${id}',${v})">${v} %</a>`).join('');
 return `<div class="cv ${d.online?'':'off'} ${errs.length?'err':''} ${mv?'mv':''}"><div class="cvw">${cvSvg(s,mv)}</div><div class="cvb">
@@ -1584,7 +1595,7 @@ ${pc?`<div class="cvr"><input type="range" class="bri" min="0" max="100" value="
 ${x.next?`<div class="l">⏱ ${esc(x.next.when)} ${esc(x.next.act)}${x.next.name?' · '+esc(x.next.name):''}</div>`:''}
 <div class="links admin-only"><a onclick="devDlg('${id}')">Einstellungen</a>${d.online&&!d.locked&&!/^fritz-|^wiz-/.test(d.id)?`<a onclick="rlCal('${id}')">Kalibrieren</a>`:''}${d.ip?`<a href="http://${esc(d.ip)}/" target="_blank" rel="noopener">Gerät öffnen</a>`:''}</div>
 </div></div>`}
-async function loadRl(force){RLX=await api('covers');
+async function loadRl(force){RLX=await api('covers');if(document.activeElement!==$('rl_gap'))$('rl_gap').value=RLX.stagger_s??60;$('rl_gapm').checked=RLX.stagger_manual!==false;
 if(force||!RLSCN)RLSCN=await api('scenes').catch(()=>[]);rlRender()}
 function rlRender(){if(TAB!='rl')return;RL=DEVS.filter(d=>isCv(d)&&!d.meter_hidden);
 const groups={};RL.forEach(d=>(groups[d.room||'']=groups[d.room||'']||[]).push(d));const keys=Object.keys(groups).sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'de'));
@@ -1608,12 +1619,43 @@ function rlKick(){clearTimeout(RLT);let n=0;const t=()=>{api('devices').then(d=>
 function rlAct(id,a){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/switch',{method:'POST',body:{cover:a}});rlKick()})}
 function rlPos(id,p){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/switch',{method:'POST',body:{pos:p}});rlKick()})}
 function rlMove(ds,a){const ids=ds.filter(d=>d.online&&!d.locked).map(d=>d.id);if(!ids.length)return toast('Kein Rollo bedienbar');
-run(async()=>{const r=await api('covers/move',{method:'POST',body:{ids,action:a}});const w=[...r.errors,...r.skipped];
-toast(w.length?w.join('; '):(a=='stop'?'Gestoppt':(a=='open'?'Öffnet: ':'Schließt: ')+r.moved.length+(r.moved.length==1?' Rollo':' Rollos')),!r.errors.length);rlKick()})}
+run(async()=>{const r=await api('covers/move',{method:'POST',body:{ids,action:a}});const w=[...r.errors,...r.skipped],n=(r.queued||[]).length;
+toast(w.length?w.join('; '):n?(a=='open'?'Öffnet ':'Schließt ')+n+' Rollos nacheinander, alle '+r.gap+' s':(a=='stop'?'Gestoppt':(a=='open'?'Öffnet: ':'Schließt: ')+r.moved.length+(r.moved.length==1?' Rollo':' Rollos')),!r.errors.length);if(n)loadRl().catch(()=>{});rlKick()})}
+function rlGapSave(){const v=String($('rl_gap').value).trim(),m=$('rl_gapm').checked;if(!/^\d+$/.test(v)||+v>900)return toast('Abstand: 0 bis 900 s',false);
+run(async()=>{RLX=await api('covers/settings',{method:'POST',body:{stagger_s:+v,stagger_manual:m}});RLH='';rlRender()},+v?'Rollos fahren im Abstand von '+v+' s':'Rollos fahren gleichzeitig')}
 function rlAll(a){rlMove(RL,a)}
 function rlRoom(i,a){rlMove(RLG[i]||[],a)}
 function rlCal(id){if(!confirm(`${devName(id)} kalibrieren?\n\nDas Rollo fährt ganz auf und ganz zu und misst dabei die Laufzeiten. Danach geht die Position in %.`))return;
 run(async()=>{await api('covers/'+encodeURIComponent(id)+'/calibrate',{method:'POST',body:{}});rlKick()},'Kalibrierfahrt gestartet')}
+// ---------- Uhrzeit der Geraete ----------
+let CLK=null;
+function clkShow(res){const L=CLK?CLK.devices:[],r={};(res||[]).forEach(x=>r[x.dev]=x);if(!$('clk_srv').value&&CLK&&CLK.suggest)$('clk_srv').value=CLK.suggest;
+$('clk_list').innerHTML=L.length?'<div class="scroll"><table><tr><th>Gerät</th><th>Zeitserver</th><th>Uhrzeit</th><th></th></tr>'+L.map(d=>{const x=r[d.dev],off=d.unixtime?Math.round(d.unixtime-Date.now()/1000):null;
+return `<tr><td>${esc(d.name)}${d.pagurus?' <span class="tag">Pagurus</span>':''}</td><td>${d.err?'<span style="color:var(--e)">'+esc(d.err)+'</span>':esc(d.server||'–')}</td><td>${d.time?esc(d.time):d.err?'':'<span style="color:var(--e)">keine</span>'}${off!=null&&Math.abs(off)>90?' <span class="tag r">'+(off>0?'+':'')+off+' s</span>':''}</td><td>${x?(x.ok?'<span class="tag g">umgestellt</span>':'<span class="tag r">'+esc(x.err)+'</span>'):''}</td></tr>`}).join('')+'</table></div>':'<p class="l">Keine erreichbaren Geräte.</p>'}
+function clkLoad(){$('clk_list').innerHTML='<p class="l">Lese Geräte …</p>';run(async()=>{CLK=await api('clocks');clkShow()})}
+function clkSet(){const v=$('clk_srv').value.trim();if(!v)return toast('Zeitserver eintragen');if(!confirm(`Alle erreichbaren Shellys und Pagurus-Geräte holen die Uhrzeit dann von ${v}.\n\nShellys können nur einen Zeitserver. Weiter?`))return;
+run(async()=>{const r=await api('clocks',{method:'POST',body:{server:v}});CLK=await api('clocks');clkShow(r.devices);const bad=r.devices.filter(x=>!x.ok).length;toast(r.devices.length-bad+' Geräte umgestellt'+(bad?', '+bad+' Fehler':''),!bad)})}
+// ---------- Zeitplaene auf den Geraeten ----------
+let DSCH=null;
+function devSchDlg(){dlg(`<h2>Zeitpläne auf den Geräten</h2><p class="l">Liest die Zeitpläne, die direkt auf den Shellys liegen (Shelly-App, Weboberfläche). Ohne Internet fehlt den Geräten nach einem Neustart die Uhrzeit, dann laufen diese Pläne nicht. Die Cloud rechnet Zeit und Sonnenauf-/untergang selbst.</p><div id="dsch"><p class="l">Lese Geräte …</p></div><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="bt g" onclick="closeDlg()">Schließen</button></div>`);
+run(async()=>{DSCH=await api('schedules/devices');devSchShow()})}
+function devSchShow(rep){const H=DSCH,el=$('dsch');if(!el)return;if(rep){const by={};rep.forEach(x=>by[x.dev]=x);
+el.innerHTML=rep.map(x=>`<div class="card" style="margin:8px 0"><b>${esc(x.name)}</b>${x.err?'<div style="color:var(--e)">'+esc(x.err)+'</div>':''}${x.location?'<div class="l">Standort der Cloud vom Gerät übernommen</div>':''}
+${x.created.length?'<div>Neu in der Cloud:<ul style="margin:4px 0">'+x.created.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>':''}${x.same.length?'<div class="l">Schon vorhanden: '+x.same.map(esc).join('; ')+'</div>':''}
+<div class="l">Auf dem Gerät gelöscht: ${x.deleted.length}${x.kept.length?' · geblieben (nicht übertragbar): '+x.kept.map(k=>esc(k.timespec)+' – '+esc(k.err)).join('; '):''}${x.dropped.length?' · ohne Übernahme gelöscht: '+x.dropped.length:''}${x.backup?' · Sicherung <code>'+esc(x.backup)+'</code>':''}</div></div>`).join('')||'<p class="l">Nichts zu tun.</p>';
+if(TAB=='au')loadAuto().catch(()=>{});return}
+const D=H.devices.filter(d=>d.jobs.length),E=H.devices.filter(d=>d.err&&!d.jobs.length);
+let h=`<p class="l">${H.checked} Geräte geprüft${H.pagurus?', davon '+H.pagurus+' mit Pagurus OS (keine eigenen Zeitpläne)':''}.</p>`;
+if(!D.length)h+='<p><span class="tag g">Keine Zeitpläne auf den Geräten</span></p>';
+const sun=D.some(d=>d.jobs.some(j=>String(j.timespec||'').startsWith('@')));if(sun&&!H.location)h+='<p class="l">Für Sonnenauf-/untergang übernimmt die Cloud den Standort vom Gerät (Einstellungen → Allgemein).</p>';
+h+=D.map((d,i)=>`<div class="card" style="margin:8px 0"><label class="ck"><input type="checkbox" class="dsc" data-i="${i}" checked style="width:auto"> <b>${esc(d.name)}</b></label>
+<div class="scroll"><table style="margin-top:6px"><tr><th>Auf dem Gerät</th><th>In der Cloud</th></tr>${d.jobs.map(j=>`<tr><td><code>${esc(j.timespec)}</code>${j.enable?'':' <span class="tag">aus</span>'}<div class="l">${j.calls.map(c=>esc(c.method)).join(', ')}</div></td><td>${j.err?'<span style="color:var(--e)">'+esc(j.err)+'</span>':j.items.map(x=>esc(x.txt)).join('<br>')}</td></tr>`).join('')}</table></div></div>`).join('');
+if(E.length)h+=`<details><summary class="l" style="cursor:pointer">${E.length} Geräte nicht lesbar</summary>${E.map(d=>'<div class="l">'+esc(d.name)+': '+esc(d.err)+'</div>').join('')}</details>`;
+if(D.length)h+=`<label class="ck" style="display:block;margin-top:8px"><input type="checkbox" id="dsc_all" style="width:auto"> Nicht übertragbare auch löschen</label>
+<div class="row" style="margin-top:8px"><button class="bt" onclick="devSchImport()">Übernehmen und auf den Geräten löschen</button></div><p class="l">Vorher wird jedes Gerät gesichert (Datei unter <code>data/zeitplaene-geraete/</code> und Geräte-Sicherung). Gleiche Zeitpläne legt die Cloud nicht doppelt an.</p>`;
+el.innerHTML=h}
+function devSchImport(){const D=DSCH.devices.filter(d=>d.jobs.length),devs=[];document.querySelectorAll('.dsc:checked').forEach(cb=>devs.push(D[+cb.dataset.i].dev));if(!devs.length)return toast('Kein Gerät gewählt');
+run(async()=>{const r=await api('schedules/devices/import',{method:'POST',body:{devs,delete_rest:$('dsc_all').checked}});devSchShow(r.devices)},'Übernommen')}
 // ---------- Beschattung ----------
 let SH=null;
 const DIRS=['N','NO','O','SO','S','SW','W','NW'],dirTxt=a=>DIRS[Math.round(((a%360)+360)%360/45)%8];

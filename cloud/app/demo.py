@@ -43,6 +43,18 @@ DEVICES = [
 
 COVER_START = {"shellypro2pm-demo0010": 40, "shellyplus2pm-demo0011": 0}   # Startposition, sonst offen
 
+# Zeitplaene direkt auf dem Geraet (wie aus der Shelly-App) – zum Ausprobieren von „Von Geraeten uebernehmen“
+JOBS = {
+    "shellyplus2pm-demo0003": [
+        {"id": 1, "enable": True, "timespec": "0 30 7 * * MON,TUE,WED,THU,FRI", "calls": [{"method": "cover.open", "params": {"id": 0}}]},
+        {"id": 2, "enable": True, "timespec": "@sunset+15m", "calls": [{"method": "Cover.Close", "params": {"id": 0}}]}],
+    "shellyplus2pm-demo0009": [
+        {"id": 1, "enable": True, "timespec": "@sunset+15m * * *", "calls": [{"method": "Cover.Close", "params": {"id": 0}}]}],
+    "shellyplus1-demo0007": [
+        {"id": 1, "enable": True, "timespec": "0 0 22 * * *", "calls": [{"method": "Switch.Set", "params": {"id": 0, "on": False}}]},
+        {"id": 2, "enable": False, "timespec": "0 0 12 1 * *", "calls": [{"method": "Script.Start", "params": {"id": 1}}]}],
+}
+
 # Waschprogramm: (Dauer s, Leistung W) – Aufheizen, Waschen, Spuelen, Schleudern
 WASH = [(240, 2050), (900, 180), (300, 90), (420, 260), (180, 520), (60, 3)]
 
@@ -278,6 +290,24 @@ class Demo:
             return d.status(), None
         if m in ("Script.List",):
             return {"scripts": []}, None
+        if m.startswith("Schedule."):
+            jobs = setting(f"demo_jobs_{d.id}", JOBS.get(d.id, []))
+            if m == "Schedule.List":
+                return {"jobs": jobs, "rev": 1}, None
+            if m == "Schedule.Delete":
+                set_setting(f"demo_jobs_{d.id}", [j for j in jobs if j["id"] != p.get("id")])
+                return {"rev": 2}, None
+            if m == "Schedule.DeleteAll":
+                set_setting(f"demo_jobs_{d.id}", [])
+                return {"rev": 2}, None
+        if m == "Sys.GetConfig":
+            return {"device": {"name": d.name, "mac": d.mac}, "location": {"tz": "Europe/Berlin", "lat": 53.87, "lon": 8.69},
+                    "sntp": {"server": setting(f"demo_sntp_{d.id}", "time.google.com")}}, None
+        if m == "Sys.SetConfig":
+            srv = ((p.get("config") or {}).get("sntp") or {}).get("server")
+            if srv:
+                set_setting(f"demo_sntp_{d.id}", srv)
+            return {"restart_required": False}, None
         if m in ("Shelly.CheckForUpdate",):
             return {}, None
         return None, f"Demo-Gerät: {m} wird nicht unterstützt"

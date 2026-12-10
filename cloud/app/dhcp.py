@@ -40,7 +40,7 @@ _alerted = {}
 HOOK_SKIP = ("fritz-", "wiz-", "victron-", "elevate-", "tuya", "nuki", "blu-", "shellyblu")
 DEFAULTS = {"mode": "off", "iface": "", "net": "", "gateway": "", "pool": "", "dns": "", "domain": "lan",
             "lease_h": 24, "upstream": "", "dns_on": True, "probe": True, "auto_fix": True, "server_ip": "",
-            "dns2": False}
+            "dns2": False, "ntp_opt": True}
 
 
 def need(request, role):
@@ -224,7 +224,8 @@ def write_config(force_probe=False):
            "lease": int(float(c.get("lease_h") or 24) * 3600), "upstream": upstream, "dns_on": bool(c["dns_on"]),
            "probe": bool(c["probe"]), "server_ip": c.get("server_ip") or "",
            "reservations": [{"mac": r["mac"], "ip": r["ip"], "names": names.get(r["mac"], [])} for r in res],
-           "records": records, "seed": setting("dhcp_seed") or [], "probe_req": setting("dhcp_probe_req", 0)}
+           "records": records, "seed": setting("dhcp_seed") or [], "probe_req": setting("dhcp_probe_req", 0),
+           "ntp": [server_ip] if c.get("ntp_opt", True) and server_ip and (st.get("ntp") or {}).get("listen") else []}
     with _lock:
         try:
             old = json.loads(CFG_F.read_text())
@@ -280,6 +281,16 @@ def start(bus_obj):
         threading.Thread(target=_loop, daemon=True).start()
 
 
+def ntp_server():
+    """Adresse des Zeitservers im Geraetenetz (Add-on DHCP/DNS), sonst ''."""
+    if not ENABLED:
+        return ""
+    c, st = cfg(), state()
+    if not (st.get("ntp") or {}).get("listen") or time.time() - st.get("ts", 0) > 150:
+        return ""
+    return c.get("server_ip") or st.get("server_ip") or ""
+
+
 # ======================= Ansicht =======================
 def view():
     c, st = cfg(), state()
@@ -318,6 +329,8 @@ def view():
     return {"enabled": ENABLED, "cfg": c, "alive": alive, "state": {
         k: st.get(k) for k in ("ver", "ts", "started", "mode", "iface", "iface_eff", "block", "active", "server_ip", "ifaces",
                                "foreign", "probe", "dns", "dhcp_err", "stats", "names", "cfg_rev")},
+        "ntp": {**{k: (st.get("ntp") or {}).get(k) for k in ("q", "listen", "err")},
+                "clients": len((st.get("ntp") or {}).get("clients") or {}), "server": ntp_server()},
         "log": (st.get("log") or [])[-40:][::-1], "rows": rows, "domain": label(c.get("domain")) or "lan",
         "technitium": {"url": (setting("technitium") or {}).get("url", ""),
                        "token_set": bool((setting("technitium") or {}).get("token")),
@@ -363,7 +376,7 @@ async def api_cfg(request: Request):
             c["lease_h"] = max(0.1, min(24 * 30, float(str(d["lease_h"]).replace(",", "."))))
         if "iface" in d:
             c["iface"] = re.sub(r"[^A-Za-z0-9_.@-]", "", str(d["iface"] or ""))[:15]
-        for k in ("dns_on", "probe", "auto_fix", "dns2"):
+        for k in ("dns_on", "probe", "auto_fix", "dns2", "ntp_opt"):
             if k in d:
                 c[k] = bool(d[k])
         if "mode" in d:

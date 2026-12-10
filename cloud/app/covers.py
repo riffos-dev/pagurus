@@ -4,13 +4,14 @@
 
 Liefert zu jedem Rollo, was die Geraeteliste nicht weiss: welche Beschattungsregel ihn gerade haelt, ob er von Hand
 bewegt wurde, was als Naechstes geplant ist (Zeitplaene, auch ueber Raum oder Szene) – und faehrt mehrere Rollos
-gleichzeitig (Raum, alle). Die Geraetedaten selbst (Zustand, Position) kommen wie ueberall aus /api/devices.
+auf einmal (Raum, alle; versetzt, siehe coverq). Die Geraetedaten selbst (Zustand, Position) kommen wie ueberall aus /api/devices.
 """
 import json
 import threading
 import time
 from datetime import timedelta
 
+import coverq
 import engine
 import shade
 from core import dev_name, now_local, q, setting
@@ -118,20 +119,25 @@ def view():
         out[r["id"]] = {"shade": sh.get(r["id"], []), "next": nx.get(r["id"]), "errors": errs,
                         "manual_ts": shade.MANUAL.get(r["id"])}
     f = setting("frost_c", None)
+    for dev, ts in coverq.pending().items():
+        if dev in out:
+            out[dev]["queued"] = ts
     return {"covers": out, "frost": shade.frost_block(), "frost_c": f,
             "temp": shade.WX.get("temp") if shade.WX.get("ok") else None,
-            "in_devs": bool(setting("covers_in_devs", True))}
+            "in_devs": bool(setting("covers_in_devs", True)),
+            "stagger_s": coverq.gap(), "stagger_manual": coverq.manual_too()}
 
 
 # ======================= Mehrere Rollos fahren =======================
 def move_many(ids, action, pos=None):
-    """Rollos gleichzeitig fahren (von Hand: kein Frostschutz). Gesperrte und Offline-Rollos werden uebersprungen.
-    Liefert {"moved": [...], "skipped": [...], "errors": [...]}."""
+    """Rollos fahren (von Hand: kein Frostschutz). Gesperrte und Offline-Rollos werden uebersprungen. Mehrere Rollos
+    fahren versetzt (coverq), wenn „auch von Hand“ an ist – Stopp immer sofort fuer alle.
+    Liefert {"moved": [...], "queued": [...], "gap": s, "skipped": [...], "errors": [...]}."""
     if action not in ACTIONS + ("pos",):
         raise ValueError("Aktion: open, close, stop oder pos")
     if action == "pos":
         pos = max(0, min(100, int(round(float(pos)))))
-    res = {"moved": [], "skipped": [], "errors": []}
+    res = {"moved": [], "queued": [], "gap": 0, "skipped": [], "errors": []}
     lock = threading.Lock()
     todo = []
     for dev in dict.fromkeys(str(x) for x in ids or []):
@@ -146,12 +152,21 @@ def move_many(ids, action, pos=None):
             continue
         todo.append(dev)
 
+    def go(dev):
+        if action == "pos":
+            BUS.switch(dev, pos=pos)
+        else:
+            BUS.switch(dev, cover=action)
+
+    if action != "stop" and len(todo) > 1 and coverq.manual_too() and coverq.gap() > 0:
+        for dev in todo:
+            coverq.submit(dev, lambda d=dev: go(d), "Rollos von Hand")
+        res["queued"], res["gap"] = todo, coverq.gap()
+        return res
+
     def one(dev):
         try:
-            if action == "pos":
-                BUS.switch(dev, pos=pos)
-            else:
-                BUS.switch(dev, cover=action)
+            go(dev)
             with lock:
                 res["moved"].append(dev)
         except Exception as e:

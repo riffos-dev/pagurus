@@ -482,6 +482,9 @@ class Bus:
             raise RuntimeError(f"{dev_name(dev)}: Messgerät – nicht schaltbar")
         kind, cid = comp.split(":")
         if kind == "cover":                       # Rollladen: an = oeffnen, aus = schliessen
+            import coverq
+            if not coverq.in_worker():
+                coverq.cancel(dev)                # von Hand/direkt: wartende versetzte Fahrt verwerfen
             st = json.loads(r["status"] or "{}")
             if pos is not None:
                 res = self.rpc(dev, "Cover.GoToPosition", {"id": int(cid), "pos": max(0, min(100, int(round(float(pos)))))})
