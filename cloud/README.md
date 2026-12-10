@@ -536,7 +536,26 @@ Weitere Profile mit Komma (`COMPOSE_PROFILES=voice,ntfy`). Ohne Docker (`install
 
 Die Modelle in `data/voice` muss man nicht sichern, der Dienst lädt sie bei Bedarf neu.
 
-**Mikrofone im Raum (Satelliten)** folgen als eigene Firmware; die Cloud-Seite (`POST /api/voice/audio`) steht.
+### Sprach-Satelliten
+
+Mikrofon und Lautsprecher im Raum: Pagurus OS auf einem ESP32-S3 mit I2S-Mikrofon (INMP441) und I2S-Verstärker
+(MAX98357A), Variante `pagurus-sat-s3` (Bauteile und Anschlüsse: `esp32/README.md`). Der Satellit meldet sich von
+selbst beim Sprachdienst und erscheint unter *Einstellungen → Sprache → Satelliten*.
+
+- **Ablauf:** Der Satellit schickt sein Mikrofon per UDP an Port 10700 des Cloud-Rechners (16 kHz, rund 256 kbit/s).
+  Der Dienst hört auf das **Aktivierungswort**, der Satellit piept und leuchtet, das Satzende erkennt der Dienst an der
+  Sprechpause (Silero-VAD), die Cloud führt den Befehl aus – mit dem **Raum des Satelliten**, wenn im Satz keiner
+  vorkommt – und die Antwort kommt als Sprache aus dem Satelliten. Auf eine Rückfrage („Welcher Rollladen?“)
+  genügt die Antwort ohne neues Aktivierungswort.
+- **Aktivierungswort:** Hey Jarvis (Standard), Hey Mycroft, Hey Rhasspy, Alexa (weckt dann auch Echos). Eigene
+  openWakeWord-Modelle (`<name>.onnx`) in `data/voice/wakeword/` ablegen, sie erscheinen in der Auswahl. Die fertigen
+  Modelle lädt der Dienst beim ersten Gebrauch von GitHub (openWakeWord v0.5.1, Lizenz CC BY-NC-SA 4.0).
+  Rechenzeit: etwa 2 % eines Kerns je Satellit.
+- **Betriebsart je Satellit:** *Aktivierungswort* oder *nur Taste* (dann schickt der Satellit nur nach einem
+  Tastendruck Audio). Ein Tastendruck während der Antwort bricht sie ab.
+- **Durchsage:** Text an alle oder einzelne Satelliten (*Einstellungen → Sprache*, `POST /api/voice/say`).
+
+Ohne Docker gibt `install.sh` den Port 10700/udp in ufw frei. Mit Docker veröffentlicht `docker-compose.yml` ihn.
 
 ## Erkennung: Gesichter, QR-Codes, Kennzeichen
 
@@ -620,6 +639,7 @@ Sicherung: den Ordner `data/` kopieren.
 | `VOICE` | `0` (Standard) = aus, `1` = Add-on Sprachsteuerung (mit `COMPOSE_PROFILES=voice`, siehe „Sprachsteuerung“) |
 | `WHISPER_MODEL`, `PIPER_VOICE` | Startwerte für Spracherkennung (Standard `small`) und Stimme (`de_DE-thorsten-medium`); danach in der Oberfläche |
 | `VOICE_THREADS` | Rechenkerne für die Spracherkennung (Standard `0` = alle) |
+| `WAKE_WORD`, `SAT_PORT` | Startwert Aktivierungswort der Satelliten (`hey_jarvis`, `-` = nur Taste), UDP-Port der Satelliten (10700) |
 | `ANWESENHEIT` | `1` (Standard) = Anwesenheit (wer ist zuhause), `0` = aus (keine Abfragen, Reiter weg) |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
@@ -699,6 +719,8 @@ von sich aus, im Portal kann man schalten und Meldungen sehen. Einrichtung: [`po
 | POST | `/api/voice/text` | Sprachbefehl als Text: `{"text":"Licht Küche an","room":"Küche","run":true}` → Antwortsatz |
 | POST | `/api/voice/audio?room=…` | Aufnahme (WAV oder PCM 16 bit mono, `rate=16000`) → erkannter Text, Antwort |
 | GET | `/api/voice/tts?text=…` | Antwortsatz als WAV (Piper) |
+| POST | `/api/voice/say` | Durchsage auf Satelliten: `{"text":"Essen ist fertig","sats":[…]}` bzw. `"rooms":[…]`, ohne beides alle |
+| GET | `/api/voice/sats` · POST/DELETE `/api/voice/sats/{id}` | Satelliten; `{"vol":70,"mode":"wake\|button","room":"Küche"}` |
 
 ## Nuki Smart Lock (MQTT)
 

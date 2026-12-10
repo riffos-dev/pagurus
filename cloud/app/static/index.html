@@ -282,10 +282,18 @@ Beispiele: „Licht Küche an“, „Stehlampe auf 40 Prozent“, „Rollos im W
 <label>Stimme</label><select id="vo_voice"></select>
 <label>Sprechtempo</label><select id="vo_speed"><option value="0.85">langsam</option><option value="1">normal</option><option value="1.15">schnell</option><option value="1.3">sehr schnell</option></select>
 <label>Rechenkerne</label><div class="row"><input id="vo_thr" style="width:80px" inputmode="numeric"> <span class="l">0 = alle</span></div>
+<label>Aktivierungswort</label><div class="row"><select id="vo_ww" style="width:auto"></select> <span class="l">für die Satelliten</span></div>
+<label>Empfindlichkeit</label><select id="vo_wwt"><option value="0.3">hoch – wacht leichter auf, öfter grundlos</option><option value="0.5">normal</option><option value="0.7">niedrig – seltener grundlos, deutlicher sprechen</option></select>
+<label>Satzende nach</label><select id="vo_end"><option value="0.6">0,6 s Stille</option><option value="0.8">0,8 s Stille</option><option value="1.2">1,2 s Stille</option><option value="1.6">1,6 s Stille</option></select>
 <label>Optionen</label><div><label class="ck" style="display:block"><input type="checkbox" id="vo_reply" style="width:auto"> Antworten vorlesen</label>
 <label class="ck" style="display:block"><input type="checkbox" id="vo_doors" style="width:auto"> Türen, Schlösser und Taster (Türfalle) per Sprache erlauben</label>
 <div class="l" style="margin-top:2px">Vorsicht: Wer in Hörweite eines Mikrofons ist, könnte dann die Tür öffnen.</div></div></div>
 <div class="row" style="margin-top:8px"><button class="bt" onclick="voSaveCfg()">Speichern</button><button class="bt g s" onclick="run(loadVo)">Neu laden</button></div></div>
+
+<div data-sg="sp" class="card admin-only"><div class="row sp"><h2 style="margin:0">Satelliten</h2><span id="vo_sst" class="l"></span></div>
+<p class="l">Sprach-Satelliten (Pagurus OS auf ESP32-S3 mit Mikrofon und Lautsprecher) erscheinen hier von selbst, sobald sie den Sprachdienst erreichen (UDP-Port <span id="vo_sport">10700</span>). Der Raum des Satelliten gilt, wenn im Satz keiner vorkommt: „Licht an“ schaltet dann das Licht dort.</p>
+<div class="scroll"><table id="vo_sats"></table></div>
+<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><input id="vo_say" placeholder="Durchsage, z. B. Das Essen ist fertig" style="flex:1;min-width:200px" onkeydown="if(event.key=='Enter')voSay()"><button class="bt g" onclick="voSay()">An alle durchsagen</button></div></div>
 
 <div data-sg="sp" class="card admin-only"><h2>Ausprobieren</h2>
 <div class="row" style="gap:6px;flex-wrap:wrap"><input id="vo_txt" placeholder="z. B. Licht Küche an" style="flex:1;min-width:200px" onkeydown="if(event.key=='Enter')voText()">
@@ -1772,11 +1780,31 @@ h.stt_loaded&&h.tts_loaded?`<span class="tag g">bereit</span> ${esc(h.stt_model)
 if(!mine){const vs=(v.service||{}).voices||{};$('vo_voice').innerHTML=Object.entries(vs).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('')||'<option value="">–</option>';
 if(sv.whisper_model){if(![...$('vo_model').options].some(o=>o.value==sv.whisper_model))$('vo_model').insertAdjacentHTML('beforeend',`<option value="${esc(sv.whisper_model)}">${esc(sv.whisper_model)}</option>`);$('vo_model').value=sv.whisper_model}
 if(sv.piper_voice)$('vo_voice').value=sv.piper_voice;$('vo_thr').value=sv.threads??0;
+const ww=(v.service||{}).wakewords||[];$('vo_ww').innerHTML=ww.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}${w.builtin?'':' (eigenes)'}</option>`).join('')+'<option value="-">aus – nur per Taste</option>';$('vo_ww').value=sv.wake_word||'hey_jarvis';
+const so=(id,val)=>{const e=$(id),x=String(val);if(![...e.options].some(o=>o.value==x))e.insertAdjacentHTML('beforeend',`<option value="${esc(x)}">${esc(x)}</option>`);e.value=x};if(sv.wake_threshold!=null)so('vo_wwt',sv.wake_threshold);if(sv.listen_end!=null)so('vo_end',sv.listen_end);
 $('vo_speed').value=String(c.speed||1);if(!$('vo_speed').value)$('vo_speed').value='1';$('vo_reply').checked=c.reply!==false;$('vo_doors').checked=!!c.doors;
 const rs=(v.rooms||[]).map(r=>r.name),cur=$('vo_room').value;$('vo_room').innerHTML='<option value="">ohne Raum</option>'+rs.map(r=>`<option>${esc(r)}</option>`).join('');$('vo_room').value=rs.includes(cur)?cur:''}
 const mic=$('vo_mic');mic.style.display=navigator.mediaDevices&&window.isSecureContext?'':'none';
 $('vo_mich').textContent=window.isSecureContext?'':'Mikrofon im Browser nur über https oder auf diesem Rechner (localhost) – hier eine WAV-Datei prüfen oder Text eintippen.';
-voTable();voLog()}
+voTable();voLog();voSats()}
+const VOST={idle:'bereit',listen:'hört zu',think:'denkt nach',speak:'spricht',error:'Fehler'};
+function voSats(){const S=VO.sats||{},L=S.list||[],rs=VO.rooms_all||(VO.rooms||[]).map(r=>r.name);
+$('vo_sst').innerHTML=S.err?`<span class="tag r">Dienst: ${esc(S.err)}</span>`:S.key===false?'<span class="tag r">Schlüssel fehlt</span> Cloud neu starten':L.length?`${L.filter(x=>x.online).length} von ${L.length} erreichbar`:'';
+$('vo_sport').textContent=S.port||10700;const t=$('vo_sats');if(document.activeElement&&t.contains(document.activeElement))return;   // Regler/Auswahl gerade in Benutzung
+t.innerHTML=L.length?'<tr><th>Satellit</th><th>Raum</th><th>Zustand</th><th>Lautstärke</th><th>Start</th><th></th></tr>'+L.map(x=>{const id=esc(x.id),ro=[...new Set([...rs,x.room].filter(Boolean))],la=x.last||{};
+return `<tr><td><b>${esc(x.name)}</b><div class="l">${esc(x.ip||'')}${x.fw?' · '+esc(x.fw):''}${x.rssi!=null?' · '+x.rssi+' dBm':''}</div></td>
+<td><select style="width:auto" onchange="voSat('${id}',{room:this.value})"><option value="">–</option>${ro.map(r=>`<option ${r==x.room?'selected':''}>${esc(r)}</option>`).join('')}</select></td>
+<td>${x.online?`<span class="tag ${x.st=='error'?'r':'g'}">${VOST[x.st]||esc(x.st)}</span>`:'<span class="tag">offline</span>'}${la.heard!=null&&la.heard!==undefined?`<div class="l">„${esc(la.heard||'…')}“${la.reply?' → '+esc(la.reply):''}${la.ms?' · '+num(la.ms/1000,1)+' s':''}</div>`:la.err?`<div class="l">${esc(la.err)}</div>`:''}${x.wake_err?`<div class="l">${esc(x.wake_err)}</div>`:''}</td>
+<td><input type="range" min="0" max="100" step="5" value="${x.vol??70}" style="width:110px" onchange="voSat('${id}',{vol:+this.value})"></td>
+<td><select style="width:auto" onchange="voSat('${id}',{mode:this.value})"><option value="wake" ${x.mode!='button'?'selected':''}>Aktivierungswort</option><option value="button" ${x.mode=='button'?'selected':''}>nur Taste</option></select></td>
+<td style="white-space:nowrap"><button class="bt g s" onclick="voSayTo('${id}')" ${x.online?'':'disabled'}>Test</button>${x.online?'':` <button class="bt g s" onclick="voSatDel('${id}')">Vergessen</button>`}</td></tr>`}).join('')
+:'<tr><td class="empty">Noch kein Satellit. Firmware: Pagurus OS, Variante pagurus-sat-s3 (ESP32-S3 + INMP441 + MAX98357A).</td></tr>'}
+function voSat(id,b){run(async()=>{const r=await api('voice/sats/'+encodeURIComponent(id),{method:'POST',body:b});VO.sats=r.sats;voSats()},'Gespeichert')}
+function voSatDel(id){run(async()=>{const r=await api('voice/sats/'+encodeURIComponent(id),{method:'DELETE'});VO.sats=r.sats;voSats()})}
+function voSayTo(id){const x=((VO.sats||{}).list||[]).find(s=>s.id==id);run(async()=>{await api('voice/say',{method:'POST',body:{text:`Hallo, hier spricht ${x?x.name:'der Satellit'}.`,sats:[id]}})},'Test läuft')}
+function voSay(){const t=$('vo_say').value.trim();if(!t)return;run(async()=>{const r=await api('voice/say',{method:'POST',body:{text:t}});toast(r.n?`Durchsage an ${r.n} Satellit${r.n>1?'en':''}`:'Kein Satellit erreichbar',1);if(r.n)$('vo_say').value=''})}
+setInterval(()=>{if(!VO||!ADDONS.voice||document.visibilityState!='visible'||!$('vo_sats')||$('vo_sats').offsetParent===null)return;
+api('voice/sats').then(r=>{VO.sats=r;voSats()}).catch(()=>{})},3000);
 function voTable(){const v=VO,all=$('vo_all').checked,inp=(k,a)=>`<input value="${esc(a||'')}" placeholder="–" style="min-width:140px" onchange="voRow('${esc(k)}',{alias:this.value})">`,ck=(k,on,dis)=>`<input type="checkbox" style="width:auto" ${on?'checked':''} ${dis?'disabled':''} onchange="voRow('${esc(k)}',{voice:this.checked})">`;
 const D=(v.devices||[]).filter(d=>all||!['sensor','meter'].includes(d.k));
 $('vo_tab').innerHTML='<tr><th></th><th>Gerät</th><th>Raum</th><th>Art</th><th>Sprachnamen</th></tr>'+D.map(d=>`<tr><td>${ck(d.key,d.voice&&(!d.door||v.cfg.doors),d.door&&!v.cfg.doors)}</td><td><b>${esc(d.name)}</b>${d.door?' <span class="tag y">Tür</span>':''}</td><td>${esc(d.room)}</td><td class="l">${VOK[d.k]||esc(d.k)}</td><td>${inp(d.key,d.alias)}</td></tr>`).join('')
@@ -1784,7 +1812,8 @@ $('vo_tab').innerHTML='<tr><th></th><th>Gerät</th><th>Raum</th><th>Art</th><th>
 +((v.scenes||[]).length?'<tr><th></th><th colspan="3">Szene</th><th></th></tr>'+v.scenes.map(s=>`<tr><td>${ck(s.key,s.voice)}</td><td colspan="3"><b>${esc(s.name)}</b></td><td>${inp(s.key,s.alias)}</td></tr>`).join(''):'')}
 function voLog(){const L=VO.log||[];$('vo_log').innerHTML=L.length?'<tr><th>Zeit</th><th>Gesagt</th><th>Antwort</th><th></th></tr>'+L.map(x=>`<tr><td class="l">${hm(x.ts)}${x.room?'<br>'+esc(x.room):''}</td><td>${esc(x.text||'–')}${x.stt_ms?`<div class="l">${num(x.stt_ms/1000,1)} s · ${esc(String(x.src||'').replace(/^web:/,''))}</div>`:''}</td><td>${esc(x.reply||'')}</td><td>${x.ok?'<span class="tag g">ok</span>':'<span class="tag y">'+esc(x.intent||'–')+'</span>'}</td></tr>`).join(''):'<tr><td class="empty">Noch keine Befehle.</td></tr>'}
 function voRow(key,b){run(async()=>{VO=await api('voice',{method:'POST',body:{key,...b}});voTable()},'Gespeichert')}
-function voSaveCfg(){const b={reply:$('vo_reply').checked,doors:$('vo_doors').checked,speed:parseFloat($('vo_speed').value)||1,whisper_model:$('vo_model').value,threads:parseInt($('vo_thr').value)||0};if($('vo_voice').value)b.piper_voice=$('vo_voice').value;
+function voSaveCfg(){const b={reply:$('vo_reply').checked,doors:$('vo_doors').checked,speed:parseFloat($('vo_speed').value)||1,whisper_model:$('vo_model').value,threads:parseInt($('vo_thr').value)||0,
+wake_threshold:parseFloat($('vo_wwt').value)||0.5,listen_end:parseFloat($('vo_end').value)||0.8};if($('vo_ww').value)b.wake_word=$('vo_ww').value;if($('vo_voice').value)b.piper_voice=$('vo_voice').value;
 run(async()=>{VO=await api('voice',{method:'POST',body:b});voShow();setTimeout(()=>run(loadVo),4000)},'Gespeichert – neues Modell wird geladen')}
 function voResShow(r){const done=(r.done||[]).length;
 $('vo_res').innerHTML=`${r.heard!=null?`<div class="l">Verstanden</div><div style="font-size:17px">„${esc(r.heard||'…')}“</div>`:''}<div class="l" style="margin-top:6px">Antwort</div><div style="font-size:17px">${esc(r.reply||'–')}</div>

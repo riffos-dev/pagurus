@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 D.Koch – Pagurus Cloud
-"""Gestaffelte Firmware-Updates fuer Pagurus OS mit Rueckweg (ab Cloud 1.66.0).
+"""Gestaffelte Firmware-Updates fuer Pagurus OS mit Rueckweg (ab Cloud 1.67.0).
 
 Ringe je Geraet: 1 = Testgeraete, 2 = Normal (Standard), 3 = Zuletzt (wichtige Geraete), 0 = nie automatisch.
 Ablauf: Steht in update.json eine neue Version, bekommt Ring 1 sie (im Zeitfenster, hoechstens N Geraete zugleich).
