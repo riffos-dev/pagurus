@@ -286,7 +286,7 @@ class Bus:
         topics = set(self.topics.pop(dev, set()))
         topics |= {f"{dev}/online", f"{dev}/info", f"{dev}/status/sys", f"{dev}/status/wifi",
                    f"{dev}/status/mqtt", f"{dev}/status/switch:0", f"{dev}/status/switch:1",
-                   f"{dev}/status/input:0", f"{dev}/status/cover:0", f"{dev}/status/light:0", f"{dev}/status/cct:0", f"{dev}/status/rgbw:0",
+                   f"{dev}/status/input:0", f"{dev}/status/input:1", f"{dev}/status/input:2", f"{dev}/status/cover:0", f"{dev}/status/light:0", f"{dev}/status/cct:0", f"{dev}/status/rgbw:0",
                    f"{dev}/status/fan:0", f"{dev}/status/ir:0"}
         if self.connected:
             for t in topics:

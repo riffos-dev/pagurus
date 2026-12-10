@@ -55,7 +55,7 @@ welchem AP (BSSID) und Kanal das Gerät verbunden ist.
 
 | Gerät | Vorgehen |
 |---|---|
-| Shelly 1 / 1PM / 2.5 / Plug S / Dimmer 2 | innerhalb der ersten 60 s nach dem Einschalten den Eingang bzw. Taster (beim Dimmer SW1) 5× ein und aus (10 Flanken) |
+| Shelly 1 / 1PM / 2.5 / Plug S / Dimmer 2 / i3 | innerhalb der ersten 60 s nach dem Einschalten den Eingang bzw. Taster (beim Dimmer und i3 SW1) 5× ein und aus (10 Flanken) |
 | Duo | Lampe 5× kurz hintereinander aus- und einschalten, jeweils unter 6 s an. Es zählen nur echte Stromunterbrechungen, keine Neustarts nach Updates |
 | Shelly 2.5 | zusätzlich: Taster auf der Platine 10 s gedrückt halten |
 | alle | Weboberfläche → System → Werkseinstellungen |
@@ -283,6 +283,30 @@ Unbekannte Codes lösen `rf.unknown` aus. Gesendet wird mit 8 Wiederholungen (ei
 **Pagurus Loader 1 MB** (`pagurus-loader-1m.bin.gz`): Pagurus OS installiert den Loader, startet neu, der Loader lädt
 die neue Firmware (SHA-256-geprüft) und startet sie. Einstellungen und gespeicherte Codes bleiben erhalten.
 Schlägt es fehl, bleibt der Loader mit seiner Seite zum Hochladen (`pagurus-rfbridge.bin.gz`) erreichbar.
+
+---
+
+## Shelly i3
+
+Drei Eingänge für Wandtaster oder -schalter (`SHIX3-1`), **kein Relais**. Pagurus macht daraus ein Gerät wie den
+Shelly Plus i4: nur die Komponenten `input:0`, `input:1`, `input:2`, keine `switch`-Komponente. Firmware `pagurus-i3`
+(ab 1.33.0).
+
+| | |
+|---|---|
+| Eingänge | SW1 GPIO14 (`input:0`), SW2 GPIO12 (`input:1`), SW3 GPIO13 (`input:2`), ohne Pull-up, Filter wie Shelly 1 (Wechselspannung) |
+| LED | GPIO5 (invertiert), blinkt nur im Access-Point-Modus |
+| Ab Werk | alle drei Eingänge Typ **Taster** |
+
+- Jeder Eingang einzeln als **Taster** (`button_push`/`doublepush`/`longpush`/`down`/`up`) oder **Schalter**
+  (`toggle_on`/`toggle_off`), mit Name und Invertierung (`Input.SetConfig` mit `id` 0–2). Der Eingangsfilter gilt für alle.
+- **Aktionen (Webhooks)** je Eingang (`cid` 0–2), **MQTT** mit `status/input:0…2`. Tasterereignisse gehen als
+  `NotifyEvent` mit den Gen2-Namen (`single_push`, `double_push`, `long_push`) raus – die Pagurus Cloud zeigt das Gerät
+  deshalb wie einen Plus i4 mit „Taster …“ (drei Tasten).
+- Weboberfläche: Reiter **Eingänge** statt Schalter, Status zeigt alle drei Eingänge.
+- WLAN zurücksetzen: innerhalb der ersten 60 s nach dem Einschalten SW1 5× drücken bzw. ein- und ausschalten (10 Flanken).
+- Kein Alexa (nichts zu schalten), kein Gen1-`/relay`.
+- Umstieg von der Original-Firmware mit dem Flasher/Werkzeug (mg2tasmota-Paket `ShellyI3`, Manifest `ix3`).
 
 ---
 

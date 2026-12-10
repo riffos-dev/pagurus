@@ -1,5 +1,22 @@
 # Änderungen
 
+## Pagurus OS 1.33.0
+- **Shelly i3** (`SHIX3-1`) wird unterstützt: neue Variante `pagurus-i3` mit drei Eingängen und ohne Relais – wie ein
+  Shelly Plus i4 nur `input:0…2` (SW1 GPIO14, SW2 GPIO12, SW3 GPIO13). Je Eingang Taster oder Schalter, Name,
+  Invertierung, Aktionen (Webhooks mit `cid` 0–2), MQTT-Status `status/input:0…2`. Weboberfläche mit Reiter
+  „Eingänge“. Umstieg von der Original-Firmware über mg2tasmota-`ShellyI3`. Anlass: Shelly i3 unter 192.168.3.102.
+- **MQTT: Tasterereignisse mit Gen2-Namen.** `NotifyEvent` meldet Taster jetzt wie Shelly Plus/Pro als
+  `single_push`, `double_push`, `long_push`, `btn_down`, `btn_up` (vorher `button_push` usw.). Damit funktionieren
+  Pagurus-Eingänge in der Cloud als Taster und als Klingel. Webhook-Namen (`input.button_push` …) bleiben gleich.
+
+## Pagurus Cloud 1.56.0
+- Shelly i3 mit Pagurus OS (`PAGURUS-I3`) erscheint wie ein Plus i4: kein Schaltknopf, „Taster …“ mit drei Tasten.
+- Beim Entfernen eines Geräts werden auch `status/input:1` und `status/input:2` beim Broker gelöscht.
+
+## Pagurus Werkzeug 1.0.8
+- Shelly i3 (`SHIX3-1`): Flasher erkennt das Original und spielt `pagurus-i3` über mg2tasmota-`ShellyI3` auf,
+  USB-Variante „Shelly i3 (3 Eingänge)“. Aus Tasmota über die Vorlage „Shelly i3“.
+
 ## Pagurus Cloud 1.55.2
 - Netz → Adressen: Offline-Geräte ohne Lease zeigen ihre letzte IP nur als „zuletzt bekannt“ und lösen kein
   „doppelt vergeben!“ mehr aus. Automatische feste Adressen nur für Geräte, die online sind oder eine Lease haben –

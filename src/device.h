@@ -239,6 +239,27 @@
   #define DEF_IN_FILTER "dc"
   #define DEF_POWER_LIMIT 2500     // 10 A
   #define HAS_MGOS     0      // Tuya-Firmware als Vorgaenger, kein Shelly
+#elif defined(DEVICE_I3)
+  // Shelly i3 (SHIX3-1): drei Eingaenge fuer Wandtaster/-schalter (230 V), kein Relais.
+  // Wie Shelly Plus i4 nur Eingaenge input:0…2 mit Ereignissen, Aktionen und MQTT.
+  // Tasmota-Template {"NAME":"Shelly i3","GPIO":[0,0,0,0,0,56,0,0,83,84,82,0,0]}: SW1 GPIO14, SW2 GPIO12,
+  // SW3 GPIO13 (ohne Pull-up), LED GPIO5 (invertiert)
+  #define DEV_PREFIX   "pagurus-i3"
+  #define DEV_MODEL    "PAGURUS-I3"
+  #define DEV_APP      "I3"
+  #define GEN1_TYPE    "SHIX3-1"
+  #define NO_OUTPUT    1      // keine Ausgangskomponente (switch/light …)
+  #define HAS_RELAY    0
+  #define PIN_INPUT    14     // SW1 (input:0)
+  #define PIN_INPUT2   12     // SW2 (input:1)
+  #define PIN_INPUT3   13     // SW3 (input:2)
+  #define PIN_LED      5      // invertiert, blinkt im Access-Point-Modus
+  #define HAS_PM       0
+  #define HAS_TEMP     0
+  #define HAS_LED      1
+  #define DEF_IN_TYPE  "button"
+  #define DEF_IN_MODE  "detached"
+  #define PWR_CAL_DEFAULT 1.0f
 #else
   #error "DEVICE_SHELLY1 oder DEVICE_SHELLY1PM definieren"
 #endif
@@ -246,8 +267,8 @@
 // Variante mit Shelly-Temperatur-Add-on (Gen1), genutzt als externer Tastereingang input:100.
 // Das Add-on fuehrt die Datenleitung ueber Optokoppler: GPIO0 = Ausgang (Leitung freigeben),
 // GPIO3 = Eingang. Taster zwischen DATA und GND des Add-ons.
-#if defined(WITH_ADDON) && (defined(DEVICE_PLUGS) || defined(DEVICE_PLUG) || defined(DEVICE_DUO) || defined(DEVICE_RGBW2) || defined(DEVICE_DIMMER2) || defined(DEVICE_SHELLY25))
-  #error "Plug / Plug S / Duo / RGBW2 / Dimmer 2 / Shelly 2.5 haben keinen Add-on-Anschluss"
+#if defined(WITH_ADDON) && (defined(DEVICE_PLUGS) || defined(DEVICE_PLUG) || defined(DEVICE_DUO) || defined(DEVICE_RGBW2) || defined(DEVICE_DIMMER2) || defined(DEVICE_SHELLY25) || defined(DEVICE_I3))
+  #error "Plug / Plug S / Duo / RGBW2 / Dimmer 2 / Shelly 2.5 / i3 haben keinen Add-on-Anschluss"
 #endif
 // Messfirmware: nur Energiemessung, Relais bleibt an. Abschaltung bei Ueberlast/Uebertemperatur,
 // Wiedereinschalten nur von Hand am Taster bzw. SW-Eingang. Kein Schalten per RPC/HTTP.
@@ -343,6 +364,14 @@
   #define HAS_IN2 1
 #else
   #define HAS_IN2 0
+#endif
+#ifdef PIN_INPUT3
+  #define HAS_IN3 1           // dritter Eingang (Shelly i3: SW3, input:2)
+#else
+  #define HAS_IN3 0
+#endif
+#ifndef NO_OUTPUT
+  #define NO_OUTPUT 0         // 1 = nur Eingaenge (Shelly i3), keine switch-Komponente
 #endif
 #ifndef V_CAL_DEFAULT
   #define V_CAL_DEFAULT 0.16029f    // Tasmota BL0937: 822 * 1950 / 10 / T_us  -> V pro Hz
