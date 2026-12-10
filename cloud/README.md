@@ -302,6 +302,8 @@ damit per Name schalten statt per IP.
   (z. B. Technitium). `cloud` bzw. `pagurus` zeigt auf `PUBLIC_BROKER`.
 - **Technitium:** übernimmt Bereich, Gateway, Lease-Dauer, Reservierungen und aktuelle Leases (API-Token aus
   *Administration → Sessions → Create Token*) und schaltet dort auf Knopfdruck den DHCP-Bereich ab und wieder an.
+- **Feste IPs an den Geräten:** findet Geräte mit statischer IP im WLAN und stellt sie auf DHCP um. Vorher Sicherung,
+  und die bisherige Adresse wird als feste Adresse eingetragen – die IP bleibt gleich. Nur bei aktivem Pagurus-DHCP.
 - **Aktionen per Name:** liest die Webhooks aller Pagurus-/Shelly-Geräte, stellt IP-URLs auf Namen um und ordnet
   Ziele zu, die es nicht mehr gibt. Vorher wird das Gerät gesichert.
 

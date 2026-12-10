@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.55.1
+- **Netz → Feste IPs an den Geräten:** liest per `WiFi.GetConfig` alle Pagurus- und Shelly-Gen2+-Geräte und zeigt, welche
+  eine statische IP im WLAN haben (auch zweites WLAN `sta1`). **Auf DHCP umstellen** einzeln oder alle: vorher Sicherung
+  des Geräts, dann wird die bisherige statische Adresse als feste Adresse in Pagurus eingetragen, erst danach
+  `WiFi.SetConfig ipv4mode dhcp` – das Gerät bekommt dieselbe IP wieder. Nur bei aktivem Pagurus-DHCP; Adressen
+  außerhalb des Netzes werden nicht umgestellt.
+- README: Einrichtung an einer vorhandenen Netzwerkkarte im Gerätenetz (z. B. Matter-Karte).
+
 ## Pagurus Cloud 1.55.0
 - **Add-on DHCP + DNS** (Standard aus, `DHCP=1` und `docker-compose.dhcp.yml`): Die Cloud verwaltet die Adressen im
   Gerätenetz selbst. Anlass: IP-Konflikte im IoT-Netz (IR-Sender/Ventilator auf .116, Display Bad/Ventilator auf
