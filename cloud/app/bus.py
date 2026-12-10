@@ -14,6 +14,7 @@ import blu
 import cameras
 import elevate
 import fritz
+import history
 import matter
 import nuki
 import presence
@@ -240,7 +241,7 @@ class Bus:
             elif comp.startswith(MAIN_COMPS):
                 set_status(self.chan_row(dev, comp), comp, d, live=live)
             elif comp.startswith(SENSOR_COMPS):
-                shade.sensor(dev, comp, d)
+                shade.sensor(dev, comp, d, live=live)
                 if comp.startswith("illuminance:"):
                     presence.illuminance(dev, d)
                 if live:
@@ -261,6 +262,10 @@ class Bus:
             elif comp.startswith("number:"):
                 if live:
                     roomctl.on_number(dev, comp, d)
+                    seen(dev)
+            elif comp.startswith("input:"):
+                if live:
+                    history.on_input(dev, comp, d)       # Eingang im Schaltermodus (Kontakt) fuer den Verlauf
                     seen(dev)
             elif live:
                 seen(dev)
@@ -296,6 +301,8 @@ class Bus:
                             addon_tuya.status(dev, k, v)
                     elif isinstance(v, dict) and k.startswith("number:"):
                         roomctl.on_number(dev, k, v)
+                    elif isinstance(v, dict) and k.startswith("input:"):
+                        history.on_input(dev, k, v)
                 seen(dev)
 
     def forget(self, dev):
@@ -552,6 +559,7 @@ def rename_legacy(dev):
             not q("SELECT 1 FROM devices WHERE id=?", (old,), one=True):
         return
     n = core.rename_everywhere(old, base)
+    history.rename(old, base)
     print(f"Geraet {old} heisst jetzt {base} – {n} Eintraege uebernommen", flush=True)
 
 
@@ -564,9 +572,11 @@ def seen(dev, online=None):
         if r["online"]:
             q("UPDATE devices SET online=0, off_since=?, off_alerted=0 WHERE id=?", (time.time(), dev))
             engine.went_offline(dev)               # Regel-Zeiten, Fertig-Erkennung, Kuehlgeraet: nicht weiterrechnen
+            history.on_online(dev, False)
         return
     if not r["online"]:
         q("UPDATE devices SET online=1, last_seen=?, off_since=NULL, off_alerted=0 WHERE id=?", (time.time(), dev))
+        history.on_online(dev, True)
         if r["off_alerted"]:                       # nur wenn vorher wirklich „offline“ gemeldet wurde
             alert(dev, "online", f"{dev_name(dev)} ist wieder online")
             engine.on_online(dev, True)
@@ -677,6 +687,7 @@ def set_status(dev, comp, st, merge=False, live=True):
                  ON CONFLICT(dev, hour) DO UPDATE SET wh = wh + excluded.wh""",
               (dev, now_local().strftime("%Y-%m-%d %H"), tot - last))
         q("UPDATE devices SET last_total=? WHERE id=?", (tot, dev))   # kleiner = Zaehler zurueckgesetzt
+    history.on_status(dev, comp, st, new)
     engine.on_status(dev, comp, new, old)
     shade.on_status(dev, comp, new, old)
 
