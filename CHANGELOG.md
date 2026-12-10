@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.55.2
+- Netz → Adressen: Offline-Geräte ohne Lease zeigen ihre letzte IP nur als „zuletzt bekannt“ und lösen kein
+  „doppelt vergeben!“ mehr aus. Automatische feste Adressen nur für Geräte, die online sind oder eine Lease haben –
+  ein Gerät mit veralteter IP nimmt einem aktiven die Adresse nicht mehr weg.
+
 ## Pagurus Cloud 1.55.1
 - **Netz → Feste IPs an den Geräten:** liest per `WiFi.GetConfig` alle Pagurus- und Shelly-Gen2+-Geräte und zeigt, welche
   eine statische IP im WLAN haben (auch zweites WLAN `sta1`). **Auf DHCP umstellen** einzeln oder alle: vorher Sicherung
