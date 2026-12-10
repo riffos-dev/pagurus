@@ -18,6 +18,10 @@ DHCP
   (vorher Ping + ARP-Pruefung).
 - Pruefung auf fremde DHCP-Server: Test-DISCOVER ins Netz (iface), mitgelesene OFFER/ACK anderer Server und
   Client-Anfragen an andere Server. Solange ein fremder Server antwortet, bleibt „on“ stumm (blockiert) und meldet ihn.
+NTP (Zeitserver, NTP_PORT, Standard 123, 0 = aus)
+- Antwortet mit der Uhr des Rechners (SNTP, RFC 4330) – Geraete behalten die richtige Zeit auch ohne Internet; der
+  Rechner selbst laeuft mit seiner gepufferten Uhr weiter. Unabhaengig von der DHCP-Betriebsart. Nur private Netze.
+  Steht die Rechneruhr offensichtlich falsch (vor 2026), antwortet er nicht (lieber keine Zeit als eine falsche).
 DNS
 - Antwortet fuer die Namen der festen Adressen und Leases (name und name.<domain>, dazu PTR), alles andere geht an
   den Upstream (z. B. Technitium). Nur Anfragen aus privaten Netzen.
@@ -36,7 +40,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CFG_F = DATA / "config.json"
 STATE_F = DATA / "state.json"
@@ -44,6 +48,7 @@ ENABLED = os.environ.get("DHCP", "0").strip().lower() in ("1", "true", "yes", "o
 SERVER_PORT = int(os.environ.get("DHCP_SERVER_PORT", "67"))
 CLIENT_PORT = int(os.environ.get("DHCP_CLIENT_PORT", "68"))
 DNS_PORT = int(os.environ.get("DNS_PORT", "53"))
+NTP_PORT = int(os.environ.get("NTP_PORT", "123"))
 MAGIC = b"\x63\x82\x53\x63"
 DISCOVER, OFFER, REQUEST, DECLINE, ACK, NAK, RELEASE, INFORM = 1, 2, 3, 4, 5, 6, 7, 8
 MT = {1: "DISCOVER", 2: "OFFER", 3: "REQUEST", 4: "DECLINE", 5: "ACK", 6: "NAK", 7: "RELEASE", 8: "INFORM"}
@@ -67,6 +72,7 @@ S = {                         # Laufzeitzustand (wird in state.json gesichert)
     "probe": {"ts": 0, "servers": [], "err": "", "n": 0},
     "dns": {"q": 0, "local": 0, "fwd": 0, "fail": 0, "nx": 0, "err": "", "listen": []},
     "dhcp_err": "", "stats": {"offer": 0, "ack": 0, "nak": 0, "ignored": 0},
+    "ntp": {"q": 0, "listen": "", "err": "", "clients": {}},
 }
 C = {}                        # aktuelle Konfiguration (abgeleitet)
 DIRTY = threading.Event()
@@ -1090,6 +1096,76 @@ def open_dns():
     log(f"DNS lauscht auf {', '.join(S['dns']['listen']) or '–'}" + (f" ({S['dns']['err']})" if errs else ""))
 
 
+# ======================= NTP (Zeitserver) =======================
+NTP_EPOCH = 2208988800        # 1900 -> 1970
+NTP_MIN_VALID = 1767225600    # 2026-01-01: davor ist die Rechneruhr sicher falsch
+NTP_SOCK = []
+
+
+def _ntp_ts(t):
+    s = int(t)
+    return struct.pack("!II", (s + NTP_EPOCH) & 0xFFFFFFFF, int((t - s) * 4294967296) & 0xFFFFFFFF)
+
+
+def ntp_reply(req, rx):
+    """SNTP-Antwort (Server, Stratum 3) auf eine Client-Anfrage – None, wenn keine Antwort."""
+    if len(req) < 48:
+        return None
+    vn, mode = (req[0] >> 3) & 7, req[0] & 7
+    if mode != 3 or not 1 <= vn <= 4:
+        return None
+    if rx < NTP_MIN_VALID:
+        S["ntp"]["err"] = "Uhr des Rechners steht vor 2026 – keine Antwort"
+        return None
+    hdr = struct.pack("!BBbb", (vn << 3) | 4, 3, max(4, min(17, req[2] or 6)), -20)
+    hdr += struct.pack("!II", 0x00000400, 0x00000A00)       # Wurzel-Laufzeit ~16 ms, -Streuung ~40 ms
+    return hdr + b"PAGU" + _ntp_ts(rx - 64) + req[40:48] + _ntp_ts(rx) + _ntp_ts(time.time())
+
+
+def _ntp_loop(sock):
+    while True:
+        try:
+            req, addr = sock.recvfrom(512)
+        except OSError:
+            return
+        rx = time.time()
+        if not _private(addr[0]):
+            continue
+        r = ntp_reply(req, rx)
+        if r is None:
+            continue
+        try:
+            sock.sendto(r, addr)
+        except OSError:
+            continue
+        n = S["ntp"]
+        n["q"] += 1
+        n["err"] = ""
+        cl = n["clients"]
+        cl[addr[0]] = round(rx)
+        if len(cl) > 300:
+            for k in sorted(cl, key=cl.get)[:len(cl) - 300]:
+                cl.pop(k, None)
+
+
+def open_ntp():
+    if NTP_PORT <= 0 or NTP_SOCK:
+        return
+    try:
+        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        u.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        u.bind(("0.0.0.0", NTP_PORT))
+    except OSError as e:
+        u.close()
+        S["ntp"]["err"] = f"Port {NTP_PORT}/UDP: {e.strerror or e}"
+        log(f"NTP: {S['ntp']['err']}")
+        return
+    NTP_SOCK.append(u)
+    S["ntp"]["listen"], S["ntp"]["err"] = f"0.0.0.0:{NTP_PORT}", ""
+    threading.Thread(target=_ntp_loop, args=(u,), daemon=True).start()
+    log(f"Zeitserver (NTP) lauscht auf Port {NTP_PORT}/UDP")
+
+
 # ======================= Zustand =======================
 def load_state():
     try:
@@ -1121,7 +1197,7 @@ def save_state():
                             if C.get("iface_eff") else None) or C.get("server_ip") or my_ip_in_net(),
               "ifaces": [{k: d.get(k) for k in ("name", "ip", "net", "mac")} for d in ifaces()],
               "leases": S["leases"], "watch": S["watch"], "foreign": S["foreign"], "probe": S["probe"],
-              "dns": S["dns"], "dhcp_err": S["dhcp_err"], "stats": S["stats"],
+              "dns": S["dns"], "dhcp_err": S["dhcp_err"], "stats": S["stats"], "ntp": S["ntp"],
               "names": len(_names()), "log": list(EVENTS)[-80:]}
     tmp = STATE_F.with_suffix(".tmp")
     try:
@@ -1145,6 +1221,7 @@ def main():
     load_cfg()
     open_dhcp()
     open_dns()
+    open_ntp()
     dhcp_key = (C.get("mode") == "off", C.get("iface"), str(C.get("net")))
     dns_key = C.get("dns_on")
     last_m, last_save, last_probe, last_retry = None, 0, 0, _now()
@@ -1167,6 +1244,9 @@ def main():
         if C.get("dns_on") != dns_key or (C.get("dns_on") and not S["dns"]["listen"] and t - last_retry > 60):
             dns_key, last_retry = C.get("dns_on"), t
             open_dns()
+        if NTP_PORT > 0 and not NTP_SOCK and t - last_retry > 60:
+            last_retry = t
+            open_ntp()
         want_probe = C.get("probe") and C.get("mode") in ("on", "watch") and C.get("probe_sock")
         every = PROBE_EVERY_BLOCKED if (C.get("mode") == "on" and blocked()) else PROBE_EVERY
         if C.get("probe_req") != last_probe_req or (want_probe and t - last_probe > every):

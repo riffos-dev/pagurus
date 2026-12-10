@@ -219,9 +219,26 @@ vorkommen. Gesperrte („Nur Anzeige“) und Offline-Rollos werden bei Raum/Alle
 die Automatik, nicht fürs Fahren von Hand. Admins: *Einstellungen* des Geräts und **Kalibrieren** (Laufzeit
 einmessen, danach Position in %).
 
+**Versetzt fahren:** Zeitpläne, Regeln, Szenen und Beschattung fahren mehrere Rollos nacheinander, das erste sofort,
+dann je eins im eingestellten Abstand (Standard 60 s, 0 = alle gleichzeitig; Karte *Versetzt fahren* unten in der
+Rubrik). „Auch von Hand“ (Standard an) gilt für *Alle auf/zu*, Räume und Szenen. Ein einzelnes Rollo von Hand fährt
+immer sofort und nimmt eine noch wartende Fahrt dieses Rollos aus der Reihe. Wartende Rollos zeigen „⏳ folgt ca. …“.
+Die Reihe lebt im Speicher: Ein Neustart der Cloud verwirft wartende Fahrten.
+
+**Ohne Internet:** Die Cloud rechnet Zeitpläne und Sonnenauf-/untergang selbst mit der Uhr des Rechners, das Internet
+braucht sie dafür nicht. Zeitpläne, die direkt auf einem Shelly liegen (Shelly-App), brauchen dagegen die Uhr des
+Geräts, und die kommt ab Werk aus dem Internet: Nach einem Stromausfall ohne Internet laufen sie nicht.
+*Automatik → Zeitpläne → Von Geräten übernehmen* liest diese Pläne (`Schedule.List`), legt sie als Cloud-Zeitpläne an
+(Uhrzeit, Sonnenauf-/untergang ± Versatz, Wochentage; öffnen, schließen, Position, Schalten, Helligkeit), sichert sie
+vorher (`data/zeitplaene-geraete/<Gerät>_<Zeit>.json` und Geräte-Sicherung) und löscht sie auf dem Gerät. Nicht
+Übertragbares (Script, HTTP-Aufruf, Tag im Monat, Wiederholung alle n Minuten) bleibt auf dem Gerät, außer
+„Nicht übertragbare auch löschen“ ist an. Hat die Cloud keinen Standort, übernimmt sie ihn vom Gerät.
+API: `GET /api/schedules/devices`, `POST /api/schedules/devices/import` `{"devs": [...], "delete_rest": false}`.
+
 Ob Rollos zusätzlich unter *Geräte* stehen, steht unter *Einstellungen → Allgemein → Ansicht* (Standard: ja).
 API: `GET /api/covers` (Beschattung, nächster Zeitplan, Fehler je Rollo), `POST /api/covers/move`
-`{"ids": [...], "action": "open|close|stop|pos", "pos": 0–100}`, `POST /api/covers/<dev>/calibrate`.
+`{"ids": [...], "action": "open|close|stop|pos", "pos": 0–100}` (mehrere versetzt: Antwort `queued`, `gap`),
+`POST /api/covers/<dev>/calibrate`, `POST /api/covers/settings` `{"in_devs", "stagger_s", "stagger_manual"}`.
 
 ## Beschattung
 
@@ -355,6 +372,13 @@ damit per Name schalten statt per IP.
   und die bisherige Adresse wird als feste Adresse eingetragen – die IP bleibt gleich. Nur bei aktivem Pagurus-DHCP.
 - **Aktionen per Name:** liest die Webhooks aller Pagurus-/Shelly-Geräte, stellt IP-URLs auf Namen um und ordnet
   Ziele zu, die es nicht mehr gibt. Vorher wird das Gerät gesichert.
+- **Zeitserver (NTP, ab Dienst 1.1.0):** antwortet auf Port 123/UDP mit der Uhr des Rechners, unabhängig von der
+  DHCP-Betriebsart – die Geräte behalten die richtige Zeit auch ohne Internet (der Rechner läuft mit seiner
+  gepufferten Uhr weiter). Per DHCP-Option 42 mitgegeben (abschaltbar). Shellys werten die Option nicht aus:
+  *Einstellungen → Geräte → Uhrzeit der Geräte* zeigt Zeitserver und Uhrzeit je Gerät und stellt alle Shellys
+  (Gen2+) und Pagurus-Geräte auf die Adresse des Dienstes (`Sys.SetConfig sntp.server`; Shellys können nur einen).
+  Steht die Rechneruhr vor 2026, antwortet er nicht. `NTP_PORT=0` in der .env schaltet ihn ab.
+  API: `GET /api/clocks`, `POST /api/clocks` `{"server": "192.168.3.3"}`.
 
 ### Einrichten (Proxmox)
 
