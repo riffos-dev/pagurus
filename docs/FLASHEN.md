@@ -138,6 +138,9 @@ esptool.py --port COM5 write_flash -fm dout 0x0 pagurus-1pm.bin
 Die Belegung der Stiftleiste (3V3, GND, RX, TX, GPIO0) steht auf der Platine bzw. in der Tasmota-Doku.
 Bei der Duo ist das Gehäuse verklebt – dieser Weg ist dort nur mit Aufwand möglich.
 
+**Shelly H&T (`SHHT-1`):** nur dieser Weg, und **ohne** `erase_flash` – Ablauf mit Sicherung in
+[SHELLY-HT.md](SHELLY-HT.md#flashen-per-usb-seriell).
+
 ---
 
 ## Nach dem Flashen
@@ -159,7 +162,7 @@ Bei der Duo ist das Gehäuse verklebt – dieser Weg ist dort nur mit Aufwand m�
 
 - Quelle ist `update.json` in diesem Repo; jedes Gerät lädt nur die Datei seiner Variante.
 - Vor dem Umschalten wird die **SHA-256** geprüft; stimmt sie nicht, bleibt die alte Firmware.
-- **Rückweg (ab 1.35.0):** Die neue Firmware läuft 15 Minuten auf Probe. Stürzt sie ab oder bekommt WLAN/MQTT nicht hin,
+- **Rückweg (ab 1.36.0):** Die neue Firmware läuft 15 Minuten auf Probe. Stürzt sie ab oder bekommt WLAN/MQTT nicht hin,
   geht das Gerät selbst auf die vorige Version zurück. Von Hand: `Pagurus.Rollback` bzw. in der Pagurus Cloud
   „Zurück auf …“. Details in [API.md](API.md#update-mit-rückweg-ab-1350).
 - **Gestaffelt über die Pagurus Cloud:** Einstellungen → Geräte → Firmware → „Gestaffelt aktualisieren“ – erst die

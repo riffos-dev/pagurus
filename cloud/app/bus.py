@@ -124,6 +124,50 @@ def is_gen1_sensor(dev):
     return bool(r and r["comp"] == GEN1_SENSOR)
 
 
+# Pagurus OS auf dem Shelly H&T Gen1 (pagurus-ht-<mac>): meldet wie ein Shelly Plus H&T (temperature:0, humidity:0,
+# devicepower:0, dazu ht mit Weckabstand) und schlaeft dazwischen. Die Zeile sieht aus wie ein Gen1-Batteriefuehler
+# (comp sensor:0: Temperatur, Feuchte, Batterie, „schlaeft“) – nur Befehle gehen, solange er nach Tastendruck wach ist.
+def is_ht(dev):
+    return str(dev).startswith(("pagurus-ht-", "hermit-ht-"))
+
+
+def ht_status(dev, comp, d, live=True):
+    st = {}
+    if comp.startswith("temperature:") and d.get("tC") is not None:
+        st["temperature"] = {"tC": d["tC"]}
+    elif comp.startswith("humidity:") and d.get("rh") is not None:
+        st["humidity"] = {"rh": d["rh"]}
+    elif comp.startswith("devicepower:"):
+        b = d.get("battery") or {}
+        if b.get("percent") is not None:
+            st["battery"] = b["percent"]
+        if b.get("V") is not None:
+            st["battery_V"] = b["V"]
+    elif comp == "ht":
+        for k in ("period", "wake", "session"):
+            if k in d:
+                st["ht_" + k] = d[k]
+    if not st:
+        if live:
+            seen(dev)
+        return
+    if comp == "ht" and "session" in d:
+        st["sleeping"] = not d["session"]
+    set_status(dev, GEN1_SENSOR, st, merge=True, live=live)
+
+
+def ht_overdue():
+    """Vom Watchdog: H&T, der sich laenger als dreimal seinen Weckabstand (mind. 3 h) nicht gemeldet hat, gilt als offline
+    (Batterie leer, WLAN weg). Meldet er sich wieder, ist er sofort wieder online."""
+    now = time.time()
+    for r in q("SELECT id, status, last_seen FROM devices WHERE online=1 AND comp=? AND (id LIKE 'pagurus-ht-%' "
+               "OR id LIKE 'hermit-ht-%')", (GEN1_SENSOR,)):
+        per = json.loads(r["status"] or "{}").get("ht_period")
+        per = 3600 if per is None else per or 86400   # 0 = nur Taste/Schwellen: erst nach 3 Tagen Stille offline
+        if r["last_seen"] and now - r["last_seen"] > max(3 * per, 3 * 3600) + 600:
+            seen(r["id"], online=False)
+
+
 def real_id(row):
     return row.split("~", 1)[0]
 
@@ -218,6 +262,8 @@ class Bus:
             if smoke.is_smoke(dev):               # Rauchmelder: offline = schlaeft (Batterie), kein Ausfall
                 smoke.online(dev, on, retained)
                 return
+            if not on and (is_ht(dev) or is_gen1_sensor(dev)):
+                return                            # Batteriefuehler: Strom weg = schlaeft (Ausfall erkennt ht_overdue)
             seen(dev, online=on)
             for v in channel_rows(dev):
                 seen(v, online=on)
@@ -252,8 +298,12 @@ class Bus:
                 shade.sensor(dev, comp, d, live=live)
                 if comp.startswith("illuminance:"):
                     presence.illuminance(dev, d)
-                if live:
+                if is_ht(dev):
+                    ht_status(dev, comp, d, live=live)
+                elif live:
                     seen(dev)
+            elif is_ht(dev) and (comp.startswith("devicepower:") or comp == "ht"):
+                ht_status(dev, comp, d, live=live)
             elif comp.startswith("presencezone:"):
                 presence.zone(dev, comp, d, live=live)
                 if live:
@@ -302,6 +352,10 @@ class Bus:
                         shade.sensor(dev, k, v)
                         if k.startswith("illuminance:"):
                             presence.illuminance(dev, v)
+                        if is_ht(dev):
+                            ht_status(dev, k, v)
+                    elif isinstance(v, dict) and is_ht(dev) and (k.startswith("devicepower:") or k == "ht"):
+                        ht_status(dev, k, v)
                     elif isinstance(v, dict) and k.startswith("presencezone:"):
                         presence.zone(dev, k, v)
                     elif isinstance(v, dict) and k.startswith("bthome"):
@@ -370,7 +424,7 @@ class Bus:
         time.sleep(1)
         try:
             r = q("SELECT comp, status, gen FROM devices WHERE id=?", (dev,), one=True)
-            if not r or (r["gen"] or 2) < 2 or smoke.is_smoke(dev, r["comp"]):
+            if not r or (r["gen"] or 2) < 2 or smoke.is_smoke(dev, r["comp"]) or r["comp"] == GEN1_SENSOR or is_ht(dev):
                 return
             try:                                   # IP fuer Anzeige und Wandtafel-Bindung (GetDeviceInfo hat keine)
                 w = self.rpc(dev, "WiFi.GetStatus")
@@ -424,7 +478,7 @@ class Bus:
             raise RuntimeError(f"{dev_name(dev)}: Zigbee-Gerät – wird über Zigbee2MQTT gesteuert")
         if not self.connected:
             raise RuntimeError("Keine Verbindung zum MQTT-Broker")
-        if is_gen1_sensor(real_id(dev)):
+        if is_gen1_sensor(real_id(dev)) and not is_ht(real_id(dev)):
             raise RuntimeError(f"{dev_name(dev)}: Batteriefühler – nur Messwerte, keine Befehle")
         if method.startswith("Climate."):          # Klima-ESP wartet auf die Anlage (UART), Midea bis ~4 s
             timeout = max(timeout, 15)
@@ -437,6 +491,8 @@ class Bus:
                 req["params"] = params
             self.c.publish(f"{real_id(dev)}/rpc", json.dumps(req, ensure_ascii=False).encode())  # Shelly-JSON versteht nur \u00XX-Escapes
             if not ev.wait(timeout):
+                if is_ht(real_id(dev)):
+                    raise TimeoutError(f"{dev_name(dev)} schläft – Taste am Gerät kurz drücken, dann ist er einige Minuten erreichbar")
                 raise TimeoutError(f"{dev_name(dev)} antwortet nicht")
             r = box[0]
             if "error" in r:
@@ -573,13 +629,20 @@ def rename_legacy(dev):
     if base in _RENAMED:
         return
     _RENAMED.add(base)
-    old = "hermit-" + base[len("pagurus-"):]
-    if q("SELECT 1 FROM devices WHERE id=?", (base,), one=True) or \
-            not q("SELECT 1 FROM devices WHERE id=?", (old,), one=True):
+    if q("SELECT 1 FROM devices WHERE id=?", (base,), one=True):
         return
-    n = core.rename_everywhere(old, base)
-    history.rename(old, base)
-    print(f"Geraet {old} heisst jetzt {base} – {n} Eintraege uebernommen", flush=True)
+    olds = ["hermit-" + base[len("pagurus-"):]]
+    if base.startswith("pagurus-ht-") and len(base) == len("pagurus-ht-") + 12:
+        # Shelly H&T Gen1, vorher mit Original-Firmware per MQTT eingebunden (shellyht-<letzte 6 der MAC>):
+        # Name, Raum, Verlauf, Regeln uebernehmen
+        olds.append("shellyht-" + base[-6:].upper())
+    for old in olds:
+        if not q("SELECT 1 FROM devices WHERE id=?", (old,), one=True):
+            continue
+        n = core.rename_everywhere(old, base)
+        history.rename(old, base)
+        print(f"Geraet {old} heisst jetzt {base} – {n} Eintraege uebernommen", flush=True)
+        return
 
 
 def seen(dev, online=None):

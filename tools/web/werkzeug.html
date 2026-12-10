@@ -209,6 +209,8 @@ const fits = v => !v.mb || !flashMB || (v.mb >= 16 ? flashMB >= 16 : flashMB ===
   document.querySelectorAll(".v").forEach(el => el.onclick = () => {
     document.querySelectorAll(".v").forEach(x => { x.classList.toggle("sel", x === el); x.querySelector("input").checked = x === el; });
     chosen = INFO.usb.find(v => v.variant === el.dataset.v);
+    // H&T: nicht löschen – WLAN wird aus der Original-Firmware übernommen, der Fühler schläft sonst ohne Netz
+    $("erase").checked = chosen.variant !== "pagurus-ht";
     $("fcard").hidden = false; $("fstat").textContent = `${chosen.file} an 0x0`;
   });
   if (main.length === 1) document.querySelector("#vlist .v").click();

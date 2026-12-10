@@ -23,6 +23,7 @@ VARIANTS = {               # PlatformIO-Env -> Name in bin/ und Schluessel in up
     "shelly25_cover": "pagurus-25-cover",
     "i3": "pagurus-i3",
     "shelly3em": "pagurus-3em",
+    "shellyht": "pagurus-ht",
     "shelly1pm_meter": "pagurus-1pm-meter",
     "plugs_meter": "pagurus-plugs-meter",
     "plug_meter": "pagurus-plug-meter",
@@ -62,7 +63,7 @@ for env, name in VARIANTS.items():
         g.write(data)
     files[name] = {"url": f"bin/{name}.bin", "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
     if name not in ONE_MB:
-        # Ab 1.35.0 laedt Pagurus OS (2 MB) die gepackte Datei: nur so passen neue und alte Firmware zugleich in den
+        # Ab 1.36.0 laedt Pagurus OS (2 MB) die gepackte Datei: nur so passen neue und alte Firmware zugleich in den
         # freien Flash (Rueckweg). Gebaut mit flash_mode dout – eboot entpackt ohne den Flash-Modus anzupassen.
         gz = (bindir / f"{name}.bin.gz").read_bytes()
         files[name].update({"gz": f"bin/{name}.bin.gz", "gz_sha256": hashlib.sha256(gz).hexdigest(), "gz_size": len(gz)})
@@ -161,6 +162,7 @@ MODELS = {
     "Shelly-2.5":    ["pagurus-25", "pagurus-25-cover"],
     "Shelly-i3":     ["pagurus-i3"],
     "Shelly-3EM":    ["pagurus-3em"],
+    "Shelly-HT":     ["pagurus-ht"],
     "Sonoff-RF-Bridge": ["pagurus-rfbridge"],
     "Steckdose-1MB-ESP8285": ["pagurus-plug1m"],
     "Gosund-SP112": ["pagurus-sp112"],

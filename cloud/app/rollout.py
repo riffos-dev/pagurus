@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 D.Koch – Pagurus Cloud
-"""Gestaffelte Firmware-Updates fuer Pagurus OS mit Rueckweg (ab Cloud 1.67.0).
+"""Gestaffelte Firmware-Updates fuer Pagurus OS mit Rueckweg (ab Cloud 1.68.0).
 
 Ringe je Geraet: 1 = Testgeraete, 2 = Normal (Standard), 3 = Zuletzt (wichtige Geraete), 0 = nie automatisch.
 Ablauf: Steht in update.json eine neue Version, bekommt Ring 1 sie (im Zeitfenster, hoechstens N Geraete zugleich).
-Ab Pagurus OS 1.35.0 laeuft jede neue Firmware auf Probe und geht selbst zurueck, wenn sie nicht gesund wird
+Ab RiffOS 1.36.0 laeuft jede neue Firmware auf Probe und geht selbst zurueck, wenn sie nicht gesund wird
 (Absturz, kein WLAN/MQTT). Hier wird beobachtet: kommt das Geraet mit der neuen Version wieder und bestaetigt sie,
 und hat es dieselben Komponenten und Messwerte wie vorher (Shelly.GetStatus, einmal nachgeprueft), ist es gut.
 Geht es zurueck, kommt es nicht wieder oder startet es danach mehrmals neu, haelt der Rollout an
@@ -484,7 +484,7 @@ def retry(dev):
 
 
 def rollback(dev):
-    """Von Hand zurueck auf die vorige Version (Pagurus OS 1.35+)."""
+    """Von Hand zurueck auf die vorige Version (RiffOS 1.36+)."""
     res = BUS.rpc(dev, "Pagurus.Rollback", {"reason": "manual"}, 10) or {}
     with _tick_lock:
         st = state()

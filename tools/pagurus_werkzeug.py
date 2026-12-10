@@ -42,7 +42,7 @@ else:
 sys.path.insert(0, str(HERE))
 import pagurus_scanner as ps  # noqa: E402
 
-VERSION = "1.0.10"
+VERSION = "1.0.11"
 RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
 PORT = 8270
 UA = f"PagurusWerkzeug/{VERSION}"
@@ -65,6 +65,7 @@ USB_VARIANTS = [
     ("pagurus-25-cover", "ESP8266", "pagurus-25-cover.bin", "Shelly 2.5 – Rollladen", 2),
     ("pagurus-i3", "ESP8266", "pagurus-i3.bin", "Shelly i3 (3 Eingänge)", 2),
     ("pagurus-3em", "ESP8266", "pagurus-3em.bin", "Shelly 3EM (drei Phasen)", 2),
+    ("pagurus-ht", "ESP8266", "pagurus-ht.bin", "Shelly H&T Gen1 (Batterie)", 2),
     ("pagurus-rfbridge", "ESP8266", "pagurus-rfbridge.bin", "Sonoff RF Bridge (ESP8285, 1 MB)", 1),
     ("pagurus-plug1m", "ESP8266", "pagurus-plug1m.bin", "1-MB-Steckdose (ESP8285)", 1),
     ("pagurus-sp112", "ESP8266", "pagurus-sp112.bin", "Gosund SP112 (ESP8285, 1 MB)", 1),
@@ -133,7 +134,7 @@ class Firmware:
                 return f.get("sha256")
             if f.get("loader") == "bin/" + name:
                 return f.get("loader_sha256")
-            if f.get("gz") == "bin/" + name:              # ab Pagurus OS 1.35.0: gepackte Datei (Rueckweg)
+            if f.get("gz") == "bin/" + name:              # ab RiffOS 1.36.0: gepackte Datei (Rueckweg)
                 return f.get("gz_sha256")
         return None
 

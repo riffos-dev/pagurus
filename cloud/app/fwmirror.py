@@ -173,7 +173,7 @@ def _job(dev, base):
                 return
             # Datei(en) vorab laden und pruefen – sonst wartet das Geraet auf den ersten Download
             f = m["files"][variant]
-            for k in ("url", "loader", "gz"):          # gz: RiffOS 1.35+ laedt gepackt (Rueckweg-Kopie)
+            for k in ("url", "loader", "gz"):          # gz: RiffOS 1.36+ laedt gepackt (Rueckweg-Kopie)
                 if f.get(k):
                     file_path(f[k].split("/", 1)[1])
             mirror = base + "/fw/update.json"

@@ -32,11 +32,11 @@ POST http://<ip>/rpc                         Body: {"id":1,"src":"script","metho
 | `Shelly.SetAuth` | `pass` (Text oder `null`) | Passwort setzen/entfernen *(Gen2: `ha1`)* |
 | `Shelly.CheckForUpdate` | – | `{"stable":{"version":"x.y.z"}}` oder `{}` |
 | `Shelly.Update` | `stage:"stable"` oder `url` | installiert im Hintergrund, Relais bleibt im Zustand |
-| `Pagurus.Rollback` | `reason` (optional, wird gemeldet) | zurück auf die vorige Version → `{from, to}`, Neustart nach 1 s (ab 1.35.0) |
+| `Pagurus.Rollback` | `reason` (optional, wird gemeldet) | zurück auf die vorige Version → `{from, to}`, Neustart nach 1 s (ab 1.36.0) |
 | `Pagurus.FwConfirm` | – | Probezeit sofort beenden, neue Version gilt als gut → `{confirmed}` |
 | `Pagurus.FwSafe` | `plan:{size, raw}` (optional, ESP8266) | Stand des Rückwegs; ESP8266 dazu Lage der Kopien im Flash und mit `plan` die Lage eines Updates dieser Größe (es wird nichts geschrieben) |
 
-### Update mit Rückweg (ab 1.35.0)
+### Update mit Rückweg (ab 1.36.0)
 
 Eine neu installierte Firmware läuft **15 Minuten auf Probe**. Sie gilt als gut, sobald sie nach mindestens 90 s
 Laufzeit **60 s am Stück gesund** ist: WLAN verbunden und – falls eingerichtet – MQTT verbunden. Sonst geht das Gerät
@@ -48,11 +48,11 @@ selbst auf die vorige Version zurück: nach **zwei Abstürzen** in der Probezeit
 - **ESP8266 mit 2 MB oder mehr:** Updates kommen gepackt (`.bin.gz`, Felder `gz`/`gz_sha256` in `update.json`). Die neue
   Datei wird so in den freien Flash geschrieben, dass die Kopie der laufenden Firmware erhalten bleibt; eboot entpackt
   beim Neustart die neue, beim Rückweg die alte Kopie nach 0. Vor dem Rückweg wird die alte Kopie per SHA-256 geprüft.
-  Den Rückweg gibt es ab dem zweiten Update mit 1.35.0 oder neuer (die Version davor hat keine Kopie hinterlassen).
+  Den Rückweg gibt es ab dem zweiten Update mit 1.36.0 oder neuer (die Version davor hat keine Kopie hinterlassen).
 - **1-MB-Geräte** (RF Bridge, Steckdose ESP8285, SP112): kein Platz für zwei Kopien, kein Rückweg.
 
 `Sys.GetStatus` (und MQTT `status/sys`) meldet den Stand unter `rollback`:
-`{"trial":true, "trial_left":812, "prev":"1.35.0", "possible":true, "last":{"from":"1.35.1","to":"1.35.0","why":"crash","ts":…}}`
+`{"trial":true, "trial_left":812, "prev":"1.36.0", "possible":true, "last":{"from":"1.36.1","to":"1.36.0","why":"crash","ts":…}}`
 – `why`: `crash` (Abstürze), `timeout` (nicht gesund geworden), `boot` (Neustart in der Probezeit, ESP32), `manual`, `cloud`.
 `last` bleibt bis zum nächsten Update stehen.
 
@@ -172,6 +172,14 @@ Wie Shelly Pro 3EM. `EM.GetStatus` (`id:0`): `a_current`, `a_voltage`, `a_act_po
 | `Pagurus.EmCalib` | ohne Parameter lesen; `{"calib":{…Inhalt von calib.dat…}}` setzen (`source` `import`/`manual`, `partial:true` für einzelne Werte); `{"reset":true}` Startwerte |
 | `Pagurus.EmTotals` | Zählerstände setzen (Wh): `a_total_act_energy`, `a_total_act_ret_energy` … `c_…`; fehlende Felder bleiben |
 | `Pagurus.Ade` | ADE7880-Diagnose (Register, Zyklen, letzter Fehler), `{"reinit":true}` neu starten |
+
+## Temperatur, Feuchte, Batterie (Shelly H&T, ab 1.35.0)
+
+Wie Shelly Plus H&T: `Temperature.GetStatus` (`tC`, `tF`), `Humidity.GetStatus` (`rh`), `DevicePower.GetStatus`
+(`battery.V`, `battery.percent`, `external.present`), `Temperature.SetConfig`/`Humidity.SetConfig` (`name`,
+`report_thr_C`/`report_thr`, `offset_C`/`offset`). Dazu `HT.GetStatus`, `HT.GetConfig`, `HT.SetConfig` (`period`,
+`temp_thr`, `hum_thr`, `awake`, `max_run`, `stm_unit`), `HT.Stay` (`s`), `HT.Sleep`, `HT.Stm` (Diagnose).
+Erreichbar nur in der Wachphase – Einzelheiten in [SHELLY-HT.md](SHELLY-HT.md#diagnose).
 
 ## RF (Sonoff RF Bridge)
 

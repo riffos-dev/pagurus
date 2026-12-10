@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus Cloud 1.67.0
+## Pagurus Cloud 1.68.0
 - **Gestaffelte Firmware-Updates** (Einstellungen → Geräte → Firmware → „Gestaffelt aktualisieren“): Jedes
   Pagurus-Gerät bekommt einen Ring – **Testgeräte**, **Normal** (Standard), **Zuletzt** (z. B. Haustür) oder **Nie
   automatisch**. Eine neue Version geht zuerst an die Testgeräte, nach der Wartezeit (Standard 24 h) an „Normal“,
@@ -16,10 +16,10 @@
   zeigen (einmal nach 3 min nachgeprüft), sonst Zurückrollen (`Pagurus.Rollback`) und Anhalten.
 - Der Rollout installiert über den Firmware-Spiegel der Cloud (HTTP, wie „Aktualisieren“ seit 1.66.2), sonst direkt
   von GitHub; schlägt das Laden fehl, gibt es einen zweiten Versuch. Der Spiegel lädt auch die gepackte Datei vorab.
-- Firmware-Tabelle: Ring je Gerät, „auf Probe“, letzter Rückweg und Knopf **„Zurück auf <Version>“** (Pagurus OS 1.35+).
+- Firmware-Tabelle: Ring je Gerät, „auf Probe“, letzter Rückweg und Knopf **„Zurück auf <Version>“** (RiffOS 1.36+).
   API: `GET/POST /api/rollout`, `POST /api/firmware/rollback`.
 
-## Pagurus OS 1.35.0
+## Pagurus OS 1.36.0
 - **Update mit Rückweg.** Eine neu installierte Firmware läuft 15 Minuten auf Probe und gilt erst als gut, wenn sie
   60 s am Stück WLAN und (falls eingerichtet) MQTT hat. Nach zwei Abstürzen in der Probezeit oder an deren Ende geht
   das Gerät selbst auf die vorige Version zurück. Stand in `Sys.GetStatus` → `rollback` (auch MQTT `status/sys`),
@@ -30,10 +30,50 @@
   Die neue Firmware kommt gepackt (`.bin.gz`, neue Felder `gz`, `gz_sha256`, `gz_size` in `update.json`) und wird so
   abgelegt, dass die Kopie der laufenden Firmware im freien Flash erhalten bleibt; eboot entpackt sie beim Neustart.
   Der Rückweg kopiert die alte Kopie zurück (vorher SHA-256-Prüfung). Nach dem Schreiben wird die neue Datei aus dem
-  Flash zurückgelesen und geprüft. Den Rückweg gibt es ab dem zweiten Update mit 1.35.0 oder neuer.
+  Flash zurückgelesen und geprüft. Den Rückweg gibt es ab dem zweiten Update mit 1.36.0 oder neuer.
+- **H&T** (schaltet nach jeder Meldung ab): Die neue Firmware gilt als gut, sobald sie einmal mit WLAN und MQTT
+  gemeldet hat; zwei Abstürze vorher führen zum Rückweg.
 - Von einer Version, von der das Gerät zurückgegangen ist, installiert das automatische Update sie nicht noch einmal
   (von Hand geht es).
 - Werkzeug: Netz-Update über den PC liefert auch die gepackten Dateien aus und prüft deren SHA-256.
+
+## Pagurus OS 1.35.0
+- **Shelly H&T Gen1** (`SHHT-1`) wird unterstützt: neue Variante `pagurus-ht`. Der Fühler hängt am STM32-Koprozessor,
+  der auch Batterie, Taste, Weck-Timer und den Strom des ESP verwaltet; Pagurus spricht dessen SPI-Protokoll
+  (GPIO12–15, nach [oxynatOr/esphome-shelly_ht_gen1](https://github.com/oxynatOr/esphome-shelly_ht_gen1), MIT) und
+  fasst BOOT0/NRST (GPIO4/5) nie an. Komponenten wie der Shelly Plus H&T: `temperature:0`, `humidity:0`,
+  `devicepower:0` (Batterie V/%), dazu `ht` (Weckgrund, Wachphase, STM-Status).
+- Meldung: Werte lesen, WLAN mit gemerktem Access Point/Kanal (kein Suchlauf), MQTT senden, abschalten – spätestens
+  nach 25 s. Standard: stündlich und bei 1 °C / 5 % Änderung (einstellbar, `HT.SetConfig`).
+- Wachphase nach Tastendruck, Batteriewechsel, erstem Start oder ohne WLAN: gut 8 Minuten Weboberfläche, RPC, MQTT
+  und Updates, jede Bedienung verlängert; „Jetzt schlafen“ bzw. `HT.Sleep`, `HT.Stay`, Diagnose `HT.Stm`.
+- Weboberfläche: Reiter **Fühler** mit Weckabstand, Schwellen, Korrekturwerten, Wachzeit; Status mit Temperatur,
+  Feuchte, Batterie und Weckgrund. Gen1-`/status` mit `tmp`, `hum`, `bat`, `act_reasons`.
+- Flashen nur per USB-Seriell, ohne Löschen (WLAN wird aus der Original-Firmware übernommen); Anleitung in
+  [docs/SHELLY-HT.md](docs/SHELLY-HT.md). Noch nicht am Gerät getestet.
+
+## Pagurus Cloud 1.67.0
+- **Shelly H&T mit Pagurus OS** (`pagurus-ht-…`) erscheint als Batteriefühler: Temperatur, Feuchte, Batterie in % und
+  Volt, „meldet spätestens alle … min“, in der Wachphase „wach (Taste gedrückt)“. Schlafen ist kein Ausfall; offline
+  erst nach dreimal Weckabstand ohne Meldung (mindestens 3 h). Befehle an den schlafenden Fühler enden mit
+  „schläft – Taste am Gerät kurz drücken …“.
+- War der H&T vorher mit Original-Firmware per MQTT eingebunden (`shellyht-<MAC>`), übernimmt die Cloud Name, Raum,
+  Verlauf und Regeln auf die neue ID. Das gilt jetzt auch, wenn ein Gerät über „Einbinden“ (Adopt) kommt: bisher legte
+  Adopt die neue ID an, bevor die Übernahme von `hermit-…` greifen konnte.
+
+## Pagurus Werkzeug 1.0.11
+- USB flashen: Variante **Shelly H&T Gen1 (Batterie)** (`pagurus-ht`); bei ihr ist „Flash vorher komplett löschen“
+  aus, damit das WLAN aus der Original-Firmware übernommen wird.
+- Flasher: Ein Shelly H&T (`SHHT-1`) im Netz wird mit Hinweis auf den USB-Weg abgelehnt statt als „kein unterstütztes
+  Gerät“.
+
+## Pagurus Cloud 1.66.3
+- **Offline-Klimaanlagen ohne alte Messwerte.** Seit 1.51.1 zeigen Offline-Geräte keinen alten Schaltzustand und keine
+  alte Leistung mehr; bei Klimaanlagen blieben aber Raum-, Ausblas- und Außentemperatur, der Fühler am Dongle
+  (DHT22, Temperatur/Feuchte) und die Lüfterzeile stehen, z. B. „Raum 26,0 °C · Fühler 21,3 °C / 41 % · Lüfter 1“
+  Stunden nach dem Abbruch. Diese Werte sind offline jetzt unbekannt (Geräte, Klima-Reiter, Wandtafel, Portal, Apps);
+  die Gerätekarte zeigt nur noch „offline“. Leistung und kWh eines gekoppelten Energiemessers bleiben, solange der
+  Messer selbst online ist – das ist der echte Verbrauch der Anlage.
 
 ## Pagurus Cloud 1.66.2
 - **Firmware-Updates per HTTP über die Cloud.** „Aktualisieren“ in der Firmware-Liste lässt Pagurus-Geräte das Update

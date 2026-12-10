@@ -282,6 +282,25 @@
   #define DEF_IN_TYPE  "button"
   #define DEF_IN_MODE  "detached"
   #define PWR_CAL_DEFAULT 1.0f
+#elif defined(DEVICE_SHELLYHT)
+  // Shelly H&T Gen1 (SHHT-1): Batterie-Fuehler. ESP8266 (2 MB) + STM32L031, dem Fuehler (SHT30), Taste, Weck-Timer und
+  // der Stromschalter des ESP gehoeren (src/ht_stm.h). Komponenten wie Shelly Plus H&T: temperature:0, humidity:0,
+  // devicepower:0. Der ESP laeuft nur kurz: messen, per MQTT melden, abschalten. Nach Tastendruck bleibt er einige Minuten
+  // wach (Weboberflaeche, Einstellungen, Update).
+  #define DEV_PREFIX   "pagurus-ht"
+  #define DEV_MODEL    "PAGURUS-HT"
+  #define DEV_APP      "HT"
+  #define GEN1_TYPE    "SHHT-1"
+  #define NO_OUTPUT    1
+  #define HAS_RELAY    0
+  #define HAS_INPUT    0
+  #define HAS_PM       0
+  #define HAS_TEMP     0
+  #define HAS_LED      0      // LED haengt am STM32
+  #define HAS_HT       1
+  #define PIN_STM_BOOT0 4     // nie anfassen
+  #define PIN_STM_NRST  5     // nie anfassen
+  #define PWR_CAL_DEFAULT 1.0f
 #else
   #error "DEVICE_SHELLY1 oder DEVICE_SHELLY1PM definieren"
 #endif
@@ -393,7 +412,10 @@
   #define HAS_IN3 0
 #endif
 #ifndef NO_OUTPUT
-  #define NO_OUTPUT 0         // 1 = nur Eingaenge (Shelly i3), keine switch-Komponente
+  #define NO_OUTPUT 0         // 1 = keine switch-Komponente (Shelly i3: nur Eingaenge, H&T: nur Fuehler)
+#endif
+#ifndef HAS_HT
+  #define HAS_HT 0            // 1 = Shelly H&T Gen1 (Batterie, STM32-Koprozessor)
 #endif
 #ifndef V_CAL_DEFAULT
   #define V_CAL_DEFAULT 0.16029f    // Tasmota BL0937: 822 * 1950 / 10 / T_us  -> V pro Hz

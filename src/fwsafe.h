@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 D.Koch – Pagurus OS
 #pragma once
-// Update mit Rueckweg (ab 1.35.0): Eine frisch installierte Firmware laeuft zuerst auf Probe. Ist sie innerhalb von
+// Update mit Rueckweg (ab 1.36.0): Eine frisch installierte Firmware laeuft zuerst auf Probe. Ist sie innerhalb von
 // 15 Minuten nicht 60 s am Stueck gesund (WLAN verbunden, MQTT verbunden falls eingerichtet) oder stuerzt sie in
 // der Probezeit zweimal ab, geht das Geraet selbst auf die vorige Version zurueck. Von Hand: RPC Pagurus.Rollback.
 //

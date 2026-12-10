@@ -336,6 +336,15 @@ Shelly Pro 3EM (`em:0`, `emdata:0`) mit zusätzlichem `switch:0` für das Relais
 
 ---
 
+## Shelly H&T
+
+Batterie-Fühler (`SHHT-1`) mit STM32-Koprozessor, Firmware `pagurus-ht` (ab 1.35.0): Komponenten wie der Shelly Plus H&T
+(`temperature:0`, `humidity:0`, `devicepower:0`) plus `ht`. Meldet stündlich und bei Änderung (1 °C / 5 %), schläft
+dazwischen, ist nach Tastendruck gut 8 Minuten erreichbar. GPIO4/GPIO5 (BOOT0/NRST des STM32) sind gesperrt.
+Flashen nur per USB-Seriell. Alles Weitere: **[SHELLY-HT.md](SHELLY-HT.md)**.
+
+---
+
 ## Weboberfläche
 
 | Reiter | Inhalt |
