@@ -25,10 +25,11 @@ if ($a === 'sync') {
     if (isset($in['scenes']) && is_array($in['scenes'])) kv_set('scenes', $in['scenes']);
     if (!empty($in['alerts_reset'])) $db->exec('DELETE FROM alerts');
     if (isset($in['alerts']) && is_array($in['alerts'])) {
-        $ins = $db->prepare('INSERT OR REPLACE INTO alerts(id, ts, dev, name, kind, text, ack) VALUES(?,?,?,?,?,?,?)');
+        $ins = $db->prepare('INSERT OR REPLACE INTO alerts(id, ts, dev, name, kind, text, ack, app, img) VALUES(?,?,?,?,?,?,?,?,?)');
         foreach ($in['alerts'] as $x) {
             $ins->execute([(int)$x['id'], (float)$x['ts'], (string)($x['dev'] ?? ''), (string)($x['name'] ?? ''),
-                           (string)($x['kind'] ?? ''), (string)($x['text'] ?? ''), (int)($x['ack'] ?? 0)]);
+                           (string)($x['kind'] ?? ''), (string)($x['text'] ?? ''), (int)($x['ack'] ?? 0),
+                           (int)($x['app'] ?? 1), (int)($x['img'] ?? 0)]);
         }
         $db->exec('DELETE FROM alerts WHERE id NOT IN (SELECT id FROM alerts ORDER BY id DESC LIMIT 200)');
     }

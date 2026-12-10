@@ -27,6 +27,9 @@ function db(): PDO {
                state TEXT DEFAULT \'new\', result TEXT, done REAL)');
     $cols = array_column($db->query('PRAGMA table_info(cmds)')->fetchAll(), 'name');
     if (!in_array('arg', $cols, true)) $db->exec('ALTER TABLE cmds ADD COLUMN arg TEXT');   // Klima-Parameter (JSON)
+    $acols = array_column($db->query('PRAGMA table_info(alerts)')->fetchAll(), 'name');
+    if (!in_array('app', $acols, true)) $db->exec('ALTER TABLE alerts ADD COLUMN app INTEGER DEFAULT 1');   // App soll klingeln
+    if (!in_array('img', $acols, true)) $db->exec('ALTER TABLE alerts ADD COLUMN img INTEGER DEFAULT 0');   // Bild in der Cloud
     $db->exec('CREATE TABLE IF NOT EXISTS fails (ip TEXT, ts REAL)');
     $db->exec('CREATE TABLE IF NOT EXISTS relay (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, method TEXT, path TEXT,
                body TEXT, ctype TEXT, role TEXT, state TEXT DEFAULT \'new\', status INTEGER, rctype TEXT, rbody TEXT)');

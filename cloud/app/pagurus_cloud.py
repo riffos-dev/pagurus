@@ -45,6 +45,7 @@ import elevate
 import fritz
 import victron
 import wiz
+import notify
 import nuki
 import portal
 import roomctl
@@ -291,6 +292,7 @@ def startup():
         set_setting("push_kinds", pk + ["smoke"])     # Rauchalarm muss auch bei alter Auswahl ankommen
     set_setting("mig_push_smoke", True)
     core.start_push()
+    notify.start()                              # Empfaenger, Ruhezeiten, Tuer lange offen, Wasser
     BUS.start()
     engine.start(BUS)
     shade.start(BUS)
@@ -328,6 +330,7 @@ app.include_router(fritz.router)
 app.include_router(victron.router)
 app.include_router(wiz.router)
 app.include_router(elevate.router)
+app.include_router(notify.router)
 
 
 @app.get("/")
@@ -1603,6 +1606,8 @@ async def settings_set(request: Request):
 @app.post("/api/push/test")
 async def push_test(request: Request):
     need(request, "admin")
+    if core.NOTIFY:                              # neue Empfaenger-Verwaltung: Test an alle
+        return await notify.notify_test(request)
     errs = await asyncio.to_thread(core.push_test)
     if errs:
         raise HTTPException(502, "; ".join(errs))

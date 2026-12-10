@@ -52,7 +52,9 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   MJPEG oder RTSP (z. B. ESP32-CAM)
 - **Erkennung in Kamerabildern** (lokal, nur CPU): **Gesichter** (Personen einlernen), **QR-Codes** und
   **Kennzeichen** – als Ereignis für Regeln (z. B. Türfalle öffnen), per MQTT und als Push mit Bild
-- **Meldungen** mit **Push** über ntfy oder Telegram
+- **Benachrichtigungen** an mehrere Empfänger über **Telegram**, **ntfy**, **E-Mail** und die **Pagurus-App** –
+  je Empfänger eigene Meldungsarten und Ruhezeit, Kamerabild bei Klingel/Kamera/Regeln, feste Meldungen für
+  Tür/Fenster lange offen und Wasseralarm
 - **Firmware-Übersicht** mit Update einzeln oder für alle Geräte
 - **Sicherung** der Geräte-Einstellungen (nachts automatisch) und Zurückspielen, auch auf ein Ersatzgerät
 - **Benutzer** mit Rollen (Administrator, Benutzer, Betrachter)
@@ -452,19 +454,36 @@ bis du sie mit **Entfernen** löschst.
 
 1. **Einstellungen → Strom & Standort:** Strompreis in ct/kWh, Breiten-/Längengrad (für Sonnenzeiten) und die
    Adresse der Cloud (z. B. `http://192.168.0.50:8080`, für URL-Auslöser).
-2. **Einstellungen → Push:** ntfy oder Telegram eintragen, **Testnachricht** senden.
+2. **Einstellungen → Benachrichtigungen:** Empfänger anlegen (Telegram, ntfy, E-Mail, App), **Test** senden.
 3. **Geräte → Bearbeiten:** Name und Raum vergeben.
 4. **Kühlgeräte → Gerät hinzufügen:** die Messsteckdose von Kühlschrank bzw. Gefriergerät zuordnen.
 5. **Wäsche → Gerät hinzufügen:** die Messsteckdose der Waschmaschine bzw. des Trockners zuordnen.
    Die Vorgaben passen für die meisten Geräte; nach ein paar Läufen zeigt die Cloud auch die Restzeit.
 
-**Push über ntfy:** App „ntfy“ installieren, ein langes, zufälliges Thema abonnieren (z. B.
-`pagurus-k7f3q9x2`) und in der Cloud `https://ntfy.sh/pagurus-k7f3q9x2` eintragen. Wer nichts über ntfy.sh
-schicken will, startet den eigenen ntfy-Server mit `docker compose --profile ntfy up -d` und trägt
-`http://<IP>:8090/<thema>` ein (Server in der App hinzufügen).
+**Benachrichtigungen** (*Einstellungen → Benachrichtigungen*): beliebig viele Empfänger, jeder mit eigener
+Auswahl der Meldungsarten (Überlast, offline, Klingel, Rauch, Wasser, Regel …) und **Ruhezeit** (z. B. 22–7 Uhr,
+Wochentage). In der Ruhezeit gehen nur die dort erlaubten Arten raus – Standard: Rauch, Wasser und
+Regel-Nachrichten mit Priorität „Alarm“. Gleiche Nachricht an denselben Empfänger höchstens einmal je Minute.
+„Benachrichtigungen senden“ aus = nichts wird verschickt, die Meldungen werden weiter gelistet.
 
-**Push über Telegram:** Bei @BotFather einen Bot anlegen (Token), dem Bot schreiben, die Chat-ID z. B. über
-`https://api.telegram.org/bot<TOKEN>/getUpdates` ablesen.
+- **Telegram:** Bei @BotFather einen Bot anlegen und den Token unter *Telegram-Bot* eintragen. Jede Person schreibt
+  dem Bot einmal (`/start`), dann beim Empfänger **Chats suchen** – die Chat-ID wird übernommen. Gruppen: Bot
+  aufnehmen und dort etwas schreiben. Bilder kommen als Foto.
+- **ntfy:** App „ntfy“ installieren, ein langes, zufälliges Thema abonnieren (z. B. `pagurus-k7f3q9x2`) und
+  `https://ntfy.sh/pagurus-k7f3q9x2` als Ziel eintragen. Eigener Server: `docker compose --profile ntfy up -d`,
+  Ziel `http://<IP>:8090/<thema>`.
+- **E-Mail:** SMTP-Zugang einmal eintragen (Server, Port, STARTTLS/SSL, Benutzer, App-Passwort), je Empfänger
+  eine Adresse. Bilder als Anhang.
+- **Pagurus-App:** klingelt nur bei den Arten des Empfängers „Pagurus-App“ (ab App 1.8.0; ältere Apps melden wie
+  bisher alles außer online/Reset/Update). Bilder zu Meldungen: `/api/alerts/<id>/img`.
+
+Regel-Aktion **Benachrichtigen**: Text (`{why}` = Auslöser), wahlweise nur an bestimmte Empfänger, mit Bild einer
+Kamera und Priorität normal/hoch/**Alarm** (Alarm geht auch in Ruhezeiten raus).
+Feste Meldungen: **Tür/Fenster lange offen** (Kontakte von BLU Door/Window, FRITZ!DECT, Nuki-Türsensor; nach N
+Minuten, optional wiederholt und „wieder zu“), **Wasseralarm** (Shelly Flood Gen2+ `flood:N`, BTHome-Feuchte),
+**fremder DHCP-Server** (Add-on DHCP, auch beim Mitlesen; je Server einmal). Gerät offline, Rauch, Klingel,
+Überlast usw. melden die jeweiligen Teile selbst. Bisherige Push-Einstellung (ein ntfy-Thema, ein Telegram-Chat)
+wird beim ersten Start als Empfänger übernommen.
 
 **Tür-/Fensterkontakt (z. B. Shelly Door/Window 2):** Regel mit Auslöser „URL-Aufruf“ anlegen, die angezeigte
 URL am Kontakt unter *Actions → Open* eintragen. Beispiel: Fenster auf → Raum Bad ausschalten.
