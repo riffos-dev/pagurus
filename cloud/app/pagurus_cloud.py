@@ -50,6 +50,7 @@ import notify
 import nuki
 import portal
 import roomctl
+import rollout
 import shade
 import smoke
 import vision
@@ -297,6 +298,7 @@ def startup():
     notify.start()                              # Empfaenger, Ruhezeiten, Tuer lange offen, Wasser
     BUS.start()
     engine.start(BUS)
+    rollout.start(BUS)                          # gestaffelte Firmware-Updates (nur wenn eingeschaltet)
     shade.start(BUS)
     covers.start(BUS)
     winopen.start(BUS)
@@ -1631,8 +1633,11 @@ def firmware():
     out = []
     for r in q("SELECT * FROM devices WHERE hidden=0 AND id NOT LIKE '%~%' ORDER BY COALESCE(NULLIF(name,''), id)"):
         d = dev_row(r, latest)
-        out.append({k: d.get(k) for k in ("id", "name", "model", "ver", "online", "hermit", "fw_new")})
-    return {"hermit_latest": latest, "checked": engine.FW["checked"], "devices": out}
+        o = {k: d.get(k) for k in ("id", "name", "model", "ver", "online", "hermit", "fw_new")}
+        if d.get("hermit"):
+            o.update(rollout.dev_info(r))         # Ring, Probezeit, Rueckweg
+        out.append(o)
+    return {"hermit_latest": latest, "checked": engine.FW["checked"], "devices": out, "rollout": rollout.view()}
 
 
 @app.post("/api/firmware/check")
@@ -1662,6 +1667,43 @@ async def firmware_update(request: Request):
         except Exception as e:
             res[dev] = f"Fehler: {e}"
     return {"result": res}
+
+
+@app.post("/api/firmware/rollback")
+async def firmware_rollback(request: Request):
+    """Pagurus OS 1.35+: zurueck auf die vorige Version (Kopie auf dem Geraet)."""
+    need(request, "admin")
+    d = await request.json()
+    get_dev(d.get("dev"))
+    try:
+        return await asyncio.to_thread(rollout.rollback, d["dev"])
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+
+# ======================= Gestaffelte Updates =======================
+@app.get("/api/rollout")
+def rollout_get():
+    return rollout.view()
+
+
+@app.post("/api/rollout")
+async def rollout_set(request: Request):
+    need(request, "admin")
+    d = await request.json()
+    try:
+        if d.get("action"):
+            return await asyncio.to_thread(rollout.action, d["action"])
+        if d.get("retry"):
+            return rollout.retry(d["retry"])
+        if d.get("dev") is not None and d.get("ring") is not None:
+            get_dev(d["dev"])
+            rollout.set_ring(d["dev"], d["ring"])
+            return rollout.view()
+        rollout.save_cfg(d.get("cfg") or {})
+        return rollout.view()
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
 
 
 # ======================= Sicherungen =======================

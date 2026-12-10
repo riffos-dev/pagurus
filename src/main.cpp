@@ -52,6 +52,13 @@
 #define FW_VERSION "1.8.7"
 #endif
 
+// Update mit Rueckweg (Probezeit, Rueckweg nach Absturz/Zeitablauf). 1 MB: kein Platz fuer zwei Kopien.
+#define HAS_FWSAFE (!FLASH_1M)
+#if HAS_FWSAFE
+#define FWS_LOG(s) LOGLN(s)
+#include "fwsafe.h"
+#endif
+
 // Alexa lokal (WeMo-/Hue-Emulation) – nicht bei Rollladen, Messfirmware und RF Bridge
 #define HAS_ALEXA (!IS_COVER && !IS_METER && !HAS_RF && !LITE && !NO_OUTPUT)
 
@@ -197,6 +204,9 @@ static const char* METHODS[] = {
   "Shelly.GetDeviceInfo", "Shelly.GetStatus", "Shelly.GetConfig", "Shelly.ListMethods",
   "Shelly.Reboot", "Shelly.FactoryReset", "Shelly.SetAuth",
   "Shelly.CheckForUpdate", "Shelly.Update",
+#if HAS_FWSAFE
+  "Pagurus.Rollback", "Pagurus.FwConfirm", "Pagurus.FwSafe",
+#endif
 #if IS_COVER
   "Cover.Open", "Cover.Close", "Cover.Stop", "Cover.GoToPosition", "Cover.Calibrate",
   "Cover.GetStatus", "Cover.GetConfig", "Cover.SetConfig", "Cover.ResetCounters",
@@ -2176,6 +2186,8 @@ void handleWifi() {
 // {"version":"1.4.0","files":{"pagurus-1pm":{"url":"bin/pagurus-1pm.bin","sha256":"…"}, …}}
 // Relative URLs werden relativ zur update.json aufgeloest.
 String updAvailVer, updAvailUrl, updAvailSha, updLastErr, updState = "idle";
+String updAvailGz, updAvailGzSha;      // gepackte Datei (eboot entpackt) – noetig fuer den Rueckweg auf 2 MB
+uint32_t updAvailRaw = 0;              // Groesse der ungepackten Datei
 #if FLASH_1M
 #include "upd_handoff.h"
 String updLoaderUrl, updLoaderSha;      // 1 MB: Zwischenschritt ueber den Loader
@@ -2259,7 +2271,7 @@ bool updCheck() {
   updLastErr = "";
   JsonVariantConst f = d["files"][DEV_VARIANT];
   updLastCheck = time(nullptr);
-  updAvailVer = ""; updAvailUrl = ""; updAvailSha = "";
+  updAvailVer = ""; updAvailUrl = ""; updAvailSha = ""; updAvailGz = ""; updAvailGzSha = ""; updAvailRaw = 0;
   String ver = jstr(d["version"], "");
   if (!ver.length() || !f["url"].is<const char*>()) { updLastErr = "Keine Datei für " DEV_VARIANT; return false; }
 #if FLASH_1M
@@ -2273,6 +2285,11 @@ bool updCheck() {
     updAvailUrl = resolveUrl(cfg.updUrl, f["url"].as<const char*>());
     updAvailSha = jstr(f["sha256"], "");
     updAvailSha.toLowerCase();
+    updAvailRaw = f["size"] | 0;
+    if (f["gz"].is<const char*>()) {
+      updAvailGz = resolveUrl(cfg.updUrl, f["gz"].as<const char*>());
+      updAvailGzSha = jstr(f["gz_sha256"], ""); updAvailGzSha.toLowerCase();
+    }
   }
   return true;
 }
@@ -2311,6 +2328,59 @@ String updInstall(const String& url, const String& sha) {
   return updFlash(url, sha);
 #endif
 }
+
+#if HAS_FWSAFE
+// Wie updFlash, aber ueber fws::Writer: neue Datei neben die Kopie der laufenden Firmware (Rueckweg).
+// ver = neue Version ("*" = unbekannt, freie URL), raw = Groesse nach dem Entpacken (0 = unbekannt)
+String updFlashSafe(const String& url, const String& sha, const String& ver, uint32_t raw) {
+  updState = "downloading";
+  HTTPClient http; std::unique_ptr<WiFiClient> cl;
+  if (!updOpen(http, cl, url)) { updState = "idle"; return "URL ungültig oder zu wenig RAM für HTTPS"; }
+  int code = http.GET();
+  if (code != 200) { http.end(); updState = "idle"; return "Download: HTTP " + String(code); }
+  int len = http.getSize();
+  if (len <= 0) { http.end(); updState = "idle"; return "Unbekannte Dateigröße"; }
+  fws::Writer w;
+  if (!w.begin(len, raw)) { http.end(); updState = "idle"; return w.err; }
+  br_sha256_context ctx; br_sha256_init(&ctx);
+  WiFiClient* st = http.getStreamPtr();
+  uint8_t buf[1024];
+  int left = len;
+  uint32_t last = millis();
+  bool ok = true;
+  while (left > 0 && millis() - last < 20000) {
+    size_t av = st->available();
+    if (!av) { if (!http.connected()) break; delay(1); continue; }
+    int n = st->readBytes(buf, av > sizeof(buf) ? sizeof(buf) : av);
+    if (n <= 0) continue;
+    if (n > left) n = left;
+    br_sha256_update(&ctx, buf, n);
+    if (!w.write(buf, n)) { ok = false; break; }
+    left -= n; last = millis();
+    yield();
+  }
+  http.end();
+  if (!ok) { updState = "idle"; return w.err; }
+  if (left > 0) { w.abort(); updState = "idle"; return "Download abgebrochen"; }
+  uint8_t h[32]; br_sha256_out(&ctx, h);
+  char hex[65]; for (int i = 0; i < 32; i++) sprintf(hex + i * 2, "%02x", h[i]);
+  if (sha.length() && sha != hex) { w.abort(); updState = "idle"; return "SHA-256 stimmt nicht – Update verworfen"; }
+  if (!w.end(ver, hex)) { updState = "idle"; return w.err; }
+  updState = "done";
+  rebootAt = millis() + 500;
+  return "";
+}
+
+// Regulaeres Update aus update.json: gepackt, wenn angeboten (nur dann passt der Rueckweg auf 2 MB)
+String updInstallAvail() {
+  if (updAvailGz.length()) {
+    String e = updFlashSafe(updAvailGz, updAvailGzSha, updAvailVer, updAvailRaw);
+    if (!e.length() || e.startsWith("SHA") || e.startsWith("Größe")) return e;
+    LOGF("Update gepackt fehlgeschlagen (%s) – ungepackt\n", e.c_str());
+  }
+  return updFlashSafe(updAvailUrl, updAvailSha, updAvailVer, 0);
+}
+#endif
 
 // Fehlgeschlagenes Update verwerfen. end(false) verwirft nur ein UNVOLLSTAENDIGES Image; ein vollstaendiges mit
 // falscher SHA-256 wird trotzdem abgeschlossen und der eboot-Kopierbefehl gesetzt. Ein spaeter abgebrochener
@@ -2369,6 +2439,10 @@ void handleUpdate() {
     }
     String url = updManualUrl.length() ? updManualUrl : updAvailUrl;
     String sha = updManualUrl.length() ? String("") : updAvailSha;
+#if HAS_FWSAFE
+    if (updManualUrl.length()) { updManualUrl = ""; updLastErr = updFlashSafe(url, "", "*", 0); return; }
+    if (url.length()) { updLastErr = updInstallAvail(); return; }
+#endif
     updManualUrl = "";
     if (url.length()) { updLastErr = updInstall(url, sha); }
     return;
@@ -2381,7 +2455,12 @@ void handleUpdate() {
     updNextTryMs = now + 600000UL;              // alle 10 min erneut, solange die Stunde laeuft
     updCheck();                                 // immer neu: update.json kann sich seit dem letzten Mal geaendert haben
     if (updAvailVer.length() && cfg.updMode == "install") {
+#if HAS_FWSAFE
+      if (fws::rejected(updAvailVer)) { updDoneDay = lt.tm_yday; return; }   // davon zurueckgegangen
+      updLastErr = updInstallAvail();
+#else
       updLastErr = updInstall(updAvailUrl, updAvailSha);
+#endif
     }
     if (!updAvailVer.length() || cfg.updMode != "install") updDoneDay = lt.tm_yday;
   }
@@ -2776,6 +2855,9 @@ void sysStatus(JsonObject o) {
   o["cfg_rev"] = cfg.cfgRev; o["webhook_rev"] = cfg.hookRev;
   JsonObject au = o["available_updates"].to<JsonObject>();
   if (updAvailVer.length()) au["stable"]["version"] = updAvailVer;
+#if HAS_FWSAFE
+  fws::status(o["rollback"].to<JsonObject>());
+#endif
 }
 
 void sysConfig(JsonObject o) {
@@ -3128,6 +3210,25 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     out.set(nullptr);
     return 0;
   }
+#if HAS_FWSAFE
+  if (m == "pagurus.rollback") {
+    // Zurueck auf die vorige Version (Kopie im Flash). {"reason":"cloud"} wird gemeldet (sys.rollback.last.why)
+    String why = jstr(p["reason"], "manual"), e;
+    if (why.length() > 16) why = why.substring(0, 16);
+    String to = fws::prevVersion();
+    if (!fws::rollbackPrepare(why.c_str(), e)) ERR(-114, e);
+    out["from"] = FW_VERSION; out["to"] = to;
+    rebootAt = millis() + 1000;
+    return 0;
+  }
+  if (m == "pagurus.fwconfirm") { out["confirmed"] = fws::confirmNow(); return 0; }
+  if (m == "pagurus.fwsafe") {
+    JsonObject o = out.to<JsonObject>();
+    fws::details(o);
+    if (p["plan"]["size"].is<uint32_t>()) fws::plan(o["plan"].to<JsonObject>(), p["plan"]["size"], p["plan"]["raw"] | 0);
+    return 0;
+  }
+#endif
   if (m == "shelly.reboot") {
     int d = p["delay_ms"] | 1000;
     rebootAt = millis() + (d < 200 ? 200 : d);
@@ -4548,6 +4649,9 @@ void setup() {
 #endif
     LittleFS.format(); LittleFS.begin();
   }
+#if HAS_FWSAFE
+  fws::boot(ESP.getResetInfoPtr()->reason);   // Probezeit nach Update; nach 2 Abstuerzen darin: zurueck
+#endif
 
   uint8_t mac[6];
   WiFi.macAddress(mac);
@@ -4998,6 +5102,9 @@ void loop() {
   alexaLoop();
 #endif
   handleUpdate();
+#if HAS_FWSAFE
+  if (fws::loop(WiFi.status() == WL_CONNECTED && !safeMode && mqLinkOk()) && !rebootAt) rebootAt = millis() + 300;
+#endif
   if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) {
     saveEnergy();
     delay(100);

@@ -132,6 +132,8 @@ class Firmware:
                 return f.get("sha256")
             if f.get("loader") == "bin/" + name:
                 return f.get("loader_sha256")
+            if f.get("gz") == "bin/" + name:              # ab Pagurus OS 1.35.0: gepackte Datei (Rueckweg)
+                return f.get("gz_sha256")
         return None
 
     def file(self, name):

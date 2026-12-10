@@ -49,7 +49,8 @@ Energiemessung, Relais bleibt an, Reset nach Überlast nur am Gerät).
   mit Platzhaltern wie `${apower}` in der URL
 - **Weboberfläche auf Deutsch:** Status, Schalter/Licht, Aktionen, WLAN, System, RPC-Konsole
 - **MQTT im Gen2-Format** (optional) – für die **[Pagurus Cloud](cloud/)**, Home Assistant oder Node-RED
-- **Auto-Update** aus diesem Repo (`update.json`), SHA-256-geprüft, Relais bleibt beim Neustart im Zustand
+- **Auto-Update** aus diesem Repo (`update.json`), SHA-256-geprüft, Relais bleibt beim Neustart im Zustand –
+  mit **Rückweg**: neue Firmware läuft auf Probe und geht bei Absturz oder ohne WLAN/MQTT selbst auf die vorige zurück
 - **WLAN und feste IP werden übernommen** – aus der Original-Firmware, aus Tasmota oder vom Pagurus Loader
 - **Gen1-kompatibel:** `/relay/0`, `/light/0`, `/status`, `/meter/0`, `/shelly`
 - **Zugangspunkt** `pagurus-…` auf **192.168.33.1** mit Captive-Portal, falls kein WLAN erreichbar ist

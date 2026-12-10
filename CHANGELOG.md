@@ -1,5 +1,38 @@
 # Änderungen
 
+## Pagurus Cloud 1.62.0
+- **Gestaffelte Firmware-Updates** (Einstellungen → Geräte → Firmware → „Gestaffelt aktualisieren“): Jedes
+  Pagurus-Gerät bekommt einen Ring – **Testgeräte**, **Normal** (Standard), **Zuletzt** (z. B. Haustür) oder **Nie
+  automatisch**. Eine neue Version geht zuerst an die Testgeräte, nach der Wartezeit (Standard 24 h) an „Normal“,
+  nach einer zweiten an „Zuletzt“. Installiert wird nur im Zeitfenster (Standard 2–5 Uhr, „Jetzt installieren“
+  hebt es für 6 h auf), höchstens 3 Geräte zugleich. Die Geräte installieren dann nicht mehr selbst (Update-Modus
+  wird auf „nur prüfen“ gestellt).
+- Die Cloud beobachtet jedes Gerät nach dem Update (MQTT `status/sys`: Probezeit, Laufzeit, Rückweg). Geht es auf die
+  alte Version zurück, kommt es nicht wieder oder startet es danach mehrmals neu, **hält der Rollout an** (Meldung
+  „Firmware-Verteilung angehalten“, Push) – bei ständigen Neustarts rollt die Cloud das Gerät auf Wunsch selbst zurück (`Pagurus.Rollback`).
+  Fortsetzen, Abbrechen, Wartezeit überspringen und „Erneut“ je Gerät in der Firmware-Karte.
+- **Prüfung vorher/nachher:** Vor dem Update merkt sich die Cloud die Komponenten und Messwerte aus `Shelly.GetStatus`
+  (Schalter, Eingänge, Leistung, Fühler …). Nach der Probezeit müssen alle wieder da sein und keine neuen Fehler
+  zeigen (einmal nach 3 min nachgeprüft), sonst Zurückrollen (`Pagurus.Rollback`) und Anhalten.
+- Firmware-Tabelle: Ring je Gerät, „auf Probe“, letzter Rückweg und Knopf **„Zurück auf <Version>“** (Pagurus OS 1.35+).
+  API: `GET/POST /api/rollout`, `POST /api/firmware/rollback`.
+
+## Pagurus OS 1.35.0
+- **Update mit Rückweg.** Eine neu installierte Firmware läuft 15 Minuten auf Probe und gilt erst als gut, wenn sie
+  60 s am Stück WLAN und (falls eingerichtet) MQTT hat. Nach zwei Abstürzen in der Probezeit oder an deren Ende geht
+  das Gerät selbst auf die vorige Version zurück. Stand in `Sys.GetStatus` → `rollback` (auch MQTT `status/sys`),
+  neue Methoden `Pagurus.Rollback`, `Pagurus.FwConfirm`, `Pagurus.FwSafe`.
+- **ESP32** (Klima, IR-Sender, Anzeigen, Türspion, Sprechstelle …): App-Rollback des Bootloaders – die neue App wird
+  erst nach der Probezeit bestätigt (`verifyRollbackLater`).
+- **ESP8266 mit 2 MB** (alle Shellys außer 1-MB-Geräten) und **D1 mini**: eigener Update-Schreiber statt Updater.
+  Die neue Firmware kommt gepackt (`.bin.gz`, neue Felder `gz`, `gz_sha256`, `gz_size` in `update.json`) und wird so
+  abgelegt, dass die Kopie der laufenden Firmware im freien Flash erhalten bleibt; eboot entpackt sie beim Neustart.
+  Der Rückweg kopiert die alte Kopie zurück (vorher SHA-256-Prüfung). Nach dem Schreiben wird die neue Datei aus dem
+  Flash zurückgelesen und geprüft. Den Rückweg gibt es ab dem zweiten Update mit 1.35.0 oder neuer.
+- Von einer Version, von der das Gerät zurückgegangen ist, installiert das automatische Update sie nicht noch einmal
+  (von Hand geht es).
+- Werkzeug: Netz-Update über den PC liefert auch die gepackten Dateien aus und prüft deren SHA-256.
+
 ## Pagurus Cloud 1.61.0
 - **Neuer Reiter „Verlauf“:** Messwerte und Zustände werden langfristig gespeichert und als Kurven gezeigt –
   Leistung, beim Energiezähler (3EM/Pro 3EM) Leistung, Spannung und Strom je Phase L1–L3, Temperatur, Feuchte und
