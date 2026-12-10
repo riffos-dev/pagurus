@@ -1,7 +1,7 @@
 # Add-on DHCP + DNS der Pagurus Cloud (Standard aus). Einschalten in der .env:
 #   DHCP=1
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.dhcp.yml
-#   DHCP_PARENT=eth1             Netzwerkkarte im Geraetenetz (zweite Karte mit VLAN-Tag, OHNE eigene IP)
+#   DHCP_PARENT=eth1             Netzwerkkarte im Geraetenetz (z. B. die Matter-Karte; hat sie eine IP, dann fest)
 #   DHCP_IP=192.168.3.2          feste Adresse des DHCP/DNS-Dienstes im Geraetenetz (frei, ausserhalb jedes Bereichs)
 #   DHCP_SUBNET=192.168.3.0/24
 #   DHCP_GATEWAY=192.168.3.1     Router im Geraetenetz

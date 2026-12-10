@@ -290,9 +290,9 @@ automatisch eine **feste Adresse** (seine aktuelle) und einen **Namen** aus dem 
 `licht-treppe` bzw. `licht-treppe.lan`, dazu die Geräte-ID (`pagurus-ir-cc50e341c04b`). Aktionen (Webhooks) können
 damit per Name schalten statt per IP.
 
-- Eigener Container `pagurus-dhcp` mit **eigener Adresse direkt im Gerätenetz** (macvlan an einer zweiten
-  Netzwerkkarte ohne IP). Das Routing des Cloud-Rechners bleibt unberührt, MQTT und Weboberfläche laufen weiter über
-  die bisherige Adresse.
+- Eigener Container `pagurus-dhcp` mit **eigener Adresse direkt im Gerätenetz** (macvlan an der Netzwerkkarte im
+  Gerätenetz, z. B. der Matter-Karte). Das Routing des Cloud-Rechners bleibt unberührt, MQTT und Weboberfläche laufen
+  weiter über die bisherige Adresse.
 - **Fremde DHCP-Server:** Der Dienst schickt alle 5 min (blockiert: jede Minute, Knopf *Jetzt prüfen*) eine
   Test-Anfrage ins Netz und liest Antworten anderer Server mit. Solange ein anderer Server antwortet, vergibt Pagurus
   nichts (Meldung „Netz“).
@@ -307,15 +307,15 @@ damit per Name schalten statt per IP.
 
 ### Einrichten (Proxmox)
 
-1. Proxmox: `vmbr0` muss *VLAN aware* sein, der Switch-Port des Servers muss das Geräte-VLAN getaggt führen.
-2. Zweite Netzwerkkarte **ohne IP** mit dem VLAN-Tag des Gerätenetzes, Firewall aus:
-   - **LXC:** *Netzwerk → Hinzufügen*: Name `eth1`, Bridge `vmbr0`, VLAN-Tag, IPv4/IPv6 leer. Oder auf dem
-     Proxmox-Host: `pct set <CTID> -net1 name=eth1,bridge=vmbr0,tag=<VLAN>,firewall=0`
-   - **VM:** *Hardware → Hinzufügen → Netzwerkgerät*: Bridge `vmbr0`, VLAN-Tag, VirtIO, Firewall aus. Oder:
-     `qm set <VMID> -net1 virtio,bridge=vmbr0,tag=<VLAN>,firewall=0`. Name in der VM mit `ip -br link` (z. B. `ens19`).
-   - Im Container bzw. in der VM die Karte ohne Adresse hochfahren, in `/etc/network/interfaces`:
-     `auto eth1` und `iface eth1 inet manual`, dann `ifup eth1`.
-3. `.env` ergänzen (Adresse frei und außerhalb jedes DHCP-Bereichs wählen):
+**Rechner hat schon eine Karte im Gerätenetz** (z. B. für Matter, `MATTER_INTERFACE`): keine neue Karte nötig.
+
+1. Name der Karte: `ip -br a` – die Zeile mit `192.168.3.x` (z. B. `eth1`, `ens19` oder `eth0.30`).
+   - Diese Adresse muss **fest** eingetragen sein (`iface … inet static` bzw. statisch im Proxmox-Netzwerk der
+     LXC), nicht per DHCP: Der Rechner selbst erreicht den Dienst über die eigene Karte nicht (macvlan) und
+     bekäme sonst nach dem Umstieg keine Verlängerung.
+   - Proxmox-Firewall an dieser Karte: entweder aus (`firewall=0`) oder in *Firewall → Optionen* des Containers bzw.
+     der VM **MAC-Filter aus** – sonst verwirft Proxmox die zweite MAC des Dienstes.
+2. `.env` ergänzen, `DHCP_PARENT` = Name aus Schritt 1 (Adresse frei und außerhalb jedes DHCP-Bereichs wählen):
    ```
    DHCP=1
    COMPOSE_FILE=docker-compose.yml:docker-compose.dhcp.yml
@@ -325,8 +325,20 @@ damit per Name schalten statt per IP.
    DHCP_GATEWAY=192.168.3.1
    ```
    dann `docker compose up -d --build`.
-4. Cloud → **Einstellungen → Netz**: Technitium eintragen → **Übernehmen** → **Nur mitlesen** (Liste prüfen) →
-   **Aktiv** → **DHCP im Technitium aus**. Pagurus übernimmt innerhalb einer Minute. Zurück: *wieder an* und *Aus*.
+3. Cloud → *Einstellungen → Netz → Adressen → Neu*: MAC und Adresse dieser Karte als feste Adresse (Name z. B.
+   `hermitcloud`). Der Dienst sieht den eigenen Rechner nicht und würde die Adresse sonst für frei halten.
+
+**Noch keine Karte im Gerätenetz:** `vmbr0` *VLAN aware*, Switch-Port führt das Geräte-VLAN getaggt, dann eine zweite
+Karte mit VLAN-Tag, Firewall aus, ohne IP:
+- **LXC:** `pct set <CTID> -net1 name=eth1,bridge=vmbr0,tag=<VLAN>,firewall=0`
+- **VM:** `qm set <VMID> -net1 virtio,bridge=vmbr0,tag=<VLAN>,firewall=0` (Name in der VM mit `ip -br link`, z. B. `ens19`)
+- im Container bzw. in der VM in `/etc/network/interfaces`: `auto eth1` und `iface eth1 inet manual`, dann `ifup eth1`.
+Danach wie oben ab Schritt 2 (Schritt 3 entfällt).
+
+**Umstieg:** Cloud → **Einstellungen → Netz**: Technitium eintragen → **Übernehmen** → **Nur mitlesen** (Liste
+prüfen) → **Aktiv** → **DHCP im Technitium aus**. Läuft der DHCP (auch) im Router, z. B. Omada *Netzwerk → DHCP-Server*,
+dort ebenfalls aus – *Jetzt prüfen* zeigt, welcher Server noch antwortet. Pagurus übernimmt innerhalb einer Minute,
+nachdem kein anderer mehr antwortet. Zurück: *wieder an* und *Aus*.
 
 Neue feste Adresse eines Geräts gilt beim nächsten Verlängern (halbe Lease-Dauer) oder sofort nach **neu verbinden**.
 Läuft der Dienst nicht, behalten die Geräte ihre Adresse bis zum Ablauf der Lease (Pagurus OS danach mit Ersatz-IP).
