@@ -17,7 +17,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: fritz-matter-${{ github.ref }}
+  group: fritz-matter-${{ github.event_name == 'pull_request' && github.ref || github.sha }}   # main: je Commit, Folge-Merge bricht Release nicht ab
   cancel-in-progress: true
 
 jobs:

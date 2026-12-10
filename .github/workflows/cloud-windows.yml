@@ -16,8 +16,10 @@ on:
 permissions:
   contents: write
 
+# Auf main eigene Gruppe je Commit: ein schneller Folge-Merge bricht den Release-Lauf davor nicht mehr ab
+# (sonst fehlt dessen Release, so geschehen bei cloud-1.62.0 bis 1.64.0). Bei PRs bricht ein neuer Push den alten ab.
 concurrency:
-  group: cloud-windows-${{ github.ref }}
+  group: cloud-windows-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:

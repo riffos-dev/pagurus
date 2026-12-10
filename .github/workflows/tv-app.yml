@@ -16,7 +16,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: tv-app-${{ github.ref }}
+  group: tv-app-${{ github.event_name == 'pull_request' && github.ref || github.sha }}   # main: je Commit, Folge-Merge bricht Release nicht ab
   cancel-in-progress: true
 
 jobs:
