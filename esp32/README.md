@@ -411,3 +411,64 @@ esptool.py --chip esp32 --port COMx -b 460800 write_flash 0x0 pagurus-sprech-a1s
 ```
 
 Danach WLAN über `pagurus-sprech-xxxxxx` → `http://192.168.33.1` einrichten.
+
+## Sprach-Satellit (`pagurus-sat-s3`)
+
+Mikrofon und Lautsprecher im Raum für das **Add-on Sprache** der Pagurus Cloud (ab Cloud 1.66.0, `VOICE=1`).
+Der Satellit schickt sein Mikrofon per UDP an den Sprachdienst, der hört auf das Aktivierungswort (Standard
+„Hey Jarvis“), erkennt den Befehl und antwortet als Sprache über den Satelliten. Raum des Satelliten = Raum des
+Geräts in der Cloud.
+
+**Teile je Satellit**
+
+| Teil | Hinweis |
+| :--- | :--- |
+| ESP32-S3 SuperMini (ESP32-S3FH4R2, 4 MB Flash, USB-C) | auch ESP32-S3-DevKitC-1 oder Seeed XIAO ESP32S3 (Pins dann anpassen) |
+| INMP441 I2S-Mikrofonmodul | runde Platine, 6 Pins |
+| MAX98357A I2S-Verstärker | Adafruit 3006 oder Nachbau, 7 Pins, bis 3,2 W an 4 Ω (5 V) |
+| Lautsprecher 4 Ω, 3 W, 40–50 mm | 8 Ω geht auch (leiser, ~1,8 W) |
+| Taster 6 × 6 mm oder 12 mm | gegen GND |
+| Elko 470 µF / 10 V + 100 nF | an VIN/GND des Verstärkers (laute Stellen ziehen bis 0,7 A) |
+| optional WS2812B-Ring (z. B. 12 LEDs) | sonst die RGB-LED des SuperMini (GPIO 48) |
+| USB-C-Netzteil 5 V, mind. 1 A | |
+
+**Anschlüsse (Standard, in der Weboberfläche änderbar)**
+
+| Modul | Pin | ESP32-S3 |
+| :--- | :--- | :--- |
+| INMP441 | VDD / GND | 3V3 / GND |
+| | L/R | GND (linker Kanal) |
+| | SCK / WS / SD | GPIO 4 / 5 / 6 |
+| MAX98357A | VIN / GND | 5V / GND |
+| | BCLK / LRC / DIN | GPIO 7 / 8 / 9 |
+| | SD | GPIO 10 (Verstärker aus, wenn still – kein Rauschen; offen = immer an) |
+| | GAIN | offen = 9 dB (GND 12 dB, VIN 6 dB) |
+| | + / − | Lautsprecher (Brückenausgang, keine Seite an GND) |
+| Taster | | GPIO 1 ↔ GND (BOOT-Taste GPIO 0 wirkt genauso) |
+| LED | DIN | GPIO 48 (RGB-LED auf dem SuperMini) bzw. Ring an beliebigem freien GPIO, 5 V |
+
+Nicht verwenden: GPIO 19/20 (USB), 26–37 (Flash/PSRAM), 45/46 (Strapping). Mikrofon mit etwas Abstand und
+Schaumstoff vom Lautsprecher trennen, die Schallöffnung des INMP441 zur Gehäuseöffnung.
+
+**Bedienung:** Taste kurz = zuhören (ohne Aktivierungswort) bzw. Antwort abbrechen, 2 s halten = Mikrofon aus/an.
+LED blau = hört zu, blau pulsierend = denkt nach, grün = spricht, rot = Mikrofon aus, rot blinkend = Fehler,
+orange blinkend = kein Sprachdienst.
+
+**Protokoll** (UDP, Port 10700, Audio 16 kHz/16 Bit mono, 20-ms-Pakete): `PVH` Hallo (JSON, alle 2 s) → `PVK`,
+`PVA` + Folgenummer (u16 LE) + PCM in beide Richtungen, `PVB` Taste, `PVS` Zustand + Ton, `PVE` Ende der Antwort,
+`PVC` Einstellungen vom Dienst. Der Sprachdienst ist standardmäßig der Rechner des MQTT-Servers.
+
+| `voice:0` | |
+| :--- | :--- |
+| Status | `state` (`idle`/`listen`/`think`/`speak`/`error`), `connected`, `server`, `server_ip`, `port`, `mode`, `wake`, `streaming`, `muted`, `vol`, `ok`, `error`, `rx_pkts`, `tx_pkts`, `lost`, `underruns`, `mic_peak`, `spk_peak` (%), `presses` |
+| Config | `server` (leer = MQTT-Server), `port`, `mode` (`wake`/`button`), `room`, `vol`, `led`, `mic_gain` (0–42 dB), `mic_ch` (0 links, 1 rechts), `led_n`, `muted`, `pins` {`mic_sck`, `mic_ws`, `mic_sd`, `amp_bclk`, `amp_lrc`, `amp_din`, `amp_sd`, `button`, `button2`, `led`} (−1 = aus) |
+| RPC | `Satellite.GetStatus`, `Satellite.GetConfig`, `Satellite.SetConfig` (`restart_required` bei Pins/Kanal/LED-Anzahl), `Satellite.Beep` (`tone`: `test`/`wake`/`ok`/`err`), `Satellite.Listen` (wie Tastendruck) |
+
+Erstes Aufspielen per USB-C (BOOT halten, RST drücken, loslassen):
+
+```
+esptool.py --chip esp32s3 --port COMx -b 460800 write_flash 0x0 pagurus-sat-s3-factory.bin
+```
+
+Danach WLAN über `pagurus-sat-xxxxxx` → `http://192.168.33.1` einrichten, MQTT eintragen. Der Satellit erscheint
+in der Cloud unter *Einstellungen → Sprache → Satelliten*; dort Raum und Lautstärke festlegen.

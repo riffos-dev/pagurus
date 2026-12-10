@@ -9,6 +9,7 @@
 // Variante DEV_GAST: Gaesteanzeige 7" auf dem ESP32-8048S070 (gast_8048s070.h, Anzeige in src/gast/).
 // Variante DEV_TUER: Tuerspion 7" auf dem ESP32-8048S070 (tuer_8048s070.h, Anzeige/Cloud in src/tuer/).
 // Variante DEV_SPRECH: Sprechstelle Haustuer auf dem ESP32 Audio Kit (ESP32-A1S/ES8388, sprech_a1s.h), 4 Klingeltaster.
+// Variante DEV_SAT: Sprach-Satellit ESP32-S3 + INMP441 + MAX98357A (sat_s3.h) fuer das Add-on Sprache der Cloud.
 // Spricht dieselbe Schnittstelle wie Pagurus OS auf den Shellys: JSON-RPC ueber HTTP und MQTT
 // (Gen2-Format), Updates aus update.json mit SHA-256-Pruefung.
 //   climate:0      Klimaanlage (output = an/aus, mode, target_C, current_C, fan, swing …)
@@ -66,6 +67,8 @@ inline void updPrep() {}
 #include "webui_tuer_gz.h"
 #elif defined(DEV_SPRECH)
 #include "webui_sprech_gz.h"
+#elif defined(DEV_SAT)
+#include "webui_sat_gz.h"
 #else
 #include "webui_gz.h"
 #endif
@@ -83,7 +86,14 @@ inline void updPrep() {}
 #define DEF_UPD_URL "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json"
 #include "../../src/fwsafe.h"       // Update mit Rueckweg: Probezeit, zurueck nach Absturz/Zeitablauf (ESP32 + ESP8266)
 
-#if defined(DEV_SPRECH)
+#if defined(DEV_SAT)
+// Sprach-Satellit: ESP32-S3 (SuperMini, DevKitC-1, XIAO …), Mikrofon INMP441, Verstaerker MAX98357A – Serial = USB
+#define DEV_PREFIX  "pagurus-sat"
+#define DEV_MODEL   "PAGURUS-SAT-S3"
+#define DEV_VARIANT "pagurus-sat-s3"
+#define DEV_APP     "VoiceSatellite"
+#define DEF_BEEP    false
+#elif defined(DEV_SPRECH)
 // Sprechstelle Haustuer: Ai-Thinker ESP32 Audio Kit (ESP32-A1S, ES8388), Mikrofon/Lautsprecher per UDP, 4 Klingeltaster
 #define DEV_PREFIX  "pagurus-sprech"
 #define DEV_MODEL   "PAGURUS-SPRECH-A1S"
@@ -181,7 +191,7 @@ inline void updPrep() {}
 #define DEF_BEEP    true
 #endif
 
-#if defined(DEV_DISPLAY) || defined(DEV_IR) || defined(DEV_TUYA) || defined(DEV_BWWP) || defined(DEV_GAST) || defined(DEV_TUER) || defined(DEV_SPRECH)
+#if defined(DEV_DISPLAY) || defined(DEV_IR) || defined(DEV_TUYA) || defined(DEV_BWWP) || defined(DEV_GAST) || defined(DEV_TUER) || defined(DEV_SPRECH) || defined(DEV_SAT)
 #define NO_CLIMATE 1                    // keine Klimaanlage: kein climate:0
 #endif
 
@@ -279,7 +289,9 @@ void nfSaveLease() {
 String jstr(JsonVariantConst v, const char* def) { return v.is<const char*>() ? String(v.as<const char*>()) : String(def); }
 int idxOf(const char* const* arr, int n, const String& s) { for (int i = 0; i < n; i++) if (s == arr[i]) return i; return -1; }
 
-#if defined(DEV_SPRECH)
+#if defined(DEV_SAT)
+#include "sat_s3.h"
+#elif defined(DEV_SPRECH)
 #include "sprech_a1s.h"
 #elif defined(DEV_TUER)
 #include "tuer_8048s070.h"
@@ -366,7 +378,9 @@ void fullStatus(JsonObject o) {
   sysStatus(o["sys"].to<JsonObject>());
   wifiStatus(o["wifi"].to<JsonObject>());
   mqttStatus(o["mqtt"].to<JsonObject>());
-#ifdef DEV_SPRECH
+#ifdef DEV_SAT
+  satFullStatus(o);
+#elif defined(DEV_SPRECH)
   spFullStatus(o);
 #elif defined(DEV_TUER)
   tuerLightStatus(o["light:0"].to<JsonObject>());
@@ -399,7 +413,9 @@ void fullConfig(JsonObject o) {
   m["topic_prefix"] = cfg.mqPrefix.length() ? cfg.mqPrefix : devId;
   o["wifi"]["sta"]["ssid"] = cfg.ssid;
   nf.toJson(o["wifi"]["sta"]["fallback"].to<JsonObject>(), true);
-#ifdef DEV_SPRECH
+#ifdef DEV_SAT
+  satConfig(o["voice:0"].to<JsonObject>());
+#elif defined(DEV_SPRECH)
   spConfig(o["intercom:0"].to<JsonObject>());
 #elif defined(DEV_TUER)
   tuerConfig(o["tuer:0"].to<JsonObject>());
@@ -445,7 +461,9 @@ void mqPub(const String& topic, JsonDocument& d, bool retain = false) {
 
 void mqStatusAll() {
   JsonDocument w; wifiStatus(w.to<JsonObject>()); mqPub(mqPre() + "/status/wifi", w, true);   // RSSI/AP in der Cloud
-#ifdef DEV_SPRECH
+#ifdef DEV_SAT
+  satMqStatus();
+#elif defined(DEV_SPRECH)
   spMqStatus();
 #elif defined(DEV_TUER)
   JsonDocument a; tuerLightStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/light:0", a, true);
@@ -472,7 +490,9 @@ void mqStatusAll() {
   JsonDocument n;
   n["src"] = devId; n["dst"] = mqPre() + "/events"; n["method"] = "NotifyStatus";
   n["params"]["ts"] = (double)time(nullptr);
-#ifdef DEV_SPRECH
+#ifdef DEV_SAT
+  satFullStatus(n["params"].as<JsonObject>());
+#elif defined(DEV_SPRECH)
   spFullStatus(n["params"].as<JsonObject>());
 #elif defined(DEV_TUER)
   tuerLightStatus(n["params"]["light:0"].to<JsonObject>());
@@ -964,7 +984,9 @@ void setup() {
   fws::boot((uint32_t)esp_reset_reason());
 #endif
   devId = devPrefix() + "-" + String(b);
-#ifdef DEV_SPRECH
+#ifdef DEV_SAT
+  satBegin();
+#elif defined(DEV_SPRECH)
   spBegin();
 #elif defined(DEV_TUER)
   tuerBegin();
@@ -1063,7 +1085,9 @@ void loop() {
 #endif
   if (apActive) dns.processNextRequest();
   handleWifi();
-#ifdef DEV_SPRECH
+#ifdef DEV_SAT
+  satLoop();
+#elif defined(DEV_SPRECH)
   spLoop();
 #elif defined(DEV_TUER)
   tuerLoop();
