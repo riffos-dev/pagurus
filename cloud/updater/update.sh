@@ -32,9 +32,19 @@ do_update() {
   fi
   cd "$CLOUD" || return 1
   echo "-- docker compose build"
-  # Add-on DHCP/DNS nur, wenn docker-compose.dhcp.yml eingebunden ist (COMPOSE_FILE in der .env)
-  EXTRA=""; docker compose config --services 2>/dev/null | grep -qx dhcp && EXTRA="dhcp"
+  # Add-ons: DHCP/DNS nur, wenn docker-compose.dhcp.yml eingebunden ist (COMPOSE_FILE in der .env),
+  # Sprachsteuerung nur mit COMPOSE_PROFILES=voice in der .env
+  SVCS="$(docker compose config --services 2>/dev/null)"
+  EXTRA=""
+  echo "$SVCS" | grep -qx dhcp && EXTRA="dhcp"
+  echo "$SVCS" | grep -qx voice && EXTRA="$EXTRA voice"
   docker compose build cloud matter $EXTRA || return 1
+  # Add-on Zigbee (docker-compose.zigbee.yml): fertiges Image, Version steht in der Compose-Datei
+  if echo "$SVCS" | grep -qx zigbee; then
+    echo "-- docker compose pull zigbee"
+    docker compose pull zigbee || echo "Zigbee2MQTT-Image nicht geladen – bisheriges bleibt"
+    EXTRA="$EXTRA zigbee"
+  fi
   echo "-- Container neu starten"
   docker compose up -d mosquitto cloud matter $EXTRA || return 1
   docker image prune -f >/dev/null 2>&1

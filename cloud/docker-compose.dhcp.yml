@@ -18,6 +18,7 @@ services:
     environment:
       DHCP: ${DHCP:-0}
       DNS_PORT: ${DNS_PORT:-53}          # 0 = kein DNS
+      NTP_PORT: ${NTP_PORT:-123}         # Zeitserver fuer die Geraete; 0 = aus
       TZ: ${TZ:-Europe/Berlin}
     networks:
       iot:

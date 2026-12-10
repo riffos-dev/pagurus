@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus Cloud 1.62.0
+## Pagurus Cloud 1.66.0
 - **Gestaffelte Firmware-Updates** (Einstellungen → Geräte → Firmware → „Gestaffelt aktualisieren“): Jedes
   Pagurus-Gerät bekommt einen Ring – **Testgeräte**, **Normal** (Standard), **Zuletzt** (z. B. Haustür) oder **Nie
   automatisch**. Eine neue Version geht zuerst an die Testgeräte, nach der Wartezeit (Standard 24 h) an „Normal“,
@@ -32,6 +32,76 @@
 - Von einer Version, von der das Gerät zurückgegangen ist, installiert das automatische Update sie nicht noch einmal
   (von Hand geht es).
 - Werkzeug: Netz-Update über den PC liefert auch die gepackten Dateien aus und prüft deren SHA-256.
+
+## Pagurus Cloud 1.65.0
+- **Add-on Zigbee** (Standard aus, `ZIGBEE=1`): Zigbee2MQTT 2.14.4 als eigener Container `pagurus-zigbee`
+  (`docker-compose.zigbee.yml`) am Broker der Cloud, startet ohne Einrichtungs-Assistenten. Koordinator per Netz
+  (SLZB-06…, `ZIGBEE_PORT=tcp://IP:6638`, `ZIGBEE_ADAPTER`) oder USB-Stick (`docker-compose.zigbee-usb.yml`,
+  `ZIGBEE_USB`); README „Zigbee“ beschreibt auch das Durchreichen des Sticks in einen Proxmox-LXC.
+- Jedes Zigbee-Gerät wird ein Cloud-Gerät `zb-<IEEE>`, die Art kommt aus den Fähigkeiten in Zigbee2MQTT: Rollos
+  (auf/zu/stopp/Position, Rubrik Rollos, Beschattung), Lampen (Helligkeit, Weißton, Farbe, sanftes Dimmen),
+  Steckdosen/Relais (mehrere Kanäle, Leistung und Energie), Heizkörperthermostate (Soll/Ist, an/aus, Komfort/Absenk/
+  Boost), Fühler, Kontakte, Bewegungs-, Wasser- und Rauchmelder, Funktaster. Schalten läuft wie bei Shellys –
+  Zeitpläne, Regeln, Szenen, Wandtafel und Matter-Bridge (Alexa, Google, Apple) gehen ohne Sonderweg.
+- Regel-Ereignisse: Taster-Aktionen wie in Zigbee2MQTT (`single`, `double`, `hold`, `on`, `off` …, Vorschläge in der
+  Liste), `open`/`closed`, `motion`/`no_motion`, `leak`/`dry`, `smoke`/`smoke_off`.
+- Zigbee-Rauchmelder laufen wie die Shelly-Rauchmelder: Push „Rauchalarm“, roter Hinweis oben, Regel-Auslöser
+  **Rauchalarm**, Matter „Smoke CO Alarm“. Gas- und CO-Melder melden sich ebenfalls als „Rauchalarm“, Wassermelder
+  als „Wasseralarm“, Kontakte stehen bei „Tür/Fenster lange offen“ zur Wahl, Messwerte und Zustände landen im
+  Verlauf. Schwache Batterie, neu angelernte Geräte und ein ausgefallenes Zigbee2MQTT melden sich wie gewohnt.
+- **Einstellungen → Zigbee:** Zustand (Koordinator, Kanal), Anlernen (4 min, auch gezielt neben einem Router),
+  Geräteliste mit Empfang und Batterie, Entfernen aus dem Zigbee-Netz, Wieder-Einbinden, Neustart, Link auf die
+  Oberfläche von Zigbee2MQTT (Port 8091, Kennwort = `CLOUD_PASSWORD`).
+- Updater lädt bei eingebundenem Zigbee-Add-on die in der Compose-Datei festgelegte Zigbee2MQTT-Version mit.
+
+## Pagurus Cloud 1.64.0
+- **Rollos fahren versetzt.** Zeitpläne, Regeln, Szenen und Beschattung fahren mehrere Rollos nacheinander: das erste
+  sofort, dann je eins im Abstand von 60 s (Rubrik Rollos → *Versetzt fahren*, 0 = alle gleichzeitig). „Auch von
+  Hand“ (Standard an) gilt für *Alle auf/zu*, Räume und Szenen; ein einzelnes Rollo von Hand fährt immer sofort und
+  nimmt seine wartende Fahrt aus der Reihe. Wartende Rollos zeigen „⏳ folgt ca. …“.
+- **Zeitpläne von den Shellys übernehmen** (*Automatik → Zeitpläne → Von Geräten übernehmen*). Pläne, die direkt auf
+  einem Shelly liegen, brauchen dessen Uhr – die kommt aus dem Internet und fehlt nach einem Stromausfall ohne
+  Internet. Die Cloud rechnet Zeit und Sonnenauf-/untergang selbst. Übernommen werden Uhrzeit, Sonnenauf-/untergang
+  ± Versatz und Wochentage mit öffnen/schließen/Position, Schalten und Helligkeit; vorher Sicherung
+  (`data/zeitplaene-geraete/`), danach werden sie auf dem Gerät gelöscht. Anlass: Rollos sollen auch ohne Internet
+  nach Zeitplan fahren.
+- **Zeitserver im Gerätenetz** (Add-on DHCP/DNS, Dienst 1.1.0): NTP auf Port 123 mit der Uhr des Rechners, per
+  DHCP-Option 42 mitgegeben. *Einstellungen → Geräte → Uhrzeit der Geräte* zeigt Zeitserver und Uhrzeit je Gerät
+  und stellt Shellys und Pagurus-Geräte auf den eigenen Zeitserver.
+- Geräte-Sicherung (Einstellungen → Geräte) enthält bei Shellys jetzt auch die Zeitpläne des Geräts.
+- Demo: einige Demo-Geräte haben eigene Zeitpläne zum Ausprobieren.
+
+## Pagurus Cloud 1.63.0
+- **Anwesenheit: wer ist zuhause?** Neuer Reiter *Automatik → Anwesenheit* (Modul `anwesenheit.py`, abschaltbar mit
+  `ANWESENHEIT=0`). Personen mit ihren Geräten; erkannt wird über
+  - **WLAN per Omada-Controller** (Open API, Client-Modus – verbundene Clients, MAC aus der Liste wählbar),
+  - **WLAN per Ping/TCP** (feste IP oder IP aus dem DHCP-Add-on; ICMP über Ping-Socket bzw. roh, iPhone-Port 62078),
+  - **Bluetooth** über Shelly Gen2+/Gen3/Gen4 (Script `pagurus-anwesenheit`): Anhänger mit fester Adresse oder
+    iBeacon, mit Suche „In der Nähe suchen“ und Mindest-Signal,
+  - **Gesicht** (Erkennung an der Kamera = kommt nach Hause),
+  - **URL je Person** (`/hook/anwesenheit/<schlüssel>/home|away`, auch OwnTracks-HTTP) und **von Hand**.
+- Gäste: Personen als *Gast* oder **Gäste-Modus** (an, 24 h, 3 Tage, 1 Woche).
+- Regeln: neuer Auslöser **Anwesenheit** (Person kommt/geht, jemand kommt nach Hause, alle weg, alle Bewohner
+  zuhause, Gäste kommen/weg) und bei jeder Regel und jedem Zeitplan **Nur wenn …** (Anwesenheit). Für Gesichtsregeln
+  an der Haustür: „Person weg oder gerade gekommen“ – öffnet beim Heimkommen, nicht beim Rausgehen.
+- Verlauf der Wechsel, MQTT `pagurus-cloud/anwesenheit/…` (retain), Meldungsart *Anwesenheit* (je Empfänger unter
+  Benachrichtigungen, Standard aus; die App klingelt dafür nicht von selbst).
+
+## Pagurus Cloud 1.62.0
+- **Sprachsteuerung (Add-on, Standard aus):** Sprachbefehle ohne Alexa und ohne Internet. Neuer Dienst
+  `pagurus-voice` (cloud/voice) mit Spracherkennung faster-whisper und Sprachausgabe Piper, die Befehle versteht die
+  Cloud selbst (voice.py). Einschalten mit `VOICE=1` und `COMPOSE_PROFILES=voice` in der `.env`, ohne Docker legt
+  `install.sh` `venv-voice` und den Dienst `pagurus-voice` an.
+- Versteht Licht/Schalter, Dimmen, Rollos (auch Position, Raum, alle, stopp), Klima (Temperatur, Modus, Lüfter),
+  Deckenventilatoren am IR-Sender, Szenen und Fragen nach Temperatur, Feuchte, Strom, Zustand, Uhrzeit und Datum.
+  Namen unscharf (Hörfehler, zusammengesetzte Wörter), Rückfragen („Welcher Rollladen?“ → „Terrasse“), Raum des
+  Mikrofons als Vorgabe. Türen, Schlösser und Taster nur nach Freigabe, Schlossbefehle gelten dann 30 s.
+- *Einstellungen → Sprache:* Modell (tiny bis large-v3-turbo) und Stimme wählbar, Sprechtempo, Rechenkerne, Antworten
+  vorlesen; je Gerät, Raum und Szene Freigabe und eigene Sprachnamen (auch als Hinweis für Whisper); Ausprobieren
+  per Text, WAV-Datei oder Browser-Mikrofon (https/localhost); letzte Befehle.
+- Schnittstelle: `POST /api/voice/text`, `POST /api/voice/audio`, `GET /api/voice/tts`. Grundlage für die
+  Sprach-Satelliten (eigene Firmware folgt).
+- Gemessen (Xeon 2,3 GHz, 4 Kerne): Modell `small` ~1,5 s je Befehl, ~800 MB RAM; Image ~850 MB.
 
 ## Pagurus Cloud 1.61.0
 - **Neuer Reiter „Verlauf“:** Messwerte und Zustände werden langfristig gespeichert und als Kurven gezeigt –

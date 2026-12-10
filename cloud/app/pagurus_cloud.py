@@ -25,12 +25,15 @@ from fastapi.responses import RedirectResponse, FileResponse, JSONResponse, Plai
 
 import addon_tuya
 import adopt
+import anwesenheit
 import blu
 import cameras
 import climate
 import core
 import covers
+import coverq
 import demo
+import devsched
 import dhcp
 import energy_view
 import engine
@@ -46,6 +49,7 @@ import elevate
 import fritz
 import victron
 import wiz
+import zigbee
 import notify
 import nuki
 import portal
@@ -54,6 +58,7 @@ import rollout
 import shade
 import smoke
 import vision
+import voice
 import winopen
 from bus import BUS, check_offline, seen, set_status
 from core import (DATA, dev_name, KEEP_POWER_DAYS, OFFLINE_AFTER, TZ, alert, now_local, price_eur_kwh, q, qid,
@@ -244,7 +249,8 @@ def watchdog():
             # Nuki meldet nur bei Aenderungen; online/offline kommt dort ueber „connected“ (Last Will des Brokers).
             # Kameras fragt cameras.py selbst ab.
             # Rauchmelder schlafen bis zu 24 h – smoke.check() prueft ihren eigenen Rhythmus.
-            stale = [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND last_seen<? "
+            # Zigbee: online/offline meldet Zigbee2MQTT selbst (availability) – nicht per RPC nachfragen.
+            stale = [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND last_seen<? AND id NOT LIKE 'zb-%' "
                                         "AND COALESCE(comp,'') NOT IN ('sensor:0','lock:0','camera:0') "
                                         "AND COALESCE(comp,'') NOT LIKE 'smoke:%'", (lim,))]
             alive = ping_devices({d.split("~")[0] for d in stale})
@@ -265,6 +271,7 @@ def startup():
     core.init_db()
     history.init_db()                           # eigene Datei data/history.db (HISTORY=0: aus)
     blu.init_db()
+    anwesenheit.init_db()
     winopen.init_db()
     climate.init_db()
     panel.init_db()
@@ -301,6 +308,7 @@ def startup():
     rollout.start(BUS)                          # gestaffelte Firmware-Updates (nur wenn eingeschaltet)
     shade.start(BUS)
     covers.start(BUS)
+    devsched.start(BUS)
     winopen.start(BUS)
     climate.start(BUS)
     roomctl.start(BUS)
@@ -308,6 +316,7 @@ def startup():
     fritz.start(BUS)
     victron.start(BUS)
     wiz.start(BUS)
+    zigbee.start(BUS)                           # nur mit ZIGBEE=1: Zigbee-Geraete ueber Zigbee2MQTT
     elevate.start(BUS)
     heizung.start()
     cameras.start()
@@ -316,6 +325,8 @@ def startup():
     matter.start(BUS)
     vision.start()
     scripts.start(BUS)
+    voice.start(BUS)                            # nur mit VOICE=1: Sprachsteuerung (Whisper/Piper)
+    anwesenheit.start(BUS)                      # Anwesenheit (ANWESENHEIT=0 schaltet ab)
     demo.start()                                # nur mit DEMO=1: simulierte Geraete
     history.start()                             # Verlauf: Abtasten, Verdichten, bisherigen Verlauf uebernehmen
     threading.Thread(target=watchdog, daemon=True).start()
@@ -339,9 +350,12 @@ app.include_router(vision.router)
 app.include_router(fritz.router)
 app.include_router(victron.router)
 app.include_router(wiz.router)
+app.include_router(zigbee.router)
 app.include_router(elevate.router)
 app.include_router(notify.router)
 app.include_router(history.router)
+app.include_router(voice.router)
+app.include_router(anwesenheit.router)
 
 
 @app.get("/")
@@ -1277,6 +1291,7 @@ def schedules():
     for s in q("SELECT * FROM schedules ORDER BY time"):
         d = dict(s)
         d["target_label"] = engine.target_label(s["target"])
+        d["cond"] = json.loads(s["cond"]) if "cond" in s.keys() and s["cond"] else None
         try:
             t = engine.sched_time(s["time"], now_local().date())
             d["today"] = t.strftime("%H:%M") if t else None
@@ -1300,14 +1315,53 @@ async def schedule_save(request: Request):
         engine.sched_time(d.get("time"), now_local().date())
     except Exception:
         raise HTTPException(400, "Zeit als HH:MM oder sunrise±Minuten / sunset±Minuten")
+    try:
+        cond = anwesenheit.norm_cond(d.get("cond"))  # „Nur wenn …“ (Anwesenheit)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     vals = (d.get("name") or "", 1 if d.get("enabled", True) else 0, int(d.get("days", 127)), d["time"].strip(),
             d["target"], d["action"])
     if d.get("id"):
+        sid = int(d["id"])
         q("UPDATE schedules SET name=?, enabled=?, days=?, time=?, target=?, action=?, last_run=NULL WHERE id=?",
-          vals + (int(d["id"]),))
+          vals + (sid,))
     else:
-        qid("INSERT INTO schedules(name, enabled, days, time, target, action) VALUES(?,?,?,?,?,?)", vals)
+        sid = qid("INSERT INTO schedules(name, enabled, days, time, target, action) VALUES(?,?,?,?,?,?)", vals)
+    q("UPDATE schedules SET cond=? WHERE id=?", (json.dumps(cond) if cond else None, sid))
     return {"ok": True}
+
+
+@app.get("/api/schedules/devices")
+async def schedules_devices(request: Request):
+    """Zeitplaene, die direkt auf den Shellys liegen, und wie die Cloud sie uebernimmt."""
+    need(request, "admin")
+    return await asyncio.to_thread(devsched.scan)
+
+
+@app.post("/api/schedules/devices/import")
+async def schedules_devices_import(request: Request):
+    """{"devs": [...], "delete_rest": bool}: sichern, als Cloud-Zeitplaene anlegen, auf den Geraeten loeschen."""
+    need(request, "admin")
+    d = await request.json()
+    return {"devices": await asyncio.to_thread(devsched.import_devices, d.get("devs") or [], bool(d.get("delete_rest")))}
+
+
+@app.get("/api/clocks")
+async def clocks_get(request: Request):
+    """Zeitserver (sntp.server) und Uhrzeit je Geraet."""
+    need(request, "admin")
+    return {"devices": await asyncio.to_thread(devsched.clocks), "suggest": dhcp.ntp_server()}
+
+
+@app.post("/api/clocks")
+async def clocks_set(request: Request):
+    """{"server": "192.168.3.3", "devs": [...] (leer = alle)}: Geraete-Uhren auf diesen Zeitserver stellen."""
+    need(request, "admin")
+    d = await request.json()
+    try:
+        return {"devices": await asyncio.to_thread(devsched.set_clocks, d.get("server"), d.get("devs") or None)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.delete("/api/schedules/{sid}")
@@ -1335,7 +1389,8 @@ def rules(request: Request):
     return out
 
 
-RULE_TYPES = ("power", "switch", "event", "online", "offline", "webhook", "finished", "started", "smoke")
+RULE_TYPES = ("power", "switch", "event", "online", "offline", "webhook", "finished", "started", "smoke",
+              "presence")
 
 
 @app.post("/api/rules")
@@ -1345,10 +1400,19 @@ async def rule_save(request: Request):
     trig, action = d.get("trig") or {}, d.get("action") or []
     if trig.get("type") not in RULE_TYPES:
         raise HTTPException(400, "Auslöser fehlt")
-    if trig["type"] not in ("webhook", "smoke") and not trig.get("dev"):   # Rauchalarm: leer = jeder Melder
+    if trig["type"] not in ("webhook", "smoke", "presence") and not trig.get("dev"):   # Rauchalarm: leer = jeder Melder
         raise HTTPException(400, "Gerät für den Auslöser fehlt")
     if trig["type"] == "smoke" and trig.get("state", "alarm") not in ("alarm", "clear", "test"):
         raise HTTPException(400, "Rauchalarm: Zustand alarm, clear oder test")
+    try:                                        # Anwesenheit: Ausloeser „kommt/geht“ bzw. Bedingung „Nur wenn …“
+        if trig["type"] == "presence":
+            trig.pop("dev", None)
+            trig.update(anwesenheit.norm_cond({"who": trig.get("who"), "state": trig.get("state")}, trigger=True))
+        trig["presence"] = anwesenheit.norm_cond(trig.get("presence"))
+        if not trig["presence"]:
+            trig.pop("presence")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     if trig["type"] == "power":
         try:
             trig["w"] = float(str(trig.get("w")).replace(",", "."))
@@ -1478,6 +1542,13 @@ async def covers_settings(request: Request):
     d = await request.json()
     if "in_devs" in d:
         set_setting("covers_in_devs", bool(d["in_devs"]))
+    if "stagger_s" in d:                                  # Rollos versetzt fahren: Abstand in s (0 = gleichzeitig)
+        try:
+            set_setting("covers_stagger_s", max(0, min(coverq.MAX_S, int(float(d["stagger_s"])))))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Abstand in Sekunden (0–900)")
+    if "stagger_manual" in d:
+        set_setting("covers_stagger_manual", bool(d["stagger_manual"]))
     return covers.view()
 
 
@@ -1645,7 +1716,7 @@ async def firmware_check(request: Request):
     need(request, "admin")
     await asyncio.to_thread(engine.fw_check, True)
     for r in q("SELECT * FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%'"):
-        if is_pagurus(r) or r["comp"] == "sensor:0":
+        if is_pagurus(r) or r["comp"] == "sensor:0" or zigbee.is_zb(r["id"]):
             continue
         try:                                     # Shelly Gen2+: beim Geraet nachfragen
             res = await asyncio.to_thread(BUS.rpc, r["id"], "Shelly.CheckForUpdate", None, 10)
@@ -1719,7 +1790,7 @@ def backups():
 async def backup_now(request: Request):
     need(request, "admin")
     d = await request.json() if (await request.body()) else {}
-    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND COALESCE(comp,'') NOT LIKE 'smoke:%' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%'")]
+    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND COALESCE(comp,'') NOT LIKE 'smoke:%' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%' AND id NOT LIKE 'zb-%'")]
     res = {}
     for dev in devs:
         try:
@@ -1870,7 +1941,8 @@ def used_areas():
             "rl": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1"),
             "sh": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1")
                   or _has("SELECT 1 FROM shades LIMIT 1"),
-            "vl": history.has_data()}
+            "vl": history.has_data(),
+            "an": anwesenheit.ENABLED}
 
 
 @app.get("/api/info")
@@ -1879,7 +1951,8 @@ def info(request: Request):
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
             "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED,
-                       "history": history.ENABLED},
+                       "history": history.ENABLED, "voice": voice.ENABLED,
+                       "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED},
             "used": used_areas(), "nav_all": bool(setting("nav_all", False)),
             "covers_in_devs": bool(setting("covers_in_devs", True))}
 

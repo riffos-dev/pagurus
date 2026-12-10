@@ -198,18 +198,23 @@ def target_label(target):
     return f"Raum {val}" if kind == "room" else dev_name(val)
 
 
-def run_scene(sid, ttl=None):
-    """Szene ausfuehren: alle Aktionen gleichzeitig. Liefert Fehlerliste. ttl: Gueltigkeit von Schlossbefehlen
-    (aus Regeln/Zeitplaenen kurz, siehe do_switch)."""
+def run_scene(sid, ttl=None, stagger=None):
+    """Szene ausfuehren: alle Aktionen gleichzeitig (mehrere Rollos versetzt, siehe coverq). Liefert Fehlerliste.
+    ttl: Gueltigkeit von Schlossbefehlen (aus Regeln/Zeitplaenen kurz, siehe do_switch)."""
+    import coverq
     r = q("SELECT * FROM scenes WHERE id=?", (int(sid),), one=True)
     if not r:
         return [f"Szene {sid} gibt es nicht"]
     q("UPDATE scenes SET last_run=? WHERE id=?", (time.time(), r["id"]))
     acts = [a for a in json.loads(r["actions"] or "[]") if not str(a.get("target", "")).startswith("scene:")]
+    if stagger is None:
+        stagger = coverq.manual_too() and \
+            len({d for a in acts for d in resolve(a.get("target")) if is_cover_dev(d)}) > 1
+    why = f"Szene „{r['name']}“"
     errs, lock = [], threading.Lock()
 
     def one(a):
-        e = do_switch(a.get("target"), a.get("mode") or "on", ttl)
+        e = do_switch(a.get("target"), a.get("mode") or "on", ttl, stagger, why)
         with lock:
             errs.extend(e)
     th = [threading.Thread(target=one, args=(a,), daemon=True) for a in acts]
@@ -308,16 +313,37 @@ def _fade(dev, target, secs, ev):
             FADES.pop(dev, None)
 
 
-def do_switch(target, mode, ttl=None):
+def is_cover_dev(dev):
+    r = q("SELECT comp FROM devices WHERE id=?", (dev,), one=True)
+    return bool(r and (r["comp"] or "").startswith("cover:"))
+
+
+def _cover_go(dev, mode):
+    """Rollo fahren (Automatik): pos:NN, on = auf, off = zu, toggle."""
+    import shade
+    if mode.startswith("pos:"):
+        shade.move(dev, max(0, min(100, int(float(mode[4:])))))
+        return
+    shade.AUTO[dev] = time.time()
+    BUS.switch(dev, None if mode == "toggle" else mode == "on")
+
+
+def do_switch(target, mode, ttl=None, stagger=None, why=""):
     """mode: 'on' | 'off' | 'toggle' | 'pos:NN' (Rollladen) | 'dim:NN' (einschalten mit Helligkeit), bei dim/off
     optional '~Sekunden' (sanft dimmen). Ziel scene:ID fuehrt die Szene aus. Liefert Fehlerliste.
-    ttl: so lange (s) gilt ein Schlossbefehl (Nuki), danach wird er verworfen statt nachgeholt – None = von Hand."""
+    ttl: so lange (s) gilt ein Schlossbefehl (Nuki), danach wird er verworfen statt nachgeholt – None = von Hand.
+    stagger: Rollos versetzt fahren (coverq) – True immer (Zeitplan, Regel), None nur bei mehreren Rollos in diesem
+    Aufruf und „auch von Hand“ an, False nie. Fehler versetzter Fahrten kommen spaeter als Meldung."""
+    import coverq
     import shade
     if (target or "").startswith("scene:"):
-        return run_scene(int(target[6:] or 0), ttl)
+        return run_scene(int(target[6:] or 0), ttl, stagger)
     mode, fade = split_mode(mode)
     errs = []
-    for dev in resolve(target):
+    devs = resolve(target)
+    if stagger is None:
+        stagger = coverq.manual_too() and sum(1 for d in devs if is_cover_dev(d)) > 1
+    for dev in devs:
         try:
             r = q("SELECT comp FROM devices WHERE id=?", (dev,), one=True)
             if r and (r["comp"] or "").startswith("lock:"):     # Nuki: oeffnen/auf-/abschliessen
@@ -336,14 +362,15 @@ def do_switch(target, mode, ttl=None):
             if cover and mode != "toggle" and shade.frost_block():
                 errs.append(f"{dev_name(dev)}: Frostschutz – nicht bewegt")
                 continue
-            if mode.startswith("pos:"):
-                if not cover:
-                    continue                             # Position nur fuer Rollläden
-                shade.move(dev, max(0, min(100, int(float(mode[4:])))))
-                continue
+            if mode.startswith("pos:") and not cover:
+                continue                                 # Position nur fuer Rollläden
             if cover:
-                shade.AUTO[dev] = time.time()
-            elif mode.startswith("dim:") or (mode == "off" and fade):
+                if stagger:
+                    coverq.submit(dev, lambda d=dev, m=mode: _cover_go(d, m), why)
+                else:
+                    _cover_go(dev, mode)
+                continue
+            if mode.startswith("dim:") or (mode == "off" and fade):
                 b = 0 if mode == "off" else max(1, min(100, int(mode[4:])))
                 if fade:
                     start_fade(dev, b, fade)
@@ -400,7 +427,7 @@ def sched_time(spec, day):
 
 def _schedules():
     now = now_local()
-    for s in q("SELECT * FROM schedules WHERE enabled=1"):
+    for s in q("SELECT * FROM schedules WHERE enabled=1 ORDER BY id"):
         if not (s["days"] >> now.weekday()) & 1:
             continue
         try:
@@ -411,13 +438,26 @@ def _schedules():
         if t is None or s["last_run"] == key:
             continue
         if t <= now < t + timedelta(minutes=10):
+            cond = s["cond"] if "cond" in s.keys() else None
+            if cond and not presence_ok(json.loads(cond)):
+                continue                                 # Anwesenheit passt (noch) nicht – im Zeitfenster weiter pruefen
             q("UPDATE schedules SET last_run=? WHERE id=?", (key, s["id"]))
-            errs = do_switch(s["target"], s["action"], auto_ttl())
+            errs = do_switch(s["target"], s["action"], auto_ttl(), True, f"Zeitplan „{s['name']}“")
             if errs:
                 alert("cloud", "rule", f"Zeitplan „{s['name']}“: " + "; ".join(errs))
 
 
 # ======================= Regeln =======================
+def presence_ok(cond):
+    """Bedingung „Nur wenn …“ (Anwesenheit) fuer Regeln und Zeitplaene, siehe anwesenheit.py."""
+    try:
+        import anwesenheit
+        return anwesenheit.cond_ok(cond)
+    except Exception as e:
+        print("Anwesenheit:", e, flush=True)
+        return False
+
+
 _rule_since = {}       # rule id -> Zeitpunkt, seit dem die Leistungsbedingung erfuellt ist
 
 
@@ -449,6 +489,9 @@ def fire(rule, why=""):
     trig = json.loads(rule["trig"])
     if not rule["enabled"] or not _in_window(trig):
         return False
+    if trig.get("presence") and not presence_ok(trig["presence"]):
+        print(f"Regel „{rule['name']}“ nicht ausgeführt – Anwesenheit passt nicht", flush=True)
+        return False
     q("UPDATE rules SET last_fire=? WHERE id=?", (time.time(), rule["id"]))
     ttl = auto_ttl(trig)
     for step in json.loads(rule["action"] or "[]"):
@@ -464,7 +507,7 @@ def _run_step(name, step, why, ttl=None):
     try:
         if step.get("type") == "switch":
             mode = step.get("mode", "on")
-            errs = do_switch(step.get("target"), mode, ttl)
+            errs = do_switch(step.get("target"), mode, ttl, True, f"Regel „{name}“")
             if errs:
                 alert("cloud", "rule", f"Regel „{name}“: " + "; ".join(errs))
             base = split_mode(mode)[0]
@@ -664,6 +707,12 @@ def note_ring(bell_id, name=""):
 
 def on_event(dev, comp, ev):
     _recent[(dev, ev)] = time.time()
+    if comp.startswith("face:") and ev not in ("known", "unknown"):
+        try:
+            import anwesenheit
+            anwesenheit.on_face(ev, dev)                # bekanntes Gesicht: Person kommt nach Hause
+        except Exception as e:
+            print("Anwesenheit:", e, flush=True)
     try:
         notify.on_event(dev, comp, ev)
     except Exception as e:
@@ -739,9 +788,14 @@ def backup_device(dev):
         hooks = (BUS.rpc(dev, "Webhook.List", timeout=6) or {}).get("hooks", [])
     except Exception:
         hooks = []
+    data = {"config": cfg, "hooks": hooks}
+    try:                                           # Zeitplaene auf dem Geraet (Shelly Gen2+; Pagurus OS hat keine)
+        data["schedules"] = (BUS.rpc(dev, "Schedule.List", timeout=6) or {}).get("jobs", [])
+    except Exception:
+        pass
     bid = qid("INSERT INTO backups(dev, ts, model, ver, data) VALUES(?,?,?,?,?)",
               (dev, time.time(), info["model"] if info else None, info["ver"] if info else None,
-               json.dumps({"config": cfg, "hooks": hooks})))
+               json.dumps(data)))
     old = q("SELECT id FROM backups WHERE dev=? ORDER BY ts DESC LIMIT -1 OFFSET 10", (dev,))
     for o in old:
         q("DELETE FROM backups WHERE id=?", (o["id"],))
@@ -794,7 +848,7 @@ def restore_backup(bid, dev, with_hooks=True):
 
 def _auto_backups():
     for d in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' "
-               "AND COALESCE(comp,'')!='sensor:0' AND COALESCE(comp,'') NOT LIKE 'smoke:%' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%'"):
+               "AND COALESCE(comp,'')!='sensor:0' AND COALESCE(comp,'') NOT LIKE 'smoke:%' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%' AND id NOT LIKE 'zb-%'"):
         last = q("SELECT MAX(ts) AS t FROM backups WHERE dev=?", (d["id"],), one=True)
         if last and last["t"] and time.time() - last["t"] < 20 * 3600:
             continue

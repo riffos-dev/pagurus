@@ -1,0 +1,42 @@
+# Add-on Zigbee der Pagurus Cloud (Standard aus): Zigbee2MQTT am Broker der Cloud.
+# Einschalten in der .env:
+#   ZIGBEE=1
+#   ZIGBEE_PORT=tcp://192.168.3.50:6638      Netz-Koordinator (SLZB-06…: IP des Koordinators, Port 6638)
+#   ZIGBEE_ADAPTER=ember                     ember (Silabs EFR32: SLZB-06M/-06MG24, Sonoff ZBDongle-E), zstack (TI CC2652:
+#                                            SLZB-06/-06p7, Sonoff ZBDongle-P), deconz (ConBee)
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.zigbee.yml
+# USB-Stick statt Netz-Koordinator: ZIGBEE_PORT leer lassen, ZIGBEE_USB=/dev/serial/by-id/… setzen und zusaetzlich
+# docker-compose.zigbee-usb.yml einbinden:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.zigbee.yml:docker-compose.zigbee-usb.yml
+# Mit DHCP-Add-on zusammen: COMPOSE_FILE=docker-compose.yml:docker-compose.dhcp.yml:docker-compose.zigbee.yml
+# Dann:  docker compose up -d
+# Anlernen und Geraete: Cloud → Einstellungen → Zigbee. Eigene Oberflaeche von Zigbee2MQTT (Netzkarte, Firmware der
+# Geraete, Feineinstellungen): http://<IP>:8091 (ZIGBEE_WEB_PORT), Kennwort = CLOUD_PASSWORD (oder ZIGBEE_WEB_TOKEN).
+# Daten (Netzschluessel, angelernte Geraete, Sicherung des Koordinators): data/zigbee/ – mitsichern!
+services:
+  zigbee:
+    image: ${ZIGBEE_IMAGE:-ghcr.io/koenkk/zigbee2mqtt:2.14.4}
+    container_name: pagurus-zigbee
+    restart: unless-stopped
+    depends_on: [mosquitto]
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      Z2M_ONBOARD_NO_SERVER: "1"             # kein Einrichtungs-Assistent: alles kommt aus diesen Werten
+      ZIGBEE2MQTT_CONFIG_MQTT_SERVER: mqtt://mosquitto:1883
+      ZIGBEE2MQTT_CONFIG_MQTT_USER: ${MQTT_USER:-}
+      ZIGBEE2MQTT_CONFIG_MQTT_PASSWORD: ${MQTT_PASS:-}
+      ZIGBEE2MQTT_CONFIG_MQTT_BASE_TOPIC: ${ZIGBEE_TOPIC:-zigbee2mqtt}
+      ZIGBEE2MQTT_CONFIG_MQTT_CLIENT_ID: pagurus-zigbee
+      ZIGBEE2MQTT_CONFIG_SERIAL_PORT: ${ZIGBEE_PORT:-/dev/ttyZigbee}
+      ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER: ${ZIGBEE_ADAPTER:-}
+      ZIGBEE2MQTT_CONFIG_ADVANCED_CHANNEL: ${ZIGBEE_CHANNEL:-25}   # nur VOR dem ersten Anlernen aendern
+      ZIGBEE2MQTT_CONFIG_ADVANCED_LAST_SEEN: epoch
+      ZIGBEE2MQTT_CONFIG_AVAILABILITY_ENABLED: "true"
+      ZIGBEE2MQTT_CONFIG_HOMEASSISTANT_ENABLED: "false"
+      ZIGBEE2MQTT_CONFIG_FRONTEND_ENABLED: "true"
+      ZIGBEE2MQTT_CONFIG_FRONTEND_PORT: "8080"
+      ZIGBEE2MQTT_CONFIG_FRONTEND_AUTH_TOKEN: ${ZIGBEE_WEB_TOKEN:-${CLOUD_PASSWORD:-}}
+    ports:
+      - "${ZIGBEE_WEB_PORT:-8091}:8080"
+    volumes:
+      - ./data/zigbee:/app/data

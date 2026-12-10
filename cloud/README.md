@@ -33,6 +33,9 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   schalten, Leistung/Energie, Solltemperatur, in Regeln, Szenen, Zeitplänen und über Matter
 - **WiZ-Lampen und -Steckdosen:** lokal per WLAN (UDP 38899), ohne WiZ-Cloud – Suche im Netz (auch über VLANs),
   an/aus, Helligkeit, Farbe, Weißton, Szenen, Leistung (Stecker mit Messung), in Regeln, Szenen, Zeitplänen und über Matter
+- **Zigbee (Add-on):** Zigbee2MQTT als eigener Container am Broker der Cloud, Koordinator per USB oder Netz
+  (SLZB-06 …). Fühler, Fensterkontakte, Bewegungs-, Wasser- und Rauchmelder, Funktaster, Lampen, Steckdosen mit
+  Messung, Rollos und Heizkörperthermostate werden Cloud-Geräte – Anlernen aus der Cloud, Regeln, Szenen, Matter
 - **Victron per Bluetooth:** Instant Readout wie in VictronConnect (MPPT, SmartShunt, Orion, Phoenix, Multi …),
   Shelly Gen2+ als Empfänger, lokal ohne GX
 - **Klima-Raumregelung:** Solltemperatur am Innengerät nach externem Raumfühler (BLU, H&T, Wall Display,
@@ -219,9 +222,26 @@ vorkommen. Gesperrte („Nur Anzeige“) und Offline-Rollos werden bei Raum/Alle
 die Automatik, nicht fürs Fahren von Hand. Admins: *Einstellungen* des Geräts und **Kalibrieren** (Laufzeit
 einmessen, danach Position in %).
 
+**Versetzt fahren:** Zeitpläne, Regeln, Szenen und Beschattung fahren mehrere Rollos nacheinander, das erste sofort,
+dann je eins im eingestellten Abstand (Standard 60 s, 0 = alle gleichzeitig; Karte *Versetzt fahren* unten in der
+Rubrik). „Auch von Hand“ (Standard an) gilt für *Alle auf/zu*, Räume und Szenen. Ein einzelnes Rollo von Hand fährt
+immer sofort und nimmt eine noch wartende Fahrt dieses Rollos aus der Reihe. Wartende Rollos zeigen „⏳ folgt ca. …“.
+Die Reihe lebt im Speicher: Ein Neustart der Cloud verwirft wartende Fahrten.
+
+**Ohne Internet:** Die Cloud rechnet Zeitpläne und Sonnenauf-/untergang selbst mit der Uhr des Rechners, das Internet
+braucht sie dafür nicht. Zeitpläne, die direkt auf einem Shelly liegen (Shelly-App), brauchen dagegen die Uhr des
+Geräts, und die kommt ab Werk aus dem Internet: Nach einem Stromausfall ohne Internet laufen sie nicht.
+*Automatik → Zeitpläne → Von Geräten übernehmen* liest diese Pläne (`Schedule.List`), legt sie als Cloud-Zeitpläne an
+(Uhrzeit, Sonnenauf-/untergang ± Versatz, Wochentage; öffnen, schließen, Position, Schalten, Helligkeit), sichert sie
+vorher (`data/zeitplaene-geraete/<Gerät>_<Zeit>.json` und Geräte-Sicherung) und löscht sie auf dem Gerät. Nicht
+Übertragbares (Script, HTTP-Aufruf, Tag im Monat, Wiederholung alle n Minuten) bleibt auf dem Gerät, außer
+„Nicht übertragbare auch löschen“ ist an. Hat die Cloud keinen Standort, übernimmt sie ihn vom Gerät.
+API: `GET /api/schedules/devices`, `POST /api/schedules/devices/import` `{"devs": [...], "delete_rest": false}`.
+
 Ob Rollos zusätzlich unter *Geräte* stehen, steht unter *Einstellungen → Allgemein → Ansicht* (Standard: ja).
 API: `GET /api/covers` (Beschattung, nächster Zeitplan, Fehler je Rollo), `POST /api/covers/move`
-`{"ids": [...], "action": "open|close|stop|pos", "pos": 0–100}`, `POST /api/covers/<dev>/calibrate`.
+`{"ids": [...], "action": "open|close|stop|pos", "pos": 0–100}` (mehrere versetzt: Antwort `queued`, `gap`),
+`POST /api/covers/<dev>/calibrate`, `POST /api/covers/settings` `{"in_devs", "stagger_s", "stagger_manual"}`.
 
 ## Beschattung
 
@@ -355,6 +375,13 @@ damit per Name schalten statt per IP.
   und die bisherige Adresse wird als feste Adresse eingetragen – die IP bleibt gleich. Nur bei aktivem Pagurus-DHCP.
 - **Aktionen per Name:** liest die Webhooks aller Pagurus-/Shelly-Geräte, stellt IP-URLs auf Namen um und ordnet
   Ziele zu, die es nicht mehr gibt. Vorher wird das Gerät gesichert.
+- **Zeitserver (NTP, ab Dienst 1.1.0):** antwortet auf Port 123/UDP mit der Uhr des Rechners, unabhängig von der
+  DHCP-Betriebsart – die Geräte behalten die richtige Zeit auch ohne Internet (der Rechner läuft mit seiner
+  gepufferten Uhr weiter). Per DHCP-Option 42 mitgegeben (abschaltbar). Shellys werten die Option nicht aus:
+  *Einstellungen → Geräte → Uhrzeit der Geräte* zeigt Zeitserver und Uhrzeit je Gerät und stellt alle Shellys
+  (Gen2+) und Pagurus-Geräte auf die Adresse des Dienstes (`Sys.SetConfig sntp.server`; Shellys können nur einen).
+  Steht die Rechneruhr vor 2026, antwortet er nicht. `NTP_PORT=0` in der .env schaltet ihn ab.
+  API: `GET /api/clocks`, `POST /api/clocks` `{"server": "192.168.3.3"}`.
 
 ### Einrichten (Proxmox)
 
@@ -395,6 +422,121 @@ Neue feste Adresse eines Geräts gilt beim nächsten Verlängern (halbe Lease-Da
 Läuft der Dienst nicht, behalten die Geräte ihre Adresse bis zum Ablauf der Lease (Pagurus OS danach mit Ersatz-IP).
 Ohne VLAN-Karte geht auch ein DHCP-Relay im Router auf die Cloud-Adresse (Dienst dann im Host-Netz,
 `network_mode: host`, Karte unter *Netz* leer lassen).
+
+## Zigbee (Add-on, Standard aus)
+
+Zigbee-Geräte über [Zigbee2MQTT](https://www.zigbee2mqtt.io/) – lokal, ohne Hersteller-Hub. Zigbee2MQTT läuft als
+eigener Container `pagurus-zigbee` am Broker der Cloud; die Cloud liest dessen MQTT-Schnittstelle (`zigbee2mqtt/…`)
+und macht aus jedem Gerät eine Cloud-Zeile `zb-<IEEE>`:
+
+| Zigbee-Gerät | in der Cloud |
+|---|---|
+| Rollo-Aktor (Ubisys J1, Shelly 2PM Gen4 im Zigbee-Modus, Tuya …) | Rollo: auf/zu/stopp/Position, Rubrik Rollos, Beschattung, Matter |
+| Lampe (Hue, IKEA, …) | Licht mit Helligkeit, Weißton, Farbe, sanftem Dimmen, Matter |
+| Steckdose/Relais (auch mehrkanalig) | Schalter (Kanal 2 … als eigene Zeile), Leistung und Energie, Fertig-Erkennung, Matter |
+| Heizkörperthermostat | Soll/Ist, an/aus, Komfort/Absenk/Boost, wenn das Gerät es kann |
+| Fühler, Kontakt, Bewegung, Wasser, Rauch | Werte auf der Karte, Temperatur/Feuchte in Beschattung und Matter, Fenster-offen-Logik |
+| Funktaster, Fernbedienungen | Regel-Ereignis = Aktion aus Zigbee2MQTT (`single`, `double`, `hold`, `on`, `off` …) |
+
+Regel-Ereignisse (Automatik → Regel → *Ereignis*, Gerät = Zigbee-Gerät): Taster-Aktionen (Vorschläge in der Liste),
+`open`/`closed`, `motion`/`no_motion`, `leak`/`dry`, `smoke`/`smoke_off`. Zigbee-Rauchmelder laufen wie die
+Shelly-Rauchmelder (Push „Rauchalarm“, roter Hinweis oben, Regel-Auslöser *Rauchalarm*, Matter „Smoke CO Alarm“).
+Wassermelder lösen den „Wasseralarm“ aus, Gas- und CO-Melder laufen unter der Push-Art „Rauchalarm“, Tür-/
+Fensterkontakte stehen unter *Benachrichtigungen → Tür/Fenster lange offen* zur Wahl. Schwache Batterien melden sich
+als „Batterie schwach“, neu angelernte Geräte als „Neues Gerät gefunden“, ein ausgefallenes Zigbee2MQTT als „Gerät
+offline“.
+
+**Cloud → Einstellungen → Zigbee:** Zustand (Koordinator, Kanal), **Anlernen** (4 min, auch gezielt neben einem
+Router), Geräteliste mit Empfang und Batterie, Entfernen aus dem Zigbee-Netz, Link auf die eigene Oberfläche von
+Zigbee2MQTT (Netzkarte, Firmware der Geräte, Feineinstellungen; Port `ZIGBEE_WEB_PORT`, Kennwort = `CLOUD_PASSWORD`).
+
+### Koordinator
+
+- **Netz-Koordinator (empfohlen bei Proxmox/LXC):** z. B. SMLIGHT SLZB-06MG24 oder SLZB-06M (LAN/PoE). Frei
+  platzierbar, kein USB-Durchreichen. In dessen Weboberfläche *Zigbee → Modus Coordinator* (Port 6638), feste IP
+  geben. Die Cloud muss ihn auf TCP 6638 erreichen (Firewall zwischen den Netzen).
+  ```
+  ZIGBEE=1
+  COMPOSE_FILE=docker-compose.yml:docker-compose.zigbee.yml
+  ZIGBEE_PORT=tcp://192.168.3.50:6638
+  ZIGBEE_ADAPTER=ember        # Silabs EFR32 (SLZB-06M, -06MG24, Sonoff ZBDongle-E); TI CC2652 (SLZB-06, ZBDongle-P): zstack
+  ```
+- **USB-Stick** (Sonoff ZBDongle-E/-P, SLZB-07 …), am besten an einem USB-Verlängerungskabel weg von USB-3-Ports:
+  ```
+  ZIGBEE=1
+  COMPOSE_FILE=docker-compose.yml:docker-compose.zigbee.yml:docker-compose.zigbee-usb.yml
+  ZIGBEE_USB=/dev/serial/by-id/usb-…-if00-port0
+  ZIGBEE_ADAPTER=ember        # wie oben; leer = Zigbee2MQTT erkennt den Stick selbst
+  ```
+  **Proxmox mit LXC** (Stick am Host, Cloud im Container):
+  1. Auf dem Proxmox-Host feste Gerätedatei anlegen – Kennung mit `udevadm info -q property /dev/ttyUSB0 | grep -E 'ID_VENDOR_ID|ID_MODEL_ID'`
+     (ZBDongle-E: `1a86`/`55d4`, ZBDongle-P: `10c4`/`ea60`), dann `/etc/udev/rules.d/99-zigbee.rules`:
+     ```
+     SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d4", SYMLINK+="ttyZigbee", MODE="0666"
+     ```
+     und `udevadm control --reload && udevadm trigger`.
+  2. In den Container durchreichen: `pct set <CTID> -dev0 /dev/ttyZigbee,mode=0666` (oder *Ressourcen → Hinzufügen →
+     Device Passthrough*), Container neu starten. Im Container gibt es dann `/dev/ttyZigbee`.
+  3. In der `.env`: `ZIGBEE_USB=/dev/ttyZigbee`.
+- Mit DHCP-Add-on zusammen: `COMPOSE_FILE=docker-compose.yml:docker-compose.dhcp.yml:docker-compose.zigbee.yml`.
+- Schon ein Zigbee2MQTT am Broker (z. B. nativ installiert oder neben Home Assistant)? Dann reicht `ZIGBEE=1`
+  (ohne Compose-Datei); Grundthema anders als `zigbee2mqtt`: `ZIGBEE_TOPIC`. Für „online/offline“ in Zigbee2MQTT
+  *Availability* einschalten.
+
+Dann `docker compose up -d`. Netzschlüssel, angelernte Geräte und die Sicherung des Koordinators liegen in
+`data/zigbee/` – mitsichern. **Kanal** (`ZIGBEE_CHANNEL`, Standard 25; 15 oder 20, wenn ein WLAN-Zugangspunkt auf
+Kanal 12/13 funkt) nur **vor** dem ersten Anlernen festlegen, ein späterer Wechsel verlangt oft neues Anlernen.
+Zigbee2MQTT-Version: fest in `docker-compose.zigbee.yml` (mit Cloud-Updates neu geladen), eigene über `ZIGBEE_IMAGE`.
+Protokoll: `docker logs pagurus-zigbee`.
+
+## Sprachsteuerung (Add-on, Standard aus)
+
+Sprachbefehle ohne Alexa und ohne Internet. Spracherkennung (faster-whisper) und Sprachausgabe (Piper) laufen im
+eigenen Dienst `pagurus-voice` auf dem Cloud-Rechner, die Befehle versteht die Cloud selbst. Nur beim ersten Start
+lädt der Dienst die Modelle einmal herunter (Hugging Face) und legt sie in `cloud/data/voice` ab.
+
+- **Befehle:** Licht und Schalter („Licht Küche an“, „Küchenlicht aus“, „alle Lichter im Wohnzimmer aus“), Dimmen
+  („Stehlampe auf 40 Prozent“, „Licht Treppe heller“), Rollos („Rollo Terrasse runter“, „Rollos im Wohnzimmer
+  hoch“, „Rollo Schlafzimmer auf 30 Prozent“, „Rollo stopp“), Klima („Klima Flur auf 22 Grad“, „Klima kühlen“,
+  „Klima Lüfter Stufe 2“), Ventilatoren („Ventilator Luca an“, „Ventilator Stufe 2“), Szenen („Szene Fernsehen“ oder
+  einfach der Name, z. B. „Gute Nacht“), Fragen („Wie warm ist es im Bad?“, „Wie feucht ist es im Keller?“, „Wie viel
+  Strom brauchen wir?“, „Ist die Stehlampe an?“, „Ist die Haustür abgeschlossen?“, „Wie spät ist es?“).
+- **Namen:** Geräte, Räume und Szenen mit ihren Namen aus der Cloud, unscharf (Hörfehler, „Kueche_Arbeitsplatte“,
+  zusammengesetzte Wörter). Unter *Einstellungen → Sprache* lassen sich je Gerät, Raum und Szene weitere
+  **Sprachnamen** eintragen und Geräte für die Sprache sperren. Alle Namen gehen als Hinweis an Whisper – eigene
+  Bezeichnungen werden damit deutlich sicherer erkannt.
+- **Rückfragen:** Auf „Welcher Rollladen?“ reicht als nächster Satz „Terrasse“.
+- **Raum des Mikrofons:** Kommt im Satz kein Raum vor, gilt der Raum des Mikrofons („Licht an“, „Rollos runter“).
+- **Türen, Schlösser, Taster (Türfalle)** sind gesperrt, bis sie unter *Sprache* freigegeben werden. Ein Schlossbefehl
+  per Sprache gilt nur 30 s (kein späteres Öffnen beim Aufwachen des Schlosses). „Nur Anzeige“ gilt auch für Sprache.
+- **Ausprobieren:** *Einstellungen → Sprache*: Satz eintippen (oder „nur prüfen“), WAV-Datei prüfen oder – über
+  https bzw. auf dem Cloud-Rechner selbst – das Mikrofon des Browsers (Knopf halten und sprechen). Die letzten
+  Befehle stehen darunter.
+
+| Modell (*Spracherkennung*) | Download | RAM | Zeit je Befehl (4 Kerne, 2,3 GHz) |
+|---|---|---|---|
+| `tiny` | 75 MB | ~300 MB | ~0,4 s, viele Hörfehler |
+| `base` | 150 MB | ~400 MB | ~0,7 s |
+| `small` (Standard) | 500 MB | ~800 MB | ~1,5 s |
+| `medium` | 1,5 GB | ~2 GB | ~4 s |
+
+Stimme (Piper, deutsch): Thorsten, Kerstin, Ramona, Eva, Karlsson, Pavoque u. a. (je 20–110 MB), Wechsel in der
+Oberfläche. Das Image des Dienstes ist etwa 850 MB groß.
+
+### Einschalten
+
+In der `.env`:
+```
+VOICE=1
+COMPOSE_PROFILES=voice
+```
+dann im Ordner `cloud/`: `docker compose up -d --build`. Der Updater baut den Dienst danach bei jedem Update mit.
+Weitere Profile mit Komma (`COMPOSE_PROFILES=voice,ntfy`). Ohne Docker (`install.sh --native`): `VOICE=1` in die
+`.env`, dann `sudo pagurus-cloud update` – das legt `venv-voice` und den Dienst `pagurus-voice` an.
+
+Die Modelle in `data/voice` muss man nicht sichern, der Dienst lädt sie bei Bedarf neu.
+
+**Mikrofone im Raum (Satelliten)** folgen als eigene Firmware; die Cloud-Seite (`POST /api/voice/audio`) steht.
 
 ## Erkennung: Gesichter, QR-Codes, Kennzeichen
 
@@ -473,6 +615,12 @@ Sicherung: den Ordner `data/` kopieren.
 | `WIZ` | `1` (Standard) = WiZ-Lampen/-Steckdosen lokal steuern, `0` = aus (keine Suche, keine Abfrage) |
 | `DHCP` | `0` (Standard) = aus, `1` = Add-on DHCP + DNS (mit `COMPOSE_FILE`, `DHCP_PARENT`, `DHCP_IP`, `DHCP_SUBNET`, `DHCP_GATEWAY`, siehe „DHCP und DNS“) |
 | `DNS_PORT` | Port des DNS-Servers im Add-on (Standard 53, `0` = kein DNS) |
+| `ZIGBEE` | `0` (Standard) = aus, `1` = Add-on Zigbee (mit `COMPOSE_FILE`, `ZIGBEE_PORT` bzw. `ZIGBEE_USB`, `ZIGBEE_ADAPTER`, siehe „Zigbee“) |
+| `ZIGBEE_CHANNEL`, `ZIGBEE_WEB_PORT`, `ZIGBEE_TOPIC` | Zigbee-Funkkanal (Standard 25, nur vor dem ersten Anlernen ändern), Port der Zigbee2MQTT-Oberfläche (8091), MQTT-Grundthema (`zigbee2mqtt`) |
+| `VOICE` | `0` (Standard) = aus, `1` = Add-on Sprachsteuerung (mit `COMPOSE_PROFILES=voice`, siehe „Sprachsteuerung“) |
+| `WHISPER_MODEL`, `PIPER_VOICE` | Startwerte für Spracherkennung (Standard `small`) und Stimme (`de_DE-thorsten-medium`); danach in der Oberfläche |
+| `VOICE_THREADS` | Rechenkerne für die Spracherkennung (Standard `0` = alle) |
+| `ANWESENHEIT` | `1` (Standard) = Anwesenheit (wer ist zuhause), `0` = aus (keine Abfragen, Reiter weg) |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
 `OFFLINE_AFTER` (s ohne Lebenszeichen bis „offline“, Standard 180), `OFFLINE_ALERT_AFTER` (s offline bis zur
@@ -548,6 +696,9 @@ von sich aus, im Portal kann man schalten und Meldungen sehen. Einrichtung: [`po
 | GET | `/api/energy/months?dev=…` | Energie pro Monat |
 | GET | `/api/energy/by_device?days=30` | Verbrauch je Gerät |
 | GET | `/api/alerts` · POST `/api/alerts/ack` | Meldungen, `{"id":…}` oder alle quittieren |
+| POST | `/api/voice/text` | Sprachbefehl als Text: `{"text":"Licht Küche an","room":"Küche","run":true}` → Antwortsatz |
+| POST | `/api/voice/audio?room=…` | Aufnahme (WAV oder PCM 16 bit mono, `rate=16000`) → erkannter Text, Antwort |
+| GET | `/api/voice/tts?text=…` | Antwortsatz als WAV (Piper) |
 
 ## Nuki Smart Lock (MQTT)
 
@@ -599,6 +750,33 @@ entschlüsselt mit dem Schlüssel aus VictronConnect. Nur lesen.
 2. VictronConnect → Gerät → Zahnrad → ⋮ → **Produktinfo** → **Instant Readout über Bluetooth** einschalten →
    **Anzeigen** (Schlüssel, 32 Zeichen).
 3. Das Gerät erscheint in der Liste der Cloud → **Schlüssel …** → eintragen. Danach gibt es `victron-<adresse>`.
+
+## Anwesenheit (wer ist zuhause?)
+
+Reiter **Automatik → Anwesenheit**: Personen anlegen und ihnen Geräte zuordnen. Eine Person ist zuhause, wenn eines
+ihrer Geräte in den letzten *Weg nach* Minuten (Standard 10) gesehen wurde.
+
+| Quelle | Wie | Hinweis |
+|---|---|---|
+| Handy im WLAN, Omada | Open API des Controllers (Globale Ansicht → Einstellungen → Plattform-Integration → Open API → Neue Anmeldedaten, Modus *Client*), Abfrage alle 30 s | zuverlässigste Quelle, schlafende Handys bleiben angemeldet; MAC aus der Liste wählen |
+| Handy im WLAN, Ping | ICMP-Ping und offener TCP-Port (iPhone 62078), vorher mDNS-Weckpaket | braucht feste IP, eine Reservierung oder das DHCP-Add-on (IP per MAC) |
+| Bluetooth | Shelly Gen2+/Gen3/Gen4 mit Script `pagurus-anwesenheit` (wie beim Victron-Empfänger) | Anhänger/Uhren mit fester Adresse oder iBeacon (UUID, optional Major/Minor); Handys wechseln ihre Bluetooth-Adresse |
+| Gesicht | Erkennung an einer Kamera (`face.<person>`) | zählt als „kommt nach Hause“ |
+| URL | `…/hook/anwesenheit/<schlüssel>/home` bzw. `/away`, GET oder POST; OwnTracks (HTTP-Modus, POST ohne `/home`, Ereignis *transition*) | z. B. iOS-Kurzbefehl „WLAN verbunden“; von unterwegs nur mit VPN |
+| Von Hand | Knöpfe *Zuhause* / *Weg* / *Automatisch* | gilt, bis die Geräte etwas anderes melden |
+
+Meldungen (Hand, URL, Gesicht) und gemessene Geräte: Das Neuere gewinnt. **Gäste:** Personen mit Haken *Gast* oder der
+Gäste-Modus (an, für 24 h, 3 Tage, 1 Woche) zählen als „jemand zuhause“ und „Gäste da“.
+
+**Regeln:** Wenn *Anwesenheit* – Person kommt/geht, „Jemand kommt nach Hause (vorher alle weg)“, „Alle weg“, „Alle
+Bewohner zuhause“, „Gäste kommen/weg“. Jede Regel und jeder Zeitplan hat außerdem **Nur wenn …** (jemand zuhause, alle
+weg, Person zuhause/weg, Gäste da …). Für die Haustür per Gesicht: *Nur wenn Daniel weg oder gerade gekommen*
+(höchstens N min zuhause) – öffnet beim Heimkommen, aber nicht beim Rausgehen, auch wenn das Handy schon in der
+Einfahrt im WLAN ist.
+
+**MQTT** (retain): `pagurus-cloud/anwesenheit/<person-id>` `{"name","home","since","via","guest"}` und
+`pagurus-cloud/anwesenheit/haus` `{"anyone_home","all_home","guests","guest_mode","home":[…]}`. Push-Art
+*Anwesenheit* (Einstellungen → Benachrichtigungen, je Empfänger, Standard aus). Abschalten: `ANWESENHEIT=0`.
 
 ## FRITZ!DECT (FRITZ!Box)
 

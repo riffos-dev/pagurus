@@ -181,6 +181,10 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 <div class="row user-only" style="gap:6px"><button class="bt g" onclick="rlAll('open')">▲ Alle auf</button><button class="bt g" onclick="rlAll('stop')">■ Stopp</button><button class="bt g" onclick="rlAll('close')">▼ Alle zu</button></div></div>
 <div id="rl_note"></div><div class="row" id="rl_scn" style="gap:6px;margin-top:10px"></div></div>
 <div id="rl_rooms"></div>
+<div class="card admin-only"><h2>Versetzt fahren</h2><div class="row" style="gap:8px"><span class="l">Abstand zwischen zwei Rollos</span><input id="rl_gap" style="width:80px" inputmode="numeric"> <span class="l">s</span><button class="bt g s" onclick="rlGapSave()">Speichern</button></div>
+<label class="ck" style="margin-top:8px;display:block"><input type="checkbox" id="rl_gapm" style="width:auto" onchange="rlGapSave()"> Auch von Hand („Alle auf/zu“, Raum, Szene)</label>
+<p class="l" style="margin:6px 0 0">Zeitpläne, Regeln, Szenen und Beschattung fahren mehrere Rollos nacheinander, das erste sofort. 0 = alle gleichzeitig. Ein einzelnes Rollo von Hand fährt immer sofort.</p>
+<p class="l" style="margin:6px 0 0">Zeitpläne, die noch direkt auf Shellys liegen, laufen ohne Internet nicht zuverlässig (Uhrzeit fehlt nach einem Neustart): <a class="lk" onclick="devSchDlg()">Zeitpläne auf den Geräten übernehmen</a>.</p></div>
 <p class="l">Automatisch nach Sonne und Temperatur: Reiter <a class="lk" onclick="goTab('sh')">Beschattung</a>. Zeitpläne, Regeln und Szenen mit Rollos (öffnen, schließen, auf Position): <a class="lk" onclick="goTab('au')">Automatik</a>. Für Sprachsteuerung gibt die Matter-Bridge Rollos als Rollladen frei.</p>
 </section>
 
@@ -200,8 +204,36 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 
 <section class="tab" id="au">
 <div class="card"><div class="row sp"><h2 style="margin:0">Szenen</h2><button class="bt admin-only" onclick="scnDlg()">Szene anlegen</button></div><p class="l">Mehrere Geräte mit einem Klick – auch als Ziel in Zeitplänen und Regeln, im Portal und für Sprachsteuerung.</p><div class="scroll"><table id="scntab" style="margin-top:8px"></table></div></div>
-<div class="card"><div class="row sp"><h2 style="margin:0">Zeitpläne</h2><button class="bt admin-only" onclick="schDlg()">Zeitplan anlegen</button></div><div class="scroll"><table id="stab" style="margin-top:8px"></table></div></div>
+<div class="card"><div class="row sp"><h2 style="margin:0">Zeitpläne</h2><div class="row admin-only"><button class="bt g" onclick="devSchDlg()" title="Zeitpläne, die direkt auf Shellys liegen, in die Cloud übernehmen">Von Geräten übernehmen</button><button class="bt" onclick="schDlg()">Zeitplan anlegen</button></div></div><div class="scroll"><table id="stab" style="margin-top:8px"></table></div></div>
 <div class="card"><div class="row sp"><h2 style="margin:0">Regeln (Wenn – Dann)</h2><button class="bt admin-only" onclick="ruleDlg()">Regel anlegen</button></div><div class="scroll"><table id="ltab" style="margin-top:8px"></table></div></div>
+</section>
+<section class="tab" id="an">
+<div class="row sp"><h3 style="margin:8px 0">Wer ist zuhause?</h3><div class="row"><span class="l" id="an_sum"></span><button class="bt admin-only" onclick="anDlg()">Person hinzufügen</button></div></div>
+<div class="apps" id="an_people"></div>
+<div class="card"><div class="row sp"><h2 style="margin:0">Gäste</h2><span id="an_gst" class="l"></span></div>
+<p class="l">Gäste-Modus zählt als „jemand zuhause“ und „Gäste da“ – bei Besuch geht dann nichts aus, wenn alle Bewohner weg sind. Personen mit Haken „Gast“ zählen genauso.</p>
+<div class="row user-only" id="an_gbt" style="gap:6px"></div></div>
+<div class="card admin-only"><div class="row sp"><h2 style="margin:0">WLAN über Omada-Controller</h2><span id="an_ost" class="l"></span></div>
+<p class="l">Am zuverlässigsten: Der Controller kennt jedes verbundene Handy, auch wenn es schläft. Im Controller unter <b>Globale Ansicht → Einstellungen → Plattform-Integration → Open API</b> → „Neue Anmeldedaten“, Modus <b>Client</b>, Rolle mit Lesezugriff, Standorte wählen. Client-ID und Client-Secret hier eintragen (das Secret zeigt der Controller nur einmal). Ohne Omada prüft die Cloud die Handys per Ping und TCP – dafür braucht das Handy eine feste IP oder das DHCP-Add-on.</p>
+<div class="f"><label>Controller</label><input id="an_ou" placeholder="https://192.168.4.1:8043 (Adresse aus „Anzeigen“)">
+<label>Client-ID</label><input id="an_oi" autocomplete="off">
+<label>Client-Secret</label><input id="an_os" type="password" autocomplete="new-password" placeholder="nur zum Ändern">
+<label>Omada-ID</label><input id="an_oc" placeholder="leer = automatisch">
+<label>Standort-ID</label><input id="an_osi" placeholder="leer = alle Standorte">
+<label>Abfrage alle</label><div class="row"><input id="an_op" type="number" min="15" max="600" style="width:90px"> <span class="l">Sekunden</span></div>
+<label>Zertifikat</label><label class="ck"><input type="checkbox" id="an_ov" style="width:auto"> prüfen (nur mit gültigem Zertifikat – sonst aus lassen)</label></div>
+<div class="row" style="margin-top:8px"><button class="bt" onclick="anOm()">Speichern &amp; testen</button><button class="bt r s" onclick="anOmClr()">Abmelden</button></div></div>
+<div class="card admin-only"><div class="row sp"><h2 style="margin:0">Bluetooth-Empfänger</h2><button class="bt g s" onclick="run(()=>loadAn(1))">Neu laden</button></div>
+<p class="l">Für Schlüsselanhänger, Uhren mit fester Bluetooth-Adresse oder iBeacons (z. B. Android-App als Sender). Handys selbst wechseln ihre Bluetooth-Adresse alle paar Minuten und lassen sich so nicht erkennen – dafür WLAN nehmen. Empfänger ist ein Shelly Gen2+/Gen3/Gen4 mit Original-Firmware: Die Cloud spielt das Script <code>pagurus-anwesenheit</code> auf (läuft neben <code>pagurus-victron</code>). „In der Nähe suchen“ listet 60 s lang alles mit gutem Signal – Gerät dabei nah an den Shelly halten.</p>
+<div class="row" style="flex-wrap:wrap;gap:6px"><span class="l">Empfänger:</span><span id="an_gw"></span></div>
+<div class="row" style="margin-top:8px"><select id="an_gsel" style="max-width:260px"></select><button class="bt" onclick="anGw()">Als Empfänger einrichten</button><button class="bt g" onclick="anScan()">In der Nähe suchen</button></div>
+<div class="scroll"><table id="an_scan" style="margin-top:8px"></table></div></div>
+<div class="card admin-only"><h2>Einstellungen</h2><div class="f">
+<label>Weg nach</label><div class="row"><input id="an_am" style="width:80px" inputmode="decimal"> <span class="l">Minuten ohne Lebenszeichen (Standard, je Person änderbar). Schlafende iPhones melden sich teils 10 min nicht.</span></div>
+<label>Bluetooth mindestens</label><div class="row"><input id="an_rs" style="width:80px" inputmode="numeric"> <span class="l">dBm, z. B. -85 – schwächere Signale (Straße, Nachbar) zählen nicht. -100 = alle.</span></div></div>
+<button class="bt" style="margin-top:8px" onclick="anSet()">Speichern</button></div>
+<div class="card"><h2>Verlauf</h2><div class="scroll"><table id="an_log"></table></div></div>
+<p class="l">Regeln: Automatik → Regel anlegen → Wenn „Anwesenheit“ (z. B. „Alle weg“ → Szene „Alles aus“, „Jemand kommt nach Hause“ → Licht Flur an). Jede Regel und jeder Zeitplan hat außerdem „Nur wenn …“, z. B. Haustür per Gesicht nur öffnen, wenn die Person „weg oder gerade gekommen“ ist – so öffnet sie beim Heimkommen, aber nicht beim Rausgehen, auch wenn das Handy schon in der Einfahrt im WLAN ist. MQTT: <code>pagurus-cloud/anwesenheit/haus</code> und <code>pagurus-cloud/anwesenheit/&lt;person&gt;</code> (mit retain).</p>
 </section>
 
 <section class="tab" id="al"><div class="card"><div class="row sp"><h2 style="margin:0">Meldungen</h2>
@@ -215,7 +247,7 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 </section>
 
 <section class="tab" id="se">
-<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="mt">Matter</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
+<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
 <div class="row"><span class="l" id="me"></span><button class="bt g s" id="lo" onclick="logout()" style="display:none">Abmelden</button></div></div>
 <div data-sg="allg" class="card admin-only"><h2>Ansicht</h2><label class="ck"><input type="checkbox" id="s_navall" style="width:auto" onchange="saveNavAll()"> Alle Bereiche anzeigen, auch ungenutzte</label><p class="l" style="margin:6px 0 0">Sonst blendet die Cloud Bereiche ohne Geräte aus (z. B. Kameras, Warmwasser, Beschattung) – zum Einrichten hier einschalten.</p>
 <label class="ck" style="margin-top:10px;display:block"><input type="checkbox" id="s_cvdev" style="width:auto" onchange="saveCvDev()"> Rollos auch unter „Geräte“ zeigen</label><p class="l" style="margin:6px 0 0">Aus: Rollos stehen nur in der Rubrik „Rollos“.</p></div>
@@ -236,6 +268,40 @@ Tür, Schloss und Taster (Türfalle) sind von Haus aus nicht dabei.</p>
 <div class="row" style="margin-top:8px"><button class="bt g" onclick="mtPair()">Kopplung öffnen (15 min)</button><button class="bt r" onclick="mtReset()">Alle Verbindungen löschen</button><button class="bt g s" onclick="run(loadMt)">Neu laden</button></div>
 <div class="scroll"><table id="mttab" style="margin-top:8px"></table></div></div>
 
+<div data-sg="zb" class="card admin-only"><div class="row sp"><h2 style="margin:0">Zigbee</h2><span id="zb_st" class="l"></span></div>
+<p class="l">Zigbee-Geräte (Fühler, Fensterkontakte, Funktaster, Wassermelder, Lampen, Steckdosen, Rollos, Heizkörperthermostate) über Zigbee2MQTT – lokal, ohne Hersteller-Hub. Neue Geräte erscheinen nach dem Anlernen von selbst unter Geräte und lassen sich in Regeln, Szenen, Zeitplänen und über Matter nutzen.</p>
+<div id="zb_info"></div>
+<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="bt" id="zb_join" onclick="zbJoin()">Anlernen (4 min)</button><a class="bt g" id="zb_web" target="_blank" rel="noopener" style="text-decoration:none">Zigbee2MQTT öffnen</a><button class="bt g" onclick="zbRestart()">Zigbee2MQTT neu starten</button><button class="bt g s" onclick="run(loadZb)">Neu laden</button></div>
+<p class="l" id="zb_hint" style="margin-top:8px">Anlernen: Knopf drücken, dann das Gerät in den Kopplungsmodus bringen (meist Taste 5–10 s halten, Lampen 5× aus/an). Router (Steckdosen, Lampen) erweitern das Netz – über „hier anlernen“ gezielt neben einem Router.</p>
+<div class="scroll"><table id="zbtab" style="margin-top:8px"></table></div></div>
+
+<div data-sg="sp" class="card admin-only"><div class="row sp"><h2 style="margin:0">Sprachsteuerung</h2><span id="vo_st" class="l"></span></div>
+<p class="l">Sprachbefehle ohne Alexa und ohne Internet: Spracherkennung (Whisper) und Sprachausgabe (Piper) laufen im Dienst <code>pagurus-voice</code> auf diesem Rechner, die Befehle versteht die Cloud selbst. Geräte, Räume und Szenen kennt sie mit ihren Namen, dazu eigene Sprachnamen (unten).
+Beispiele: „Licht Küche an“, „Stehlampe auf 40 Prozent“, „Rollos im Wohnzimmer runter“, „Klima Flur auf 22 Grad“, „Szene Fernsehen“, „Wie warm ist es im Bad?“.</p>
+<div class="f"><label>Spracherkennung</label><select id="vo_model"><option value="tiny">tiny – sehr schnell, ungenau (~75 MB)</option><option value="base">base – schnell (~150 MB)</option><option value="small">small – empfohlen (~500 MB, ~1 GB RAM)</option><option value="medium">medium – genauer, langsam (~1,5 GB, ~2 GB RAM)</option><option value="large-v3-turbo">large-v3-turbo – am genauesten, nur mit kräftiger CPU (~1,6 GB)</option></select>
+<label>Stimme</label><select id="vo_voice"></select>
+<label>Sprechtempo</label><select id="vo_speed"><option value="0.85">langsam</option><option value="1">normal</option><option value="1.15">schnell</option><option value="1.3">sehr schnell</option></select>
+<label>Rechenkerne</label><div class="row"><input id="vo_thr" style="width:80px" inputmode="numeric"> <span class="l">0 = alle</span></div>
+<label>Optionen</label><div><label class="ck" style="display:block"><input type="checkbox" id="vo_reply" style="width:auto"> Antworten vorlesen</label>
+<label class="ck" style="display:block"><input type="checkbox" id="vo_doors" style="width:auto"> Türen, Schlösser und Taster (Türfalle) per Sprache erlauben</label>
+<div class="l" style="margin-top:2px">Vorsicht: Wer in Hörweite eines Mikrofons ist, könnte dann die Tür öffnen.</div></div></div>
+<div class="row" style="margin-top:8px"><button class="bt" onclick="voSaveCfg()">Speichern</button><button class="bt g s" onclick="run(loadVo)">Neu laden</button></div></div>
+
+<div data-sg="sp" class="card admin-only"><h2>Ausprobieren</h2>
+<div class="row" style="gap:6px;flex-wrap:wrap"><input id="vo_txt" placeholder="z. B. Licht Küche an" style="flex:1;min-width:200px" onkeydown="if(event.key=='Enter')voText()">
+<select id="vo_room" style="width:auto" title="Raum des Mikrofons: gilt, wenn im Satz kein Raum vorkommt"><option value="">ohne Raum</option></select>
+<label class="ck l"><input type="checkbox" id="vo_dry" style="width:auto"> nur prüfen</label>
+<button class="bt" onclick="voText()">Ausführen</button></div>
+<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="bt g" id="vo_mic" style="touch-action:none;user-select:none">🎤 Halten und sprechen</button>
+<label class="bt g s" style="cursor:pointer">WAV-Datei prüfen<input type="file" accept="audio/wav,.wav" style="display:none" onchange="voFile(this)"></label><span class="l" id="vo_mich"></span></div>
+<div id="vo_res" style="margin-top:10px"></div></div>
+
+<div data-sg="sp" class="card admin-only"><div class="row sp"><h2 style="margin:0">Geräte, Räume und Szenen</h2><label class="ck l" style="font-size:13px"><input type="checkbox" id="vo_all" style="width:auto" onchange="voTable()"> auch Fühler und Messgeräte</label></div>
+<p class="l">Haken weg = per Sprache gesperrt. <b>Sprachnamen</b>: weitere Namen, mit Komma getrennt (z. B. „Leselampe, Sofa“ für die Stehlampe oder „Kinderzimmer“ für den Raum Luca). Die Namen helfen auch der Spracherkennung.</p>
+<div class="scroll"><table id="vo_tab"></table></div></div>
+
+<div data-sg="sp" class="card admin-only"><div class="row sp"><h2 style="margin:0">Letzte Befehle</h2><button class="bt g s" onclick="run(loadVo)">Neu laden</button></div><div class="scroll"><table id="vo_log"></table></div></div>
+
 <div data-sg="net" class="card admin-only"><div class="row sp"><h2 style="margin:0">DHCP und DNS</h2><span id="nt_st" class="l"></span></div>
 <p class="l">Die Cloud vergibt die Adressen im Gerätenetz selbst: jedes Gerät bekommt eine feste Adresse und einen Namen (z. B. <code>licht-treppe.lan</code>), Aktionen können per Name statt IP schalten. Ein zweiter DHCP-Server im Netz wird erkannt, solange er antwortet, bleibt Pagurus stumm.</p>
 <div class="row" style="gap:6px;margin:6px 0 10px" id="nt_mode"><button class="bt g s" data-m="off" onclick="ntMode('off')">Aus</button><button class="bt g s" data-m="watch" onclick="ntMode('watch')">Nur mitlesen</button><button class="bt g s" data-m="on" onclick="ntMode('on')">Aktiv</button></div>
@@ -251,7 +317,8 @@ Tür, Schloss und Taster (Türfalle) sind von Haus aus nicht dabei.</p>
 <label>Optionen</label><div><label class="ck" style="display:block"><input type="checkbox" id="nt_dnson" style="width:auto"> DNS-Server an (Namen der Geräte)</label>
 <label class="ck" style="display:block"><input type="checkbox" id="nt_probe" style="width:auto"> regelmäßig auf fremde DHCP-Server prüfen</label>
 <label class="ck" style="display:block"><input type="checkbox" id="nt_auto" style="width:auto"> Geräte der Cloud automatisch fest (aktuelle Adresse)</label>
-<label class="ck" style="display:block"><input type="checkbox" id="nt_dns2" style="width:auto"> „DNS weiter an“ als zweiten DNS mitgeben</label></div></div>
+<label class="ck" style="display:block"><input type="checkbox" id="nt_dns2" style="width:auto"> „DNS weiter an“ als zweiten DNS mitgeben</label>
+<label class="ck" style="display:block"><input type="checkbox" id="nt_ntpo" style="width:auto"> Zeitserver mitgeben (DHCP-Option 42)</label></div></div>
 <div class="row" style="margin-top:8px"><button class="bt" onclick="ntSave()">Speichern</button><button class="bt g s" onclick="ntProbe()">Jetzt auf fremde DHCP-Server prüfen</button><button class="bt g s" onclick="run(loadNt)">Neu laden</button></div>
 <details style="margin-top:10px"><summary class="l" style="cursor:pointer">Protokoll</summary><div id="nt_log" class="scroll" style="max-height:260px;font-size:12px"></div></details></div>
 
@@ -375,6 +442,10 @@ Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → 
 <div id="ro_st" style="margin-top:8px"></div></div>
 <div class="scroll"><table id="fwtab"></table></div></div>
 
+<div data-sg="dev" class="card admin-only" id="clk_card"><div class="row sp"><h2 style="margin:0">Uhrzeit der Geräte</h2><button class="bt g" onclick="clkLoad()">Geräte prüfen</button></div>
+<p class="l">Shellys und Pagurus-Geräte holen die Uhrzeit per NTP, ab Werk aus dem Internet. Ohne Internet haben sie nach einem Stromausfall keine Uhrzeit. Mit dem Add-on DHCP/DNS bringt die Cloud einen Zeitserver im Gerätenetz mit. Die Zeitpläne der Cloud brauchen die Uhr der Geräte nicht.</p>
+<div class="row" style="gap:6px;margin-top:6px"><span class="l">Zeitserver</span><input id="clk_srv" style="width:180px" placeholder="z. B. 192.168.3.3"><button class="bt" onclick="clkSet()">Alle Geräte darauf stellen</button></div>
+<div id="clk_list" style="margin-top:8px"></div></div>
 <div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Sicherungen der Geräte-Einstellungen</h2><button class="bt" onclick="bkNow()">Jetzt sichern</button></div>
 <p class="l">Jede Nacht automatisch, die letzten 10 je Gerät. Zurückgespielt werden Name, Zeit, LED, Schalter-/Licht-/Eingangs-Einstellungen und Aktionen – kein WLAN, kein MQTT.</p><div class="scroll"><table id="bktab"></table></div></div>
 
@@ -427,8 +498,8 @@ const dt=t=>new Date(t*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digi
 const hm=t=>new Date(t*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
 const devName=id=>{const d=DEVS.find(x=>x.id==id);return d?(d.name||d.id):id};
 // Navigation: Hauptbereiche, darunter Unterreiter; Bereiche ohne Inhalt werden ausgeblendet
-const NAV=[{t:'dv',n:'Geräte'},{g:'rol',n:'Rollos',ts:['rl','sh']},{g:'kli',n:'Klima',ts:['kl','hz']},{g:'hh',n:'Haushalt',ts:['wa','kg']},{t:'en',n:'Energie'},{t:'vl',n:'Verlauf'},{t:'km',n:'Kameras'},{g:'aut',n:'Automatik',ts:['au','sc']},{t:'al',n:'Meldungen'},{t:'se',n:'Einstellungen'}];
-const TN={rl:'Rollos',kl:'Heizen/Kühlen',hz:'Warmwasser',sh:'Beschattung',wa:'Wäsche',kg:'Kühlgeräte',au:'Regeln & Zeitpläne',sc:'Scripte'};
+const NAV=[{t:'dv',n:'Geräte'},{g:'rol',n:'Rollos',ts:['rl','sh']},{g:'kli',n:'Klima',ts:['kl','hz']},{g:'hh',n:'Haushalt',ts:['wa','kg']},{t:'en',n:'Energie'},{t:'vl',n:'Verlauf'},{t:'km',n:'Kameras'},{g:'aut',n:'Automatik',ts:['au','an','sc']},{t:'al',n:'Meldungen'},{t:'se',n:'Einstellungen'}];
+const TN={rl:'Rollos',kl:'Heizen/Kühlen',hz:'Warmwasser',sh:'Beschattung',wa:'Wäsche',kg:'Kühlgeräte',au:'Regeln & Zeitpläne',an:'Anwesenheit',sc:'Scripte'};
 let USED=null,NAV_ALL=false,CV_IN_DEVS=true,NAVSIG='',GLAST={};
 function tabOn(t){if(t=='sc')return isAdmin();if(NAV_ALL||!USED||!(t in USED))return true;return !!USED[t]||t==TAB}
 function grpOf(t){return NAV.find(x=>x.t==t||(x.ts&&x.ts.includes(t)))}
@@ -602,7 +673,7 @@ const CVS={open:'offen',closed:'geschlossen',opening:'öffnet …',closing:'schl
 function devCard(d){const s=d.status||{},pm='apower' in s,err=(s.errors||[]).concat(s.em_errors||[]),emo=(d.comp||'').startsWith('em:'),meter=s.meter_only,on=s.output,ap=d.appliance,cvr=(d.comp||'').startsWith('cover:'),cli=(d.comp||'').startsWith('climate:'),sen=d.comp=='sensor:0',pmo=(d.comp||'').startsWith('pm1:'),lk=d.comp=='lock:0',cam=d.comp=='camera:0',fan=(d.comp||'').startsWith('fan:'),fth=d.comp=='thermostat:0',fsn=d.comp=='fsensor:0',vic=d.comp=='victron:0',smk=(d.comp||'').startsWith('smoke:'),inp=nInputs(d)>=3&&!('output' in s);const canD=x=>canSw()&&!x.locked;const chs=d.channels?[d,...d.channels]:null,tw=chs?chs.reduce((t,c)=>t+((c.status||{}).apower||0),0):s.apower,twh=chs?chs.reduce((t,c)=>t+(c.today_wh||0),0):d.today_wh,tco=chs?chs.reduce((t,c)=>t+(c.today_cost||0),0):d.today_cost;
 const off=!d.online&&'output' in s,lbl=off?'OFF-<br>LINE':meter&&!on?'AUS-<br>GELÖST':(on?'AN':'AUS');
 const chip=('output' in s||pm||cvr||pmo||cli),ctc=chip&&s.temperature?s.temperature.tC:null;
-return `<div class="dev ${d.online?'':'off'} ${err.length||smk&&s.alarm?'err':''}">
+return `<div class="dev ${d.online?'':'off'} ${err.length||smk&&s.alarm||s.zb&&s.smoke===true?'err':''}">
 <div class="row sp" style="align-items:flex-start"><div><div class="dn">${esc(d.name||d.id)}</div>
 <div class="dm"><span class="dot ${d.online?'on':''}"></span>${smk?smkLine(d,s):sen?'Batteriefühler · zuletzt '+ago(d.last_seen):d.online?'online':lk?'schläft (WLAN-Energiesparen) seit '+ago(s.disc_ts||d.last_seen)+' · Befehle werden beim Aufwachen gesendet':'offline seit '+ago(d.last_seen)} · ${esc(d.model||'?')} ${esc(d.ver||'')}</div></div>
 <div class="row" style="gap:4px">${d.fridge?`<span class="tag ${d.fridge.alarm?'r':d.fridge.state=='on'?'b':''}">${esc(d.fridge.label)}${d.fridge.alarm?' ⚠':d.fridge.state=='on'?' kühlt':''}</span>`:''}${ap?`<span class="tag ${ap.state=='running'?'b':ap.state=='finished'?'g':''}">${esc(ap.label)}${ap.state=='running'?' läuft':ap.state=='finished'?' fertig':''}</span>`:''}${d.winopen&&d.winopen.paused?`<span class="tag y" title="${esc(d.winopen.reason||'')}">Pausiert: ${d.winopen.until?'Temperatursturz':'Fenster offen'}</span>`:''}${d.locked?'<span class="tag" title="Schalten von Hand gesperrt, Automatik läuft">🔒 nur Anzeige</span>':''}${d.fw_new?`<span class="tag y" title="Firmware ${esc(d.fw_new)} verfügbar">Update</span>`:''}</div></div>
@@ -620,6 +691,8 @@ ${s.motion!=null?`<div><div class="v" style="color:${s.motion?'var(--w)':'inheri
 ${s.illumination&&s.lux==null?`<div><div class="v">${{dark:'dunkel',twilight:'dämmrig',bright:'hell'}[s.illumination]||esc(s.illumination)}</div><div class="l">Helligkeit</div></div>`:''}${s.persons!=null?`<div><div class="v">${s.persons}</div><div class="l">Personen</div></div>`:''}
 ${s.rotation!=null?`<div><div class="v">${fmt(s.rotation,0,'°')}</div><div class="l">Neigung</div></div>`:''}
 ${s.moisture!=null?`<div><div class="v" style="color:${s.moisture?'var(--e)':'inherit'}">${s.moisture?'nass':'trocken'}</div><div class="l">Wasser</div></div>`:''}
+${s.smoke!=null?`<div><div class="v" style="color:${s.smoke?'var(--e)':'inherit'}">${s.smoke?'Alarm':'ok'}</div><div class="l">Rauch</div></div>`:''}${s.gas!=null?`<div><div class="v" style="color:${s.gas?'var(--e)':'inherit'}">${s.gas?'Alarm':'ok'}</div><div class="l">Gas</div></div>`:''}${s.co_alarm!=null?`<div><div class="v" style="color:${s.co_alarm?'var(--e)':'inherit'}">${s.co_alarm?'Alarm':'ok'}</div><div class="l">CO</div></div>`:''}
+${s.pressure!=null?`<div><div class="v">${fmt(s.pressure,0,'hPa')}</div><div class="l">Luftdruck</div></div>`:''}${s.co2!=null?`<div><div class="v">${fmt(s.co2,0,'ppm')}</div><div class="l">CO₂</div></div>`:''}${s.pm25!=null?`<div><div class="v">${fmt(s.pm25,0,'µg/m³')}</div><div class="l">Feinstaub</div></div>`:''}
 ${s.button?`<div><div class="v">${esc(s.button)}</div><div class="l">Taste · vor ${ago(s.button_ts)}</div></div>`:''}
 ${s.voltage!=null?`<div><div class="v">${fmt(s.voltage,0,'V')}</div><div class="l">Spannung</div></div>`:''}${(pmo||s.em)&&s.current!=null?`<div><div class="v">${fmt(s.current,2,'A')}</div><div class="l">Strom</div></div>`:''}${s.em&&s.ret_aenergy&&s.ret_aenergy.total>=1?`<div><div class="v">${kwh(s.ret_aenergy.total)}</div><div class="l">Einspeisung gesamt</div></div>`:''}
 ${s.brightness!=null&&d.online?`<div><div class="v">${s.brightness} %</div><div class="l">Helligkeit</div></div>`:''}${s.ct!=null&&d.online?`<div><div class="v">${s.ct} K</div><div class="l">Farbtemperatur</div></div>`:''}${s.wiz&&s.scene_name&&d.online?`<div><div class="v">${esc(s.scene_name)}</div><div class="l">Szene</div></div>`:''}
@@ -634,7 +707,7 @@ ${d.online&&canD(d)&&s.link!==false?`<div class="row" style="gap:6px;margin-top:
 <select onchange="clSet('${esc(d.id)}',{mode:this.value})" style="width:auto">${clModes(s).map(([k,v])=>`<option value="${k}" ${s.mode==k?'selected':''}>${v}</option>`).join('')}</select>
 <select onchange="clSet('${esc(d.id)}',{fan:this.value})" style="width:auto">${clFans(s).map(([k,v])=>`<option value="${k}" ${s.fan==k?'selected':''}>Lüfter ${v}</option>`).join('')}</select>
 ${!s.extras||s.extras.includes('swing_v')?`<button class="bt ${s.swing_v?'':'g'} s" onclick="clSet('${esc(d.id)}',{swing_v:${!s.swing_v}})">Swing</button>`:''}</div>`:''}</div>`:''}
-${smk?smkBlock(d,s,canSw()):''}${lk?lkBlock(d,s,canD(d)):''}${s.elevate?elvBlock(d,s,canD(d)):''}${fan?fanBlock(d,s,canD(d)):''}${fth?fthBlock(d,s,canD(d)):''}${s.wiz?wizBlock(d,s,canD(d)):''}
+${smk?smkBlock(d,s,canSw()):''}${lk?lkBlock(d,s,canD(d)):''}${s.elevate?elvBlock(d,s,canD(d)):''}${fan?fanBlock(d,s,canD(d)):''}${fth?fthBlock(d,s,canD(d)):''}${s.wiz?wizBlock(d,s,canD(d)):''}${s.zb?zbBlock(d,s,canD(d)):''}
 ${s.brightness!=null&&d.online&&canD(d)?`<input type="range" class="bri" min="1" max="100" value="${s.brightness}" aria-label="Helligkeit" onchange="setBri('${esc(d.id)}',+this.value)">`:''}
 ${err.length?`<div class="err-l">⚠ ${err.map(e=>({overpower:'Überlast',overtemp:'Übertemperatur',stm_no_response:'Dimmer-Chip antwortet nicht',pm_no_response:'Messchip antwortet nicht',power_meter_failure:'Messchip antwortet nicht',obstruction:'Hindernis'}[e]||e)).join(', ')}</div>`:''}
 <div class="links">${d.ip&&!/^wiz-/.test(d.id)?`<a href="http://${esc(d.ip)}/" target="_blank" rel="noopener">Gerät öffnen</a>`:''}${pm&&!chs?`<a onclick="showEn('${esc(d.id)}')">Energie</a>`:''}${d.meter?`<a onclick="showEn('${esc(d.meter.id)}')">Energie</a>`:''}${USED&&USED.vl&&ADDONS.history?`<a onclick="showVl('${esc(d.id)}')">Verlauf</a>`:''}${d.meter_of?`<span class="l">Energiemesser für ${esc(devName(d.meter_of))}</span>`:''}${inp?`<a class="admin-only" onclick="btnDlg('${esc(d.id)}')">Taster …</a>`:''}${smk?`<a class="admin-only" onclick="smkRule('${esc(d.id)}')">Regel bei Rauch …</a>`:''}<a class="admin-only" onclick="devDlg('${esc(d.id)}')">Bearbeiten</a>${ctc!=null?`<span class="l" style="margin-left:auto;opacity:.7" title="Temperatur der Elektronik im Gerät">intern ${fmt(ctc,0,'°C')}</span>`:''}</div></div>`}
@@ -648,8 +721,8 @@ return `<div class="cvc"><div class="v" style="color:${al?'var(--e)':'inherit'}"
 ${al&&can?`<div class="row" style="gap:6px;margin-top:8px"><button class="bt r s" onclick="smkMute('${id}')">🔇 Stummschalten</button></div>`:''}</div>`}
 function smkMute(id){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/smoke/mute',{method:'POST',body:{}});toast('Stummgeschaltet');await loadDevs()})}
 function smkRule(id){ruleDlg(0,{name:'Rauchalarm '+devName(id),enabled:1,trig:{type:'smoke',dev:id,state:'alarm'},action:[{type:'notify',text:'🔥 {why}'}]})}
-function smkBanner(){const a=DEVS.filter(d=>(d.comp||'').startsWith('smoke:')&&(d.status||{}).alarm);if(!a.length)return'';
-return `<div class="card" style="background:var(--e);color:#fff;margin:6px 0"><div class="row sp"><b>🔥 Rauchalarm: ${a.map(d=>esc(d.name||d.id)+(d.room?' ('+esc(d.room)+')':'')).join(', ')}</b>${canSw()?a.filter(d=>!d.status.mute).map(d=>`<button class="bt g s" onclick="smkMute('${esc(d.id)}')">🔇 ${esc(d.name||d.id)} stumm</button>`).join(''):''}</div></div>`}
+function smkBanner(){const a=DEVS.filter(d=>(d.comp||'').startsWith('smoke:')&&(d.status||{}).alarm||/^zb-/.test(d.id)&&(d.status||{}).smoke===true);if(!a.length)return'';
+return `<div class="card" style="background:var(--e);color:#fff;margin:6px 0"><div class="row sp"><b>🔥 Rauchalarm: ${a.map(d=>esc(d.name||d.id)+(d.room?' ('+esc(d.room)+')':'')).join(', ')}</b>${canSw()?a.filter(d=>(d.comp||'').startsWith('smoke:')&&!d.status.mute).map(d=>`<button class="bt g s" onclick="smkMute('${esc(d.id)}')">🔇 ${esc(d.name||d.id)} stumm</button>`).join(''):''}</div></div>`}
 function lkBlock(d,s,can){const id=esc(d.id),la=s.last_action,st=s.state,col=st==1?'var(--g,#3c3)':st==254?'var(--e)':st==3||st==5||st==6?'var(--w)':'inherit';
 const b=(a,l,c)=>`<button class="bt ${c||'g'} s" onclick="lkAct('${id}','${a}',${a=='unlatch'||a=='unlock'||a=='lockngo_unlatch'?1:0})">${l}</button>`;
 return `<div class="cvc"><div class="v" style="color:${col}">${st==1?'🔒 ':st==3||st==5||st==6?'🔓 ':''}${esc(s.state_txt||'–')}${s.door_txt&&s.door!=1?' · Tür '+esc(s.door_txt):''}</div>
@@ -657,10 +730,10 @@ return `<div class="cvc"><div class="v" style="color:${col}">${st==1?'🔒 ':st=
 ${d.online&&can?`<div class="row" style="gap:6px;margin-top:8px">${b('lock','🔒 Abschließen','')}${b('unlock','🔓 Aufschließen')}${b('unlatch','🚪 Öffnen')}${b('lockngo',"Lock 'n' Go")}</div>`:''}</div>`}
 function fthBlock(d,s,can){const id=esc(d.id),t=s.target_C,c=s.current_C;
 const fl=[s.window_open?'<span style="color:var(--w)">Fenster offen</span>':'',s.boost?'<span style="color:var(--w)">Boost</span>':'',s.summer?'Sommerpause':'',s.holiday?'Urlaub':'',s.battery_low?'<span style="color:var(--e)">Batterie fast leer</span>':'',s.hkr_error?`<span style="color:var(--e)">Fehler ${esc(s.hkr_error)}</span>`:''].filter(Boolean).join(' · ');
-return `<div class="cvc"><div class="v">${!s.output?'Aus (Frostschutz)':t!=null?'Soll '+fmt(t,t%1?1:0,'°C'):'An (Ventil offen)'}${c!=null?' · Ist '+fmt(c,1,'°C'):''}</div>
+const zb=!!s.zb;return `<div class="cvc"><div class="v">${!s.output?(zb?'Aus':'Aus (Frostschutz)'):t!=null?'Soll '+fmt(t,t%1?1:0,'°C'):'An (Ventil offen)'}${c!=null?' · Ist '+fmt(c,1,'°C'):''}</div>
 <div class="l">${s.comfort_C!=null?'Komfort '+fmt(s.comfort_C,1,'°C')+' · Absenk '+fmt(s.eco_C,1,'°C'):''}${fl?' · '+fl:''}</div>
-${d.online&&can?`<div class="row" style="gap:6px;margin-top:8px"><button class="bt g s" onclick="fthSet('${id}',{target_C:${Math.max(8,(t??s.comfort_C??20)-0.5)}})">−</button><button class="bt g s" onclick="fthSet('${id}',{target_C:${Math.min(28,(t??s.comfort_C??20)+0.5)}})">+</button>${s.comfort_C!=null?`<button class="bt g s" onclick="fthSet('${id}',{target_C:${s.comfort_C}})">Komfort</button>`:''}${s.eco_C!=null?`<button class="bt g s" onclick="fthSet('${id}',{target_C:${s.eco_C}})">Absenk</button>`:''}<button class="bt ${s.boost?'':'g'} s" onclick="fthSet('${id}',{boost:${s.boost?0:30}})">Boost 30 min</button></div>`:''}</div>`}
-function fthSet(id,b){run(async()=>{await api('fritz/'+encodeURIComponent(id)+'/hkr',{method:'POST',body:b});await loadDevs()})}
+${d.online&&can?`<div class="row" style="gap:6px;margin-top:8px"><button class="bt g s" onclick="fthSet('${id}',{target_C:${Math.max(8,(t??s.comfort_C??20)-0.5)}})">−</button><button class="bt g s" onclick="fthSet('${id}',{target_C:${Math.min(28,(t??s.comfort_C??20)+0.5)}})">+</button>${s.comfort_C!=null?`<button class="bt g s" onclick="fthSet('${id}',{target_C:${s.comfort_C}})">Komfort</button>`:''}${s.eco_C!=null?`<button class="bt g s" onclick="fthSet('${id}',{target_C:${s.eco_C}})">Absenk</button>`:''}${!zb||(s.zb.boost)?`<button class="bt ${s.boost?'':'g'} s" onclick="fthSet('${id}',{boost:${s.boost?0:30}})">${zb?'Boost':'Boost 30 min'}</button>`:''}</div>`:''}</div>`}
+function fthSet(id,b){run(async()=>{await api(id.startsWith('zb-')?'zigbee/'+encodeURIComponent(id)+'/set':'fritz/'+encodeURIComponent(id)+'/hkr',{method:'POST',body:b});await loadDevs()})}
 function fanBlock(d,s,can){const id=esc(d.id),b=(a,l,c,x)=>`<button class="bt ${c||'g'} s" onclick="fanAct('${id}','${a}'${x!=null?','+x:''})">${l}</button>`,n=s.speeds||0,kn='output' in s;
 const st=!d.online?['offline']:[kn?(s.output?'Ventilator Stufe '+s.speed+(n?' von '+n:''):'Ventilator aus'):'Ventilator',('light' in s)?'Licht '+(s.light?'<span style="color:var(--w)">an</span>':'aus'):''].filter(Boolean).join(' · ');
 return `<div class="cvc"><div class="v">${st}</div>
@@ -1207,13 +1280,15 @@ function actVal(el){const k=el.querySelector('.am').value,p=parseInt(el.querySel
 let m=k=='pos'?'pos:'+Math.max(0,Math.min(100,isNaN(p)?30:p)):k=='dim'?'dim:'+Math.max(1,Math.min(100,p||50)):k;if((k=='dim'||k=='off')&&el.dataset.dim&&f>0)m+='~'+Math.min(21600,f);return m}
 const timeTxt=t=>t.startsWith('sunrise')?'Sonnenaufgang'+(t.slice(7)?' '+t.slice(7)+' min':''):t.startsWith('sunset')?'Sonnenuntergang'+(t.slice(6)?' '+t.slice(6)+' min':''):t;
 async function loadAuto(){SCN=await api('scenes');BNR=await api('notify/recipients').catch(()=>BNR);
+if(ADDONS.anwesenheit)AN=await api('anwesenheit').catch(()=>AN);
 $('scntab').innerHTML=SCN.length?'<tr><th>Szene</th><th>Was</th><th></th></tr>'+SCN.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${x.actions.map(a=>esc(a.target.startsWith('room:')?'Raum '+a.target.slice(5):devName(a.target.slice(4)))+' '+esc(actName(a.mode,a.target))).join('<br>')}</td><td class="n" style="white-space:nowrap"><a class="lk user-only" onclick="scnRun(${x.id})">Ausführen</a> <a class="lk admin-only" onclick="scnDlg(${x.id})">Bearbeiten</a></td></tr>`).join(''):'<tr><td class="empty">Noch keine Szenen.</td></tr>';
 const S=await api('schedules');window._S=S;
-$('stab').innerHTML=S.length?'<tr><th>Name</th><th>Wann</th><th>Was</th><th class="admin-only"></th></tr>'+S.map(s=>`<tr class="${s.enabled?'':'ack'}"><td>${esc(s.name||'–')}${s.enabled?'':' <span class="tag">aus</span>'}</td><td>${daysTxt(s.days)}, ${esc(timeTxt(s.time))}${s.today&&s.today!=s.time?` <span class="l">(heute ${s.today})</span>`:''}</td><td>${esc(s.target_label)} ${esc(actName(s.action,s.target))}</td><td class="n admin-only"><a class="lk" onclick="schDlg(${s.id})">Bearbeiten</a></td></tr>`).join(''):'<tr><td class="empty">Keine Zeitpläne.</td></tr>';
+$('stab').innerHTML=S.length?'<tr><th>Name</th><th>Wann</th><th>Was</th><th class="admin-only"></th></tr>'+S.map(s=>`<tr class="${s.enabled?'':'ack'}"><td>${esc(s.name||'–')}${s.enabled?'':' <span class="tag">aus</span>'}</td><td>${daysTxt(s.days)}, ${esc(timeTxt(s.time))}${s.today&&s.today!=s.time?` <span class="l">(heute ${s.today})</span>`:''}</td><td>${esc(s.target_label)} ${esc(actName(s.action,s.target))}${anCondTxt(s.cond)}</td><td class="n admin-only"><a class="lk" onclick="schDlg(${s.id})">Bearbeiten</a></td></tr>`).join(''):'<tr><td class="empty">Keine Zeitpläne.</td></tr>';
 const R=await api('rules');window._R=R;
 $('ltab').innerHTML=R.length?'<tr><th>Name</th><th>Wenn</th><th>Dann</th><th>Zuletzt</th><th class="admin-only"></th></tr>'+R.map(r=>`<tr class="${r.enabled?'':'ack'}"><td>${esc(r.name)}${r.enabled?'':' <span class="tag">aus</span>'}</td><td>${trigTxt(r.trig)}${r.hook_url?`<br><code>${esc(r.hook_url)}</code>`:''}</td><td>${r.action.map(actTxt).join('<br>')}</td><td>${r.last_fire?dt(r.last_fire):'–'}</td><td class="n admin-only" style="white-space:nowrap"><a class="lk" onclick="ruleRun(${r.id})">Test</a> · <a class="lk" onclick="ruleDlg(${r.id})">Bearbeiten</a></td></tr>`).join(''):'<tr><td class="empty">Keine Regeln.</td></tr>'}
 const TRIG={power:'Leistung',switch:'Schalter',event:'Ereignis am Gerät',offline:'Gerät geht offline',online:'Gerät kommt online',finished:'Gerät fertig (Fertig-Erkennung)',started:'Gerät startet (Fertig-Erkennung)',webhook:'URL-Aufruf (z. B. Tür-/Fensterkontakt)',smoke:'Rauchalarm (Rauchmelder)'};
 function trigTxt(t){const n=t.dev?esc(devName(t.dev)):'';let s={power:`${n}: Leistung ${t.op=='<'?'unter':'über'} ${fmt(t.w,0,'W')}${t.for_s?` für ${dur(t.for_s)}`:''}`,switch:`${n} wird ${t.state=='off'?'ausgeschaltet':'eingeschaltet'}`,event:`${n}: Ereignis „${esc(t.event)}“`,offline:`${n} geht offline`,online:`${n} kommt online`,finished:`${n} ist fertig`,started:`${n} startet`,webhook:'URL wird aufgerufen',smoke:`${n||'Jeder Rauchmelder'}: ${{alarm:'Rauch erkannt',clear:'Alarm vorbei',test:'Probealarm'}[t.state||'alarm']}`}[t.type]||esc(t.type);
+if(t.type=='presence')s='Anwesenheit: '+esc(anWhoName(t.who,t.state,1));if(t.presence)s+=anCondTxt(t.presence);
 if(t.need_ring)s+=` <span class="l">+ Klingel ${t.need_ring.s||30} s</span>`;if(t.block&&t.block.dev)s+=` <span class="l">· Sperre ${esc(devName(t.block.dev))} ${t.block.min} min</span>`;
 if(t.window&&t.window.from)s+=` <span class="l">(${t.window.from}–${t.window.to})</span>`;if(t.days!=null&&t.days!=127)s+=` <span class="l">${daysTxt(t.days)}</span>`;return s}
 function actTxt(a){if(a.type=='notify')return `Nachricht${a.to&&a.to.length?' an '+esc(a.to.map(i=>(BNR.find(r=>r.id==i)||{}).name||'?').join(', ')):''}${a.cam?' mit Bild':''}${a.prio=='alarm'?' (Alarm)':''}: „${esc(a.text||'')}“`;const sc=(a.target||'').startsWith('scene:');if(sc){const x=SCN.find(y=>'scene:'+y.id==a.target);return `Szene ${esc(x?x.name:a.target.slice(6))} ausführen${a.delay_s?` nach ${dur(a.delay_s)}`:''}`}
@@ -1227,12 +1302,13 @@ dlg(`<h2>${id?'Zeitplan bearbeiten':'Neuer Zeitplan'}</h2><div class="f"><label>
 <input id="sc_t" type="time" value="${sun?'07:00':esc(s.time)}" style="${sun?'display:none':''}"><span id="sc_ow" style="${sun?'':'display:none'}">± <input id="sc_o" style="width:60px" value="${off}"> min</span></div>
 <label>Ziel</label><select id="sc_g" onchange="$('sc_aw').style.display=this.value.startsWith('scene:')?'none':'contents';actRe(this,$('sc_ac').querySelector('.act'))">${targetOpts(s.target,1)}</select>
 <div id="sc_aw" style="display:${(s.target||'').startsWith('scene:')?'none':'contents'}"><label>Aktion</label><div class="row" id="sc_ac">${actHtml(s.target,s.action)}</div></div>
+${anCondHtml('sc_pc',s.cond)}
 <label>Aktiv</label><div><input type="checkbox" id="sc_e" ${s.enabled?'checked':''}></div></div>
 <p class="l">Sonnenzeiten brauchen den Standort unter Einstellungen. Sanftes Ein-/Ausdimmen beginnt zur eingestellten Zeit; wer zwischendurch von Hand schaltet, beendet es.</p>
 <div class="row sp" style="margin-top:14px"><div>${id?`<button class="bt r" onclick="schDel(${id})">Löschen</button>`:''}</div><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="schSave(${id||0})">Speichern</button></div></div>`);
 $('sc_k').onchange=()=>{const t=$('sc_k').value=='time';$('sc_t').style.display=t?'':'none';$('sc_ow').style.display=t?'none':''}}
 function schSave(id){const k=$('sc_k').value,o=parseInt($('sc_o').value||'0')||0;const time=k=='time'?$('sc_t').value:k+(o?(o>0?'+':'')+o:'');
-run(async()=>{await api('schedules',{method:'POST',body:{id,name:$('sc_n').value,days:daysVal('sc_d'),time,target:$('sc_g').value,action:$('sc_g').value.startsWith('scene:')?'run':actVal($('sc_ac').querySelector('.act')),enabled:$('sc_e').checked}});closeDlg();await loadAuto()},'Gespeichert')}
+run(async()=>{await api('schedules',{method:'POST',body:{id,name:$('sc_n').value,days:daysVal('sc_d'),time,target:$('sc_g').value,action:$('sc_g').value.startsWith('scene:')?'run':actVal($('sc_ac').querySelector('.act')),enabled:$('sc_e').checked,cond:anCondVal('sc_pc')}});closeDlg();await loadAuto()},'Gespeichert')}
 function scnRun(id,b){if(b)b.disabled=true;run(async()=>{const r=await api('scenes/'+id+'/run',{method:'POST'});if(r.errors.length)toast(r.errors.join('; '));setTimeout(loadDevs,800)},'Szene ausgeführt').finally(()=>{if(b)b.disabled=false})}
 function scnRow(a){return `<div class="row" data-sa style="margin:6px 0"><select class="sa_g" style="flex:1" onchange="actRe(this,this.parentNode.querySelector('.act'))">${targetOpts(a.target)}</select>${actHtml(a.target,a.mode||'on')}<a class="lk" onclick="this.closest('[data-sa]').remove()">entfernen</a></div>`}
 function scnDlg(id){const x=SCN.find(y=>y.id==id)||{name:'',sort:0,actions:[{target:'',mode:'off'}]};
@@ -1256,11 +1332,13 @@ dlg(`<h2>${id?'Regel bearbeiten':'Neue Regel'}</h2><div class="f"><label>Name</l
 <label class="rt rt-d">Gerät</label><select id="ru_d" class="rt rt-d">${devOpts(t.dev)}</select><div class="l rt rt-a" id="ru_ah"></div>
 <label class="rt rt-p">Bedingung</label><div class="row rt rt-p"><select id="ru_op"><option value=">" ${t.op!='<'?'selected':''}>über</option><option value="<" ${t.op=='<'?'selected':''}>unter</option></select><input id="ru_w" style="width:80px" value="${t.w??100}"> W für <input id="ru_f" style="width:60px" value="${(t.for_s||0)/60}"> min</div>
 <label class="rt rt-m">Bei</label><select id="ru_sm" class="rt rt-m"><option value="alarm">Rauch erkannt</option><option value="clear" ${t.state=='clear'?'selected':''}>Alarm vorbei</option><option value="test" ${t.state=='test'?'selected':''}>Probealarm (Taste 3 s)</option></select>
+${anTrigHtml(t)}
 <label class="rt rt-s">Zustand</label><select id="ru_s" class="rt rt-s"><option value="on">eingeschaltet</option><option value="off" ${t.state=='off'?'selected':''}>ausgeschaltet</option></select>
-<label class="rt rt-e">Ereignis</label><input id="ru_e" class="rt rt-e" list="ru_el" value="${esc(t.event||'single_push')}" placeholder="single_push, double_push, toggle_on, overpower …"><div class="l rt rt-e" style="grid-column:1/-1"><datalist id="ru_el"></datalist>RF Bridge: <code>rf:3.button</code> (Taste Nr. 3), <code>rf:2.open</code> / <code>rf:2.closed</code> (Kontakt Nr. 2) – die Nummer steht in der Bridge unter „Funk“.<br>Nuki: <code>locked</code>, <code>unlocked</code>, <code>unlatched</code>, <code>door_open</code>, <code>door_closed</code>, <code>battery_low</code>, <code>motor_blocked</code>.<br>Kamera: <code>motion</code>, <code>no_motion</code>, <code>person</code>, <code>vehicle</code>, <code>animal</code>; Erkennung: <code>face.daniel</code>, <code>face.unknown</code>, <code>qr.paketbote</code>, <code>plate.auto-daniel</code>, <code>plate.unknown</code> (Kurznamen unter Kameras → Erkennung).<br>BLU: <code>open</code> / <code>closed</code> (Fenster/Tür), <code>motion</code> / <code>no_motion</code>, Taster <code>single_push</code>, <code>double_push</code>, <code>long_push</code> – bei mehreren Tasten (RC Button 4) <code>button:2.single_push</code>.<br>Präsenzmelder (Shelly Presence): <code>motion</code> / <code>no_motion</code> (Hauptzone), weitere Zonen <code>presencezone:201.motion</code>, außerdem <code>enter</code>, <code>leave</code>.<br>Rauchmelder: <code>smoke</code>, <code>smoke_off</code>, <code>smoke_test</code>, <code>muted</code>, <code>battery_low</code> (für alle Melder auf einmal: Auslöser „Rauchalarm“).</div>
+<label class="rt rt-e">Ereignis</label><input id="ru_e" class="rt rt-e" list="ru_el" value="${esc(t.event||'single_push')}" placeholder="single_push, double_push, toggle_on, overpower …"><div class="l rt rt-e" style="grid-column:1/-1"><datalist id="ru_el"></datalist>RF Bridge: <code>rf:3.button</code> (Taste Nr. 3), <code>rf:2.open</code> / <code>rf:2.closed</code> (Kontakt Nr. 2) – die Nummer steht in der Bridge unter „Funk“.<br>Nuki: <code>locked</code>, <code>unlocked</code>, <code>unlatched</code>, <code>door_open</code>, <code>door_closed</code>, <code>battery_low</code>, <code>motor_blocked</code>.<br>Kamera: <code>motion</code>, <code>no_motion</code>, <code>person</code>, <code>vehicle</code>, <code>animal</code>; Erkennung: <code>face.daniel</code>, <code>face.unknown</code>, <code>qr.paketbote</code>, <code>plate.auto-daniel</code>, <code>plate.unknown</code> (Kurznamen unter Kameras → Erkennung).<br>BLU: <code>open</code> / <code>closed</code> (Fenster/Tür), <code>motion</code> / <code>no_motion</code>, Taster <code>single_push</code>, <code>double_push</code>, <code>long_push</code> – bei mehreren Tasten (RC Button 4) <code>button:2.single_push</code>.<br>Präsenzmelder (Shelly Presence): <code>motion</code> / <code>no_motion</code> (Hauptzone), weitere Zonen <code>presencezone:201.motion</code>, außerdem <code>enter</code>, <code>leave</code>.<br>Rauchmelder: <code>smoke</code>, <code>smoke_off</code>, <code>smoke_test</code>, <code>muted</code>, <code>battery_low</code> (für alle Melder auf einmal: Auslöser „Rauchalarm“).<br>Zigbee: Taster wie in Zigbee2MQTT (<code>single</code>, <code>double</code>, <code>hold</code>, <code>on</code>, <code>off</code>, <code>brightness_move_up</code> … – Vorschläge in der Liste), Kontakt <code>open</code> / <code>closed</code>, Bewegung <code>motion</code> / <code>no_motion</code>, Wasser <code>leak</code> / <code>dry</code>, Rauch <code>smoke</code> / <code>smoke_off</code>.</div>
 <label class="rt rt-e">Nur wenn geklingelt</label><div class="rt rt-e"><div class="row"><select id="ru_rb"><option value="">– nein –</option><option value="*" ${t.need_ring&&!t.need_ring.bell?'selected':''}>beliebige Klingel</option>${(CCFG.doorbells||[]).map(b=>`<option value="${esc(b.id)}" ${t.need_ring&&t.need_ring.bell==b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select> innerhalb <input id="ru_rs" style="width:56px" value="${(t.need_ring||{}).s||30}"> s</div><div class="l">Klingel vor oder nach dem Ereignis. Klingeln richtet man unter Kameras → Klingel ein.</div></div>
 <label class="rt rt-e">Sperre</label><div class="rt rt-e"><div class="row">nicht, wenn <select id="ru_bd"><option value="">– keine Sperre –</option>${DEVS.filter(d=>(d.comp||'').startsWith('lock:')||(d.status&&'contact' in d.status)||d.id==(t.block||{}).dev).map(d=>`<option value="${esc(d.id)}" ${(t.block||{}).dev==d.id?'selected':''}>${esc(d.name||d.id)}</option>`).join('')}</select> in den letzten <input id="ru_bm" style="width:56px" value="${(t.block||{}).min??3}"> min offen oder aufgeschlossen war</div><div class="l">Verhindert Öffnen beim Rausgehen oder wenn die Tür gerade benutzt wurde. Was während der Sperre erkannt wird, ist verworfen – auch eine spätere Klingel holt es nicht nach.</div></div>
 <label class="rt rt-e">Schlossbefehl gilt</label><div class="rt rt-e"><div class="row"><input id="ru_lt" style="width:56px" value="${t.lock_ttl||15}"> s</div><div class="l">Kommt das Schloss (schläft, WLAN weg) nicht in dieser Zeit dran, wird der Befehl verworfen und nicht nachgeholt.</div></div>
+${anCondHtml('ru_pc',t.presence)}
 <label>Nur zwischen</label><div class="row"><input id="ru_wf" type="time" value="${w.from||''}"> und <input id="ru_wt" type="time" value="${w.to||''}"> <span class="l">leer = immer</span></div>
 <label>Nur an</label>${daysHtml(t.days??127,'ru_dy')}
 <label>Aktiv</label><div><input type="checkbox" id="ru_en" ${r.enabled?'checked':''}></div></div>
@@ -1268,9 +1346,9 @@ dlg(`<h2>${id?'Regel bearbeiten':'Neue Regel'}</h2><div class="f"><label>Name</l
 ${r.hook_url?`<p class="l">URL für den Auslöser: <code>${esc(r.hook_url)}</code></p>`:'<p class="l" id="ru_hk" style="display:none">Die URL steht nach dem Speichern in der Liste. Beim Tür-/Fensterkontakt (Original-Firmware) unter „Actions“ bei „geöffnet“ eintragen.</p>'}
 <div class="row sp" style="margin-top:14px"><div>${id?`<button class="bt r" onclick="ruleDel(${id})">Löschen</button>`:''}</div><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="ruleSave(${id||0})">Speichern</button></div></div>`);
 const upd=()=>{const v=$('ru_t').value;document.querySelectorAll('#dlg .rt').forEach(e=>e.style.display='none');const show=c=>document.querySelectorAll('#dlg .rt-'+c).forEach(e=>e.style.display='');
-if(v!='webhook')show('d');const ap=v=='finished'||v=='started',sm=v=='smoke',sel=upd.f?$('ru_d').value:(upd.f=1,t.dev);$('ru_d').innerHTML=(sm?'<option value="">– jeder Rauchmelder –</option>':'')+devOpts(sel,ap?(d=>d.appliance):sm?(d=>(d.comp||'').startsWith('smoke:')):null);if(sm)show('m');
-if(ap){show('a');$('ru_ah').innerHTML=DEVS.some(d=>d.appliance)?'Nur Geräte mit Fertig-Erkennung. In einer Push-Nachricht steht <code>{why}</code> für z. B. „Waschmaschine finished“.':'<span class="warn">Noch kein Gerät mit Fertig-Erkennung – unter Geräte → Gerät → „Fertig-Erkennung …“ einrichten.</span>'}if(v=='power')show('p');if(v=='switch')show('s');if(v=='event'){show('e');ruEvList()}if($('ru_hk'))$('ru_hk').style.display=v=='webhook'?'':'none'};$('ru_t').onchange=upd;$('ru_d').addEventListener('change',()=>{if($('ru_t').value=='event')ruEvList()});upd();wireSteps()}
-async function ruEvList(){const d=$('ru_d').value||'',L=$('ru_el');if(!L)return;if(!d.startsWith('cam-')){L.innerHTML='';return}
+if(v!='webhook')show('d');const ap=v=='finished'||v=='started',sm=v=='smoke',sel=upd.f?$('ru_d').value:(upd.f=1,t.dev);$('ru_d').innerHTML=(sm?'<option value="">– jeder Rauchmelder –</option>':'')+devOpts(sel,ap?(d=>d.appliance):sm?(d=>(d.comp||'').startsWith('smoke:')||/^zb-/.test(d.id)&&'smoke' in (d.status||{})):null);if(sm)show('m');
+if(ap){show('a');$('ru_ah').innerHTML=DEVS.some(d=>d.appliance)?'Nur Geräte mit Fertig-Erkennung. In einer Push-Nachricht steht <code>{why}</code> für z. B. „Waschmaschine finished“.':'<span class="warn">Noch kein Gerät mit Fertig-Erkennung – unter Geräte → Gerät → „Fertig-Erkennung …“ einrichten.</span>'}if(v=='power')show('p');if(v=='switch')show('s');if(v=='event'){show('e');ruEvList()}if($('ru_hk'))$('ru_hk').style.display=v=='webhook'?'':'none'};$('ru_t').onchange=()=>{upd();anRuUpd()};$('ru_d').addEventListener('change',()=>{if($('ru_t').value=='event')ruEvList()});upd();anRuUpd();wireSteps()}
+async function ruEvList(){const d=$('ru_d').value||'',L=$('ru_el');if(!L)return;if(d.startsWith('zb-')){const x=DEVS.find(v=>v.id==d)||{},s=x.status||{},ev=[...((s.zb||{}).events||[])];if('contact' in s)ev.push('open','closed');if('motion' in s)ev.push('motion','no_motion');if('moisture' in s)ev.push('leak','dry');if('smoke' in s)ev.push('smoke','smoke_off');L.innerHTML=ev.map(e=>`<option value="${esc(e)}">`).join('');return}if(!d.startsWith('cam-')){L.innerHTML='';return}
 if(!VIS)VIS=await api('vision').catch(()=>null);const ev=['motion','no_motion','person','vehicle','animal','face.known','face.unknown','qr.known','qr.unknown','plate.known','plate.unknown'];
 if(VIS){VIS.persons.forEach(p=>ev.push('face.'+p.slug));VIS.codes.forEach(k=>ev.push(k.kind+'.'+k.slug))}
 L.innerHTML=ev.map(e=>`<option value="${esc(e)}">`).join('')}
@@ -1279,6 +1357,7 @@ function addStep(){$('ru_steps').insertAdjacentHTML('beforeend',stepHtml({type:'
 function ruleSave(id){run(async()=>{const v=$('ru_t').value,trig={type:v};
 if(v!='webhook')trig.dev=$('ru_d').value;if(v=='power'){trig.op=$('ru_op').value;trig.w=nIn($('ru_w').value);trig.for_s=Math.round(nIn($('ru_f').value)*60)}
 if(v=='switch')trig.state=$('ru_s').value;if(v=='smoke')trig.state=$('ru_sm').value;if(v=='event')trig.event=$('ru_e').value.trim();
+anRuSave(v,trig);
 if($('ru_wf').value&&$('ru_wt').value)trig.window={from:$('ru_wf').value,to:$('ru_wt').value};trig.days=daysVal('ru_dy');
 if(v=='event'){if($('ru_rb').value)trig.need_ring={bell:$('ru_rb').value=='*'?'':$('ru_rb').value,s:Math.max(5,Math.min(600,parseInt($('ru_rs').value)||30))};if($('ru_bd').value)trig.block={dev:$('ru_bd').value,min:Math.max(0,nIn($('ru_bm').value)||0)};trig.lock_ttl=Math.max(3,Math.min(300,parseInt($('ru_lt').value)||15))}
 const action=[...document.querySelectorAll('#ru_steps [data-step]')].map(el=>el.querySelector('.st_t').value=='notify'?{type:'notify',text:el.querySelector('.st_x').value,to:[...el.querySelectorAll('.st_to:checked')].map(c=>c.value),cam:el.querySelector('.st_cam').value||undefined,prio:el.querySelector('.st_pr').value||undefined}:
@@ -1286,9 +1365,78 @@ const action=[...document.querySelectorAll('#ru_steps [data-step]')].map(el=>el.
 await api('rules',{method:'POST',body:{id,name:$('ru_n').value,enabled:$('ru_en').checked,trig,action}});closeDlg();await loadAuto();if(TAB=='km')await loadVision()},'Gespeichert')}
 function ruleDel(id){if(!confirm('Regel löschen?'))return;run(async()=>{await api('rules/'+id,{method:'DELETE'});closeDlg();await loadAuto();if(TAB=='km')await loadVision()})}
 function ruleRun(id){run(async()=>{await api('rules/'+id+'/run',{method:'POST'});setTimeout(loadAuto,800)},'Regel ausgeführt')}
+TRIG.presence='Anwesenheit (kommt / geht / alle weg)';
+
+// ---------- Anwesenheit (anwesenheit.py) ----------
+let AN={persons:[],faces:[],clients:[],leases:[]},AN_F=0;
+const anMac=m=>((m||'').match(/../g)||[]).join(':');
+const anUuid=u=>String(u||'').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5');
+function anWhoName(w,s,t,m){const h=s!='away',p=(AN.persons||[]).find(x=>x.id==w);if(s=='came')return (p?p.name:'(gelöschte Person)')+' weg oder seit höchstens '+(m||10)+' min zuhause';if(w=='anyone')return t?(h?'jemand kommt nach Hause':'alle weg'):(h?'jemand zuhause':'alle weg');if(w=='all')return h?'alle Bewohner zuhause':'nicht alle Bewohner zuhause';if(w=='guest')return t?(h?'Gäste kommen':'Gäste weg'):(h?'Gäste da':'keine Gäste');return (p?p.name:'(gelöschte Person)')+(t?(h?' kommt':' geht'):(h?' zuhause':' weg'))}
+function anWhoOpts(cur,t){const o=(t?[['anyone|home','Jemand kommt nach Hause (vorher alle weg)'],['anyone|away','Alle weg (letzte Person geht)'],['all|home','Alle Bewohner zuhause'],['guest|home','Gäste kommen / Gäste-Modus an'],['guest|away','Gäste weg / Gäste-Modus aus']]:[['anyone|home','jemand zuhause'],['anyone|away','alle weg'],['all|home','alle Bewohner zuhause'],['guest|home','Gäste da'],['guest|away','keine Gäste']]);
+for(const p of AN.persons||[])for(const s of t?['home','away']:['home','away','came'])o.push([p.id+'|'+s,s=='came'?p.name+' weg oder gerade gekommen (nicht beim Rausgehen)':anWhoName(p.id,s,t)]);if(cur&&!o.some(x=>x[0]==cur))o.push([cur,anWhoName(...cur.split('|'),t)]);
+return o.map(([v,n])=>`<option value="${esc(v)}" ${v==cur?'selected':''}>${esc(n)}</option>`).join('')}
+function anCondHtml(id,c){if(!ADDONS.anwesenheit&&!c)return '';const came=c&&c.state=='came';return `<label>Nur wenn</label><div><select id="${id}" onchange="$('${id}_w').style.display=this.value.endsWith('|came')?'':'none'"><option value="">– immer –</option>${anWhoOpts(c?c.who+'|'+c.state:'',0)}</select>
+<div class="row l" id="${id}_w" style="margin-top:4px;${came?'':'display:none'}">„gerade gekommen“ = höchstens <input id="${id}_m" style="width:56px" inputmode="numeric" value="${(c&&c.min)||10}"> min zuhause</div></div>`}
+function anCondVal(id){const e=$(id);if(!e||!e.value)return null;const [who,state]=e.value.split('|'),o={who,state};if(state=='came')o.min=parseInt($(id+'_m').value)||10;return o}
+const anCondTxt=c=>c?` <span class="l">· nur wenn ${esc(anWhoName(c.who,c.state,0,c.min))}</span>`:'';
+function anTrigHtml(t){return `<label class="rt rt-pr">Anwesenheit</label><select id="ru_pw" class="rt rt-pr">${anWhoOpts(t.type=='presence'?(t.who||'anyone')+'|'+(t.state||'home'):'anyone|away',1)}</select>`}
+function anRuUpd(){const pr=$('ru_t').value=='presence';document.querySelectorAll('#dlg .rt-pr').forEach(e=>e.style.display=pr?'':'none');if(pr)document.querySelectorAll('#dlg .rt-d').forEach(e=>e.style.display='none')}
+function anRuSave(v,trig){if(v=='presence'){delete trig.dev;const [w,s]=$('ru_pw').value.split('|');trig.who=w;trig.state=s}const pc=anCondVal('ru_pc');if(pc)trig.presence=pc}
+async function loadAn(force){if(!ADDONS.anwesenheit)return;AN=await api('anwesenheit');anShow()}
+function anDevTxt(d){if(d.kind=='wlan')return [d.mac?anMac(d.mac):'',d.ip||(d.ip_now?'IP '+d.ip_now:'')].filter(Boolean).join(' · ');if(d.kind=='ble')return d.beacon?'iBeacon '+anUuid(d.beacon)+(d.major!=null?' / '+d.major:'')+(d.minor!=null?' / '+d.minor:''):d.addr;return 'Gesicht „'+((AN.faces||[]).find(x=>x.slug==d.slug)||{name:d.slug}).name+'“'}
+const AN_IC={wlan:'📶',ble:'🔵',face:'🙂'};
+function anCard(p){const ad=isAdmin();
+return `<div class="app ${p.home?'finished':'off'}"><div class="ah"><div class="ai" style="font-size:30px">${p.guest?'🧳':p.home?'🏠':'🚶'}</div><div style="flex:1;min-width:0"><div class="dn">${esc(p.name)}${p.guest?' <span class="tag">Gast</span>':''}</div><div class="st">${p.home?'Zuhause':'Weg'}</div>
+<div class="l">seit ${p.since?dt(p.since):'–'}${p.via?' · '+esc(p.via):''}${p.manual?' · <b>gemeldet</b>':''}</div></div></div>
+<div class="l">${p.devices.map(d=>`${AN_IC[d.kind]||''} ${esc(d.label||'')} <span style="opacity:.75">${esc(anDevTxt(d))}${d.kind=='face'?'':' · '+(d.seen?'zuletzt '+ago(d.seen)+(d.rssi!=null?' ('+d.rssi+' dBm)':''):'noch nicht gesehen')}</span>`).join('<br>')||'Keine Geräte – nur von Hand oder per URL'}</div>
+<div class="row user-only" style="gap:6px"><button class="bt g s" onclick="anSt('${p.id}','home')">Zuhause</button><button class="bt g s" onclick="anSt('${p.id}','away')">Weg</button>${p.manual?`<button class="bt s" onclick="anSt('${p.id}','auto')">Automatisch</button>`:''}${ad?`<button class="bt g s" onclick="anDlg('${p.id}')">Bearbeiten</button>`:''}</div></div>`}
+function anShow(){const P=AN.persons||[],h=AN.house||{},g=AN.guest||{};
+$('an_sum').textContent=P.length?(h.anyone?'Jemand zuhause':'Alle weg')+(h.guests?' · Gäste da':''):'';
+$('an_people').innerHTML=P.length?P.map(anCard).join(''):'<div class="empty">Noch keine Personen. Person anlegen und ihr Handy (WLAN), einen Bluetooth-Anhänger oder ihr Gesicht zuordnen.</div>';
+$('an_gst').textContent=g.on?'an seit '+dt(g.since)+(g.until?' · bis '+dt(g.until):''):'aus';
+$('an_gbt').innerHTML=g.on?`<button class="bt r" onclick="anGuest(false)">Gäste-Modus aus</button>`:`<button class="bt" onclick="anGuest(true,0)">Gäste-Modus an</button><button class="bt g" onclick="anGuest(true,24)">für 24 h</button><button class="bt g" onclick="anGuest(true,72)">für 3 Tage</button><button class="bt g" onclick="anGuest(true,168)">für 1 Woche</button>`;
+const L=AN.log||[];$('an_log').innerHTML=L.length?L.map(e=>{const H=e.state=='home',x=e.who=='guest'?(H?'Gäste-Modus an':'Gäste-Modus aus'):e.who=='haus'?(H?'jemand zuhause':'alle weg'):(H?'kommt':'geht');return `<tr><td style="white-space:nowrap">${dt(e.ts)}</td><td>${e.who=='haus'||e.who=='guest'?'':esc(e.name)}</td><td>${e.who=='haus'?'<b>'+x+'</b>':x}</td><td class="l">${e.who=='haus'?'':esc(e.via||'')}</td></tr>`}).join(''):'<tr><td class="empty">Noch keine Wechsel.</td></tr>';
+if(!isAdmin()||!AN.omada)return;const o=AN.omada;
+if(!AN_F){AN_F=1;$('an_ou').value=o.url||'';$('an_oi').value=o.client_id||'';$('an_oc').value=o.cid||'';$('an_osi').value=o.site||'';$('an_op').value=o.poll||30;$('an_ov').checked=!!o.verify;$('an_am').value=AN.away_min;$('an_rs').value=(AN.ble||{}).rssi??-100}
+$('an_ost').innerHTML=!o.url?'nicht eingerichtet':o.ok?`<span style="color:var(--on)">verbunden</span> · ${o.n} Clients · ${ago(o.ts)}`:o.ok===false?`<span class="err-l">${esc(o.err)}</span>`:'wird geprüft …';
+const B=AN.ble||{};$('an_gw').innerHTML=(B.gateways||[]).length?B.gateways.map(g=>`<span class="tag ${g.online?'g':''}">${esc(g.name)} <a class="lk" title="Script entfernen" onclick="anGw('${esc(g.dev)}')">✕</a></span>`).join(' '):'<span class="l">noch keiner</span>';
+$('an_gsel').innerHTML=(B.candidates||[]).filter(c=>!(B.gateways||[]).some(g=>g.dev==c.dev)).map(c=>`<option value="${esc(c.dev)}">${esc(c.name)}</option>`).join('')||'<option value="">– kein Shelly Gen2+ –</option>';
+const S=B.scan||[];$('an_scan').innerHTML=S.length?`<tr><th>Gefunden${B.scan_left?' (noch '+B.scan_left+' s)':''}</th><th>Name</th><th class="n">Signal</th><th>Empfänger</th><th>zuletzt</th></tr>`+S.map(x=>`<tr><td><code>${esc(x.beacon?'iBeacon '+anUuid(x.beacon)+' / '+x.major+' / '+x.minor:x.addr)}</code></td><td>${esc(x.name||'')}</td><td class="n">${x.rssi} dBm</td><td>${esc(devName(x.via))}</td><td>${ago(x.ts)}</td></tr>`).join(''):(B.scan_left?'<tr><td class="empty">Suche läuft …</td></tr>':'')}
+function anSt(id,state){run(async()=>{AN=await api('anwesenheit/person/'+id+'/state',{method:'POST',body:{state}});anShow()})}
+function anGuest(on,hours){run(async()=>{AN=await api('anwesenheit/guest',{method:'POST',body:{on,hours}});anShow()})}
+function anMacOpts(){const s=new Set(),o=[];for(const c of AN.clients||[]){s.add(c.mac);o.push(`<option value="${anMac(c.mac)}">${esc([c.name,c.ip,c.ssid].filter(Boolean).join(' · '))}</option>`)}
+for(const l of AN.leases||[])if(!s.has(l.mac))o.push(`<option value="${anMac(l.mac)}">${esc(l.ip)}</option>`);return o.join('')}
+function anBleOpts(){return ((AN.ble||{}).scan||[]).map(x=>`<option value="${esc(x.beacon?anUuid(x.beacon):x.addr)}">${esc((x.name||'')+' '+x.rssi+' dBm')}</option>`).join('')}
+function anDevRow(d){const k=d.kind;let f='';
+if(k=='wlan')f=`<input class="ad_mac" list="ap_macs" placeholder="MAC aa:bb:cc:dd:ee:ff" value="${esc(d.mac?anMac(d.mac):'')}" style="width:175px"><input class="ad_ip" placeholder="oder feste IP / Name" value="${esc(d.ip||'')}" style="width:150px">${d.ip_now&&!d.ip?`<span class="l">jetzt ${esc(d.ip_now)}</span>`:''}`;
+else if(k=='ble')f=`<input class="ad_addr" list="ap_ble" placeholder="Adresse aa:bb:… oder iBeacon-UUID" value="${esc(d.beacon?anUuid(d.beacon):d.addr||'')}" style="width:260px"><input class="ad_ma" placeholder="Major" value="${d.major??''}" style="width:68px" title="nur iBeacon, leer = egal"><input class="ad_mi" placeholder="Minor" value="${d.minor??''}" style="width:68px" title="nur iBeacon, leer = egal"><input class="ad_rs" placeholder="dBm" value="${d.rssi??''}" style="width:64px" title="Mindest-Signal, leer = allgemeine Einstellung">`;
+else f=`<select class="ad_slug">${(AN.faces||[]).map(x=>`<option value="${esc(x.slug)}" ${x.slug==d.slug?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`;
+return `<div class="row" data-ad="${k}" style="margin:6px 0;gap:6px;flex-wrap:wrap"><span class="l" style="width:92px">${AN_IC[k]} ${{wlan:'WLAN',ble:'Bluetooth',face:'Gesicht'}[k]}</span><input class="ad_l" placeholder="Bezeichnung" value="${esc(d.label||'')}" style="width:110px">${f}<a class="lk" onclick="this.closest('[data-ad]').remove()">entfernen</a></div>`}
+function anAddDev(k){$('ap_d').insertAdjacentHTML('beforeend',anDevRow({kind:k,label:{wlan:'Handy',ble:'',face:''}[k],slug:((AN.faces||[])[0]||{}).slug}))}
+function anDlg(id){const p=(AN.persons||[]).find(x=>x.id==id)||{name:'',guest:false,away_min:null,devices:[{kind:'wlan',label:'Handy'}]};
+dlg(`<h2>${id?'Person bearbeiten':'Neue Person'}</h2><div class="f"><label>Name</label><input id="ap_n" value="${esc(p.name)}" placeholder="z. B. Daniel">
+<label>Gast</label><label class="ck"><input type="checkbox" id="ap_g" style="width:auto" ${p.guest?'checked':''}> zählt als Gast, nicht als Bewohner</label>
+<label>Weg nach</label><div class="row"><input id="ap_a" style="width:80px" inputmode="decimal" value="${p.away_min??''}" placeholder="${AN.away_min??10}"> <span class="l">Minuten ohne Lebenszeichen, leer = Standard</span></div></div>
+<h3>Geräte</h3><div id="ap_d">${p.devices.map(anDevRow).join('')}</div>
+<div class="row" style="gap:14px"><a class="lk" onclick="anAddDev('wlan')">+ Handy im WLAN</a><a class="lk" onclick="anAddDev('ble')">+ Bluetooth</a>${(AN.faces||[]).length?`<a class="lk" onclick="anAddDev('face')">+ Gesicht</a>`:''}</div>
+<datalist id="ap_macs">${anMacOpts()}</datalist><datalist id="ap_ble">${anBleOpts()}</datalist>
+<p class="l">WLAN: die MAC steht im Handy unter den WLAN-Details (bei „Private Adresse“ die dort angezeigte – sie bleibt je WLAN gleich; „rotierend“ bzw. „nicht dauerhaft“ ausschalten). Mit Omada lässt sie sich aus der Liste wählen. Gesicht: Erkennung an einer Kamera zählt als „kommt nach Hause“.</p>
+${p.urls?`<h3>Melden per URL</h3><p class="l">Kommt: <code>${esc(p.urls.home)}</code><br>Geht: <code>${esc(p.urls.away)}</code><br>Für iOS-Kurzbefehle (z. B. „WLAN verbunden“ → URL abrufen), Tasker oder OwnTracks (HTTP-Modus, Adresse ohne <code>/home</code>). Von unterwegs nur mit VPN erreichbar.<br><label class="ck"><input type="checkbox" id="ap_nt" style="width:auto"> neuen Schlüssel erzeugen (alte URLs gelten dann nicht mehr)</label></p>`:'<p class="l">Nach dem Speichern stehen hier URLs zum Melden (iOS-Kurzbefehle, Tasker, OwnTracks).</p>'}
+<div class="row sp" style="margin-top:14px"><div>${id?`<button class="bt r" onclick="anDel('${id}')">Löschen</button>`:''}</div><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="anSave('${id||''}')">Speichern</button></div></div>`)}
+function anSave(id){const devices=[...document.querySelectorAll('#ap_d [data-ad]')].map(el=>{const k=el.dataset.ad,v=c=>{const e=el.querySelector(c);return e?e.value.trim():''},d={kind:k,label:v('.ad_l')};
+if(k=='wlan'){d.mac=v('.ad_mac').split(/\s/)[0];d.ip=v('.ad_ip')}else if(k=='ble'){const a=v('.ad_addr'),hx=a.replace(/[^0-9a-fA-F]/g,'');if(hx.length==32){d.beacon=hx;d.major=v('.ad_ma');d.minor=v('.ad_mi')}else d.addr=a;d.rssi=v('.ad_rs')}else d.slug=v('.ad_slug');return d});
+run(async()=>{AN=await api('anwesenheit/person',{method:'POST',body:{id,name:$('ap_n').value,guest:$('ap_g').checked,away_min:$('ap_a').value,devices,new_token:!!($('ap_nt')&&$('ap_nt').checked)}});closeDlg();anShow()},'Gespeichert')}
+function anDel(id){if(!confirm('Person löschen? Regeln mit dieser Person lösen dann nicht mehr aus.'))return;run(async()=>{AN=await api('anwesenheit/person/'+id,{method:'DELETE'});closeDlg();anShow()})}
+function anOm(){run(async()=>{AN=await api('anwesenheit/settings',{method:'POST',body:{test:true,omada:{url:$('an_ou').value,client_id:$('an_oi').value,secret:$('an_os').value,cid:$('an_oc').value,site:$('an_osi').value,poll:parseInt($('an_op').value)||30,verify:$('an_ov').checked}}});$('an_os').value='';AN_F=0;anShow()},'Omada verbunden')}
+function anOmClr(){if(!confirm('Omada-Zugang löschen?'))return;run(async()=>{AN=await api('anwesenheit/settings',{method:'POST',body:{omada:{clear:true}}});AN_F=0;anShow()},'Abgemeldet')}
+function anSet(){run(async()=>{AN=await api('anwesenheit/settings',{method:'POST',body:{away_min:$('an_am').value,rssi:$('an_rs').value}});AN_F=0;anShow()},'Gespeichert')}
+function anGw(rm){const dev=rm||$('an_gsel').value;if(!dev)return;if(rm&&!confirm('Script pagurus-anwesenheit von diesem Shelly entfernen?'))return;
+run(async()=>{AN=await api('anwesenheit/gateway',{method:'POST',body:{dev,remove:!!rm}});anShow()},rm?'Entfernt':'Eingerichtet')}
+function anScan(){run(async()=>{const r=await api('anwesenheit/scan',{method:'POST',body:{secs:60}});AN=r;anShow();if(r.errors&&r.errors.length)toast(r.errors.join('; '));let n=0;const t=setInterval(async()=>{if(++n>13||TAB!='an'){clearInterval(t);return}try{AN=await api('anwesenheit');anShow()}catch(e){}},5000)},'Suche läuft 60 s')}
 
 // ---------- Meldungen ----------
 const KIND={overpower:'Überlast',overtemp:'Übertemperatur',offline:'Offline',online:'Online',reset:'Reset',overvoltage:'Überspannung',update:'Update',finished:'Fertig',reminder:'Erinnerung',rule:'Regel',fridge:'Kühlgerät',window:'Fenster offen',info:'Hinweis',net:'Netz',water:'Wasser',smoke:'Rauchalarm',smoke_test:'Probealarm',open_long:'Lange offen',doorbell:'Klingel',camera:'Kamera',lock:'Schloss',battery:'Batterie',heating:'Warmwasser',adopt:'Neues Gerät'};
+KIND.presence='Anwesenheit';
 const QUIET=['online','reset','update','rule','finished'];
 async function loadAl(){const a=await api('alerts');const n=a.filter(x=>!x.ack&&!QUIET.includes(x.kind)).length;$('nb').textContent=n;$('nb').style.display=n?'':'none';
 if(TAB!='al')return;$('atab').innerHTML=a.length?'<tr><th>Zeit</th><th>Art</th><th>Meldung</th><th class="user-only"></th></tr>'+a.map(x=>`<tr class="${x.ack?'ack':''}"><td>${dt(x.ts)}</td>
@@ -1358,7 +1506,7 @@ const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.to
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
 if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadNt(),loadBn()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadNt(),loadBn(),loadVo(),loadZb()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -1476,7 +1624,7 @@ $('hs').textContent=(i.mqtt?'Broker verbunden':'⚠ Broker nicht verbunden')+' �
 $('bk').textContent=(i.broker||location.hostname)+':1883';{const b=i.broker||location.hostname;if(!$('g2_br').value)$('g2_br').value=b;if(!$('g2_net').value&&/^\d+\.\d+\.\d+\.\d+$/.test(b))$('g2_net').value=b.replace(/\.\d+$/,'.0/24')}$('me').textContent=ME.open?'Ohne Anmeldung (keine Benutzer angelegt)':'Angemeldet als '+ME.name;$('lo').style.display=ME.open?'none':'';renderNav()}
 let busy=false;
 async function refresh(force){if(busy&&!force)return;busy=true;try{await loadInfo();await loadDevs();await loadAl();
-if(TAB=='km')await loadCams(force);if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='vl')await loadVl(force);if(TAB=='au'&&force)await loadAuto();if(TAB=='sh')await loadShade();if(TAB=='rl')await loadRl(force);if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
+if(TAB=='km')await loadCams(force);if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='vl')await loadVl(force);if(TAB=='au'&&force)await loadAuto();if(TAB=='an')await loadAn(force);if(TAB=='sh')await loadShade();if(TAB=='rl')await loadRl(force);if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
 refresh(true);setInterval(()=>{if(!$('dlg').open&&!document.hidden)refresh()},5000);
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
@@ -1550,12 +1698,13 @@ let h=`<div class="l" style="line-height:1.7">`;
 if(!v.alive)h+=`<div style="color:var(--e)">Der Container <code>pagurus-dhcp</code> meldet sich nicht${st.ts?' (zuletzt '+ago(st.ts)+')':''}. In PuTTY im Ordner <code>cloud</code>: <code>docker compose up -d --build dhcp</code></div>`;
 else h+=`Dienst ${esc(st.ver||'')} · Karte <b>${esc(st.iface_eff||c.iface||'– (nur Relay)')}</b>${st.server_ip?' · Adresse '+esc(st.server_ip):''} · ${sx.ack||0} vergeben, ${sx.nak||0} abgelehnt · DNS ${dns.listen&&dns.listen.length?esc(dns.listen.join(', ')):'aus'}: ${dns.q||0} Anfragen, ${dns.local||0} eigene Namen${dns.fail?', '+dns.fail+' Fehler':''}`;
 if(st.dhcp_err)h+=`<div style="color:var(--e)">DHCP: ${esc(st.dhcp_err)}</div>`;if(dns.err)h+=`<div style="color:var(--e)">DNS: ${esc(dns.err)}</div>`;
+const tp=v.ntp||{};if(v.alive)h+=tp.listen?`<div>Zeitserver (NTP): ${tp.server?'<b>'+esc(tp.server)+'</b> · ':''}${tp.q||0} Anfragen von ${tp.clients||0} Geräten · <a class="lk" onclick="seTab('dev');clkLoad()">Uhren der Geräte</a></div>`:`<div${tp.err?' style="color:var(--e)"':''}>Zeitserver (NTP): ${tp.err?esc(tp.err):'aus (Dienst zu alt? docker compose up -d --build dhcp)'}</div>`;
 if(st.block)h+=`<div style="color:var(--e)"><b>${esc(st.block)}</b> – Pagurus vergibt erst Adressen, wenn er nicht mehr antwortet.</div>`;
 h+=`<div>Prüfung auf fremde DHCP-Server: ${pr.ts?ago(pr.ts)+(pr.err?' – '+esc(pr.err):pr.servers&&pr.servers.length?' – <b style="color:var(--e)">Antwort von '+pr.servers.map(x=>esc(x.server)+' (bietet '+esc(x.offer)+')').join(', ')+'</b>':' – <span style="color:var(--on)">keiner antwortet</span>'):'noch nicht'}</div>`;
 if(fo.length)h+=`<div>Gesehen: ${fo.map(([ip,f])=>`<span class="tag ${Date.now()/1000-f.seen<180?'r':''}">${esc(ip)}</span> ${esc(f.via||'')}, ${ago(f.seen)}`).join(' · ')}</div>`;
 $('nt_info').innerHTML=h+'</div>';
 if(!mine){$('nt_net').value=c.net||'';$('nt_gw').value=c.gateway||'';$('nt_pool').value=c.pool||'';$('nt_lease').value=num(c.lease_h||24,c.lease_h%1?1:0);$('nt_dom').value=c.domain||'lan';$('nt_up').value=c.upstream||'';$('nt_dns').value=c.dns||'';
-$('nt_dnson').checked=c.dns_on!==false;$('nt_probe').checked=c.probe!==false;$('nt_auto').checked=c.auto_fix!==false;$('nt_dns2').checked=!!c.dns2;
+$('nt_dnson').checked=c.dns_on!==false;$('nt_probe').checked=c.probe!==false;$('nt_auto').checked=c.auto_fix!==false;$('nt_dns2').checked=!!c.dns2;$('nt_ntpo').checked=c.ntp_opt!==false;
 const ifs=(st.ifaces||[]).filter(x=>x.ip);$('nt_if').innerHTML=`<option value="">automatisch${st.iface_eff?' ('+esc(st.iface_eff)+')':''}</option>`+ifs.map(x=>`<option value="${esc(x.name)}" ${x.name==c.iface?'selected':''}>${esc(x.name)} · ${esc(x.ip)} (${esc(x.net||'')})</option>`).join('')+(c.iface&&!ifs.find(x=>x.name==c.iface)?`<option value="${esc(c.iface)}" selected>${esc(c.iface)} (fehlt)</option>`:'')}
 const t=v.technitium||{};if(!mine){$('nt_tu').value=t.url||'';$('nt_tt').placeholder=t.token_set?'gesetzt – leer = unverändert':'Token'}
 $('nt_tinfo').innerHTML=(t.scope?'Bereich „'+esc(t.scope)+'“':'')+(v.seed?` · ${v.seed} Leases übernommen`:'');
@@ -1569,7 +1718,7 @@ return `<tr><td><code>${esc(r.fixed||r.ip||'–')}</code>${r.fixed?' <span class
 <td style="white-space:nowrap"><a class="lk" onclick="ntEdit('${r.mac}')">${r.fixed?'ändern':'fest …'}</a>${r.fixed?` <a class="lk" onclick="ntDel('${r.mac}')">lösen</a>`:''}${r.move&&r.dev&&r.online?` <a class="lk" onclick="ntRe('${esc(r.dev)}')">neu verbinden</a>`:''}</td></tr>`}).join(''):'<tr><td class="l">Noch keine Geräte gesehen.</td></tr>'}
 function ntMode(m){if(m=='on'&&!confirm('Pagurus vergibt jetzt Adressen im Gerätenetz. Antwortet noch ein anderer DHCP-Server (z. B. Technitium), bleibt Pagurus stumm, bis er aus ist. Weiter?'))return;
 run(async()=>{NT=await api('dhcp/config',{method:'POST',body:{mode:m}});ntShow()},{off:'Aus',watch:'Liest nur mit',on:'Aktiv'}[m])}
-function ntSave(){run(async()=>{NT=await api('dhcp/config',{method:'POST',body:{net:$('nt_net').value,iface:$('nt_if').value,gateway:$('nt_gw').value,pool:$('nt_pool').value,lease_h:$('nt_lease').value,domain:$('nt_dom').value,upstream:$('nt_up').value,dns:$('nt_dns').value,dns_on:$('nt_dnson').checked,probe:$('nt_probe').checked,auto_fix:$('nt_auto').checked,dns2:$('nt_dns2').checked}});ntShow()},'Gespeichert')}
+function ntSave(){run(async()=>{NT=await api('dhcp/config',{method:'POST',body:{net:$('nt_net').value,iface:$('nt_if').value,gateway:$('nt_gw').value,pool:$('nt_pool').value,lease_h:$('nt_lease').value,domain:$('nt_dom').value,upstream:$('nt_up').value,dns:$('nt_dns').value,dns_on:$('nt_dnson').checked,probe:$('nt_probe').checked,auto_fix:$('nt_auto').checked,dns2:$('nt_dns2').checked,ntp_opt:$('nt_ntpo').checked}});ntShow()},'Gespeichert')}
 function ntProbe(){run(async()=>{await api('dhcp/probe',{method:'POST',body:{}});toast('Prüfung läuft …',1);await new Promise(r=>setTimeout(r,6000));await loadNt()})}
 function ntTech(a){if(a=='disable'&&!confirm('DHCP-Bereich im Technitium abschalten? Danach vergibt nur noch Pagurus Adressen (wenn „Aktiv“).'))return;
 run(async()=>{const r=await api('dhcp/technitium',{method:'POST',body:{url:$('nt_tu').value,token:$('nt_tt').value,action:a}});$('nt_tt').value='';NT=r;ntShow();
@@ -1613,6 +1762,51 @@ if(!sel.length)return toast('Nichts ausgewählt');if(!confirm(`${sel.length} URL
 run(async()=>{const r=await api('dhcp/hooks',{method:'POST',body:{items:sel}});const ok=r.log.filter(x=>x.ok).length,bad=r.log.filter(x=>!x.ok);
 toast(`${ok} Aktion(en) umgestellt`+(bad.length?`, Fehler: ${bad.map(x=>x.name+': '+x.err).join('; ')}`:''),!bad.length);NTH=await api('dhcp/hooks');ntHooksShow()})}
 
+// ---------- Einstellungen: Sprache (Add-on VOICE=1) ----------
+let VO=null;
+const VOK={light:'Licht',switch:'Schalter',cover:'Rollo',climate:'Klima',fan:'Ventilator',fanlight:'Ventilator-Licht',lock:'Schloss',door:'Taster/Tür',sensor:'Fühler',meter:'Messgerät'};
+async function loadVo(){if(!ADDONS.voice){if($('se_sp'))$('se_sp').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='sp')seTab('allg');return}$('se_sp').style.display='';VO=await api('voice');voShow()}
+function voShow(){const v=VO,h=v.health||{},c=v.cfg||{},sv=(v.service||{}).cfg||{},mine=(document.activeElement?.id||'').startsWith('vo_');
+$('vo_st').innerHTML=!h.alive?'<span class="tag r">Dienst nicht erreichbar</span>':h.stt_err||h.tts_err?`<span class="tag r">Fehler</span> ${esc(h.stt_err||h.tts_err)}`:
+h.stt_loaded&&h.tts_loaded?`<span class="tag g">bereit</span> ${esc(h.stt_model)} · ${h.threads} Kerne${h.stt_ms?' · zuletzt '+num(h.stt_ms/1000,1)+' s':''}`:`<span class="tag y">lädt</span> ${esc(h.stt||h.tts||'')}`;
+if(!mine){const vs=(v.service||{}).voices||{};$('vo_voice').innerHTML=Object.entries(vs).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('')||'<option value="">–</option>';
+if(sv.whisper_model){if(![...$('vo_model').options].some(o=>o.value==sv.whisper_model))$('vo_model').insertAdjacentHTML('beforeend',`<option value="${esc(sv.whisper_model)}">${esc(sv.whisper_model)}</option>`);$('vo_model').value=sv.whisper_model}
+if(sv.piper_voice)$('vo_voice').value=sv.piper_voice;$('vo_thr').value=sv.threads??0;
+$('vo_speed').value=String(c.speed||1);if(!$('vo_speed').value)$('vo_speed').value='1';$('vo_reply').checked=c.reply!==false;$('vo_doors').checked=!!c.doors;
+const rs=(v.rooms||[]).map(r=>r.name),cur=$('vo_room').value;$('vo_room').innerHTML='<option value="">ohne Raum</option>'+rs.map(r=>`<option>${esc(r)}</option>`).join('');$('vo_room').value=rs.includes(cur)?cur:''}
+const mic=$('vo_mic');mic.style.display=navigator.mediaDevices&&window.isSecureContext?'':'none';
+$('vo_mich').textContent=window.isSecureContext?'':'Mikrofon im Browser nur über https oder auf diesem Rechner (localhost) – hier eine WAV-Datei prüfen oder Text eintippen.';
+voTable();voLog()}
+function voTable(){const v=VO,all=$('vo_all').checked,inp=(k,a)=>`<input value="${esc(a||'')}" placeholder="–" style="min-width:140px" onchange="voRow('${esc(k)}',{alias:this.value})">`,ck=(k,on,dis)=>`<input type="checkbox" style="width:auto" ${on?'checked':''} ${dis?'disabled':''} onchange="voRow('${esc(k)}',{voice:this.checked})">`;
+const D=(v.devices||[]).filter(d=>all||!['sensor','meter'].includes(d.k));
+$('vo_tab').innerHTML='<tr><th></th><th>Gerät</th><th>Raum</th><th>Art</th><th>Sprachnamen</th></tr>'+D.map(d=>`<tr><td>${ck(d.key,d.voice&&(!d.door||v.cfg.doors),d.door&&!v.cfg.doors)}</td><td><b>${esc(d.name)}</b>${d.door?' <span class="tag y">Tür</span>':''}</td><td>${esc(d.room)}</td><td class="l">${VOK[d.k]||esc(d.k)}</td><td>${inp(d.key,d.alias)}</td></tr>`).join('')
++((v.rooms||[]).length?'<tr><th></th><th colspan="3">Raum</th><th></th></tr>'+v.rooms.map(r=>`<tr><td></td><td colspan="3"><b>${esc(r.name)}</b></td><td>${inp(r.key,r.alias)}</td></tr>`).join(''):'')
++((v.scenes||[]).length?'<tr><th></th><th colspan="3">Szene</th><th></th></tr>'+v.scenes.map(s=>`<tr><td>${ck(s.key,s.voice)}</td><td colspan="3"><b>${esc(s.name)}</b></td><td>${inp(s.key,s.alias)}</td></tr>`).join(''):'')}
+function voLog(){const L=VO.log||[];$('vo_log').innerHTML=L.length?'<tr><th>Zeit</th><th>Gesagt</th><th>Antwort</th><th></th></tr>'+L.map(x=>`<tr><td class="l">${hm(x.ts)}${x.room?'<br>'+esc(x.room):''}</td><td>${esc(x.text||'–')}${x.stt_ms?`<div class="l">${num(x.stt_ms/1000,1)} s · ${esc(String(x.src||'').replace(/^web:/,''))}</div>`:''}</td><td>${esc(x.reply||'')}</td><td>${x.ok?'<span class="tag g">ok</span>':'<span class="tag y">'+esc(x.intent||'–')+'</span>'}</td></tr>`).join(''):'<tr><td class="empty">Noch keine Befehle.</td></tr>'}
+function voRow(key,b){run(async()=>{VO=await api('voice',{method:'POST',body:{key,...b}});voTable()},'Gespeichert')}
+function voSaveCfg(){const b={reply:$('vo_reply').checked,doors:$('vo_doors').checked,speed:parseFloat($('vo_speed').value)||1,whisper_model:$('vo_model').value,threads:parseInt($('vo_thr').value)||0};if($('vo_voice').value)b.piper_voice=$('vo_voice').value;
+run(async()=>{VO=await api('voice',{method:'POST',body:b});voShow();setTimeout(()=>run(loadVo),4000)},'Gespeichert – neues Modell wird geladen')}
+function voResShow(r){const done=(r.done||[]).length;
+$('vo_res').innerHTML=`${r.heard!=null?`<div class="l">Verstanden</div><div style="font-size:17px">„${esc(r.heard||'…')}“</div>`:''}<div class="l" style="margin-top:6px">Antwort</div><div style="font-size:17px">${esc(r.reply||'–')}</div>
+<div class="l" style="margin-top:4px">${r.ok?'<span class="tag g">ok</span>':'<span class="tag y">nicht ausgeführt</span>'} ${esc(r.intent||'')}${done?' · '+done+' Ziel'+(done>1?'e':''):''}${r.stt_ms!=null?' · Erkennung '+num(r.stt_ms/1000,1)+' s':''}${r.total_ms!=null?' · gesamt '+num(r.total_ms/1000,1)+' s':r.ms!=null?' · '+r.ms+' ms':''}</div>`;
+if(r.reply&&VO&&VO.cfg&&VO.cfg.reply!==false){const a=new Audio('/api/voice/tts?text='+encodeURIComponent(r.reply));a.play().catch(()=>{})}setTimeout(()=>run(loadVo),400)}
+function voText(){const t=$('vo_txt').value.trim();if(!t)return;run(async()=>voResShow(await api('voice/text',{method:'POST',body:{text:t,room:$('vo_room').value,run:!$('vo_dry').checked}})))}
+async function voSend(blob){$('vo_res').innerHTML='<p class="l">Erkenne …</p>';const r=await fetch(`/api/voice/audio?room=${encodeURIComponent($('vo_room').value)}&run=${!$('vo_dry').checked}`,{method:'POST',headers:{'Content-Type':'audio/wav'},body:blob});
+const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||('HTTP '+r.status));voResShow(d)}
+function voFile(inp){const f=inp.files[0];inp.value='';if(f)run(()=>voSend(f))}
+function voWav(chunks,sr){let n=0;chunks.forEach(c=>n+=c.length);const all=new Float32Array(n);let o=0;chunks.forEach(c=>{all.set(c,o);o+=c.length});
+const r=sr/16000,m=Math.floor(n/r),pcm=new Int16Array(m);for(let i=0;i<m;i++){const s=Math.max(-1,Math.min(1,all[Math.floor(i*r)]));pcm[i]=s<0?s*32768:s*32767}
+const b=new ArrayBuffer(44+m*2),v=new DataView(b),w=(p,s)=>{for(let i=0;i<s.length;i++)v.setUint8(p+i,s.charCodeAt(i))};
+w(0,'RIFF');v.setUint32(4,36+m*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,m*2,true);
+new Int16Array(b,44).set(pcm);return new Blob([b],{type:'audio/wav'})}
+let VOREC=null;
+async function voMicDown(e){e.preventDefault();if(VOREC)return;try{const st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+const ctx=new (window.AudioContext||window.webkitAudioContext)(),src=ctx.createMediaStreamSource(st),pr=ctx.createScriptProcessor(4096,1,1),ch=[];
+pr.onaudioprocess=ev=>ch.push(new Float32Array(ev.inputBuffer.getChannelData(0)));src.connect(pr);pr.connect(ctx.destination);
+VOREC={st,ctx,pr,ch,t:Date.now()};$('vo_mic').classList.remove('g');$('vo_mic').textContent='● Aufnahme … loslassen'}catch(err){toast('Mikrofon: '+err.message)}}
+function voMicUp(){const R=VOREC;if(!R)return;VOREC=null;$('vo_mic').classList.add('g');$('vo_mic').textContent='🎤 Halten und sprechen';
+setTimeout(()=>{R.pr.disconnect();R.st.getTracks().forEach(t=>t.stop());const sr=R.ctx.sampleRate;R.ctx.close();if(Date.now()-R.t<500)return toast('Länger gedrückt halten');run(()=>voSend(voWav(R.ch,sr)))},250)}
+{const m=$('vo_mic');if(m){m.addEventListener('pointerdown',voMicDown);['pointerup','pointerleave','pointercancel'].forEach(t=>m.addEventListener(t,voMicUp))}}
 // ---------- Einstellungen: Unterreiter ----------
 function seTab(g){if(!isAdmin())g='dev';try{localStorage.setItem('seTab',g)}catch(e){}
 document.querySelectorAll('#se_nav a').forEach(a=>a.classList.toggle('a',a.dataset.g==g));
@@ -1807,6 +2001,7 @@ return (all?c.n+(c.n==1?' Rollo':' Rollos')+' · ':'')+t.join(' · ')}
 function cvTile(d){const s=d.status||{},x=RLX.covers[d.id]||{},id=esc(d.id),mv=s.state=='opening'||s.state=='closing'?s.state:'',p=cvPosOf(s),pc=!!s.pos_control,can=d.online&&canSw()&&!d.locked,errs=x.errors||[];
 const st=!d.online?'offline':mv&&s.target_pos!=null&&pc?(mv=='opening'?'öffnet':'schließt')+' auf '+s.target_pos+' %':(CVS[s.state]||s.state||'–');
 const tags=[];for(const r of x.shade||[]){if(r.holds&&!r.manual)tags.push(`<span class="tag y" title="Beschattung fährt auf ${r.pos} %">☀ ${esc(r.name)}</span>`);else if(r.manual)tags.push(`<span class="tag" title="Während der Beschattung von Hand bewegt – die Regel lässt das Rollo bis zum Ende in Ruhe">✋ von Hand · ${esc(r.name)}</span>`);else if(r.paused)tags.push(`<span class="tag">☀ ${esc(r.name)} pausiert</span>`)}
+if(x.queued&&!mv)tags.push(`<span class="tag b" title="Fährt versetzt nach den anderen Rollos">⏳ folgt ca. ${new Date(x.queued*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</span>`);
 errs.forEach(e=>tags.push(`<span class="tag r">⚠ ${esc(e)}</span>`));if(d.locked)tags.push('<span class="tag" title="Bedienen von Hand gesperrt – Automatik fährt weiter">🔒 nur Anzeige</span>');
 const q3=[25,50,75].map(v=>`<a onclick="rlPos('${id}',${v})">${v} %</a>`).join('');
 return `<div class="cv ${d.online?'':'off'} ${errs.length?'err':''} ${mv?'mv':''}"><div class="cvw">${cvSvg(s,mv)}</div><div class="cvb">
@@ -1817,7 +2012,7 @@ ${pc?`<div class="cvr"><input type="range" class="bri" min="0" max="100" value="
 ${x.next?`<div class="l">⏱ ${esc(x.next.when)} ${esc(x.next.act)}${x.next.name?' · '+esc(x.next.name):''}</div>`:''}
 <div class="links admin-only"><a onclick="devDlg('${id}')">Einstellungen</a>${d.online&&!d.locked&&!/^fritz-|^wiz-/.test(d.id)?`<a onclick="rlCal('${id}')">Kalibrieren</a>`:''}${d.ip?`<a href="http://${esc(d.ip)}/" target="_blank" rel="noopener">Gerät öffnen</a>`:''}</div>
 </div></div>`}
-async function loadRl(force){RLX=await api('covers');
+async function loadRl(force){RLX=await api('covers');if(document.activeElement!==$('rl_gap'))$('rl_gap').value=RLX.stagger_s??60;$('rl_gapm').checked=RLX.stagger_manual!==false;
 if(force||!RLSCN)RLSCN=await api('scenes').catch(()=>[]);rlRender()}
 function rlRender(){if(TAB!='rl')return;RL=DEVS.filter(d=>isCv(d)&&!d.meter_hidden);
 const groups={};RL.forEach(d=>(groups[d.room||'']=groups[d.room||'']||[]).push(d));const keys=Object.keys(groups).sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'de'));
@@ -1841,12 +2036,43 @@ function rlKick(){clearTimeout(RLT);let n=0;const t=()=>{api('devices').then(d=>
 function rlAct(id,a){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/switch',{method:'POST',body:{cover:a}});rlKick()})}
 function rlPos(id,p){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/switch',{method:'POST',body:{pos:p}});rlKick()})}
 function rlMove(ds,a){const ids=ds.filter(d=>d.online&&!d.locked).map(d=>d.id);if(!ids.length)return toast('Kein Rollo bedienbar');
-run(async()=>{const r=await api('covers/move',{method:'POST',body:{ids,action:a}});const w=[...r.errors,...r.skipped];
-toast(w.length?w.join('; '):(a=='stop'?'Gestoppt':(a=='open'?'Öffnet: ':'Schließt: ')+r.moved.length+(r.moved.length==1?' Rollo':' Rollos')),!r.errors.length);rlKick()})}
+run(async()=>{const r=await api('covers/move',{method:'POST',body:{ids,action:a}});const w=[...r.errors,...r.skipped],n=(r.queued||[]).length;
+toast(w.length?w.join('; '):n?(a=='open'?'Öffnet ':'Schließt ')+n+' Rollos nacheinander, alle '+r.gap+' s':(a=='stop'?'Gestoppt':(a=='open'?'Öffnet: ':'Schließt: ')+r.moved.length+(r.moved.length==1?' Rollo':' Rollos')),!r.errors.length);if(n)loadRl().catch(()=>{});rlKick()})}
+function rlGapSave(){const v=String($('rl_gap').value).trim(),m=$('rl_gapm').checked;if(!/^\d+$/.test(v)||+v>900)return toast('Abstand: 0 bis 900 s',false);
+run(async()=>{RLX=await api('covers/settings',{method:'POST',body:{stagger_s:+v,stagger_manual:m}});RLH='';rlRender()},+v?'Rollos fahren im Abstand von '+v+' s':'Rollos fahren gleichzeitig')}
 function rlAll(a){rlMove(RL,a)}
 function rlRoom(i,a){rlMove(RLG[i]||[],a)}
 function rlCal(id){if(!confirm(`${devName(id)} kalibrieren?\n\nDas Rollo fährt ganz auf und ganz zu und misst dabei die Laufzeiten. Danach geht die Position in %.`))return;
 run(async()=>{await api('covers/'+encodeURIComponent(id)+'/calibrate',{method:'POST',body:{}});rlKick()},'Kalibrierfahrt gestartet')}
+// ---------- Uhrzeit der Geraete ----------
+let CLK=null;
+function clkShow(res){const L=CLK?CLK.devices:[],r={};(res||[]).forEach(x=>r[x.dev]=x);if(!$('clk_srv').value&&CLK&&CLK.suggest)$('clk_srv').value=CLK.suggest;
+$('clk_list').innerHTML=L.length?'<div class="scroll"><table><tr><th>Gerät</th><th>Zeitserver</th><th>Uhrzeit</th><th></th></tr>'+L.map(d=>{const x=r[d.dev],off=d.unixtime?Math.round(d.unixtime-Date.now()/1000):null;
+return `<tr><td>${esc(d.name)}${d.pagurus?' <span class="tag">Pagurus</span>':''}</td><td>${d.err?'<span style="color:var(--e)">'+esc(d.err)+'</span>':esc(d.server||'–')}</td><td>${d.time?esc(d.time):d.err?'':'<span style="color:var(--e)">keine</span>'}${off!=null&&Math.abs(off)>90?' <span class="tag r">'+(off>0?'+':'')+off+' s</span>':''}</td><td>${x?(x.ok?'<span class="tag g">umgestellt</span>':'<span class="tag r">'+esc(x.err)+'</span>'):''}</td></tr>`}).join('')+'</table></div>':'<p class="l">Keine erreichbaren Geräte.</p>'}
+function clkLoad(){$('clk_list').innerHTML='<p class="l">Lese Geräte …</p>';run(async()=>{CLK=await api('clocks');clkShow()})}
+function clkSet(){const v=$('clk_srv').value.trim();if(!v)return toast('Zeitserver eintragen');if(!confirm(`Alle erreichbaren Shellys und Pagurus-Geräte holen die Uhrzeit dann von ${v}.\n\nShellys können nur einen Zeitserver. Weiter?`))return;
+run(async()=>{const r=await api('clocks',{method:'POST',body:{server:v}});CLK=await api('clocks');clkShow(r.devices);const bad=r.devices.filter(x=>!x.ok).length;toast(r.devices.length-bad+' Geräte umgestellt'+(bad?', '+bad+' Fehler':''),!bad)})}
+// ---------- Zeitplaene auf den Geraeten ----------
+let DSCH=null;
+function devSchDlg(){dlg(`<h2>Zeitpläne auf den Geräten</h2><p class="l">Liest die Zeitpläne, die direkt auf den Shellys liegen (Shelly-App, Weboberfläche). Ohne Internet fehlt den Geräten nach einem Neustart die Uhrzeit, dann laufen diese Pläne nicht. Die Cloud rechnet Zeit und Sonnenauf-/untergang selbst.</p><div id="dsch"><p class="l">Lese Geräte …</p></div><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="bt g" onclick="closeDlg()">Schließen</button></div>`);
+run(async()=>{DSCH=await api('schedules/devices');devSchShow()})}
+function devSchShow(rep){const H=DSCH,el=$('dsch');if(!el)return;if(rep){const by={};rep.forEach(x=>by[x.dev]=x);
+el.innerHTML=rep.map(x=>`<div class="card" style="margin:8px 0"><b>${esc(x.name)}</b>${x.err?'<div style="color:var(--e)">'+esc(x.err)+'</div>':''}${x.location?'<div class="l">Standort der Cloud vom Gerät übernommen</div>':''}
+${x.created.length?'<div>Neu in der Cloud:<ul style="margin:4px 0">'+x.created.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>':''}${x.same.length?'<div class="l">Schon vorhanden: '+x.same.map(esc).join('; ')+'</div>':''}
+<div class="l">Auf dem Gerät gelöscht: ${x.deleted.length}${x.kept.length?' · geblieben (nicht übertragbar): '+x.kept.map(k=>esc(k.timespec)+' – '+esc(k.err)).join('; '):''}${x.dropped.length?' · ohne Übernahme gelöscht: '+x.dropped.length:''}${x.backup?' · Sicherung <code>'+esc(x.backup)+'</code>':''}</div></div>`).join('')||'<p class="l">Nichts zu tun.</p>';
+if(TAB=='au')loadAuto().catch(()=>{});return}
+const D=H.devices.filter(d=>d.jobs.length),E=H.devices.filter(d=>d.err&&!d.jobs.length);
+let h=`<p class="l">${H.checked} Geräte geprüft${H.pagurus?', davon '+H.pagurus+' mit Pagurus OS (keine eigenen Zeitpläne)':''}.</p>`;
+if(!D.length)h+='<p><span class="tag g">Keine Zeitpläne auf den Geräten</span></p>';
+const sun=D.some(d=>d.jobs.some(j=>String(j.timespec||'').startsWith('@')));if(sun&&!H.location)h+='<p class="l">Für Sonnenauf-/untergang übernimmt die Cloud den Standort vom Gerät (Einstellungen → Allgemein).</p>';
+h+=D.map((d,i)=>`<div class="card" style="margin:8px 0"><label class="ck"><input type="checkbox" class="dsc" data-i="${i}" checked style="width:auto"> <b>${esc(d.name)}</b></label>
+<div class="scroll"><table style="margin-top:6px"><tr><th>Auf dem Gerät</th><th>In der Cloud</th></tr>${d.jobs.map(j=>`<tr><td><code>${esc(j.timespec)}</code>${j.enable?'':' <span class="tag">aus</span>'}<div class="l">${j.calls.map(c=>esc(c.method)).join(', ')}</div></td><td>${j.err?'<span style="color:var(--e)">'+esc(j.err)+'</span>':j.items.map(x=>esc(x.txt)).join('<br>')}</td></tr>`).join('')}</table></div></div>`).join('');
+if(E.length)h+=`<details><summary class="l" style="cursor:pointer">${E.length} Geräte nicht lesbar</summary>${E.map(d=>'<div class="l">'+esc(d.name)+': '+esc(d.err)+'</div>').join('')}</details>`;
+if(D.length)h+=`<label class="ck" style="display:block;margin-top:8px"><input type="checkbox" id="dsc_all" style="width:auto"> Nicht übertragbare auch löschen</label>
+<div class="row" style="margin-top:8px"><button class="bt" onclick="devSchImport()">Übernehmen und auf den Geräten löschen</button></div><p class="l">Vorher wird jedes Gerät gesichert (Datei unter <code>data/zeitplaene-geraete/</code> und Geräte-Sicherung). Gleiche Zeitpläne legt die Cloud nicht doppelt an.</p>`;
+el.innerHTML=h}
+function devSchImport(){const D=DSCH.devices.filter(d=>d.jobs.length),devs=[];document.querySelectorAll('.dsc:checked').forEach(cb=>devs.push(D[+cb.dataset.i].dev));if(!devs.length)return toast('Kein Gerät gewählt');
+run(async()=>{const r=await api('schedules/devices/import',{method:'POST',body:{devs,delete_rest:$('dsc_all').checked}});devSchShow(r.devices)},'Übernommen')}
 // ---------- Beschattung ----------
 let SH=null;
 const DIRS=['N','NO','O','SO','S','SW','W','NW'],dirTxt=a=>DIRS[Math.round(((a%360)+360)%360/45)%8];
@@ -1936,6 +2162,28 @@ function wzScan(){if(WZ)WZ.scanning=true;wzShow();run(async()=>{try{WZ=await api
 function wzAdd(){const ip=$('wz_ip').value.trim();if(!ip)return;run(async()=>{WZ=await api('wiz/scan',{method:'POST',body:{ip}});$('wz_ip').value='';wzShow();loadDevs()},'Eingebunden')}
 function wzRestore(mac){run(async()=>{WZ=await api('wiz/restore',{method:'POST',body:{mac}});wzShow();loadDevs()})}
 function wzKeyDel(){if(!confirm('Signierschlüssel löschen? Neuere WiZ-Firmware lässt sich dann nicht mehr schalten.'))return;run(async()=>{WZ=await api('wiz/config',{method:'POST',body:{key_clear:true}});wzShow()},'Gelöscht')}
+// ---------- Zigbee ----------
+let ZB=null,ZBT=null;
+async function loadZb(){if(!ADDONS.zigbee){if($('se_zb'))$('se_zb').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='zb')seTab('allg');return}$('se_zb').style.display='';ZB=await api('zigbee');zbShow()}
+function zbLeft(){const b=(ZB||{}).bridge||{};return b.permit_join&&b.permit_end?Math.max(0,Math.round(b.permit_end-Date.now()/1000)):0}
+function zbShow(){const z=ZB;if(!z||!z.enabled||!$('zbtab'))return;const b=z.bridge||{},left=zbLeft();
+$('zb_st').innerHTML=!b.seen?'<span class="l">Zigbee2MQTT noch nicht gesehen</span>':b.online?`<span style="color:var(--on)">verbunden</span>${b.version?' · Zigbee2MQTT '+esc(b.version):''}`:`<span style="color:var(--e)">offline seit ${ago(b.since)}</span>`;
+$('zb_info').innerHTML=!b.seen?`<div class="warn">Zigbee2MQTT meldet sich nicht am Broker (Thema <code>${esc(z.topic)}</code>). Container <code>pagurus-zigbee</code> eingebunden (<code>COMPOSE_FILE</code> mit <code>docker-compose.zigbee.yml</code>) und Koordinator unter <code>ZIGBEE_PORT</code> erreichbar? Protokoll: <code>docker logs pagurus-zigbee</code>. Anleitung im README unter „Zigbee“.</div>`:
+`<div class="l">${[b.coordinator?'Koordinator '+esc(b.coordinator)+(b.coordinator_rev?' ('+esc(String(b.coordinator_rev))+')':''):'',b.port?'Anschluss <code>'+esc(b.port)+'</code>':'',b.channel?'Kanal '+b.channel:'',b.pan_id!=null?'PAN '+esc(String(b.pan_id)):''].filter(Boolean).join(' · ')}${b.restart_required?' · <span style="color:var(--w)">Neustart nötig</span>':''}</div>`;
+$('zb_join').disabled=!b.online;$('zb_join').textContent=left?`Anlernen läuft – noch ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} · beenden`:'Anlernen (4 min)';$('zb_join').className='bt'+(left?' r':'');
+$('zb_web').href=`http://${location.hostname}:${z.web_port||8091}/`;
+const ds=z.devices||[];$('zbtab').innerHTML=ds.length?'<tr><th>Name</th><th>Gerät</th><th>Empfang</th><th>Batterie</th><th>Zustand</th><th></th></tr>'+ds.map(x=>`<tr><td>${esc(x.name||x.zname||'–')}${x.zname&&x.name&&x.zname!=x.name&&!/^0x/.test(x.zname)?`<div class="l">${esc(x.zname)}</div>`:''}</td><td>${esc(x.kind||'')}<div class="l">${esc([x.vendor,x.model].filter(Boolean).join(' '))}${x.router?' · Router':x.type=='EndDevice'?' · Endgerät':''} · <code>${esc(x.ieee)}</code></div></td><td>${x.lqi!=null?x.lqi:'–'}</td><td>${x.battery!=null?fmt(x.battery,0,'%'):'–'}</td><td>${x.gone?'<span class="l">nicht mehr im Zigbee-Netz</span>':x.interview&&x.interview!='SUCCESSFUL'?`<span style="color:var(--w)">Anlernen ${x.interview=='FAILED'?'fehlgeschlagen':'läuft'}</span>`:x.supported===false?'<span style="color:var(--w)">nicht unterstützt</span>':x.ignored?'<span class="l">in der Cloud gelöscht</span>':x.online?'<span style="color:var(--on)">online</span>':'<span class="l">offline</span>'}${x.update?' · <span class="tag y">Update</span>':''}${x.last_seen?`<div class="l">zuletzt ${ago(x.last_seen)}</div>`:''}</td><td style="white-space:nowrap">${x.ignored?`<button class="bt g s" onclick="zbRestore('${esc(x.ieee)}')">wieder einbinden</button> `:''}${x.router&&b.online&&!x.gone?`<button class="bt g s" onclick="zbJoin('${esc(x.ieee)}')">hier anlernen</button> `:''}<button class="bt r s" onclick="zbRemove('${esc(x.ieee)}',${x.gone?1:0})">${x.gone?'löschen':'entfernen'}</button></td></tr>`).join(''):'<tr><td class="l">Noch keine Zigbee-Geräte. „Anlernen“ drücken und das Gerät in den Kopplungsmodus bringen.</td></tr>';
+clearTimeout(ZBT);if(left)ZBT=setTimeout(()=>{if(zbLeft()<=0)run(loadZb);else zbShow()},1000)}
+function zbJoin(via){const stop=!via&&zbLeft()>0;run(async()=>{ZB=await api('zigbee/join',{method:'POST',body:stop?{time:0}:{time:254,via:via||''}});zbShow()},stop?'Anlernen beendet':'Anlernen läuft – Gerät jetzt in den Kopplungsmodus bringen')}
+function zbRemove(ieee,gone){if(!confirm(gone?'Gerät aus der Cloud löschen (samt Verlauf)?':'Gerät aus dem Zigbee-Netz entfernen und aus der Cloud löschen? Danach muss es neu angelernt werden.'))return;
+run(async()=>{try{ZB=await api('zigbee/remove',{method:'POST',body:{ieee}})}catch(e){if(gone||!confirm(`Entfernen fehlgeschlagen (${e.message}). Batteriegeräte schlafen oft – trotzdem entfernen (nur aus Zigbee2MQTT, das Gerät selbst danach auf Werkseinstellung setzen)?`))throw e;ZB=await api('zigbee/remove',{method:'POST',body:{ieee,force:true}})}zbShow();loadDevs()},'Entfernt')}
+function zbRestore(ieee){run(async()=>{ZB=await api('zigbee/restore',{method:'POST',body:{ieee}});zbShow();loadDevs()})}
+function zbRestart(){if(!confirm('Zigbee2MQTT neu starten? Zigbee-Geräte sind dann etwa eine halbe Minute nicht schaltbar.'))return;run(async()=>{await api('zigbee/restart',{method:'POST',body:{}})},'Neustart läuft')}
+function zbBlock(d,s,can){const z=s.zb||{},id=esc(d.id);if(!can||!d.online||!(z.color||z.ct))return '';
+const hex=s.rgb?'#'+s.rgb.map(v=>Math.max(0,Math.min(255,+v)).toString(16).padStart(2,'0')).join(''):'#ff8800';
+return `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">${z.color?`<input type="color" value="${hex}" title="Farbe" aria-label="Farbe" onchange="zbSet('${id}',{rgb:this.value})" style="width:44px;height:32px;padding:0;border:0;background:none">`:''}
+${z.ct?`<input type="range" min="${z.ct[0]}" max="${z.ct[1]}" step="50" value="${s.ct||Math.round((z.ct[0]+z.ct[1])/2)}" title="Weißton (warm ↔ kalt)" aria-label="Weißton" onchange="zbSet('${id}',{ct:+this.value})" style="flex:1;min-width:120px;accent-color:#ffd9a0">`:''}</div>`}
+function zbSet(id,b){if(typeof b.rgb=='string'){const h=b.rgb;b.rgb=[1,3,5].map(i=>parseInt(h.substr(i,2),16))}run(async()=>{await api('zigbee/'+encodeURIComponent(id)+'/set',{method:'POST',body:b});await loadDevs()})}
 // ---------- Matter-Bridge ----------
 let MT={devices:[],bridge:{}};
 const MTV={4631:'Amazon Alexa',24582:'Google Home',4937:'Apple Home',4362:'SmartThings',4939:'Home Assistant',65521:'Test'};
