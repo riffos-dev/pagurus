@@ -21,6 +21,9 @@ h3{font-size:15px;margin:18px 0 6px;display:flex;align-items:center;gap:10px;jus
 .roomh{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;user-select:none}
 .roomh .rn{font-size:17px;font-weight:700;color:var(--rc)}.roomh .rs{font-size:13px;color:#c8d0d8;flex:1}.roomh .ar{color:var(--m);transition:transform .15s}
 .room.zu .ar{transform:rotate(-90deg)}.room.zu .devs{display:none}.room .devs{padding:0 12px 12px}
+.srt{display:flex;flex-direction:column;gap:6px;margin:6px 0}.srt>div{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--b);border-left:4px solid var(--rc,var(--b))}
+.srt>div.drag{opacity:.85;box-shadow:0 6px 18px #0008;position:relative;z-index:2}.srt .hd{cursor:grab;touch-action:none;padding:4px 8px;font-size:18px;color:var(--m);user-select:none}.srt .nm{flex:1;min-width:0}
+.rnav a.ed{border-left-color:var(--b);color:var(--m)}
 .rnav{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.rnav a{padding:5px 11px;border-radius:14px;background:var(--c);border:1px solid var(--b);border-left:4px solid var(--rc);font-size:13px;cursor:pointer;color:var(--fg)}
 .dev{background:var(--c);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;border:1px solid var(--b)}
 .dev.off{opacity:.7}.dev.err{border-color:var(--e)}
@@ -751,12 +754,20 @@ function chRow(c,b){const cs=c.status||{},on=cs.output,ok=c.online&&canSw()&&!c.
 return `<div class="row" style="gap:12px;flex-wrap:nowrap"><button class="sw sm ${on?'on':''} ${c.online?'':'nc'}" ${ok?'':'disabled'} onclick="sw('${esc(c.id)}')" title="${!c.online?'Gerät offline – Zustand unbekannt':c.locked||b.locked?'Nur Anzeige – Schalten von Hand gesperrt':''}">${c.online?(on?'AN':'AUS'):'–'}</button>
 <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(chLabel(c,b))}${c.locked&&!b.locked?' <span class="l">🔒</span>':''}</div><div class="l">${c.online?'':'offline · '}${'apower' in cs?fmt(cs.apower,1,'W')+' · heute '+kwh(c.today_wh):''}</div></div>
 ${'apower' in cs?`<a class="lk" style="font-size:12px" onclick="showEn('${esc(c.id)}')">Energie</a>`:''}</div>`}
-async function loadDevs(){DEVS=await api('devices');if(TAB!='dv')return;adBar();
+// Reihenfolge der Raeume und Favoriten: in der Cloud gespeichert, gilt auch fuer die App
+let LAYOUT={rooms:[],favs:[]},LAYAT=0;
+async function loadLayout(force){if(force||Date.now()-LAYAT>30000){try{LAYOUT=await api('layout')}catch(e){}LAYAT=Date.now()}return LAYOUT}
+function roomOrd(keys){const p={};(LAYOUT.rooms||[]).forEach((r,i)=>p[r]=i);return keys.sort((a,b)=>a===''?1:b===''?-1:((p[a]??1e9)-(p[b]??1e9))||a.localeCompare(b,'de'))}
+function favList(){return (LAYOUT.favs||[]).map(k=>k.startsWith('dev:')?DEVS.find(d=>d.id==k.slice(4)):k.startsWith('scene:')?(s=>s&&{scene:s})(SCN.find(x=>String(x.id)==k.slice(6))):null).filter(Boolean)}
+async function loadDevs(){DEVS=await api('devices');if(TAB!='dv')return;adBar();await loadLayout();
 SCN=await api('scenes');$('scbar').innerHTML=SCN.map(x=>`<button class="bt g" onclick="scnRun(${x.id},this)">${esc(x.name)}</button>`).join('');
 const groups={};DEVS.filter(d=>!d.meter_hidden&&!d.combined_into&&(CV_IN_DEVS||!isCv(d))).forEach(d=>(groups[d.room||'']=groups[d.room||'']||[]).push(d));
-const keys=Object.keys(groups).sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'de'));
+const keys=roomOrd(Object.keys(groups)),fv=favList();
 ROOMK=keys;const zu=roomsZu(),rn=k=>k?k:(keys.length>1?'Ohne Raum':'Alle Geräte'),rid=k=>'rm_'+encodeURIComponent(k||'-').replace(/%/g,'_');
-$('devs').innerHTML=smkBanner()+(DEVS.length?(keys.length>2?`<div class="rnav">${keys.map(k=>`<a style="--rc:${roomCol(k)}" onclick="roomGo('${rid(k)}')">${esc(rn(k))}</a>`).join('')}</div>`:'')+keys.map(k=>{const g=groups[k];
+const nav=(fv.length?`<a style="--rc:#f2c14e" onclick="roomGo('rm_fav')">★ Favoriten</a>`:'')+(keys.length>2?keys.map(k=>`<a style="--rc:${roomCol(k)}" onclick="roomGo('${rid(k)}')">${esc(rn(k))}</a>`).join(''):'')
+ +(canSw()?`<a class="ed" onclick="favDlg()" title="Wichtigste Schalter oben sammeln">☆ Favoriten wählen</a>`+(keys.filter(Boolean).length>1?`<a class="ed" onclick="roomSortDlg()" title="Reihenfolge der Räume">⇅ Räume sortieren</a>`:''):'');
+const fvh=fv.length?`<div class="room ${zu.includes('★')?'zu':''}" id="rm_fav" style="--rc:#f2c14e"><div class="roomh" onclick="roomTog(this,-1)"><span class="ar">▾</span><span class="rn">★ Favoriten</span><span class="rs">${roomSum(fv.filter(x=>!x.scene))}</span><span class="rb user-only" onclick="event.stopPropagation()"><button class="bt g s" onclick="favDlg()">Bearbeiten</button></span></div><div class="devs">${fv.filter(x=>x.scene).length?`<div class="row" style="grid-column:1/-1;gap:6px">${fv.filter(x=>x.scene).map(x=>`<button class="bt g" onclick="scnRun(${x.scene.id},this)">▶ ${esc(x.scene.name)}</button>`).join('')}</div>`:''}${fv.filter(x=>!x.scene).map(devCard).join('')}</div></div>`:'';
+$('devs').innerHTML=smkBanner()+(DEVS.length?(nav?`<div class="rnav">${nav}</div>`:'')+fvh+keys.map(k=>{const g=groups[k];
 return `<div class="room ${zu.includes(k)?'zu':''}" id="${rid(k)}" style="--rc:${roomCol(k)}"><div class="roomh" onclick="roomTog(this,${keys.indexOf(k)})"><span class="ar">▾</span><span class="rn">${esc(rn(k))}</span><span class="rs">${roomSum(g)}</span><span class="l">${g.length} ${g.length==1?'Gerät':'Geräte'}</span></div><div class="devs">${g.map(devCard).join('')}</div></div>`}).join('')
 :'<div class="empty">Noch keine Geräte. Unter „Einstellungen“ steht, wie sie sich verbinden.</div>')}
 function roomCol(k){if(!k)return 'var(--m)';let h=0;for(const c of k)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h},60%,62%)`}
@@ -767,8 +778,32 @@ function roomSum(g){let on=0,sw=0,w=0,hw=false,t=null,h=null;for(const d of g){c
  for(const x of d.addon||[])if(x.age<=900&&d.online){if(x.comp.startsWith('temp')&&t==null)t=x.value;else if(x.comp.startsWith('hum')&&h==null)h=x.value}}
  return [t!=null?'🌡 '+fmt(t,1,'°C'):'',h!=null?fmt(h,0,'%'):'',sw?`${on} von ${sw} an`:'',hw&&w>0.5?'⚡ '+fmt(w,0,'W'):''].filter(Boolean).join(' · ')}
 function roomsZu(){try{return JSON.parse(localStorage.getItem('rooms_zu')||'[]')}catch(e){return []}}
-let ROOMK=[];function roomTog(el,i){const k=ROOMK[i],r=el.parentNode;r.classList.toggle('zu');let z=roomsZu().filter(x=>x!==k);if(r.classList.contains('zu'))z.push(k);try{localStorage.setItem('rooms_zu',JSON.stringify(z))}catch(e){}}
+let ROOMK=[];function roomTog(el,i){const k=i<0?'★':ROOMK[i],r=el.parentNode;r.classList.toggle('zu');let z=roomsZu().filter(x=>x!==k);if(r.classList.contains('zu'))z.push(k);try{localStorage.setItem('rooms_zu',JSON.stringify(z))}catch(e){}}
 function roomGo(id){const r=$(id);if(!r)return;if(r.classList.contains('zu'))r.querySelector('.roomh').click();r.scrollIntoView({behavior:'smooth',block:'start'})}
+// Ziehen mit Maus und Finger: Griff (☰) festhalten und verschieben
+function srtInit(box,onEnd){box.querySelectorAll('.hd').forEach(h=>h.onpointerdown=e=>{const it=h.closest('.srt>div');if(!it)return;e.preventDefault();h.setPointerCapture(e.pointerId);it.classList.add('drag');let y0=e.clientY;
+ h.onpointermove=ev=>{const dy=ev.clientY-y0,pr=it.previousElementSibling,nx=it.nextElementSibling,b=it.offsetTop;
+  if(pr&&dy<-pr.offsetHeight/2)box.insertBefore(it,pr);else if(nx&&dy>nx.offsetHeight/2)box.insertBefore(nx,it);
+  y0+=it.offsetTop-b;it.style.transform=`translateY(${ev.clientY-y0}px)`};
+ h.onpointerup=h.onpointercancel=()=>{h.onpointermove=null;it.classList.remove('drag');it.style.transform='';onEnd&&onEnd()}})}
+function srtMv(btn,d){const it=btn.closest('.srt>div'),o=d<0?it.previousElementSibling:it.nextElementSibling;if(!o)return;d<0?it.parentNode.insertBefore(it,o):it.parentNode.insertBefore(o,it)}
+function srtRow(k,label,sub,col,del){return `<div data-k="${esc(k)}" style="--rc:${col}"><span class="hd" title="Ziehen">☰</span><div class="nm"><b>${label}</b>${sub?`<div class="l">${sub}</div>`:''}</div><button class="bt g s" onclick="srtMv(this,-1)" title="nach oben">▲</button><button class="bt g s" onclick="srtMv(this,1)" title="nach unten">▼</button>${del?`<button class="bt r s" onclick="${del}" title="entfernen">✕</button>`:''}</div>`}
+async function roomSortDlg(){await loadLayout(true);const rs=roomOrd([...new Set(DEVS.filter(d=>!d.meter_hidden&&!d.combined_into).map(d=>d.room).filter(Boolean))]);
+dlg(`<h2>Räume sortieren</h2><p class="l">Am Griff ☰ ziehen oder mit ▲▼ verschieben. Gilt für Weboberfläche, App und alle Handys.</p><div class="srt" id="rs_l">${rs.map(r=>srtRow(r,esc(r),DEVS.filter(d=>d.room==r&&!d.meter_hidden&&!d.combined_into).length+' Geräte',roomCol(r))).join('')}</div>
+<div class="row sp"><span class="l">„Ohne Raum“ bleibt am Ende.</span><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="roomSortSave()">Speichern</button></div></div>`);srtInit($('rs_l'))}
+function roomSortSave(){const r=[...$('rs_l').children].map(x=>x.dataset.k);run(async()=>{LAYOUT=await api('layout',{method:'POST',body:{rooms:r}});LAYAT=Date.now();closeDlg();await loadDevs()},'Reihenfolge gespeichert')}
+let FAVSEL=[];
+function favName(k){if(k.startsWith('scene:')){const s=SCN.find(x=>String(x.id)==k.slice(6));return [s?esc(s.name):'Szene','Szene']}const d=DEVS.find(x=>x.id==k.slice(4));return d?[esc(d.name||d.id),esc(d.room||'Ohne Raum')]:[esc(k.slice(4)),'nicht mehr vorhanden']}
+function favSelDraw(){$('fv_l').innerHTML=FAVSEL.length?FAVSEL.map(k=>{const [n,s]=favName(k);return srtRow(k,n,s,k.startsWith('scene:')?'var(--a,#2f9be0)':roomCol((DEVS.find(x=>x.id==k.slice(4))||{}).room||''),`favTog('${esc(k)}')`)}).join(''):'<div class="l" style="border:0;background:none">Noch nichts gewählt – unten anhaken.</div>';
+srtInit($('fv_l'),()=>{FAVSEL=[...$('fv_l').children].map(x=>x.dataset.k).filter(Boolean)});document.querySelectorAll('.fv_c').forEach(c=>c.checked=FAVSEL.includes(c.value))}
+function favTog(k){FAVSEL=[...$('fv_l').children].map(x=>x.dataset.k).filter(Boolean);FAVSEL=FAVSEL.includes(k)?FAVSEL.filter(x=>x!=k):[...FAVSEL,k];favSelDraw()}
+async function favDlg(){await loadLayout(true);FAVSEL=[...(LAYOUT.favs||[])];const ds=DEVS.filter(d=>!d.meter_hidden),rs=roomOrd([...new Set(ds.map(d=>d.room||''))]);
+const ck=(k,l)=>`<label style="display:block;padding:3px 0"><input type="checkbox" class="fv_c" value="${esc(k)}" style="width:auto" onchange="favTog(this.value)"> ${l}</label>`;
+dlg(`<h2>Favoriten</h2><p class="l">Die wichtigsten Schalter stehen oben unter „Geräte“ und in der App auf der Seite „Favoriten“. Reihenfolge: am Griff ☰ ziehen oder ▲▼.</p>
+<div class="srt" id="fv_l"></div><h3>Auswählen</h3>${SCN.length?`<b>Szenen</b>${SCN.map(s=>ck('scene:'+s.id,'▶ '+esc(s.name))).join('')}`:''}
+${rs.map(r=>`<div style="margin-top:8px"><b style="color:${roomCol(r)}">${r?esc(r):'Ohne Raum'}</b>${ds.filter(d=>(d.room||'')==r).sort((a,b)=>(a.name||a.id).localeCompare(b.name||b.id,'de')).map(d=>ck('dev:'+d.id,esc(d.name||d.id))).join('')}</div>`).join('')}
+<div class="row sp" style="margin-top:10px"><span></span><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="favSave()">Speichern</button></div></div>`);favSelDraw()}
+function favSave(){const f=[...$('fv_l').children].map(x=>x.dataset.k).filter(Boolean);run(async()=>{LAYOUT=await api('layout',{method:'POST',body:{favs:f}});LAYAT=Date.now();closeDlg();await loadDevs()},'Favoriten gespeichert')}
 function push(id){run(async()=>{const r=await api('devices/'+encodeURIComponent(id)+'/push',{method:'POST',body:{}});toast('Ausgelöst ('+r.secs+' s)',true);await loadDevs();setTimeout(loadDevs,(r.secs+0.5)*1000)})}
 function sw(id){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/switch',{method:'POST',body:{}});await loadDevs()})}
 function cvAct(id,a){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/switch',{method:'POST',body:{cover:a}});await loadDevs()})}
@@ -2012,7 +2047,7 @@ ${x.next?`<div class="l">⏱ ${esc(x.next.when)} ${esc(x.next.act)}${x.next.name
 async function loadRl(force){RLX=await api('covers');if(document.activeElement!==$('rl_gap'))$('rl_gap').value=RLX.stagger_s??60;$('rl_gapm').checked=RLX.stagger_manual!==false;
 if(force||!RLSCN)RLSCN=await api('scenes').catch(()=>[]);rlRender()}
 function rlRender(){if(TAB!='rl')return;RL=DEVS.filter(d=>isCv(d)&&!d.meter_hidden);
-const groups={};RL.forEach(d=>(groups[d.room||'']=groups[d.room||'']||[]).push(d));const keys=Object.keys(groups).sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'de'));
+const groups={};RL.forEach(d=>(groups[d.room||'']=groups[d.room||'']||[]).push(d));const keys=roomOrd(Object.keys(groups));
 RLG=keys.map(k=>groups[k].sort((a,b)=>(a.name||a.id).localeCompare(b.name||b.id,'de')));const zu=rlZu(),c=cvCount(RL);
 const notes=[];if(RLX.frost)notes.push(`<span class="tag b">❄ Frostschutz: ${RLX.temp!=null?fmt(RLX.temp,1,'°C')+' außen, ':''}unter ${num(RLX.frost_c,1)} °C fährt die Automatik keine Rollos</span>`);
 const act={};Object.values(RLX.covers).forEach(x=>(x.shade||[]).forEach(r=>{if(r.active)act[r.name]=(act[r.name]||0)+(r.holds?1:0)}));
