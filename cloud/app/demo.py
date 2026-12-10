@@ -353,11 +353,45 @@ class Demo:
                                     [(k[0], k[1], v) for k, v in hours.items()
                                      if not k[1].startswith(core.today())])
                 core.DB.commit()
+            self.seed_more(start, end)
             set_setting("demo_seeded", True)
             core.alert("cloud", "info", "Demo-Modus: 8 simulierte Geräte und eine Woche Verlauf angelegt. "
                        "Echte Geräte können zusätzlich verbunden werden.", push=False)
         except Exception as e:
             print("Demo-Verlauf:", e, flush=True)
+
+    def seed_more(self, start, end):
+        """Verlauf (history.py): Temperatur/Feuchte des Fuehlers, Rollo-Positionen und Schaltzustaende."""
+        try:
+            import history
+            for d in self.devs:
+                if d.kind == "ht":
+                    temp, rh = [], []
+                    for ts in range(start, end, 60):
+                        h = datetime.fromtimestamp(ts, core.TZ)
+                        h = h.hour + h.minute / 60.0
+                        t = round(9 + 6 * math.sin((h - 9) / 24 * 2 * math.pi) + random.uniform(-0.2, 0.2), 1)
+                        temp.append((ts, t))
+                        rh.append((ts, round(max(30, min(98, 75 - 2 * (t - 9) + random.uniform(-1, 1))), 1)))
+                    history.seed(d.id, "temperature:0", temp)
+                    history.seed(d.id, "humidity:0", rh)
+                elif d.kind == "cover":
+                    pos, chg = [], []
+                    for ts in range(start, end, 60):
+                        h = datetime.fromtimestamp(ts, core.TZ).hour
+                        pos.append((ts, 100.0 if 7 <= h < 21 else 0.0))
+                    history.seed(d.id, "position", pos)
+                elif d.kind in ("lamp", "dimmer"):
+                    chg, last = [], None
+                    for ts in range(start, end, 300):
+                        h = datetime.fromtimestamp(ts, core.TZ).hour
+                        on = (h >= 18 or h < 1 or 6 <= h < 7) if d.kind == "lamp" else (19 <= h < 23)
+                        if on != last:
+                            chg.append((ts, 1 if on else 0))
+                            last = on
+                    history.seed_states(d.id, "on", chg)
+        except Exception as e:
+            print("Demo-Verlauf (Kurven):", e, flush=True)
 
 
 START = time.time()

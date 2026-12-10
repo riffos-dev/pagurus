@@ -1,5 +1,20 @@
 # Änderungen
 
+## Pagurus Cloud 1.61.0
+- **Neuer Reiter „Verlauf“:** Messwerte und Zustände werden langfristig gespeichert und als Kurven gezeigt –
+  Leistung, beim Energiezähler (3EM/Pro 3EM) Leistung, Spannung und Strom je Phase L1–L3, Temperatur, Feuchte und
+  Helligkeit aller Fühler (H&T, BLU, Add-on, Wall Display, FRITZ!DECT), Klimageräte und Thermostate (Raum-, Soll-,
+  Ausblastemperatur), Rollo-Position, Batterie, Victron. Zustände als Zeitleiste: an/aus, Kontakt offen/zu,
+  Bewegung, Wasser, Rauch, Nuki-Schloss und -Tür, Eingänge im Schaltermodus, online/offline.
+- Zeitraum Tag/Woche/Monat/Jahr mit Blättern und Zoom, mehrere Werte und Geräte in einer Ansicht (je Einheit eine
+  Grafik), Min/Max/Mittel mit Zeitpunkt, Energie und Kosten bei Leistung, Einschaltdauer bei Schaltern,
+  **CSV-Export**. „Verlauf“-Link auf jeder Gerätekarte und bei Klimageräten.
+- Speicherung in eigener Datei `data/history.db`: jede Minute abgetastet (zeitgewichtetes Mittel), 5-Minuten-Werte
+  30 Tage, danach Stundenwerte unbegrenzt (beides einstellbar), Zustände nur als Wechsel. Der bisherige
+  Leistungsverlauf (31 Tage) und das Klima-Protokoll werden beim ersten Start übernommen.
+- Abschaltbar: Aufzeichnung und einzelne Bereiche unter *Verlauf → Aufzeichnung*, das ganze Modul mit `HISTORY=0`.
+- Demo-Modus: eine Woche Temperatur, Feuchte, Rollo-Positionen und Schaltzustände.
+
 ## Pagurus Cloud 1.60.0
 - **Benachrichtigungen** (Einstellungen → Benachrichtigungen, neues Modul `notify.py`): beliebig viele Empfänger
   über **Telegram** (ein Bot, je Empfänger ein Chat; „Chats suchen“ findet die Chat-ID), **ntfy** (je Empfänger
