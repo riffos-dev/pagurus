@@ -35,7 +35,7 @@ else:
 sys.path.insert(0, str(HERE))
 import pagurus_scanner as ps  # noqa: E402
 
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
 PORT = 8270
 UA = f"PagurusWerkzeug/{VERSION}"
@@ -43,9 +43,9 @@ UA = f"PagurusWerkzeug/{VERSION}"
 # USB: Variante -> (Chip, Datei in bin/, Beschreibung, Flashgröße in MB oder None)
 USB_VARIANTS = [
     ("pagurus-1", "ESP8266", "pagurus-1.bin", "Shelly 1", 2),
-    ("pagurus-1-addon", "ESP8266", "pagurus-1-addon.bin", "Shelly 1 mit Add-on-Taster", 2),
+    ("pagurus-1-addon", "ESP8266", "pagurus-1-addon.bin", "Shelly 1 mit Add-on (Taster/Fühler)", 2),
     ("pagurus-1pm", "ESP8266", "pagurus-1pm.bin", "Shelly 1PM", 2),
-    ("pagurus-1pm-addon", "ESP8266", "pagurus-1pm-addon.bin", "Shelly 1PM mit Add-on-Taster", 2),
+    ("pagurus-1pm-addon", "ESP8266", "pagurus-1pm-addon.bin", "Shelly 1PM mit Add-on (Taster/Fühler)", 2),
     ("pagurus-1pm-meter", "ESP8266", "pagurus-1pm-meter.bin", "Shelly 1PM – Messfirmware", 2),
     ("pagurus-plugs", "ESP8266", "pagurus-plugs.bin", "Shelly Plug S", 2),
     ("pagurus-plugs-meter", "ESP8266", "pagurus-plugs-meter.bin", "Shelly Plug S – Messfirmware", 2),

@@ -26,6 +26,9 @@
 #include "webui_gz.h"          // aus src/webui.h gepackt (esp32/gzip_ui.py vor dem Bauen)
 #include "tasmota_import.h"
 #include "mgos_import.h"
+#if HAS_ADDON
+#include "addon_sensors.h"     // Fuehler am Add-on: DS18B20 (1-Wire) / DHT22
+#endif
 #if HAS_DIM
 #include "stm_dimmer.h"
 #endif
@@ -71,6 +74,17 @@ struct ChCfg {
   float powerLimit = DEF_POWER_LIMIT;
 };
 
+#if HAS_ADDON
+#define XS_MAX 3                   // DS18B20 am Add-on: bis zu 3 Fuehler (wie Shelly), temperature:100…102
+struct XTemp {
+  String addr;                     // 1-Wire-Adresse „40:255:…“ (DS18B20), leer = Platz frei
+  String name;
+  float offset = 0, thr = 0.5f;    // Korrektur und Meldeschwelle in °C
+  float overThr = NAN, underThr = NAN;           // Temperatur-Automatik wie Gen1 (über/unter → Relais)
+  String overAct = "none", underAct = "none";    // none | on | off
+};
+#endif
+
 struct Cfg {
   String name;
   String ssid, pass;
@@ -89,6 +103,11 @@ struct Cfg {
   bool exInvert = false;
   bool exOutLow = false;           // Add-on-Ausgang invertiert (Leitung mit LOW freigeben)
   String exRelay = "none";         // none | momentary | flip | follow
+#if HAS_ADDON
+  String exMode = "auto";          // Add-on: auto (beim Start erkennen) | input (Taster) | ds18b20 | dht22
+  XTemp xt[XS_MAX];
+  String xhName; float xhOffset = 0, xhThr = 2;   // DHT22-Feuchte (humidity:100)
+#endif
   float vCal = V_CAL_DEFAULT, iCal = I_CAL_DEFAULT;   // Plug S: Spannung/Strom
   float tempLimit = DEF_TEMP_LIMIT;
   float pwrCal = PWR_CAL_DEFAULT;  // Watt pro Hz am CF-Pin (eigene Datei /calib)
@@ -132,6 +151,13 @@ struct Cfg {
   int cfgRev = 0;
 } cfg;
 
+#if HAS_ADDON
+uint8_t exKind = 0;                // aktiv: 0 Taster (input:100), 1 DS18B20, 2 DHT22
+struct XSt { float tC = NAN, rep = NAN; uint8_t fails = 0; int8_t zone = 2; };   // zone 2 = noch keine Messung
+XSt xst[XS_MAX];
+float xhRh = NAN, xhRep = NAN; uint8_t xhFails = 0;
+#endif
+
 static const char* EVENTS[] = {
   EV_ON, EV_OFF,
 #if HAS_RF
@@ -152,6 +178,9 @@ static const char* EVENTS[] = {
   "input.toggle_on", "input.toggle_off",
   "input.button_down", "input.button_up", "input.button_push",
   "input.button_longpush", "input.button_doublepush",
+#endif
+#if HAS_ADDON
+  "temperature.above", "temperature.below", "humidity.above", "humidity.below",   // Add-on-Fuehler, mit Schwelle
 #endif
   "sys.boot"
 };
@@ -181,7 +210,10 @@ static const char* METHODS[] = {
   "Input.GetStatus", "Input.GetConfig", "Input.SetConfig", "Input.Diag",
 #endif
 #if HAS_ADDON
-  "SensorAddon.GetPeripherals",
+  "SensorAddon.GetPeripherals", "SensorAddon.AddPeripheral", "SensorAddon.RemovePeripheral", "SensorAddon.OneWireScan",
+  "SensorAddon.GetConfig", "SensorAddon.SetConfig",
+  "Temperature.GetStatus", "Temperature.GetConfig", "Temperature.SetConfig",
+  "Humidity.GetStatus", "Humidity.GetConfig", "Humidity.SetConfig",
 #endif
   "Sys.GetStatus", "Sys.GetConfig", "Sys.SetConfig",
   "WiFi.GetStatus", "WiFi.GetConfig", "WiFi.SetConfig", "WiFi.Scan",
@@ -306,6 +338,18 @@ void saveCfg() {
   d["appass"] = cfg.apPass; d["swname"] = cfg.ch[0].name; d["inname"] = cfg.inName;
   d["initial"] = cfg.ch[0].initial; d["inmode"] = cfg.ch[0].inMode; d["intype"] = cfg.inType; d["ininv"] = cfg.inInvert; d["infilt"] = cfg.inFilter;
   d["exname"] = cfg.exName; d["extype"] = cfg.exType; d["exinv"] = cfg.exInvert; d["exout"] = cfg.exOutLow; d["exrel"] = cfg.exRelay;
+#if HAS_ADDON
+  d["exmode"] = cfg.exMode;
+  { JsonArray a = d["xt"].to<JsonArray>();
+    for (int i = 0; i < XS_MAX; i++) {
+      const XTemp& x = cfg.xt[i]; JsonObject o = a.add<JsonObject>();
+      o["a"] = x.addr; o["n"] = x.name; o["o"] = x.offset; o["r"] = x.thr;
+      if (!isnan(x.overThr)) o["ot"] = x.overThr;
+      if (!isnan(x.underThr)) o["ut"] = x.underThr;
+      o["oa"] = x.overAct; o["ua"] = x.underAct;
+    }
+    JsonObject h = d["xh"].to<JsonObject>(); h["n"] = cfg.xhName; h["o"] = cfg.xhOffset; h["r"] = cfg.xhThr; }
+#endif
   d["aon"] = cfg.ch[0].autoOn; d["aond"] = cfg.ch[0].autoOnDelay; d["aoff"] = cfg.ch[0].autoOff; d["aoffd"] = cfg.ch[0].autoOffDelay;
   for (int c = 1; c < NCH; c++) {            // weitere Kanaele: eigenes Objekt ch1, ch2 …
     JsonObject k = d[String("ch") + c].to<JsonObject>(); ChCfg& kc = cfg.ch[c];
@@ -374,6 +418,19 @@ void loadCfg() {
   cfg.inType = jstr(d["intype"], cfg.inType); cfg.inInvert = d["ininv"] | false; cfg.inFilter = jstr(d["infilt"], cfg.inFilter);
   cfg.exName = jstr(d["exname"], ""); cfg.exType = jstr(d["extype"], cfg.exType);
   cfg.exInvert = d["exinv"] | false; cfg.exOutLow = d["exout"] | false; cfg.exRelay = jstr(d["exrel"], cfg.exRelay);
+#if HAS_ADDON
+  cfg.exMode = jstr(d["exmode"], "input");      // bis 1.31 war das Add-on immer Taster – so bleibt es
+  { int i = 0;
+    for (JsonObjectConst o : d["xt"].as<JsonArrayConst>()) {
+      if (i >= XS_MAX) break;
+      XTemp& x = cfg.xt[i++];
+      x.addr = jstr(o["a"], ""); x.name = jstr(o["n"], ""); x.offset = o["o"] | 0.0f; x.thr = o["r"] | 0.5f;
+      x.overThr = o["ot"].is<float>() ? o["ot"].as<float>() : NAN;
+      x.underThr = o["ut"].is<float>() ? o["ut"].as<float>() : NAN;
+      x.overAct = jstr(o["oa"], "none"); x.underAct = jstr(o["ua"], "none");
+    }
+    JsonObjectConst h = d["xh"]; cfg.xhName = jstr(h["n"], ""); cfg.xhOffset = h["o"] | 0.0f; cfg.xhThr = h["r"] | 2.0f; }
+#endif
   cfg.ch[0].autoOn = d["aon"] | false; cfg.ch[0].autoOnDelay = d["aond"] | 60.0f;
   cfg.ch[0].autoOff = d["aoff"] | false; cfg.ch[0].autoOffDelay = d["aoffd"] | 60.0f;
   cfg.ch[0].powerLimit = d["plim"] | cfg.ch[0].powerLimit; cfg.tempLimit = d["tlim"] | cfg.tempLimit;
@@ -473,7 +530,17 @@ String expandUrl(String u, const String& ev) {
   u.replace("${ip}", WiFi.localIP().toString());
   u.replace("${apower}", String(r1(CH[hc].apower), 1));
   u.replace("${aenergy}", String(CH[hc].energyWh, 3));
+#if HAS_ADDON
+  {                                          // Add-on-Fuehler: Aktion eines Fuehlers bzw. Geraet ohne eigene Temperatur
+    float t = tempC;
+    if (exKind && h_cid_tmp >= 100 && h_cid_tmp < 100 + XS_MAX) t = xst[h_cid_tmp - 100].tC;
+    else if (exKind && !HAS_TEMP) t = xst[0].tC;
+    u.replace("${tC}", isnan(t) ? String("null") : String(t, 1));
+    u.replace("${rh}", isnan(xhRh) ? String("null") : String(xhRh, 1));
+  }
+#else
   u.replace("${tC}", isnan(tempC) ? String("null") : String(tempC, 1));
+#endif
 #if HAS_DIM
   u.replace("${brightness}", String(lBri));
 #endif
@@ -1536,10 +1603,16 @@ void handleInput2() {
 void handleInput2() {}
 #endif
 
-// ---- Add-on-Taster (input:100) ----
+// ---- Add-on: Taster (input:100) oder Fuehler (temperature:100…102, humidity:100) ----
 #if HAS_ADDON
 bool exState = false, exCand = false;
 uint32_t exCandMs = 0;
+String exDetect;                    // Ergebnis der automatischen Erkennung beim Start (Anzeige)
+uint8_t xsPhase = 0, xsIdx = 0, dhtTries = 0;
+uint32_t xsNext = 2500, xsConvAt = 0, xsScanAt = 0, xsReads = 0, xsErrs = 0;
+uint8_t xsRoms[XS_MAX][8];
+bool xsRomOk[XS_MAX];
+void mqNotifyComp(const String& comp);
 
 void addonRelease() { digitalWrite(PIN_ADDON_OUT, cfg.exOutLow ? LOW : HIGH); }
 
@@ -1548,7 +1621,150 @@ bool readAddon() {
   return cfg.exInvert ? !pressed : pressed;
 }
 
+void xsLoadRoms() {
+  for (int i = 0; i < XS_MAX; i++) xsRomOk[i] = cfg.xt[i].addr.length() && xs::romParse(cfg.xt[i].addr, xsRoms[i]);
+}
+bool xsTempFamily(uint8_t f) { return f == 0x28 || f == 0x22 || f == 0x10; }   // DS18B20, DS1822, DS18S20
+
+// 1-Wire-Bus absuchen. Neue Temperaturfuehler belegen freie Plaetze (temperature:100…102), bekannte behalten ihren.
+// found/n: alles, was am Bus antwortet (fuer SensorAddon.OneWireScan). true = Zuordnung geaendert (gespeichert).
+bool xsScan(uint8_t found[][8], int maxN, int& n, bool assign) {
+  n = xs::owSearch(found, maxN);
+  bool ch = false;
+  for (int k = 0; k < n && assign; k++) {
+    if (!xsTempFamily(found[k][0])) continue;
+    String a = xs::romStr(found[k]);
+    bool known = false;
+    for (int i = 0; i < XS_MAX; i++) if (cfg.xt[i].addr == a) known = true;
+    if (known) continue;
+    for (int i = 0; i < XS_MAX; i++) if (!cfg.xt[i].addr.length()) { cfg.xt[i].addr = a; xst[i] = XSt(); ch = true; break; }
+  }
+  if (ch) { xsLoadRoms(); saveCfg(); }
+  return ch;
+}
+
+// Betriebsart anwenden; bei „auto“ den Bus pruefen (1-Wire sofort, DHT22 erst ab 2 s nach dem Einschalten im loop)
+void addonApplyMode() {
+  xs::begin(PIN_ADDON_OUT, PIN_ADDON_IN, cfg.exOutLow);
+  xsLoadRoms();
+  for (int i = 0; i < XS_MAX; i++) xst[i] = XSt();
+  xhRh = xhRep = NAN; xhFails = 0;
+  xsPhase = 0; xsNext = millis() + 1000; dhtTries = 0;
+  exKind = cfg.exMode == "ds18b20" ? 1 : cfg.exMode == "dht22" ? 2 : 0;
+  if (cfg.exMode == "auto" && xs::owReset()) {
+    uint8_t f[8][8]; int n = 0;
+    xsScan(f, 8, n, true);
+    bool any = false;
+    for (int i = 0; i < XS_MAX; i++) if (xsRomOk[i]) any = true;
+    if (any) { exKind = 1; exDetect = "ds18b20"; cfg.exMode = "ds18b20"; saveCfg(); }
+  }
+  if (exKind == 0) { exState = exCand = readAddon(); }
+}
+
+void xsHooks(bool temp, int cid, float v) {
+#if !LITE
+  const char* ab = temp ? "temperature.above" : "humidity.above";
+  const char* be = temp ? "temperature.below" : "humidity.below";
+  const float hy = temp ? 0.3f : 2.0f;       // Hysterese bis zum naechsten Ausloesen
+  for (auto& h : cfg.hooks) {
+    if (!h.enable || !h.hasThr || h.cid != cid) continue;
+    if (h.event == ab) {
+      if (h.armed && v > h.thr) { h.armed = false; fireHook(h, h.event); }
+      else if (v < h.thr - hy) h.armed = true;
+    } else if (h.event == be) {
+      if (h.armed && v < h.thr) { h.armed = false; fireHook(h, h.event); }
+      else if (v > h.thr + hy) h.armed = true;
+    }
+  }
+#endif
+}
+
+// Temperatur-Automatik wie Gen1: beim Ueberschreiten bzw. Unterschreiten einmal schalten (0,3 K Hysterese)
+void xtAuto(int i, float t) {
+  XTemp& c = cfg.xt[i]; XSt& s = xst[i];
+  int8_t z = s.zone;
+  if (!isnan(c.overThr) && t > c.overThr) z = 1;
+  else if (!isnan(c.underThr) && t < c.underThr) z = -1;
+  else if (z == 2 || (z == 1 && (isnan(c.overThr) || t < c.overThr - 0.3f)) || (z == -1 && (isnan(c.underThr) || t > c.underThr + 0.3f))) z = 0;
+  if (z == s.zone) return;
+  s.zone = z;
+  String act = z == 1 ? c.overAct : z == -1 ? c.underAct : String();
+  if (act == "on" || act == "off") setRelay(act == "on", "temperature");
+}
+
+void xtValue(int i, float raw) {
+  XSt& s = xst[i];
+  float t = raw + cfg.xt[i].offset;
+  s.tC = t; s.fails = 0;
+  if (isnan(s.rep) || fabsf(t - s.rep) >= cfg.xt[i].thr) { s.rep = t; mqNotifyComp(String("temperature:") + (100 + i)); }
+  xtAuto(i, t);
+  xsHooks(true, 100 + i, t);
+}
+void xtFail(int i) {
+  XSt& s = xst[i]; xsErrs++;
+  if (s.fails < 255) s.fails++;
+  if (s.fails == 3) { s.tC = s.rep = NAN; mqNotifyComp(String("temperature:") + (100 + i)); }   // Fuehler weg
+}
+void xhValue(float raw) {
+  float h = raw + cfg.xhOffset;
+  h = h < 0 ? 0 : h > 100 ? 100 : h;
+  xhRh = h; xhFails = 0;
+  if (isnan(xhRep) || fabsf(h - xhRep) >= cfg.xhThr) { xhRep = h; mqNotifyComp("humidity:100"); }
+  xsHooks(false, 100, h);
+}
+void xhFail() {
+  if (xhFails < 255) xhFails++;
+  if (xhFails == 3) { xhRh = xhRep = NAN; mqNotifyComp("humidity:100"); }
+}
+
+void handleSensors() {
+  uint32_t now = millis();
+  if (exKind == 1) {                         // DS18B20: alle 5 s messen, je loop() einen Fuehler auslesen
+    if (xsPhase == 0) {
+      if ((int32_t)(now - xsNext) < 0) return;
+      xsNext = now + 5000;
+      bool any = false;
+      for (int i = 0; i < XS_MAX; i++) if (xsRomOk[i]) any = true;
+      if (!any || now - xsScanAt > 600000UL) {           // noch keiner bzw. alle 10 min: neue Fuehler suchen
+        xsScanAt = now;
+        uint8_t f[8][8]; int n = 0;
+        xsScan(f, 8, n, true);
+        any = false;
+        for (int i = 0; i < XS_MAX; i++) if (xsRomOk[i]) any = true;
+        if (!any) return;
+      }
+      if (xs::dsConvertAll()) { xsPhase = 1; xsConvAt = now; xsIdx = 0; }
+      else for (int i = 0; i < XS_MAX; i++) if (xsRomOk[i]) xtFail(i);
+      return;
+    }
+    if (now - xsConvAt < 800) return;        // 12 Bit: 750 ms
+    while (xsIdx < XS_MAX && !xsRomOk[xsIdx]) xsIdx++;
+    if (xsIdx >= XS_MAX) { xsPhase = 0; return; }
+    int i = xsIdx++;
+    float t;
+    xsReads++;
+    if (xs::dsRead(xsRoms[i], t) || xs::dsRead(xsRoms[i], t)) xtValue(i, t); else xtFail(i);
+  } else if (exKind == 2) {                  // DHT22: alle 5 s (Sensor braucht mind. 2 s Pause)
+    if ((int32_t)(now - xsNext) < 0) return;
+    xsNext = now + 5000;
+    float t, h;
+    xsReads++;
+    if (xs::dhtRead(t, h)) { xtValue(0, t); xhValue(h); }
+    else { xtFail(0); xhFail(); }
+  } else if (cfg.exMode == "auto" && dhtTries < 3 && now > 2500UL * (dhtTries + 1) && !exState) {
+    dhtTries++;                              // Erkennung DHT22 (braucht ~2 s nach dem Einschalten)
+    float t, h;
+    if (xs::dhtRead(t, h)) {
+      exKind = 2; exDetect = "dht22"; cfg.exMode = "dht22"; saveCfg();
+      xtValue(0, t); xhValue(h); xsNext = now + 5000;
+    }
+    exState = exCand = readAddon();
+  }
+}
+
 void handleAddon() {
+  if (exKind) { handleSensors(); return; }
+  handleSensors();                           // nur Erkennung im Modus „auto“
   uint32_t now = millis();
   bool raw = readAddon();
   if (raw != exCand) { exCand = raw; exCandMs = now; }
@@ -2316,6 +2532,51 @@ void addonConfig(JsonObject o) {
   o["type"] = cfg.exType; o["invert"] = cfg.exInvert;
   o["addon_out_invert"] = cfg.exOutLow; o["relay_action"] = cfg.exRelay;
 }
+static void nOrNull(JsonObject o, const char* k, float v) { if (isnan(v)) o[k] = nullptr; else o[k] = v; }
+void xtStatus(JsonObject o, int i) {
+  o["id"] = 100 + i;
+  float t = xst[i].tC;
+  if (isnan(t)) { o["tC"] = nullptr; o["tF"] = nullptr; }
+  else { o["tC"] = r1(t); o["tF"] = r1(t * 1.8f + 32); }
+  if (xst[i].fails >= 3) o["errors"].to<JsonArray>().add("read");
+}
+void xhStatus(JsonObject o) {
+  o["id"] = 100;
+  if (isnan(xhRh)) o["rh"] = nullptr; else o["rh"] = r1(xhRh);
+  if (xhFails >= 3) o["errors"].to<JsonArray>().add("read");
+}
+void xtConfig(JsonObject o, int i) {
+  const XTemp& c = cfg.xt[i];
+  o["id"] = 100 + i;
+  if (c.name.length()) o["name"] = c.name; else o["name"] = nullptr;
+  o["report_thr_C"] = c.thr; o["offset_C"] = c.offset;
+  if (exKind == 1) o["addr"] = c.addr;
+  nOrNull(o, "over_thr_C", c.overThr); o["over_act"] = c.overAct;     // Temperatur-Automatik (Pagurus, wie Gen1)
+  nOrNull(o, "under_thr_C", c.underThr); o["under_act"] = c.underAct;
+}
+void xhConfig(JsonObject o) {
+  o["id"] = 100;
+  if (cfg.xhName.length()) o["name"] = cfg.xhName; else o["name"] = nullptr;
+  o["report_thr"] = cfg.xhThr; o["offset"] = cfg.xhOffset;
+}
+bool xtActive(int i) { return exKind == 1 ? cfg.xt[i].addr.length() > 0 : exKind == 2 && i == 0; }
+// Status bzw. Einstellungen aller aktiven Add-on-Komponenten (input:100 oder Fuehler)
+void addonAll(JsonObject o, bool config) {
+  if (exKind == 0) { if (config) addonConfig(o["input:100"].to<JsonObject>()); else addonStatus(o["input:100"].to<JsonObject>()); return; }
+  for (int i = 0; i < XS_MAX; i++) if (xtActive(i)) {
+    JsonObject t = o[String("temperature:") + (100 + i)].to<JsonObject>();
+    if (config) xtConfig(t, i); else xtStatus(t, i);
+  }
+  if (exKind == 2) { JsonObject h = o["humidity:100"].to<JsonObject>(); if (config) xhConfig(h); else xhStatus(h); }
+}
+// Einzelne Komponente; false = gibt es nicht (bzw. gerade nicht aktiv)
+bool addonComp(const String& comp, JsonObject o) {
+  if (comp == "input:100") { if (exKind) return false; addonStatus(o); return true; }
+  if (comp.startsWith("temperature:")) { int i = comp.substring(12).toInt() - 100; if (i < 0 || i >= XS_MAX || !xtActive(i)) return false; xtStatus(o, i); return true; }
+  if (comp == "humidity:100" && exKind == 2) { xhStatus(o); return true; }
+  return false;
+}
+const char* exKindName() { return exKind == 1 ? "ds18b20" : exKind == 2 ? "dht22" : "input"; }
 #endif
 void inputConfig(JsonObject o) {
   o["id"] = 0;
@@ -2409,6 +2670,11 @@ String applyHook(Hook& h, JsonVariantConst p) {
   if (h.event.startsWith("input.")) {
     if (h.cid != 0 && !(HAS_ADDON && h.cid == 100) && !(HAS_IN2 && h.cid == 1))
       return HAS_ADDON ? "cid: 0 (SW) oder 100 (Add-on)" : HAS_IN2 ? "cid: 0 (SW1) oder 1 (SW2)" : "cid muss 0 sein";
+#if HAS_ADDON
+  } else if (h.event.startsWith("temperature.") || h.event.startsWith("humidity.")) {
+    int mx = h.event.startsWith("humidity.") ? 100 : 100 + XS_MAX - 1;
+    if (h.cid < 100 || h.cid > mx) return h.event.startsWith("humidity.") ? "cid: 100 (humidity:100)" : "cid: 100–102 (temperature:100…102)";
+#endif
   } else if (HAS_RF && (h.event.startsWith("rf.") || h.event.startsWith("switch."))) {
     if (h.event == "rf.unknown") h.cid = 0;
     else if (h.cid < 0 || h.cid > 63) return "cid: Nummer des gespeicherten Codes";
@@ -2427,6 +2693,7 @@ String applyHook(Hook& h, JsonVariantConst p) {
   if (t.is<float>()) { h.hasThr = true; h.thr = t; }
   else if (t.is<const char*>() && String(t.as<const char*>()).length()) { h.hasThr = true; h.thr = String(t.as<const char*>()).toFloat(); }
   if ((h.event == EV_PABOVE || h.event == EV_PBELOW) && !h.hasThr) return "threshold (Watt) fehlt";
+  if ((h.event.startsWith("temperature.") || h.event.startsWith("humidity.")) && !h.hasThr) return "threshold (°C bzw. %) fehlt";
   h.armed = (h.event != EV_PBELOW);
   return "";
 }
@@ -2506,7 +2773,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     input2Status(o["input:1"].to<JsonObject>());
 #endif
 #if HAS_ADDON
-    addonStatus(o["input:100"].to<JsonObject>());
+    addonAll(o, false);
 #endif
     mqttStatus(o["mqtt"].to<JsonObject>());
     return 0;
@@ -2572,7 +2839,8 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     input2Config(o["input:1"].to<JsonObject>());
 #endif
 #if HAS_ADDON
-    addonConfig(o["input:100"].to<JsonObject>());
+    addonAll(o, true);
+    { JsonObject a = o["sensoraddon"].to<JsonObject>(); a["mode"] = cfg.exMode; a["active"] = exKindName(); }
 #endif
     mqttConfig(o["mqtt"].to<JsonObject>());
     return 0;
@@ -3180,7 +3448,8 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
   }
 #endif
 #if HAS_ADDON
-  if (pid == 100) {
+  if (pid == 100 && m.startsWith("input.") && exKind) ERR(-105, "Add-on ist auf Fühler eingestellt (SensorAddon.SetConfig mode input für Taster)");
+  if (pid == 100 && m.startsWith("input.")) {
     if (m == "input.getstatus") { addonStatus(out.to<JsonObject>()); return 0; }
     if (m == "input.getconfig") { addonConfig(out.to<JsonObject>()); return 0; }
     if (m == "input.setconfig") {
@@ -3198,15 +3467,133 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
         cfg.exRelay = v;
       }
       if (c["invert"].is<bool>()) cfg.exInvert = c["invert"];
-      if (c["addon_out_invert"].is<bool>()) { cfg.exOutLow = c["addon_out_invert"]; addonRelease(); }
+      if (c["addon_out_invert"].is<bool>()) { cfg.exOutLow = c["addon_out_invert"]; xs::outInv = cfg.exOutLow; addonRelease(); }
       saveCfg();
       exCand = exState = readAddon();
       out["restart_required"] = false;
       return 0;
     }
   }
+  // Fuehler: Temperature.* (id 100…102) und Humidity.* (id 100) wie Shelly Plus Add-on
+  if (m.startsWith("temperature.") || m.startsWith("humidity.")) {
+    bool hum = m.startsWith("humidity.");
+    int i = pid - 100;
+    if (hum ? !(exKind == 2 && pid == 100) : !(i >= 0 && i < XS_MAX && xtActive(i)))
+      ERR(-105, "Komponente gibt es nicht – vorhandene Fühler: SensorAddon.GetPeripherals");
+    String op = m.substring(m.indexOf('.') + 1);
+    if (op == "getstatus") { if (hum) xhStatus(out.to<JsonObject>()); else xtStatus(out.to<JsonObject>(), i); return 0; }
+    if (op == "getconfig") { if (hum) xhConfig(out.to<JsonObject>()); else xtConfig(out.to<JsonObject>(), i); return 0; }
+    if (op == "setconfig") {
+      JsonVariantConst c = p["config"];
+      if (!c.is<JsonObjectConst>()) ERR(-103, "config fehlt");
+      if (hum) {
+        if (c["name"].is<const char*>()) cfg.xhName = c["name"].as<const char*>(); else if (c["name"].isNull() && c.containsKey("name")) cfg.xhName = "";
+        if (c["report_thr"].is<float>()) { float v = c["report_thr"]; if (v < 0.1f || v > 50) ERR(-103, "report_thr: 0.1–50 %"); cfg.xhThr = v; }
+        if (c["offset"].is<float>()) { float v = c["offset"]; if (v < -50 || v > 50) ERR(-103, "offset: -50–50 %"); cfg.xhOffset = v; }
+      } else {
+        XTemp x = cfg.xt[i];
+        if (c["name"].is<const char*>()) x.name = c["name"].as<const char*>(); else if (c["name"].isNull() && c.containsKey("name")) x.name = "";
+        if (c["report_thr_C"].is<float>()) { float v = c["report_thr_C"]; if (v < 0.1f || v > 20) ERR(-103, "report_thr_C: 0.1–20 °C"); x.thr = v; }
+        if (c["offset_C"].is<float>()) { float v = c["offset_C"]; if (v < -50 || v > 50) ERR(-103, "offset_C: -50–50 °C"); x.offset = v; }
+        if (c.containsKey("over_thr_C")) x.overThr = c["over_thr_C"].is<float>() ? c["over_thr_C"].as<float>() : NAN;
+        if (c.containsKey("under_thr_C")) x.underThr = c["under_thr_C"].is<float>() ? c["under_thr_C"].as<float>() : NAN;
+        for (const char* k : {"over_act", "under_act"}) if (c[k].is<const char*>()) {
+          String v = c[k].as<const char*>();
+          if (v != "none" && v != "on" && v != "off") ERR(-103, String(k) + ": none|on|off");
+          (k[0] == 'o' ? x.overAct : x.underAct) = v;
+        }
+        if (!isnan(x.overThr) && !isnan(x.underThr) && x.underThr >= x.overThr) ERR(-103, "under_thr_C muss kleiner als over_thr_C sein");
+        float oldOff = cfg.xt[i].offset;
+        cfg.xt[i] = x;
+        xst[i].zone = 2;                          // Automatik mit dem naechsten Messwert neu bewerten
+        if (!isnan(xst[i].tC)) { xst[i].tC += x.offset - oldOff; xst[i].rep = NAN; }
+      }
+      saveCfg();
+      out["restart_required"] = false;
+      return 0;
+    }
+  }
   if (m == "sensoraddon.getperipherals") {
-    out["digital_in"]["input:100"].to<JsonObject>();
+    if (exKind == 0) out["digital_in"]["input:100"].to<JsonObject>();
+    else if (exKind == 1) {
+      JsonObject d = out["ds18b20"].to<JsonObject>();
+      for (int i = 0; i < XS_MAX; i++) if (xtActive(i)) d[String("temperature:") + (100 + i)]["addr"] = cfg.xt[i].addr;
+    } else {
+      JsonObject d = out["dht22"].to<JsonObject>();
+      d["temperature:100"].to<JsonObject>(); d["humidity:100"].to<JsonObject>();
+    }
+    return 0;
+  }
+  if (m == "sensoraddon.getconfig") {
+    out["mode"] = cfg.exMode; out["active"] = exKindName();
+    if (exDetect.length()) out["detected"] = exDetect;
+    out["addon_out_invert"] = cfg.exOutLow; out["reads"] = xsReads; out["errors"] = xsErrs;
+    return 0;
+  }
+  if (m == "sensoraddon.setconfig") {
+    JsonVariantConst c = p["config"].is<JsonObjectConst>() ? p["config"] : p;
+    if (c["addon_out_invert"].is<bool>()) { cfg.exOutLow = c["addon_out_invert"]; addonRelease(); }
+    if (c["mode"].is<const char*>()) {
+      String v = c["mode"].as<const char*>();
+      if (v != "auto" && v != "input" && v != "ds18b20" && v != "dht22") ERR(-103, "mode: auto|input|ds18b20|dht22");
+      cfg.exMode = v;
+    }
+    saveCfg();
+    addonRelease();
+    addonApplyMode();
+    out["mode"] = cfg.exMode; out["active"] = exKindName();
+    out["restart_required"] = false;
+    mqDirty = true;
+    return 0;
+  }
+  if (m == "sensoraddon.onewirescan") {
+    if (exKind == 2) ERR(-105, "Add-on ist auf DHT22 eingestellt");
+    uint8_t f[8][8]; int n = 0;
+    xsScan(f, 8, n, exKind == 1);
+    JsonArray a = out["devices"].to<JsonArray>();
+    for (int k = 0; k < n; k++) {
+      JsonObject d = a.add<JsonObject>();
+      String ad = xs::romStr(f[k]);
+      d["type"] = xsTempFamily(f[k][0]) ? "ds18b20" : "unknown"; d["addr"] = ad;
+      d["component"] = nullptr;
+      for (int i = 0; i < XS_MAX; i++) if (exKind == 1 && cfg.xt[i].addr == ad) d["component"] = String("temperature:") + (100 + i);
+    }
+    return 0;
+  }
+  if (m == "sensoraddon.addperipheral") {
+    String t = jstr(p["type"], "");
+    if (t == "digital_in" || t == "dht22") {
+      cfg.exMode = t == "dht22" ? "dht22" : "input"; saveCfg(); addonApplyMode();
+      if (t == "dht22") { out["temperature:100"].to<JsonObject>(); out["humidity:100"].to<JsonObject>(); } else out["input:100"].to<JsonObject>();
+      return 0;
+    }
+    if (t != "ds18b20") ERR(-103, "type: ds18b20, dht22 oder digital_in");
+    JsonVariantConst at = p["attrs"];
+    String ad = jstr(at["addr"], "");
+    uint8_t r[8];
+    if (!xs::romParse(ad, r) || !xsTempFamily(r[0])) ERR(-103, "attrs.addr: Adresse aus SensorAddon.OneWireScan");
+    int cid = at["cid"] | -1, i = -1;
+    for (int k = 0; k < XS_MAX; k++) if (cfg.xt[k].addr == ad) i = k;
+    if (i < 0) {
+      if (cid >= 100 && cid < 100 + XS_MAX) i = cid - 100;
+      else for (int k = 0; k < XS_MAX && i < 0; k++) if (!cfg.xt[k].addr.length()) i = k;
+      if (i < 0) ERR(-109, "Alle 3 Plätze belegt – erst SensorAddon.RemovePeripheral");
+      cfg.xt[i] = XTemp(); cfg.xt[i].addr = ad; xst[i] = XSt();
+    }
+    if (cfg.exMode != "ds18b20") { cfg.exMode = "ds18b20"; saveCfg(); addonApplyMode(); }
+    else { saveCfg(); xsLoadRoms(); }
+    out[String("temperature:") + (100 + i)].to<JsonObject>();
+    return 0;
+  }
+  if (m == "sensoraddon.removeperipheral") {
+    String comp = jstr(p["component"], "");
+    if (exKind != 1 || !comp.startsWith("temperature:")) ERR(-103, "component: temperature:100…102 (nur DS18B20; DHT22/Taster über SensorAddon.SetConfig)");
+    int i = comp.substring(12).toInt() - 100;
+    if (i < 0 || i >= XS_MAX || !cfg.xt[i].addr.length()) ERR(-105, "Komponente gibt es nicht");
+    cfg.xt[i] = XTemp(); xst[i] = XSt();
+    saveCfg(); xsLoadRoms();
+    xsScanAt = millis();                         // nicht gleich wieder automatisch aufnehmen
+    out.set(nullptr);
     return 0;
   }
 #endif
@@ -3554,7 +3941,17 @@ void gen1Status() {
   ins.add<JsonObject>()["input"] = in2State ? 1 : 0;
 #endif
 #if HAS_ADDON
-  ins.add<JsonObject>()["input"] = exState ? 1 : 0;
+  if (exKind == 0) ins.add<JsonObject>()["input"] = exState ? 1 : 0;
+  else {                                     // wie Gen1 mit Add-on: ext_temperature / ext_humidity
+    JsonObject et = d["ext_temperature"].to<JsonObject>();
+    for (int i = 0; i < XS_MAX; i++) if (xtActive(i) && !isnan(xst[i].tC)) {
+      JsonObject t = et[String(i)].to<JsonObject>();
+      String hw; if (exKind == 1) for (int k = 0; k < 8; k++) { char b[3]; snprintf(b, 3, "%02x", xsRoms[i][k]); hw += b; }
+      t["hwID"] = hw; t["tC"] = r1(xst[i].tC); t["tF"] = r1(xst[i].tC * 1.8f + 32);
+    }
+    JsonObject eh = d["ext_humidity"].to<JsonObject>();
+    if (exKind == 2 && !isnan(xhRh)) eh["0"]["value"] = r1(xhRh);
+  }
 #endif
   d["mac"] = macStr; d["uptime"] = millis() / 1000;
   d["ram_free"] = ESP.getFreeHeap();
@@ -3899,6 +4296,7 @@ void setup() {
   pinMode(PIN_ADDON_IN, INPUT_PULLUP);
   delay(20);
   exState = exCand = readAddon();
+  addonApplyMode();                          // Taster oder Fuehler (bei „auto“: 1-Wire-Fuehler suchen)
 #endif
 
 #if HAS_INPUT
@@ -4045,10 +4443,27 @@ void mqStatusComp(const String& comp) {
   else if (comp == "input:1") input2Status(o);
 #endif
 #if HAS_ADDON
-  else if (comp == "input:100") addonStatus(o);
+  else if (addonComp(comp, o)) {}
 #endif
   else return;
   mqPub(mqPre() + "/status/" + comp, d, true);
+}
+
+// Eine Komponente sofort melden: status/<komp> und NotifyStatus (Fuehlerwerte bei Aenderung)
+void mqNotifyComp(const String& comp) {
+  if (!cfg.mqEnable || !mq.connected()) return;
+  mqStatusComp(comp);
+  if (!cfg.mqRpcNtf) return;
+  JsonDocument d;
+  d["src"] = devId; d["dst"] = mqPre() + "/events"; d["method"] = "NotifyStatus";
+  JsonObject p = d["params"].to<JsonObject>();
+  p["ts"] = validTime() ? (double)time(nullptr) : (double)(millis() / 1000);
+#if HAS_ADDON
+  if (!addonComp(comp, p[comp].to<JsonObject>())) return;
+#else
+  return;
+#endif
+  mqPub(mqPre() + "/events/rpc", d);
 }
 
 void mqStatusAll() {
@@ -4073,11 +4488,15 @@ void mqStatusAll() {
 #if HAS_IN2
     "input:1",
 #endif
-#if HAS_ADDON
-    "input:100",
-#endif
     "sys", "wifi" };
   for (auto c : comps) mqStatusComp(c);
+#if HAS_ADDON
+  if (exKind == 0) mqStatusComp("input:100");
+  else {
+    for (int i = 0; i < XS_MAX; i++) if (xtActive(i)) mqStatusComp(String("temperature:") + (100 + i));
+    if (exKind == 2) mqStatusComp("humidity:100");
+  }
+#endif
 #if HAS_RF
   for (auto& e : rfList) if (e.type == "switch") mqStatusComp(String("switch:") + e.id);
 #endif

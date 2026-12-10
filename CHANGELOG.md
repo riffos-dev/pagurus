@@ -1,5 +1,32 @@
 # Änderungen
 
+## Pagurus OS 1.32.0
+- **Fühler am Shelly Add-on** (Varianten `pagurus-1-addon`, `pagurus-1pm-addon`): Das Gen1-Temperatur-Add-on kann
+  jetzt außer einem Taster auch **bis zu 3 × DS18B20** oder **1 × DHT22/AM2302** bedienen, wie mit der
+  Original-Firmware. Komponenten wie beim Shelly Plus Add-on: `temperature:100…102`, `humidity:100`, gemessen alle 5 s.
+  - Betriebsart `auto` (Standard bei neu umgestellten Geräten): beim Start wird ein 1-Wire-Fühler gesucht, sonst ein
+    DHT22, sonst bleibt es ein Taster. Das Ergebnis wird gespeichert. Geräte, die bisher einen Add-on-Taster hatten,
+    bleiben unverändert beim Taster. Umschalten in der Weboberfläche (Schalter → Shelly Add-on) oder per
+    `SensorAddon.SetConfig`.
+  - **Temperatur-Automatik wie Gen1**: über/unter einer Schwelle das Relais einmal ein- oder ausschalten
+    (`over_thr_C`/`over_act`, `under_thr_C`/`under_act`, 0,3 K Hysterese).
+  - Aktionen `temperature.above`/`below` und `humidity.above`/`below` mit Schwelle, Platzhalter `${tC}`/`${rh}`.
+  - MQTT: `status/temperature:100` usw. und `NotifyStatus`, sobald sich der Wert um die Meldeschwelle ändert
+    (Standard 0,5 °C bzw. 2 %). Gen1-Kompat-`/status` mit `ext_temperature`/`ext_humidity`.
+  - RPC: `Temperature.*`, `Humidity.*`, `SensorAddon.GetConfig/SetConfig/OneWireScan/AddPeripheral/RemovePeripheral`.
+  - Anlass: Shelly 1 „Ventilator“ (Zimmer Luca) mit DS18B20 am Add-on.
+- **Ersatz-IP spätestens nach 30 min echt per DHCP erneuern** (alle Geräte mit Ersatz-IP, ESP8266 und ESP32): Kam
+  die Antwort auf die minütliche DHCP-Nachfrage nie an, blieb ein Gerät auf der alten Adresse hängen. So hielt das
+  Display Bad (1.26.0) 52 h lang 192.168.3.248, obwohl der DHCP-Server die Adresse längst an den Ventilator-Shelly
+  vergeben hatte, und beide waren nur abwechselnd erreichbar. `WiFi.GetStatus` meldet `fallback_retries`.
+
+## Pagurus Cloud 1.54.0
+- Gerätekarte zeigt die **Fühler am Shelly Add-on** (`temperature:100…`, `humidity:100`, z. B. Pagurus OS 1.32.0
+  oder Shelly Plus Add-on). Die Temperatur zählt auch für die Raumanzeige.
+
+## Pagurus Werkzeug 1.0.6
+- Flasher erkennt bei Original-Firmware (Shelly 1/1PM) ein Add-on mit Fühler und nimmt die Add-on-Variante selbst.
+
 ## Pagurus OS 1.31.1
 - **Gratuitous ARP jede Minute** (alle ESP8266-Geräte: Shellys, Plugs, RF Bridge, D1 mini): Das Gerät meldet seine
   IP und MAC selbst im Netz, zusätzlich sofort nach jedem gescheiterten MQTT-Versuch. Anlass: IR-Sender Schlafzimmer
