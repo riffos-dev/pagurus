@@ -32,9 +32,11 @@ do_update() {
   fi
   cd "$CLOUD" || return 1
   echo "-- docker compose build"
-  docker compose build cloud matter || return 1
+  # Add-on DHCP/DNS nur, wenn docker-compose.dhcp.yml eingebunden ist (COMPOSE_FILE in der .env)
+  EXTRA=""; docker compose config --services 2>/dev/null | grep -qx dhcp && EXTRA="dhcp"
+  docker compose build cloud matter $EXTRA || return 1
   echo "-- Container neu starten"
-  docker compose up -d mosquitto cloud matter || return 1
+  docker compose up -d mosquitto cloud matter $EXTRA || return 1
   docker image prune -f >/dev/null 2>&1
   echo "== FERTIG $(now '+%d.%m.%Y %H:%M:%S')"
 }

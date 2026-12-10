@@ -1,0 +1,37 @@
+# Add-on DHCP + DNS der Pagurus Cloud (Standard aus). Einschalten in der .env:
+#   DHCP=1
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.dhcp.yml
+#   DHCP_PARENT=eth1             Netzwerkkarte im Geraetenetz (zweite Karte mit VLAN-Tag, OHNE eigene IP)
+#   DHCP_IP=192.168.3.2          feste Adresse des DHCP/DNS-Dienstes im Geraetenetz (frei, ausserhalb jedes Bereichs)
+#   DHCP_SUBNET=192.168.3.0/24
+#   DHCP_GATEWAY=192.168.3.1     Router im Geraetenetz
+# Dann:  docker compose up -d --build
+# Der Dienst bekommt per macvlan eine eigene Adresse direkt im Geraetenetz. Das Routing des Rechners selbst
+# bleibt unberuehrt (MQTT, Weboberflaeche usw. laufen weiter ueber die bisherige Adresse).
+# Einstellungen danach in der Cloud: Einstellungen → Netz.
+services:
+  dhcp:
+    build: ./dhcp
+    image: pagurus-dhcp:latest
+    container_name: pagurus-dhcp
+    restart: unless-stopped
+    environment:
+      DHCP: ${DHCP:-0}
+      DNS_PORT: ${DNS_PORT:-53}          # 0 = kein DNS
+      TZ: ${TZ:-Europe/Berlin}
+    networks:
+      iot:
+        ipv4_address: ${DHCP_IP:-192.168.3.2}
+    volumes:
+      - ./data/net:/data
+
+networks:
+  iot:
+    name: pagurus-iot
+    driver: macvlan
+    driver_opts:
+      parent: ${DHCP_PARENT:-eth1}
+    ipam:
+      config:
+        - subnet: ${DHCP_SUBNET:-192.168.3.0/24}
+          gateway: ${DHCP_GATEWAY:-192.168.3.1}

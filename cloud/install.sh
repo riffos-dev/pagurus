@@ -376,6 +376,25 @@ RestartSec=10
 WantedBy=multi-user.target
 EOF
   fi
+  # Add-on DHCP/DNS: läuft nur mit DHCP=1 in der .env, sonst wartet der Dienst (braucht root: Port 67/53)
+  mkdir -p "$data/net" && chown "$SVC_USER:$SVC_USER" "$data/net" 2>/dev/null || true
+  cat > /etc/systemd/system/pagurus-dhcp.service <<EOF
+[Unit]
+Description=Pagurus Cloud – DHCP/DNS (Add-on, DHCP=1 in der .env)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=$DIR/cloud/dhcp
+Environment=DATA_DIR=$data/net PYTHONUNBUFFERED=1
+EnvironmentFile=$envf
+ExecStart=/usr/bin/python3 -I pagurus_dhcp.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
   # Updater: Knopf „Update“ in der Oberfläche legt data/update.request an
   cat > /etc/systemd/system/pagurus-cloud-updater.service <<EOF
 [Unit]
@@ -391,7 +410,7 @@ RestartSec=30
 WantedBy=multi-user.target
 EOF
   systemctl daemon-reload
-  local u=(pagurus-cloud pagurus-cloud-updater)
+  local u=(pagurus-cloud pagurus-cloud-updater pagurus-dhcp)
   [ "$MATTER" = 1 ] && u+=(pagurus-matter)
   systemctl enable "${u[@]}" >/dev/null 2>&1
 }
@@ -399,6 +418,7 @@ EOF
 native_restart() {   # Updater nicht: er ruft das Update selbst auf und liest sich danach neu ein
   local u=(pagurus-cloud)
   systemctl is-enabled pagurus-matter >/dev/null 2>&1 && u+=(pagurus-matter)
+  systemctl is-enabled pagurus-dhcp >/dev/null 2>&1 && u+=(pagurus-dhcp)
   systemctl restart "${u[@]}"
 }
 
@@ -546,9 +566,9 @@ do_uninstall() {
   if [ "$MODE" = docker ]; then
     command -v docker >/dev/null && dc down --rmi all $( [ "$PURGE" = 1 ] && echo -v ) || true
   else
-    systemctl disable --now pagurus-cloud pagurus-matter pagurus-cloud-updater >/dev/null 2>&1 || true
+    systemctl disable --now pagurus-cloud pagurus-matter pagurus-cloud-updater pagurus-dhcp >/dev/null 2>&1 || true
     rm -f /etc/systemd/system/pagurus-cloud.service /etc/systemd/system/pagurus-matter.service \
-          /etc/systemd/system/pagurus-cloud-updater.service
+          /etc/systemd/system/pagurus-cloud-updater.service /etc/systemd/system/pagurus-dhcp.service
     systemctl daemon-reload
     rm -f /etc/mosquitto/conf.d/pagurus.conf /etc/mosquitto/pagurus.passwd /etc/mosquitto/.pagurus.sum
     systemctl restart mosquitto >/dev/null 2>&1 || true

@@ -283,6 +283,56 @@ Hue-Emulation (die bleibt auf den Geräten trotzdem an, wo sie eingeschaltet ist
 
 Erstes Einrichten (einmal, danach über den Updater): `cd cloud && docker compose up -d --build`.
 
+## DHCP und DNS (Add-on, Standard aus)
+
+Die Cloud vergibt die Adressen im Gerätenetz selbst und löst die Namen der Geräte auf. Jedes Gerät der Cloud bekommt
+automatisch eine **feste Adresse** (seine aktuelle) und einen **Namen** aus dem Gerätenamen: „Licht Treppe“ →
+`licht-treppe` bzw. `licht-treppe.lan`, dazu die Geräte-ID (`pagurus-ir-cc50e341c04b`). Aktionen (Webhooks) können
+damit per Name schalten statt per IP.
+
+- Eigener Container `pagurus-dhcp` mit **eigener Adresse direkt im Gerätenetz** (macvlan an einer zweiten
+  Netzwerkkarte ohne IP). Das Routing des Cloud-Rechners bleibt unberührt, MQTT und Weboberfläche laufen weiter über
+  die bisherige Adresse.
+- **Fremde DHCP-Server:** Der Dienst schickt alle 5 min (blockiert: jede Minute, Knopf *Jetzt prüfen*) eine
+  Test-Anfrage ins Netz und liest Antworten anderer Server mit. Solange ein anderer Server antwortet, vergibt Pagurus
+  nichts (Meldung „Netz“).
+- **Ohne Adresswechsel umsteigen:** Jedes Gerät behält die Adresse, die es anfragt, wenn sie frei ist. Neue Geräte
+  bekommen eine freie Adresse aus dem Bereich (vorher Ping + ARP).
+- **DNS:** eigene Namen (auch ohne Domain, `licht-treppe`), Rückwärtssuche, alles andere geht an *DNS weiter an*
+  (z. B. Technitium). `cloud` bzw. `pagurus` zeigt auf `PUBLIC_BROKER`.
+- **Technitium:** übernimmt Bereich, Gateway, Lease-Dauer, Reservierungen und aktuelle Leases (API-Token aus
+  *Administration → Sessions → Create Token*) und schaltet dort auf Knopfdruck den DHCP-Bereich ab und wieder an.
+- **Aktionen per Name:** liest die Webhooks aller Pagurus-/Shelly-Geräte, stellt IP-URLs auf Namen um und ordnet
+  Ziele zu, die es nicht mehr gibt. Vorher wird das Gerät gesichert.
+
+### Einrichten (Proxmox)
+
+1. Proxmox: `vmbr0` muss *VLAN aware* sein, der Switch-Port des Servers muss das Geräte-VLAN getaggt führen.
+2. Zweite Netzwerkkarte **ohne IP** mit dem VLAN-Tag des Gerätenetzes, Firewall aus:
+   - **LXC:** *Netzwerk → Hinzufügen*: Name `eth1`, Bridge `vmbr0`, VLAN-Tag, IPv4/IPv6 leer. Oder auf dem
+     Proxmox-Host: `pct set <CTID> -net1 name=eth1,bridge=vmbr0,tag=<VLAN>,firewall=0`
+   - **VM:** *Hardware → Hinzufügen → Netzwerkgerät*: Bridge `vmbr0`, VLAN-Tag, VirtIO, Firewall aus. Oder:
+     `qm set <VMID> -net1 virtio,bridge=vmbr0,tag=<VLAN>,firewall=0`. Name in der VM mit `ip -br link` (z. B. `ens19`).
+   - Im Container bzw. in der VM die Karte ohne Adresse hochfahren, in `/etc/network/interfaces`:
+     `auto eth1` und `iface eth1 inet manual`, dann `ifup eth1`.
+3. `.env` ergänzen (Adresse frei und außerhalb jedes DHCP-Bereichs wählen):
+   ```
+   DHCP=1
+   COMPOSE_FILE=docker-compose.yml:docker-compose.dhcp.yml
+   DHCP_PARENT=eth1
+   DHCP_IP=192.168.3.2
+   DHCP_SUBNET=192.168.3.0/24
+   DHCP_GATEWAY=192.168.3.1
+   ```
+   dann `docker compose up -d --build`.
+4. Cloud → **Einstellungen → Netz**: Technitium eintragen → **Übernehmen** → **Nur mitlesen** (Liste prüfen) →
+   **Aktiv** → **DHCP im Technitium aus**. Pagurus übernimmt innerhalb einer Minute. Zurück: *wieder an* und *Aus*.
+
+Neue feste Adresse eines Geräts gilt beim nächsten Verlängern (halbe Lease-Dauer) oder sofort nach **neu verbinden**.
+Läuft der Dienst nicht, behalten die Geräte ihre Adresse bis zum Ablauf der Lease (Pagurus OS danach mit Ersatz-IP).
+Ohne VLAN-Karte geht auch ein DHCP-Relay im Router auf die Cloud-Adresse (Dienst dann im Host-Netz,
+`network_mode: host`, Karte unter *Netz* leer lassen).
+
 ## Erkennung: Gesichter, QR-Codes, Kennzeichen
 
 Läuft in der Cloud selbst (`app/vision.py`), nur CPU, ohne Internet – außer einmal zum Laden der Modelle
@@ -357,6 +407,8 @@ Sicherung: den Ordner `data/` kopieren.
 | `VISION` | `1` (Standard) = Erkennung (OpenCV, ONNX) ins Image bauen, `0` = ohne |
 | `TUYA` | `0` (Standard) = ohne, `1` = Add-on Tuya mitbauen (Tuya-BLE-Gateway-Fühler, Knopf *Tuya-Schlüssel …*) |
 | `WIZ` | `1` (Standard) = WiZ-Lampen/-Steckdosen lokal steuern, `0` = aus (keine Suche, keine Abfrage) |
+| `DHCP` | `0` (Standard) = aus, `1` = Add-on DHCP + DNS (mit `COMPOSE_FILE`, `DHCP_PARENT`, `DHCP_IP`, `DHCP_SUBNET`, `DHCP_GATEWAY`, siehe „DHCP und DNS“) |
+| `DNS_PORT` | Port des DNS-Servers im Add-on (Standard 53, `0` = kein DNS) |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
 `OFFLINE_AFTER` (s ohne Lebenszeichen bis „offline“, Standard 180), `OFFLINE_ALERT_AFTER` (s offline bis zur
