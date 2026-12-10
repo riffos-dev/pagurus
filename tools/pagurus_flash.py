@@ -50,6 +50,9 @@ GEN1_MODELS = {"SHSW-1": ("Shelly1", "pagurus-1"), "SHSW-PM": ("Shelly1PM", "pag
                "SHSW-25": ("Shelly25", "pagurus-25"),
                "SHIX3-1": ("ShellyI3", "pagurus-i3"),
                "SHEM-3": ("ShellyEM", "pagurus-3em")}
+# Nur per USB-Seriell: der STM32 im Shelly H&T schaltet den ESP nach Sekunden ab, mg2tasmota/Tasmota kennen ihn nicht
+USB_ONLY = {"SHHT-1": "Shelly H&T (SHHT-1): Umstieg auf Pagurus nur per USB-Seriell (Pagurus-Werkzeug → USB flashen, "
+                      "Variante pagurus-ht) – siehe docs/SHELLY-HT.md"}
 # Kein eigenes mg2tasmota-Paket: Paket des baugleichen Modells (gleiches 2-MB-Layout), App-Name des Geraets eintragen
 MG2X_APP = {"SHEM-3": "shellyem3"}
 BACKUPS = (ROOT if getattr(sys, "frozen", False) else ROOT / "tools") / "backups"
@@ -206,6 +209,9 @@ def detect(dev):
             return "pagurus", info
         if info.get("type") in GEN1_MODELS and "gen" not in info:
             return "stock", info
+        if info.get("type") in USB_ONLY and "gen" not in info:
+            log(USB_ONLY[info["type"]])
+            return None, None
     st, body = dev.get("/")
     if st == 200 and is_loader(body):
         return "loader", {}

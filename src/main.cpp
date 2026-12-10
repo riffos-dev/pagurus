@@ -26,6 +26,9 @@
 #include "webui_gz.h"          // aus src/webui.h gepackt (esp32/gzip_ui.py vor dem Bauen)
 #include "tasmota_import.h"
 #include "mgos_import.h"
+#if HAS_HT
+#include "ht_stm.h"            // Shelly H&T Gen1: STM32-Koprozessor (Fuehler, Weck-Timer, Stromschalter)
+#endif
 #if HAS_ADDON
 #include "addon_sensors.h"     // Fuehler am Add-on: DS18B20 (1-Wire) / DHT22
 #endif
@@ -151,6 +154,17 @@ struct Cfg {
   String mqClientId, mqPrefix;     // leer = Geraete-ID
   bool mqRpcNtf = true, mqStatusNtf = true;
   String alexa = "off";            // Alexa lokal: off | wemo | hue
+#if HAS_HT
+  // Shelly H&T: Weckabstand und Schwellen gehen beim Abschalten an den STM32
+  int htPeriod = 3600;             // Weckabstand in s (0 = nur Taste und Schwellen)
+  float htTThr = 1.0f;             // frueher aufwachen bei Temperatur-Aenderung um … °C (0 = aus)
+  float htHThr = 5.0f;             // … bzw. Feuchte-Aenderung um … % (0 = aus)
+  float htUnit = 52.5f;            // Sekunden je STM-Einheit (interner Oszillator, je Geraet etwas anders)
+  int htAwake = 600;               // nach Tastendruck / Batteriewechsel so lange wach (s)
+  int htMaxRun = 25;               // Meldung: spaetestens nach … s abschalten (WLAN + MQTT)
+  float htTOff = 0, htHOff = 0;    // Korrektur Temperatur (°C) / Feuchte (%)
+  String htTName, htHName;         // Namen temperature:0 / humidity:0
+#endif
   std::vector<Hook> hooks;
   int nextHookId = 1;
   int hookRev = 0;
@@ -208,6 +222,10 @@ static const char* METHODS[] = {
 #elif HAS_DIM
   "Light.Set", "Light.Toggle", "Light.GetStatus", "Light.GetConfig", "Light.SetConfig",
   "Light.DimUp", "Light.DimDown", "Light.DimStop", "Light.ResetCounters", "Light.Calibrate", "Pagurus.Stm", "Pagurus.StmSend", "Light.CalibrateDimming",
+#elif NO_OUTPUT && HAS_HT
+  "Temperature.GetStatus", "Temperature.GetConfig", "Temperature.SetConfig",
+  "Humidity.GetStatus", "Humidity.GetConfig", "Humidity.SetConfig", "DevicePower.GetStatus",
+  "HT.GetStatus", "HT.GetConfig", "HT.SetConfig", "HT.Sleep", "HT.Stay", "HT.Stm",
 #elif NO_OUTPUT
                                    // Shelly i3: nur Eingaenge
 #else
@@ -252,6 +270,45 @@ uint32_t wifiLostMs = 0, wifiUpMs = 0, rebootAt = 0, staTryMs = 0;
 bool staOn = false;          // STA sucht gerade das Heim-WLAN (bei aktivem AP nur zeitweise)
 // Access-Point-Wahl: bei mehreren APs mit gleichem Namen gezielt den staerksten (BSSID) verwenden
 uint8_t apBssid[6]; int32_t apChan = 0; bool apTarget = false;
+#if HAS_HT
+struct HtRun {
+  bool link = false;               // STM32 antwortet
+  uint32_t ver = 0;
+  htstm::Status st; bool have = false;
+  bool session = false;            // Wachphase
+  bool forceAp = false;            // Taste lang: Zugangspunkt
+  uint32_t t0 = 0;                 // Verbindung zum STM freigegeben (millis)
+  uint32_t sessEndMs = 0;          // Ende der Wachphase (0 = offen, z. B. ohne STM am USB-Adapter)
+  uint32_t deadlineMs = 0;         // Meldung: spaetestens dann abschalten
+  bool sent = false; uint32_t sentMs = 0;
+  bool down = false; uint32_t downMs = 0;
+  bool wifiRetry = false;          // letzter AP nicht erreichbar: frei verbinden
+  bool sleepReq = false;           // HT.Sleep: gleich abschalten, Bedienung verlaengert nicht mehr
+  uint32_t sessStartMs = 0;
+  String why;                      // Grund fuer Wachphase bzw. Abschalten
+} ht;
+// Letzter Access Point (BSSID + Kanal): beim Melden ohne Suche direkt verbinden (spart 2 s je Aufwachen)
+bool htApLoad() {
+  File f = LittleFS.open("/htap", "r");
+  if (!f) return false;
+  uint8_t b[7]; bool ok = f.read(b, 7) == 7; f.close();
+  if (!ok || !b[6] || b[6] > 14) return false;
+  memcpy(apBssid, b, 6); apChan = b[6];
+  return true;
+}
+void htApSave() {
+  uint8_t b[7]; memcpy(b, WiFi.BSSID(), 6); b[6] = (uint8_t)WiFi.channel();
+  File f = LittleFS.open("/htap", "r");
+  if (f) { uint8_t o[7]; bool same = f.read(o, 7) == 7 && !memcmp(o, b, 7); f.close(); if (same) return; }
+  f = LittleFS.open("/htap", "w");
+  if (f) { f.write(b, 7); f.close(); }
+}
+void htStart(bool firstBoot);
+void htSleep(const char* why);
+void htActivity();
+void htExtend(uint16_t s);
+void htLoop();
+#endif
 uint32_t staStartMs = 0, lastRoamCheck = 0, roamCount = 0;
 volatile bool roamPending = false;
 bool safeMode = false;       // nach mehreren Abstuerzen in Folge: keine Uebernahme, AP sofort
@@ -397,6 +454,11 @@ void saveCfg() {
     q["en"] = cfg.mqEnable; q["srv"] = cfg.mqServer; q["u"] = cfg.mqUser; q["p"] = cfg.mqPass;
     q["cid"] = cfg.mqClientId; q["pre"] = cfg.mqPrefix; q["rn"] = cfg.mqRpcNtf; q["sn"] = cfg.mqStatusNtf; }
   d["alexa"] = cfg.alexa;
+#if HAS_HT
+  { JsonObject h = d["ht"].to<JsonObject>();
+    h["per"] = cfg.htPeriod; h["tt"] = cfg.htTThr; h["ht"] = cfg.htHThr; h["unit"] = cfg.htUnit; h["awake"] = cfg.htAwake;
+    h["max"] = cfg.htMaxRun; h["to"] = cfg.htTOff; h["ho"] = cfg.htHOff; h["tn"] = cfg.htTName; h["hn"] = cfg.htHName; }
+#endif
   d["hnext"] = cfg.nextHookId; d["hrev"] = cfg.hookRev; d["rev"] = cfg.cfgRev;
   JsonArray ha = d["hooks"].to<JsonArray>();
   for (auto& h : cfg.hooks) {
@@ -501,6 +563,12 @@ void loadCfg() {
     cfg.mqClientId = jstr(q["cid"], ""); cfg.mqPrefix = jstr(q["pre"], "");
     cfg.mqRpcNtf = q["rn"] | true; cfg.mqStatusNtf = q["sn"] | true; }
   cfg.alexa = jstr(d["alexa"], "off");
+#if HAS_HT
+  { JsonObjectConst h = d["ht"];
+    cfg.htPeriod = h["per"] | cfg.htPeriod; cfg.htTThr = h["tt"] | cfg.htTThr; cfg.htHThr = h["ht"] | cfg.htHThr;
+    cfg.htUnit = h["unit"] | cfg.htUnit; cfg.htAwake = h["awake"] | cfg.htAwake; cfg.htMaxRun = h["max"] | cfg.htMaxRun;
+    cfg.htTOff = h["to"] | 0.0f; cfg.htHOff = h["ho"] | 0.0f; cfg.htTName = jstr(h["tn"], ""); cfg.htHName = jstr(h["hn"], ""); }
+#endif
   cfg.nextHookId = d["hnext"] | 1; cfg.hookRev = d["hrev"] | 0; cfg.cfgRev = d["rev"] | 0;
   cfg.hooks.clear();
   for (JsonObjectConst o : d["hooks"].as<JsonArrayConst>()) {
@@ -2089,6 +2157,14 @@ void startSTA(bool scan = true) {
   } else {
     WiFi.config(0U, 0U, 0U);
   }
+#if HAS_HT
+  if (!ht.session) {                          // Meldung: keine Suche – letzter AP, sonst irgendeiner mit dem Namen
+    apTarget = !ht.wifiRetry && htApLoad();
+    if (apTarget) WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str(), apChan, apBssid);
+    else WiFi.begin(cfg.ssid, cfg.pass);
+    return;
+  }
+#endif
   bool sw = nf.takeSwitch();                  // AP ohne Adresse/Netz gemieden: gezielt einen anderen nehmen
   if ((cfg.roam || sw) && (!scan || pickBestAp()) && apChan) {
     apTarget = true;
@@ -2101,7 +2177,12 @@ void startSTA(bool scan = true) {
 
 void onWifiUp() {
   configTime(cfg.tz.c_str(), cfg.sntp.c_str());
-  if (!mdnsUp && MDNS.begin(devId)) {
+  bool mdnsWanted = true;
+#if HAS_HT
+  htApSave();
+  mdnsWanted = ht.session;                    // Meldung: kein mDNS
+#endif
+  if (mdnsWanted && !mdnsUp && MDNS.begin(devId)) {
     MDNS.addService("http", "tcp", 80);
     MDNS.addService("shelly", "tcp", 80);
     MDNS.addServiceTxt("shelly", "tcp", "gen", "2");
@@ -2373,10 +2454,16 @@ void handleUpdate() {
     String url = updManualUrl.length() ? updManualUrl : updAvailUrl;
     String sha = updManualUrl.length() ? String("") : updAvailSha;
     updManualUrl = "";
+#if HAS_HT
+    htExtend(300);                              // H&T: Strom muss das ganze Update ueber bleiben
+#endif
     if (url.length()) { updLastErr = updInstall(url, sha); }
     return;
   }
   if (cfg.updMode == "off" || WiFi.status() != WL_CONNECTED) return;
+#if HAS_HT
+  if (!ht.session) return;                    // Meldung: keine Update-Pruefung (Batterie)
+#endif
   if (updBootCheckMs && now > updBootCheckMs) { updBootCheckMs = 0; updCheck(); }
   if (!validTime()) return;
   time_t t = time(nullptr); struct tm lt; localtime_r(&t, &lt);
@@ -2818,6 +2905,78 @@ void wifiConfig(JsonObject o) {
   a["ssid"] = devId; a["is_open"] = cfg.apPass.length() < 8;
 }
 
+#if HAS_HT
+// ======================= Shelly H&T: Fuehler und Wachphasen =======================
+// Ablauf je Aufwachen: STM32 abfragen (Version, Parameter, Status), dann
+//  - Meldung (Timer, Schwelle): WLAN, MQTT, Werte senden, sauber trennen, abschalten – spaetestens nach htMaxRun s.
+//  - Wachphase (Taste, Batterie eingelegt, kein WLAN eingerichtet, Neustart per RPC): STM haelt den ESP htAwake s wach,
+//    Weboberflaeche und Updates gehen; Bedienung verlaengert. Ende bei 80 % (der STM selbst schaltet bei ~88 % ab und
+//    stellt dann seinen Weck-Timer NICHT – dann kaeme das Geraet nur noch per Taste).
+
+uint16_t htWakeValue() {
+  if (cfg.htPeriod <= 0) return 0;
+  long r = lroundf(cfg.htPeriod / (cfg.htUnit > 1 ? cfg.htUnit : 52.5f));
+  return r < 1 ? 1 : (r > 65535 ? 65535 : r);
+}
+uint16_t htTThrRaw() { return cfg.htTThr <= 0 ? 0 : (uint16_t)lroundf(cfg.htTThr * 8); }
+uint8_t htHThrRaw() { float v = cfg.htHThr * 2; return cfg.htHThr <= 0 ? 0 : (v > 200 ? 200 : (uint8_t)lroundf(v)); }
+float htT() { return (!ht.have || isnan(ht.st.tC)) ? NAN : ht.st.tC + cfg.htTOff; }
+float htH() {
+  if (!ht.have || isnan(ht.st.rh)) return NAN;
+  float h = ht.st.rh + cfg.htHOff;
+  return h < 0 ? 0 : (h > 100 ? 100 : h);
+}
+float htV() { return ht.have ? ht.st.battV : NAN; }
+
+void htTempStatus(JsonObject o) {
+  o["id"] = 0;
+  float t = htT();
+  if (isnan(t)) { o["tC"] = nullptr; o["tF"] = nullptr; }
+  else { o["tC"] = r1(t); o["tF"] = r1(t * 1.8f + 32); }
+  if (!ht.have) o["errors"].to<JsonArray>().add("read");
+}
+void htHumStatus(JsonObject o) {
+  o["id"] = 0;
+  float h = htH();
+  if (isnan(h)) o["rh"] = nullptr; else o["rh"] = r1(h);
+  if (!ht.have) o["errors"].to<JsonArray>().add("read");
+}
+void htPowerStatus(JsonObject o) {                // wie Shelly Plus H&T: devicepower:0
+  o["id"] = 0;
+  JsonObject b = o["battery"].to<JsonObject>();
+  float v = htV();
+  if (isnan(v)) { b["V"] = nullptr; b["percent"] = nullptr; }
+  else { b["V"] = round(v * 100) / 100.0; b["percent"] = htstm::battPct(v); }
+  o["external"]["present"] = false;
+}
+void htStatus(JsonObject o) {
+  o["link"] = ht.link;
+  char b[12]; snprintf(b, sizeof b, "0x%02X", (unsigned)ht.ver); o["stm_ver"] = ht.link ? b : nullptr;
+  o["wake"] = ht.have ? htstm::wakeName(ht.st.wake) : "unknown";
+  o["flags"] = ht.st.flags;
+  o["session"] = ht.session;
+  if (ht.session && ht.sessEndMs) o["awake_left"] = (int32_t)(ht.sessEndMs - millis()) > 0 ? (ht.sessEndMs - millis()) / 1000 : 0;
+  o["period"] = cfg.htPeriod; o["wake_value"] = htWakeValue();
+  o["errors"] = htstm::errors;
+  if (htstm::lastErr.length()) o["last_error"] = htstm::lastErr;
+  if (ht.why.length()) o["reason"] = ht.why;
+}
+void htTempConfig(JsonObject o) {
+  o["id"] = 0;
+  if (cfg.htTName.length()) o["name"] = cfg.htTName; else o["name"] = nullptr;
+  o["report_thr_C"] = cfg.htTThr; o["offset_C"] = cfg.htTOff;
+}
+void htHumConfig(JsonObject o) {
+  o["id"] = 0;
+  if (cfg.htHName.length()) o["name"] = cfg.htHName; else o["name"] = nullptr;
+  o["report_thr"] = cfg.htHThr; o["offset"] = cfg.htHOff;
+}
+void htConfig(JsonObject o) {
+  o["period"] = cfg.htPeriod; o["temp_thr"] = cfg.htTThr; o["hum_thr"] = cfg.htHThr;
+  o["stm_unit"] = cfg.htUnit; o["awake"] = cfg.htAwake; o["max_run"] = cfg.htMaxRun;
+}
+#endif
+
 void hookJson(JsonObject o, const Hook& h) {
   o["id"] = h.id; o["cid"] = h.cid; o["enable"] = h.enable; o["event"] = h.event; o["name"] = h.name;
   JsonArray u = o["urls"].to<JsonArray>();
@@ -2953,6 +3112,12 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 #if HAS_ADDON
     addonAll(o, false);
 #endif
+#if HAS_HT
+    htTempStatus(o["temperature:0"].to<JsonObject>());
+    htHumStatus(o["humidity:0"].to<JsonObject>());
+    htPowerStatus(o["devicepower:0"].to<JsonObject>());
+    htStatus(o["ht"].to<JsonObject>());
+#endif
     mqttStatus(o["mqtt"].to<JsonObject>());
     return 0;
   }
@@ -3027,6 +3192,11 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     addonAll(o, true);
     { JsonObject a = o["sensoraddon"].to<JsonObject>(); a["mode"] = cfg.exMode; a["active"] = exKindName(); }
 #endif
+#if HAS_HT
+    htTempConfig(o["temperature:0"].to<JsonObject>());
+    htHumConfig(o["humidity:0"].to<JsonObject>());
+    htConfig(o["ht"].to<JsonObject>());
+#endif
     mqttConfig(o["mqtt"].to<JsonObject>());
     return 0;
   }
@@ -3043,6 +3213,8 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
       JsonObject o = out.to<JsonObject>();
 #if HAS_DIM
       const int pins[] = {0, 2, 12, 13, 14, 15};          // 1/3 = UART, 4/5 = STM32, 16 = LED
+#elif HAS_HT
+      const int pins[] = {0, 2, 16};                      // 4/5 und 12…15 gehoeren dem STM32
 #else
       const int pins[] = {0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16};
 #endif
@@ -3053,6 +3225,9 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     if (pin < 0 || pin > 16 || (pin >= 6 && pin <= 11)) ERR(-103, "pin: 0-5 oder 12-16");
 #if HAS_DIM
     if (pin == 1 || pin == 3 || pin == PIN_STM_BOOT0 || pin == PIN_STM_NRST) ERR(-103, "Pin gehört dem STM32");
+#endif
+#if HAS_HT
+    if (pin == 4 || pin == 5 || (pin >= 12 && pin <= 15)) ERR(-103, "Pin gehört dem STM32");
 #endif
     if (p["value"].is<int>()) {
       int v = p["value"]; v = v < 0 ? 0 : (v > 1023 ? 1023 : v);
@@ -3156,9 +3331,90 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     return 0;
   }
 
+#if HAS_HT
+  // ---- Shelly H&T: Fuehler wie Shelly Plus H&T, dazu HT.* (Wachphasen, STM32) ----
+  if (m == "temperature.getstatus" || m == "humidity.getstatus" || m == "devicepower.getstatus" ||
+      m == "temperature.getconfig" || m == "humidity.getconfig" || m == "temperature.setconfig" || m == "humidity.setconfig") {
+    if ((p["id"] | 0) != 0) ERR(-103, "Ungültige id – nur 0");
+  }
+  if (m == "temperature.getstatus") { htTempStatus(out.to<JsonObject>()); return 0; }
+  if (m == "humidity.getstatus") { htHumStatus(out.to<JsonObject>()); return 0; }
+  if (m == "devicepower.getstatus") { htPowerStatus(out.to<JsonObject>()); return 0; }
+  if (m == "temperature.getconfig") { htTempConfig(out.to<JsonObject>()); return 0; }
+  if (m == "humidity.getconfig") { htHumConfig(out.to<JsonObject>()); return 0; }
+  if (m == "temperature.setconfig" || m == "humidity.setconfig") {
+    JsonVariantConst c = p["config"];
+    if (!c.is<JsonObjectConst>()) ERR(-103, "config fehlt");
+    bool t = m[0] == 't';
+    if (c["name"].is<const char*>()) (t ? cfg.htTName : cfg.htHName) = c["name"].as<const char*>();
+    else if (c.containsKey("name") && c["name"].isNull()) (t ? cfg.htTName : cfg.htHName) = "";
+    const char* kThr = t ? "report_thr_C" : "report_thr";
+    const char* kOff = t ? "offset_C" : "offset";
+    if (c[kThr].is<float>()) {
+      float v = c[kThr];
+      if (v < 0 || v > (t ? 20 : 50)) ERR(-103, t ? "report_thr_C: 0 … 20 °C (0 = aus)" : "report_thr: 0 … 50 % (0 = aus)");
+      (t ? cfg.htTThr : cfg.htHThr) = v;
+    }
+    if (c[kOff].is<float>()) {
+      float v = c[kOff];
+      if (fabsf(v) > (t ? 10 : 30)) ERR(-103, t ? "offset_C: -10 … 10 °C" : "offset: -30 … 30 %");
+      (t ? cfg.htTOff : cfg.htHOff) = v;
+    }
+    saveCfg();
+    out["restart_required"] = false;
+    return 0;
+  }
+  if (m == "ht.getstatus") { htStatus(out.to<JsonObject>()); return 0; }
+  if (m == "ht.getconfig") { htConfig(out.to<JsonObject>()); return 0; }
+  if (m == "ht.setconfig") {
+    JsonVariantConst c = p["config"];
+    if (!c.is<JsonObjectConst>()) ERR(-103, "config fehlt");
+    if (c["period"].is<int>()) {
+      int v = c["period"];
+      if (v != 0 && (v < 300 || v > 86400)) ERR(-103, "period: 0 (aus) oder 300 … 86400 s");
+      cfg.htPeriod = v;
+    }
+    if (c["temp_thr"].is<float>()) { float v = c["temp_thr"]; if (v < 0 || v > 20) ERR(-103, "temp_thr: 0 … 20 °C"); cfg.htTThr = v; }
+    if (c["hum_thr"].is<float>()) { float v = c["hum_thr"]; if (v < 0 || v > 50) ERR(-103, "hum_thr: 0 … 50 %"); cfg.htHThr = v; }
+    if (c["stm_unit"].is<float>()) { float v = c["stm_unit"]; if (v < 20 || v > 120) ERR(-103, "stm_unit: 20 … 120 s"); cfg.htUnit = v; }
+    if (c["awake"].is<int>()) { int v = c["awake"]; if (v < 60 || v > 1800) ERR(-103, "awake: 60 … 1800 s"); cfg.htAwake = v; }
+    if (c["max_run"].is<int>()) { int v = c["max_run"]; if (v < 10 || v > 60) ERR(-103, "max_run: 10 … 60 s"); cfg.htMaxRun = v; }
+    saveCfg();
+    out["restart_required"] = false;
+    return 0;
+  }
+  if (m == "ht.sleep") {                       // jetzt abschalten (nach der Antwort)
+    if (!ht.link) ERR(-114, "STM32 antwortet nicht – Abschalten nicht möglich");
+    ht.session = true; ht.sleepReq = true; ht.sessEndMs = millis() + 1500; ht.why = "HT.Sleep";
+    out.set(nullptr);
+    return 0;
+  }
+  if (m == "ht.stay") {                        // Wachphase verlaengern: {"s":300}
+    int s = p["s"] | 300;
+    if (s < 30 || s > 1800) ERR(-103, "s: 30 … 1800");
+    if (ht.link && !htstm::keepAwake((uint16_t)(s * 10 / 8 + 5))) ERR(-114, "STM32 hat nicht bestätigt");
+    ht.session = true; ht.sleepReq = false; ht.sessStartMs = millis(); ht.sessEndMs = millis() + (uint32_t)s * 1000; ht.why = "HT.Stay";
+    out["awake_left"] = s;
+    return 0;
+  }
+  if (m == "ht.stm") {
+    // Diagnose: {"cmd":5} bzw. {"cmd":3,"data":[0,8,10,0,69],"rx":0}. Nur Lesen und Parameter – kein Befehl 6/7.
+    int c = p["cmd"] | 0, rxn = p["rx"] | (c == 1 ? 11 : c == 5 ? 4 : c == 4 ? 2 : 0);
+    if (c < 1 || c > 5) ERR(-103, "cmd: 1 … 5");
+    uint8_t tx[8], rx[16]; int n = 0;
+    for (JsonVariantConst v : p["data"].as<JsonArrayConst>()) { if (n < 8) tx[n++] = v.as<int>(); }
+    if (rxn < 0 || rxn > 15) ERR(-103, "rx: 0 … 15");
+    bool ok = htstm::cmd(c, tx, n, rxn ? rx : nullptr, rxn);
+    out["ok"] = ok;
+    if (ok && rxn) { JsonArray a = out["rx"].to<JsonArray>(); for (int i = 0; i < rxn; i++) a.add(rx[i]); }
+    out["errors"] = htstm::errors; out["last_error"] = htstm::lastErr;
+    if (c == 1 && ok && rxn == 11) { htstm::decode(rx, ht.st); ht.have = true; }   // Werte uebernehmen
+    return 0;
+  }
+#endif
   // ---- Switch / Input: nur id 0 ----
   int pid = p["id"] | 0;
-  if (NO_OUTPUT && (m.startsWith("switch.") || m.startsWith("light."))) ERR(404, "Gerät hat keinen Ausgang – nur Eingänge input:0…2");
+  if (NO_OUTPUT && (m.startsWith("switch.") || m.startsWith("light."))) ERR(404, HAS_HT ? "Gerät hat keinen Ausgang – nur Fühler" : "Gerät hat keinen Ausgang – nur Eingänge input:0…2");
   if (!HAS_RF && m.startsWith("switch.") && (pid < 0 || pid >= NCH)) ERR(-103, NCH > 1 ? "Ungültige id – Schalter: 0 oder 1" : "Ungültige id – Schalter hat nur id 0");
   if (!HAS_INPUT && m.startsWith("input.")) ERR(404, "Gerät hat keinen Eingang");
   if (m.startsWith("input.") && pid != 0 && !(HAS_ADDON && pid == 100) && !(HAS_IN2 && pid == 1) && !(HAS_IN3 && pid == 2))
@@ -4246,6 +4502,18 @@ void gen1Status() {
     if (exKind == 2 && !isnan(xhRh)) eh["0"]["value"] = r1(xhRh);
   }
 #endif
+#if HAS_HT
+  {                                          // wie Shelly H&T Gen1: tmp / hum / bat / act_reasons
+    float t = htT(), h = htH(), v = htV();
+    JsonObject tm = d["tmp"].to<JsonObject>();
+    tm["is_valid"] = !isnan(t); if (!isnan(t)) { tm["value"] = r1(t); tm["units"] = "C"; tm["tC"] = r1(t); tm["tF"] = r1(t * 1.8f + 32); }
+    JsonObject hu = d["hum"].to<JsonObject>();
+    hu["is_valid"] = !isnan(h); if (!isnan(h)) hu["value"] = r1(h);
+    JsonObject bt = d["bat"].to<JsonObject>();
+    if (!isnan(v)) { bt["value"] = htstm::battPct(v); bt["voltage"] = round(v * 100) / 100.0; }
+    d["act_reasons"].to<JsonArray>().add(ht.have ? htstm::wakeName(ht.st.wake) : "unknown");
+  }
+#endif
   d["mac"] = macStr; d["uptime"] = millis() / 1000;
   d["ram_free"] = ESP.getFreeHeap();
   sendJson(200, d);
@@ -4391,6 +4659,12 @@ void setupServer() {
   });
   server.on("/status", HTTP_GET, gen1Status);
   server.onNotFound(handleNotFound);
+#if HAS_HT
+  server.addHook([](const String&, const String&, WiFiClient*, ESP8266WebServer::ContentTypeFunction) {
+    htActivity();                             // Bedienung haelt die Wachphase offen
+    return ESP8266WebServer::CLIENT_REQUEST_CAN_CONTINUE;
+  });
+#endif
   updater.setup(&server, "/update", "admin", cfg.authPass);
   server.begin();
 }
@@ -4514,6 +4788,9 @@ void setup() {
   Serial.begin(19200);                                 // UART0 gehoert dem EFM8 (Portisch)
 #else
   Serial.begin(115200);
+#endif
+#if HAS_HT
+  htstm::begin(); ht.t0 = millis();            // STM32 will 500 ms Ruhe nach dem Freigeben der Leitungen
 #endif
   LOGLN(F("\nRiffOS " FW_VERSION));
   LOGF("Flash: Header %u KB, Chip %u KB, OTA frei %u KB\n",
@@ -4734,13 +5011,20 @@ void setup() {
   lastPmMs = minuteStartMs = lastEnergySaveMs = millis();
 #endif
 
+#if HAS_HT
+  htStart(firstBoot);
+#endif
   WiFi.persistent(false);
   WiFi.setAutoReconnect(true);
   WiFi.mode(WIFI_STA);
   nfLoadLease(); nf.begin();
   wifiLostMs = millis();
   if (cfg.ssid.length()) startSTA();
-  if (!cfg.ssid.length() || safeMode) startAP();
+  bool apNow = !cfg.ssid.length() || safeMode;
+#if HAS_HT
+  apNow = apNow || ht.forceAp;
+#endif
+  if (apNow) startAP();
 
   setupServer();
   LOGLN("ID: " + devId);
@@ -4780,6 +5064,12 @@ void mqStatusComp(const String& comp) {
 #endif
 #if HAS_ADDON
   else if (addonComp(comp, o)) {}
+#endif
+#if HAS_HT
+  else if (comp == "temperature:0") htTempStatus(o);
+  else if (comp == "humidity:0") htHumStatus(o);
+  else if (comp == "devicepower:0") htPowerStatus(o);
+  else if (comp == "ht") htStatus(o);
 #endif
   else return;
   mqPub(mqPre() + "/status/" + comp, d, true);
@@ -4830,6 +5120,9 @@ void mqStatusAll() {
 #if HAS_IN3
     "input:2",
 #endif
+#if HAS_HT
+    "temperature:0", "humidity:0", "devicepower:0", "ht",
+#endif
     "sys", "wifi" };
   for (auto c : comps) mqStatusComp(c);
 #if HAS_ADDON
@@ -4855,6 +5148,10 @@ void mqStatusAll() {
     coverStatus(p["cover:0"].to<JsonObject>());
 #elif HAS_RF
     for (auto& e : rfList) if (e.type == "switch") rfSwitchStatus(p[String("switch:") + e.id].to<JsonObject>(), e);
+#elif HAS_HT
+    htTempStatus(p["temperature:0"].to<JsonObject>());   // Shelly H&T: Fuehler sind die Hauptkomponenten
+    htHumStatus(p["humidity:0"].to<JsonObject>());
+    htPowerStatus(p["devicepower:0"].to<JsonObject>());
 #elif NO_OUTPUT
     inputStatus(p["input:0"].to<JsonObject>());   // Shelly i3: Eingaenge sind die Hauptkomponenten
     input2Status(p["input:1"].to<JsonObject>());
@@ -4910,6 +5207,9 @@ void mqCallback(char* topic, uint8_t* payload, unsigned int len) {
   String method = jstr(req["method"], "");
   String src = jstr(req["src"], "");
   if (!method.length()) return;
+#if HAS_HT
+  htActivity();
+#endif
   String err;
   int code = rpcCall(method, req["params"], out, err, "mqtt");
   if (!src.length()) return;                // ohne src keine Antwort (wie Gen2)
@@ -4951,6 +5251,9 @@ void handleMqtt() {
     mq.subscribe((mqPre() + "/rpc").c_str());
     mqInfo();
     mqStatusAll();
+#if HAS_HT
+    if (!ht.sent) { ht.sent = true; ht.sentMs = millis(); }
+#endif
     return;
   }
   mq.loop();
@@ -4961,6 +5264,103 @@ void handleMqtt() {
 #endif
   if (mqDirty || millis() - mqLastStatus > iv) { mqDirty = false; mqStatusAll(); }
 }
+
+#if HAS_HT
+// ---- Shelly H&T: Wachphasen ----
+void htStart(bool firstBoot) {
+  while (millis() - ht.t0 < 500) delay(5);
+  for (int i = 0; i < 6 && !ht.link; i++) { ht.link = htstm::version(ht.ver); if (!ht.link) delay(30); }
+  if (ht.link) {
+    if (!htstm::params(htTThrRaw(), htHThrRaw(), 0)) LOGLN(F("H&T: Parameter nicht bestaetigt"));   // wie Original: erst 0
+    for (int i = 0; i < 9 && !ht.have; i++) { ht.have = htstm::status(ht.st); if (!ht.have) delay(30); }
+  }
+  uint8_t w = ht.have ? ht.st.wake : 0, f = ht.have ? ht.st.flags : 0;
+  LOGF("H&T: STM %s (0x%02X), Weckgrund %s, Flags 0x%02X, %.2f C, %.1f %%, %.2f V, Fehler %u\n",
+       ht.link ? "ok" : "antwortet nicht", (unsigned)ht.ver, htstm::wakeName(w), f, ht.st.tC, ht.st.rh, ht.st.battV,
+       (unsigned)htstm::errors);
+  bool btn = w & htstm::WK_BUTTON;
+  if (btn && (f & htstm::FL_FACTORY) && LittleFS.exists("/config.json")) {
+    LOGLN(F("H&T: Werksreset per Taste"));
+    LittleFS.remove("/config.json"); LittleFS.remove("/htap"); LittleFS.remove("/lease");
+    { File nf = LittleFS.open("/noimport", "w"); if (nf) nf.close(); }
+    ESP.eraseConfig();
+    cfg = Cfg();
+  }
+  if (btn && (f & htstm::FL_RESET_AP)) ht.forceAp = true;
+  bool soft = ESP.getResetInfoPtr()->reason == REASON_SOFT_RESTART;
+  const char* why = !ht.link ? "STM32 antwortet nicht" : !ht.have ? "kein Status vom STM32" : btn ? "Taste" :
+                    (w & htstm::WK_POWERUP) ? "Batterie eingelegt" : !cfg.ssid.length() ? "WLAN nicht eingerichtet" :
+                    safeMode ? "abgesicherter Start" : firstBoot ? "erster Start" : soft ? "Neustart" : nullptr;
+  if (why) {
+    ht.session = true; ht.why = why; ht.sessStartMs = millis();
+    if (ht.link) {
+      if (htstm::keepAwake((uint16_t)cfg.htAwake)) ht.sessEndMs = millis() + (uint32_t)cfg.htAwake * 800;
+      else { ht.sessEndMs = millis() + 20000; LOGLN(F("H&T: wach halten nicht bestaetigt")); }
+    } else {
+      ht.sessEndMs = 0;                       // ohne STM (z. B. Strom vom USB-Adapter): wach bleiben
+    }
+    LOGF("H&T: Wachphase (%s), %lu s\n", why, ht.sessEndMs ? (unsigned long)(ht.sessEndMs - millis()) / 1000 : 0UL);
+  } else {
+    ht.why = htstm::wakeName(w);
+    ht.deadlineMs = millis() + (uint32_t)cfg.htMaxRun * 1000;
+  }
+}
+
+// Wachphase verlaengern (der STM haelt etwa 88 % der Anfrage, wir enden bei 80 %)
+void htExtend(uint16_t s) {
+  if (!ht.session || !ht.link || ht.down || ht.sleepReq) return;
+  uint32_t now = millis();
+  if (ht.sessEndMs && (int32_t)(ht.sessEndMs - now) > (int32_t)s * 600) return;   // noch genug Zeit
+  if (htstm::keepAwake(s)) ht.sessEndMs = now + (uint32_t)s * 800;
+}
+
+// Bedienung (Weboberflaeche, RPC): Wachphase offen halten, hoechstens 30 min am Stueck
+void htActivity() {
+  if (!ht.session || millis() - ht.sessStartMs > 1800000UL) return;
+  htExtend(300);
+}
+
+void htSleep(const char* why) {
+  if (ht.down) return;
+  ht.why = why;
+  LOGF("H&T: abschalten (%s) nach %lu ms, Weckwert %u (%d s)\n", why, (unsigned long)millis(), htWakeValue(), cfg.htPeriod);
+  if (mq.connected()) {
+    if (ht.session) { ht.session = false; mqStatusComp("ht"); }   // Cloud: Sitzung vorbei, schlaeft wieder
+    mq.loop(); mq.disconnect();               // sauber trennen: kein Last Will „offline“
+  }
+  delay(20);
+  ht.down = true; ht.downMs = millis();
+  if (ht.link) htstm::shutdown(htTThrRaw(), htHThrRaw(), htWakeValue());
+}
+
+void htLoop() {
+  uint32_t now = millis();
+  if (ht.down) {
+    if (now - ht.downMs > 5000) {             // noch Strom (z. B. USB-Adapter): wach bleiben, in 2 min erneut
+      LOGLN(F("H&T: STM hat nicht abgeschaltet – bleibe wach"));
+      ht.down = false; ht.sleepReq = false; ht.session = true; ht.why = "nicht abgeschaltet";
+      ht.sessStartMs = now; ht.sessEndMs = now + 120000;
+    }
+    return;
+  }
+  if (ht.session) {
+    if (!ht.sessEndMs || (int32_t)(now - ht.sessEndMs) < 0) return;
+    if (updPendingInstall || updPendingCheck || rebootAt) { htExtend(120); return; }   // Update/Neustart abwarten
+    htSleep(ht.sleepReq ? "HT.Sleep" : "Wachzeit abgelaufen");
+    return;
+  }
+  // Meldung: WLAN, MQTT, Werte, abschalten
+  bool up = WiFi.status() == WL_CONNECTED;
+  if (!up && apTarget && !ht.wifiRetry && now - staStartMs > 7000) {   // letzter AP nicht da: frei verbinden
+    ht.wifiRetry = true;
+    WiFi.disconnect();
+    startSTA();
+  }
+  if (!ht.sent && up && (!cfg.mqEnable || !cfg.mqServer.length()) && now - wifiUpMs > 1500) { ht.sent = true; ht.sentMs = now; }
+  if (ht.sent && now - ht.sentMs >= 400) htSleep("gemeldet");
+  else if ((int32_t)(now - ht.deadlineMs) >= 0) htSleep(up ? "Zeitlimit (MQTT)" : "Zeitlimit (WLAN)");
+}
+#endif
 
 void loop() {
   static bool bootOk = false;
@@ -5001,6 +5401,9 @@ void loop() {
   alexaLoop();
 #endif
   handleUpdate();
+#if HAS_HT
+  htLoop();
+#endif
   if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) {
     saveEnergy();
     delay(100);

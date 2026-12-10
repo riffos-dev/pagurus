@@ -150,6 +150,14 @@ Wie Shelly Pro 3EM. `EM.GetStatus` (`id:0`): `a_current`, `a_voltage`, `a_act_po
 | `Pagurus.EmTotals` | Zählerstände setzen (Wh): `a_total_act_energy`, `a_total_act_ret_energy` … `c_…`; fehlende Felder bleiben |
 | `Pagurus.Ade` | ADE7880-Diagnose (Register, Zyklen, letzter Fehler), `{"reinit":true}` neu starten |
 
+## Temperatur, Feuchte, Batterie (Shelly H&T, ab 1.35.0)
+
+Wie Shelly Plus H&T: `Temperature.GetStatus` (`tC`, `tF`), `Humidity.GetStatus` (`rh`), `DevicePower.GetStatus`
+(`battery.V`, `battery.percent`, `external.present`), `Temperature.SetConfig`/`Humidity.SetConfig` (`name`,
+`report_thr_C`/`report_thr`, `offset_C`/`offset`). Dazu `HT.GetStatus`, `HT.GetConfig`, `HT.SetConfig` (`period`,
+`temp_thr`, `hum_thr`, `awake`, `max_run`, `stm_unit`), `HT.Stay` (`s`), `HT.Sleep`, `HT.Stm` (Diagnose).
+Erreichbar nur in der Wachphase – Einzelheiten in [SHELLY-HT.md](SHELLY-HT.md#diagnose).
+
 ## RF (Sonoff RF Bridge)
 
 | Methode | Parameter |
