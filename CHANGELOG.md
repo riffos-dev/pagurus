@@ -1,5 +1,21 @@
 # Änderungen
 
+## Pagurus Cloud 1.62.0
+- **Sprachsteuerung (Add-on, Standard aus):** Sprachbefehle ohne Alexa und ohne Internet. Neuer Dienst
+  `pagurus-voice` (cloud/voice) mit Spracherkennung faster-whisper und Sprachausgabe Piper, die Befehle versteht die
+  Cloud selbst (voice.py). Einschalten mit `VOICE=1` und `COMPOSE_PROFILES=voice` in der `.env`, ohne Docker legt
+  `install.sh` `venv-voice` und den Dienst `pagurus-voice` an.
+- Versteht Licht/Schalter, Dimmen, Rollos (auch Position, Raum, alle, stopp), Klima (Temperatur, Modus, Lüfter),
+  Deckenventilatoren am IR-Sender, Szenen und Fragen nach Temperatur, Feuchte, Strom, Zustand, Uhrzeit und Datum.
+  Namen unscharf (Hörfehler, zusammengesetzte Wörter), Rückfragen („Welcher Rollladen?“ → „Terrasse“), Raum des
+  Mikrofons als Vorgabe. Türen, Schlösser und Taster nur nach Freigabe, Schlossbefehle gelten dann 30 s.
+- *Einstellungen → Sprache:* Modell (tiny bis large-v3-turbo) und Stimme wählbar, Sprechtempo, Rechenkerne, Antworten
+  vorlesen; je Gerät, Raum und Szene Freigabe und eigene Sprachnamen (auch als Hinweis für Whisper); Ausprobieren
+  per Text, WAV-Datei oder Browser-Mikrofon (https/localhost); letzte Befehle.
+- Schnittstelle: `POST /api/voice/text`, `POST /api/voice/audio`, `GET /api/voice/tts`. Grundlage für die
+  Sprach-Satelliten (eigene Firmware folgt).
+- Gemessen (Xeon 2,3 GHz, 4 Kerne): Modell `small` ~1,5 s je Befehl, ~800 MB RAM; Image ~850 MB.
+
 ## Pagurus Cloud 1.61.0
 - **Neuer Reiter „Verlauf“:** Messwerte und Zustände werden langfristig gespeichert und als Kurven gezeigt –
   Leistung, beim Energiezähler (3EM/Pro 3EM) Leistung, Spannung und Strom je Phase L1–L3, Temperatur, Feuchte und
