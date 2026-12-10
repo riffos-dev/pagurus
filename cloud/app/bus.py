@@ -25,6 +25,7 @@ import smoke
 import core
 import victron
 import wiz
+import zigbee
 from core import NUKI_OFFLINE_ALERT_AFTER, OFFLINE_ALERT_AFTER, alert, dev_name, now_local, q, today
 
 MQTT_HOST = os.environ.get("MQTT_HOST", "mosquitto")
@@ -160,7 +161,8 @@ class Bus:
             c.subscribe([("+/online", 0), ("+/info", 0), ("+/status/+", 0), ("+/events/rpc", 0),
                          (f"{SRC}/rpc", 0), ("shellies/+/sensor/+", 0), ("shellies/announce", 0),
                          ("nuki/+/+", 0), ("shellyelevatev2/#", 0), (f"{SRC}/matter/bridge", 0), (f"{SRC}/matter/cmd", 0),
-                         (f"{OLD_SRC}/rpc", 0), (f"{OLD_SRC}/matter/bridge", 0), (f"{OLD_SRC}/matter/cmd", 0)])
+                         (f"{OLD_SRC}/rpc", 0), (f"{OLD_SRC}/matter/bridge", 0), (f"{OLD_SRC}/matter/cmd", 0)]
+                        + zigbee.subscriptions())             # Add-on Zigbee (Zigbee2MQTT), nur mit ZIGBEE=1
 
     def on_message(self, c, userdata, msg):
         try:
@@ -177,6 +179,9 @@ class Bus:
             if w:
                 w[1].append(d)
                 w[0].set()
+            return
+        if zigbee.ENABLED and topic.startswith(zigbee.TOPIC + "/"):
+            zigbee.on_msg(topic, payload, retained)   # Zigbee2MQTT: eigene Themen, keine Shelly-Geraete
             return
         if topic.startswith((f"{SRC}/matter/", f"{OLD_SRC}/matter/")):
             matter.on_msg(topic, payload)
@@ -317,6 +322,8 @@ class Bus:
             return victron.forget(dev)
         if wiz.is_wiz(dev):
             return wiz.forget(dev)
+        if zigbee.is_zb(dev):
+            return zigbee.forget(dev)
         topics = set(self.topics.pop(dev, set()))
         topics |= {f"{dev}/online", f"{dev}/info", f"{dev}/status/sys", f"{dev}/status/wifi",
                    f"{dev}/status/mqtt", f"{dev}/status/switch:0", f"{dev}/status/switch:1",
@@ -408,6 +415,8 @@ class Bus:
             raise RuntimeError(f"{dev_name(dev)}: Victron per Bluetooth – nur Messwerte")
         if wiz.is_wiz(dev):
             raise RuntimeError(f"{dev_name(dev)}: WiZ-Gerät – wird lokal per WLAN (UDP) gesteuert")
+        if zigbee.is_zb(dev):
+            raise RuntimeError(f"{dev_name(dev)}: Zigbee-Gerät – wird über Zigbee2MQTT gesteuert")
         if not self.connected:
             raise RuntimeError("Keine Verbindung zum MQTT-Broker")
         if is_gen1_sensor(real_id(dev)):
@@ -477,6 +486,8 @@ class Bus:
             raise RuntimeError(f"{dev_name(dev)}: Victron per Bluetooth – nur Messwerte")
         if wiz.is_wiz(dev):                       # WiZ lokal per UDP 38899
             return wiz.switch(dev, on, brightness)
+        if zigbee.is_zb(dev):                     # Zigbee ueber Zigbee2MQTT
+            return zigbee.switch(dev, on, brightness, cover, pos, transition)
         r = q("SELECT comp, status FROM devices WHERE id=?", (dev,), one=True)
         if not r:
             raise RuntimeError(f"Unbekanntes Gerät {dev}")

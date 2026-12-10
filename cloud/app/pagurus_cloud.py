@@ -49,6 +49,7 @@ import elevate
 import fritz
 import victron
 import wiz
+import zigbee
 import notify
 import nuki
 import portal
@@ -247,7 +248,8 @@ def watchdog():
             # Nuki meldet nur bei Aenderungen; online/offline kommt dort ueber „connected“ (Last Will des Brokers).
             # Kameras fragt cameras.py selbst ab.
             # Rauchmelder schlafen bis zu 24 h – smoke.check() prueft ihren eigenen Rhythmus.
-            stale = [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND last_seen<? "
+            # Zigbee: online/offline meldet Zigbee2MQTT selbst (availability) – nicht per RPC nachfragen.
+            stale = [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND last_seen<? AND id NOT LIKE 'zb-%' "
                                         "AND COALESCE(comp,'') NOT IN ('sensor:0','lock:0','camera:0') "
                                         "AND COALESCE(comp,'') NOT LIKE 'smoke:%'", (lim,))]
             alive = ping_devices({d.split("~")[0] for d in stale})
@@ -312,6 +314,7 @@ def startup():
     fritz.start(BUS)
     victron.start(BUS)
     wiz.start(BUS)
+    zigbee.start(BUS)                           # nur mit ZIGBEE=1: Zigbee-Geraete ueber Zigbee2MQTT
     elevate.start(BUS)
     heizung.start()
     cameras.start()
@@ -345,6 +348,7 @@ app.include_router(vision.router)
 app.include_router(fritz.router)
 app.include_router(victron.router)
 app.include_router(wiz.router)
+app.include_router(zigbee.router)
 app.include_router(elevate.router)
 app.include_router(notify.router)
 app.include_router(history.router)
@@ -1707,7 +1711,7 @@ async def firmware_check(request: Request):
     need(request, "admin")
     await asyncio.to_thread(engine.fw_check, True)
     for r in q("SELECT * FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%'"):
-        if is_pagurus(r) or r["comp"] == "sensor:0":
+        if is_pagurus(r) or r["comp"] == "sensor:0" or zigbee.is_zb(r["id"]):
             continue
         try:                                     # Shelly Gen2+: beim Geraet nachfragen
             res = await asyncio.to_thread(BUS.rpc, r["id"], "Shelly.CheckForUpdate", None, 10)
@@ -1744,7 +1748,7 @@ def backups():
 async def backup_now(request: Request):
     need(request, "admin")
     d = await request.json() if (await request.body()) else {}
-    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND COALESCE(comp,'') NOT LIKE 'smoke:%' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%'")]
+    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND COALESCE(comp,'') NOT LIKE 'smoke:%' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%' AND id NOT LIKE 'zb-%'")]
     res = {}
     for dev in devs:
         try:
@@ -1906,7 +1910,7 @@ def info(request: Request):
             "price_ct": setting("price_ct", 30.0),
             "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED,
                        "history": history.ENABLED, "voice": voice.ENABLED,
-                       "anwesenheit": anwesenheit.ENABLED},
+                       "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED},
             "used": used_areas(), "nav_all": bool(setting("nav_all", False)),
             "covers_in_devs": bool(setting("covers_in_devs", True))}
 
