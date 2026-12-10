@@ -53,6 +53,9 @@
 #define HL_CFG_EVERY_MS   30000UL    // Soll/Verbrauch alle 30 s lesen
 #define HL_CMD_HOLD_MS    8000UL     // nach Tastendruck so lange die eigene Anzeige behalten
 #define PAGE_TIMEOUT_MS   120000UL
+#define HL_BG_EVERY_MS    20000UL    // Seite HEIZUNG: Heizluefter im Hintergrund alle 20 s lesen
+#define HL_BG_CFG_MS      60000UL    // ... Soll/Verbrauch alle 60 s
+#define HL_BG_RETRY_MS    60000UL    // ... nach einem Fehler erst in 60 s wieder (blockiert sonst die Anzeige)
 
 constexpr uint16_t RGB565(uint8_t r, uint8_t g, uint8_t b) { return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3); }
 constexpr uint16_t C_BG = RGB565(0x0B, 0x0F, 0x14), C_CARD = RGB565(0x16, 0x1C, 0x24), C_TRACK = RGB565(0x26, 0x30, 0x3B),
@@ -306,6 +309,17 @@ void fetchBad() {
 }
 
 bool badOnline() { return bd.at && millis() - bd.at < STALE_MS; }
+
+// Seite HEIZUNG: Heizluefter im Hintergrund weiter lesen, damit die Seite BAD sofort aktuelle Werte zeigt
+void badBackground() {
+  bool dirty = dataDirty;                                       // Seite HEIZUNG deshalb nicht neu zeichnen
+  uint32_t at0 = bd.at;
+  fetchBad();
+  bool ok = bd.at != at0;
+  if (ok && (!bd.cfgAt || millis() - bd.cfgAt > HL_BG_CFG_MS)) fetchBadCfg();
+  bd.next = millis() + (ok ? HL_BG_EVERY_MS : WiFi.status() == WL_CONNECTED ? HL_BG_RETRY_MS : 5000);
+  dataDirty = dirty;
+}
 
 void writeBadCfg() {
   // aktuelle Einstellungen lesen und nur t bzw. on aendern – nichts anderes ueberschreiben
@@ -593,7 +607,10 @@ void drawBad() {
 void showPage(int p) {
   if (p == 1 && !dcfg.hlIp.length()) p = 0;
   page = p; drawBase(); dataDirty = true;
-  if (page == 1) { bd.next = 0; bd.cfgAt = 0; } else { dd.wwNext = 0; dd.zNext = 0; }
+  if (page == 1) {
+    if (badOnline()) { bd.next = millis() + 300; bd.cfgAt = millis() - HL_CFG_EVERY_MS + 300; }  // erst zeichnen, gleich danach frisch lesen
+    else { bd.next = 0; bd.cfgAt = 0; }
+  } else { dd.wwNext = 0; dd.zNext = 0; }
 }
 
 // Einrichtung: Zugangspunkt bzw. Adresse der Weboberflaeche anzeigen
@@ -788,6 +805,7 @@ void dispLoop() {
   if (page == 0) {
     if ((int32_t)(millis() - dd.wwNext) >= 0) fetchWW();
     if ((int32_t)(millis() - dd.zNext) >= 0) fetchZirk();
+    if (dcfg.hlIp.length() && (int32_t)(millis() - bd.next) >= 0) badBackground();
   } else {
     if ((bd.sollPend || bd.onPend) && (int32_t)(millis() - bd.sollChg) > (int32_t)HL_SOLL_DELAY_MS) writeBadCfg();
     if ((int32_t)(millis() - bd.next) >= 0) fetchBad();
