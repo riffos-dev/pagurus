@@ -12,6 +12,7 @@ Bis Cloud 1.37 hiess das Praefix hermit-cloud/matter. Der Updater baut den Matte
 dort noch die alte Bridge laeuft, bedient die Cloud beide Praefixe (OLD_T).
 Standard: alle Schalter, Lichter, Rolllaeden und Temperatur-/Feuchtefuehler. Tueren, Schloesser, Taster (Tuerfalle),
 Klima und reine Messgeraete bleiben draussen; Tueren/Taster lassen sich einzeln freigeben.
+Rauchmelder (smoke:<n>, ab Cloud 1.59.0) kommen als „Smoke CO Alarm“ (nur Rauch, Anzeige: Alarm, stumm, Batterie).
 Deckenventilatoren am Pagurus-IR-Sender (fan:<n>, ab Cloud 1.57.1) kommen als zwei Geraete: Licht (Schluessel
 "<id>|light") und An/Aus ("<id>|fan"). Hat die Fernbedienung nur Umschalt-Tasten, kennt niemand den Zustand: jeder
 Befehl schaltet um, gemeldet wird der zuletzt verlangte Zustand (wie bei der Hue-Emulation im Geraet).
@@ -101,6 +102,13 @@ def candidates(c=None):
         d["on_default"] = not door
         d["selected"] = c["sel"].get(r["id"], not door)
         out.append(d)
+    for r in q("SELECT * FROM devices WHERE hidden=0 AND comp LIKE 'smoke:%'"):
+        st = json.loads(r["status"] or "{}")       # Rauchmelder (Matter „Smoke CO Alarm“, nur Anzeige)
+        test = bool(st.get("test_ts") and time.time() - float(st["test_ts"]) < 60)
+        out.append({"key": r["id"], "name": r["name"] or dev_name(r["id"]), "room": r["room"] or "",
+                    "model": r["model"] or "Rauchmelder", "online": bool(r["online"]), "door": False, "type": "smoke",
+                    "alarm": bool(st.get("alarm")), "mute": bool(st.get("mute")), "test": test,
+                    "battery": st.get("battery"), "on_default": True, "selected": c["sel"].get(r["id"], True)})
     lim = time.time() - 6 * 3600
     for r in q("SELECT * FROM sensors WHERE comp LIKE 'temperature:%' OR comp LIKE 'humidity:%'"):
         key = f"s:{r['dev']}|{r['comp']}"

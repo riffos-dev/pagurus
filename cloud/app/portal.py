@@ -64,6 +64,9 @@ def _compact(d):
     m = d.get("meter")
     if m:                                          # gekoppelter Energiemesser
         out.update(apower=m.get("apower") if m.get("online") else None, wh=m.get("today_wh"))
+    if (d.get("comp") or "").startswith("smoke:"):    # Rauchmelder: Rauch ja/nein, Batterie
+        out.update(smoke=bool(s.get("alarm")), mute=bool(s.get("mute")), battery=s.get("battery"), apower=None, wh=None,
+                   output=None, tC=None)
     if d.get("comp") == "sensor:0":
         h = s.get("humidity")
         out.update(lux=s.get("lux"), battery=s.get("battery"), rh=h.get("rh") if isinstance(h, dict) else None,

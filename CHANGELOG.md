@@ -1,5 +1,23 @@
 # Änderungen
 
+## Pagurus Cloud 1.59.0
+- **Rauchmelder (Shelly Plus Smoke) mit Original-Firmware** per MQTT: eigene Karte mit Rauch/kein Rauch, Batterie
+  (%, V), letztem Probealarm und Rhythmus („schläft · meldet sich alle 24 h · zuletzt vor …“). Bei Rauch roter Hinweis
+  oben auf der Geräteseite und Knopf **Stummschalten** (`Smoke.Mute`, nur während des Alarms möglich).
+- Schlafen ist kein Ausfall: Das Abmelden nach dem Aufwachen gilt nicht als offline, der Watchdog fragt den Melder
+  nicht ab. „Meldet sich nicht mehr“ kommt erst, wenn er seinen Rhythmus (`sys.wakeup_period`, Standard 24 h) um mehr
+  als `SMOKE_GRACE` (3 h) verpasst.
+- Push: neue Art **Rauchalarm** (höchste Priorität, wird bei bestehender Auswahl einmalig eingeschaltet) und
+  „Rauchmelder-Probealarm“ (standardmäßig nur Meldung). Batterie unter 20 % meldet einmal „Batterie schwach“.
+- Regeln: neuer Auslöser **Rauchalarm** (bestimmter oder jeder Melder; Rauch erkannt, Alarm vorbei, Probealarm),
+  Ereignisse am Gerät `smoke`, `smoke_off`, `smoke_test`, `muted`, `battery_low`. Link „Regel bei Rauch …“ in der Karte.
+- „Verbinden“ unter *Shelly Gen2+ anbinden* sichert vorher die bisherige Konfiguration des Geräts per HTTP
+  (Config, Webhooks, Zeitpläne, KVS, Status → *Einstellungen → Sicherungen*) und führt Rauchmelder sofort als solche
+  (kein Offline-Alarm beim ersten Schlafen). Rauchmelder werden einmal am Tag beim Aufwachen gesichert, die nächtliche
+  Sicherung lässt sie aus (sie schlafen).
+- Matter-Bridge 1.1.0: Rauchmelder als „Smoke CO Alarm“ (Rauchzustand, stumm, Probealarm, Batterie als Stromquelle).
+- Schnittstelle: `POST /api/devices/{id}/smoke/mute`. Anlass: Rauchmelder „Smoke Flur“ (Eingang).
+
 ## Pagurus Cloud 1.58.0
 - **Gesichtsregel holt nichts mehr nach.** Ein Öffnen per Regel (z. B. „Daniel erkannt“ → Haustür öffnen) gilt nur
   noch kurz: Kommt das Nuki-Schloss nicht innerhalb von 15 s dran (schläft, WLAN weg), wird der Befehl verworfen.

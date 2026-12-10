@@ -49,6 +49,7 @@ import nuki
 import portal
 import roomctl
 import shade
+import smoke
 import vision
 import winopen
 from bus import BUS, check_offline, seen, set_status
@@ -239,12 +240,15 @@ def watchdog():
             # erst selbst nachfragen (Sys.GetStatus). Nur wer nicht antwortet, gilt als offline.
             # Nuki meldet nur bei Aenderungen; online/offline kommt dort ueber „connected“ (Last Will des Brokers).
             # Kameras fragt cameras.py selbst ab.
+            # Rauchmelder schlafen bis zu 24 h – smoke.check() prueft ihren eigenen Rhythmus.
             stale = [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND last_seen<? "
-                                        "AND COALESCE(comp,'') NOT IN ('sensor:0','lock:0','camera:0')", (lim,))]
+                                        "AND COALESCE(comp,'') NOT IN ('sensor:0','lock:0','camera:0') "
+                                        "AND COALESCE(comp,'') NOT LIKE 'smoke:%'", (lim,))]
             alive = ping_devices({d.split("~")[0] for d in stale})
             for d in stale:
                 seen(d, online=None if d.split("~")[0] in alive else False)
             check_offline()
+            smoke.check()
             q("DELETE FROM power WHERE ts<?", (int(time.time()) - KEEP_POWER_DAYS * 86400,))
             q("DELETE FROM alerts WHERE ts<? AND ack=1", (time.time() - 180 * 86400,))
             q("DELETE FROM sessions WHERE seen<?", (time.time() - 365 * 86400,))
@@ -282,6 +286,10 @@ def startup():
     if pk is not None and "net" not in pk and not setting("mig_push_net"):
         set_setting("push_kinds", pk + ["net"])
     set_setting("mig_push_net", True)
+    pk = setting("push_kinds")
+    if pk is not None and "smoke" not in pk and not setting("mig_push_smoke"):
+        set_setting("push_kinds", pk + ["smoke"])     # Rauchalarm muss auch bei alter Auswahl ankommen
+    set_setting("mig_push_smoke", True)
     core.start_push()
     BUS.start()
     engine.start(BUS)
@@ -482,6 +490,20 @@ async def dev_push(dev: str, request: Request):
     except HTTPException:
         pass
     return {"result": res, "secs": secs}
+
+
+@app.post("/api/devices/{dev}/smoke/mute")
+async def dev_smoke_mute(dev: str, request: Request):
+    """Rauchmelder: Alarm stummschalten (Smoke.Mute) – geht nur, solange der Melder wach ist."""
+    need(request, "user")
+    r = get_dev(dev)
+    if not (r["comp"] or "").startswith("smoke:"):
+        raise HTTPException(400, "Kein Rauchmelder")
+    try:
+        res = await asyncio.to_thread(smoke.mute, dev)
+    except Exception as e:
+        raise HTTPException(502, str(e))
+    return {"result": res}
 
 
 @app.post("/api/devices/{dev}/fan")
@@ -1298,7 +1320,7 @@ def rules(request: Request):
     return out
 
 
-RULE_TYPES = ("power", "switch", "event", "online", "offline", "webhook", "finished", "started")
+RULE_TYPES = ("power", "switch", "event", "online", "offline", "webhook", "finished", "started", "smoke")
 
 
 @app.post("/api/rules")
@@ -1308,8 +1330,10 @@ async def rule_save(request: Request):
     trig, action = d.get("trig") or {}, d.get("action") or []
     if trig.get("type") not in RULE_TYPES:
         raise HTTPException(400, "Auslöser fehlt")
-    if trig["type"] != "webhook" and not trig.get("dev"):
+    if trig["type"] not in ("webhook", "smoke") and not trig.get("dev"):   # Rauchalarm: leer = jeder Melder
         raise HTTPException(400, "Gerät für den Auslöser fehlt")
+    if trig["type"] == "smoke" and trig.get("state", "alarm") not in ("alarm", "clear", "test"):
+        raise HTTPException(400, "Rauchalarm: Zustand alarm, clear oder test")
     if trig["type"] == "power":
         try:
             trig["w"] = float(str(trig.get("w")).replace(",", "."))
@@ -1638,7 +1662,7 @@ def backups():
 async def backup_now(request: Request):
     need(request, "admin")
     d = await request.json() if (await request.body()) else {}
-    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%'")]
+    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND COALESCE(comp,'') NOT LIKE 'smoke:%' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%'")]
     res = {}
     for dev in devs:
         try:
