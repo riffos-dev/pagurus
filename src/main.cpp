@@ -4536,6 +4536,9 @@ void setup() {
   // 1 MB: das Dateisystem liegt ueber den Tasmota-Einstellungen – WLAN vor dem Formatieren lesen
   if (!safeMode) { WifiCand c; if (tasimport::readWifi(c.ssid, c.pass, &c.ip)) { c.src = "tasmota"; mgCands.push_back(c); } }
 #endif
+  // Ohne das formatiert LittleFS.begin() ein fremdes Dateisystem selbst (autoFormat ist Standard) und liefert
+  // true – dann liefen WLAN-Import und calib.dat-Suche nie, und fs1 der Original-Firmware waere schon geloescht.
+  LittleFS.setConfig(LittleFSConfig(false));
   if (!LittleFS.begin()) {
 #if HAS_MGOS
     if (!safeMode) mgosimport::readAll(mgCands);

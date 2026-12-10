@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus OS 1.34.1
+- **Umstieg von der Original-Firmware: WLAN und Kalibrierung werden jetzt wirklich aus deren Dateisystem gelesen.**
+  `LittleFS.begin()` formatierte das alte Dateisystem bisher selbst (autoFormat), bevor Pagurus es lesen konnte –
+  übernommen wurde das WLAN dann nur, wenn es zusätzlich im SDK-Speicher stand. Fehlte es dort (vermutlich heute beim Shelly i3),
+  blieb das Gerät im Zugangspunkt. Jetzt wird zuerst `conf9.json` (beide Bereiche) und beim 3EM `calib.dat` gesucht,
+  erst danach formatiert.
+
 ## Pagurus OS 1.34.0
 - **Shelly 3EM** (`SHEM-3`) wird unterstützt: neue Variante `pagurus-3em` mit eigenem ADE7880-Treiber (I2C 0x38, IRQ0
   jede Sekunde, Rückfall auf Abfrage). API wie Shelly Pro 3EM: `em:0` (Leistung, Scheinleistung, Spannung, Strom,
