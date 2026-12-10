@@ -420,6 +420,55 @@ Läuft der Dienst nicht, behalten die Geräte ihre Adresse bis zum Ablauf der Le
 Ohne VLAN-Karte geht auch ein DHCP-Relay im Router auf die Cloud-Adresse (Dienst dann im Host-Netz,
 `network_mode: host`, Karte unter *Netz* leer lassen).
 
+## Sprachsteuerung (Add-on, Standard aus)
+
+Sprachbefehle ohne Alexa und ohne Internet. Spracherkennung (faster-whisper) und Sprachausgabe (Piper) laufen im
+eigenen Dienst `pagurus-voice` auf dem Cloud-Rechner, die Befehle versteht die Cloud selbst. Nur beim ersten Start
+lädt der Dienst die Modelle einmal herunter (Hugging Face) und legt sie in `cloud/data/voice` ab.
+
+- **Befehle:** Licht und Schalter („Licht Küche an“, „Küchenlicht aus“, „alle Lichter im Wohnzimmer aus“), Dimmen
+  („Stehlampe auf 40 Prozent“, „Licht Treppe heller“), Rollos („Rollo Terrasse runter“, „Rollos im Wohnzimmer
+  hoch“, „Rollo Schlafzimmer auf 30 Prozent“, „Rollo stopp“), Klima („Klima Flur auf 22 Grad“, „Klima kühlen“,
+  „Klima Lüfter Stufe 2“), Ventilatoren („Ventilator Luca an“, „Ventilator Stufe 2“), Szenen („Szene Fernsehen“ oder
+  einfach der Name, z. B. „Gute Nacht“), Fragen („Wie warm ist es im Bad?“, „Wie feucht ist es im Keller?“, „Wie viel
+  Strom brauchen wir?“, „Ist die Stehlampe an?“, „Ist die Haustür abgeschlossen?“, „Wie spät ist es?“).
+- **Namen:** Geräte, Räume und Szenen mit ihren Namen aus der Cloud, unscharf (Hörfehler, „Kueche_Arbeitsplatte“,
+  zusammengesetzte Wörter). Unter *Einstellungen → Sprache* lassen sich je Gerät, Raum und Szene weitere
+  **Sprachnamen** eintragen und Geräte für die Sprache sperren. Alle Namen gehen als Hinweis an Whisper – eigene
+  Bezeichnungen werden damit deutlich sicherer erkannt.
+- **Rückfragen:** Auf „Welcher Rollladen?“ reicht als nächster Satz „Terrasse“.
+- **Raum des Mikrofons:** Kommt im Satz kein Raum vor, gilt der Raum des Mikrofons („Licht an“, „Rollos runter“).
+- **Türen, Schlösser, Taster (Türfalle)** sind gesperrt, bis sie unter *Sprache* freigegeben werden. Ein Schlossbefehl
+  per Sprache gilt nur 30 s (kein späteres Öffnen beim Aufwachen des Schlosses). „Nur Anzeige“ gilt auch für Sprache.
+- **Ausprobieren:** *Einstellungen → Sprache*: Satz eintippen (oder „nur prüfen“), WAV-Datei prüfen oder – über
+  https bzw. auf dem Cloud-Rechner selbst – das Mikrofon des Browsers (Knopf halten und sprechen). Die letzten
+  Befehle stehen darunter.
+
+| Modell (*Spracherkennung*) | Download | RAM | Zeit je Befehl (4 Kerne, 2,3 GHz) |
+|---|---|---|---|
+| `tiny` | 75 MB | ~300 MB | ~0,4 s, viele Hörfehler |
+| `base` | 150 MB | ~400 MB | ~0,7 s |
+| `small` (Standard) | 500 MB | ~800 MB | ~1,5 s |
+| `medium` | 1,5 GB | ~2 GB | ~4 s |
+
+Stimme (Piper, deutsch): Thorsten, Kerstin, Ramona, Eva, Karlsson, Pavoque u. a. (je 20–110 MB), Wechsel in der
+Oberfläche. Das Image des Dienstes ist etwa 850 MB groß.
+
+### Einschalten
+
+In der `.env`:
+```
+VOICE=1
+COMPOSE_PROFILES=voice
+```
+dann im Ordner `cloud/`: `docker compose up -d --build`. Der Updater baut den Dienst danach bei jedem Update mit.
+Weitere Profile mit Komma (`COMPOSE_PROFILES=voice,ntfy`). Ohne Docker (`install.sh --native`): `VOICE=1` in die
+`.env`, dann `sudo pagurus-cloud update` – das legt `venv-voice` und den Dienst `pagurus-voice` an.
+
+Die Modelle in `data/voice` muss man nicht sichern, der Dienst lädt sie bei Bedarf neu.
+
+**Mikrofone im Raum (Satelliten)** folgen als eigene Firmware; die Cloud-Seite (`POST /api/voice/audio`) steht.
+
 ## Erkennung: Gesichter, QR-Codes, Kennzeichen
 
 Läuft in der Cloud selbst (`app/vision.py`), nur CPU, ohne Internet – außer einmal zum Laden der Modelle
@@ -497,6 +546,9 @@ Sicherung: den Ordner `data/` kopieren.
 | `WIZ` | `1` (Standard) = WiZ-Lampen/-Steckdosen lokal steuern, `0` = aus (keine Suche, keine Abfrage) |
 | `DHCP` | `0` (Standard) = aus, `1` = Add-on DHCP + DNS (mit `COMPOSE_FILE`, `DHCP_PARENT`, `DHCP_IP`, `DHCP_SUBNET`, `DHCP_GATEWAY`, siehe „DHCP und DNS“) |
 | `DNS_PORT` | Port des DNS-Servers im Add-on (Standard 53, `0` = kein DNS) |
+| `VOICE` | `0` (Standard) = aus, `1` = Add-on Sprachsteuerung (mit `COMPOSE_PROFILES=voice`, siehe „Sprachsteuerung“) |
+| `WHISPER_MODEL`, `PIPER_VOICE` | Startwerte für Spracherkennung (Standard `small`) und Stimme (`de_DE-thorsten-medium`); danach in der Oberfläche |
+| `VOICE_THREADS` | Rechenkerne für die Spracherkennung (Standard `0` = alle) |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
 `OFFLINE_AFTER` (s ohne Lebenszeichen bis „offline“, Standard 180), `OFFLINE_ALERT_AFTER` (s offline bis zur
@@ -572,6 +624,9 @@ von sich aus, im Portal kann man schalten und Meldungen sehen. Einrichtung: [`po
 | GET | `/api/energy/months?dev=…` | Energie pro Monat |
 | GET | `/api/energy/by_device?days=30` | Verbrauch je Gerät |
 | GET | `/api/alerts` · POST `/api/alerts/ack` | Meldungen, `{"id":…}` oder alle quittieren |
+| POST | `/api/voice/text` | Sprachbefehl als Text: `{"text":"Licht Küche an","room":"Küche","run":true}` → Antwortsatz |
+| POST | `/api/voice/audio?room=…` | Aufnahme (WAV oder PCM 16 bit mono, `rate=16000`) → erkannter Text, Antwort |
+| GET | `/api/voice/tts?text=…` | Antwortsatz als WAV (Piper) |
 
 ## Nuki Smart Lock (MQTT)
 

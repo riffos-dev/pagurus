@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus Cloud 1.62.0
+## Pagurus Cloud 1.63.0
 - **Rollos fahren versetzt.** Zeitpläne, Regeln, Szenen und Beschattung fahren mehrere Rollos nacheinander: das erste
   sofort, dann je eins im Abstand von 60 s (Rubrik Rollos → *Versetzt fahren*, 0 = alle gleichzeitig). „Auch von
   Hand“ (Standard an) gilt für *Alle auf/zu*, Räume und Szenen; ein einzelnes Rollo von Hand fährt immer sofort und
@@ -16,6 +16,22 @@
   und stellt Shellys und Pagurus-Geräte auf den eigenen Zeitserver.
 - Geräte-Sicherung (Einstellungen → Geräte) enthält bei Shellys jetzt auch die Zeitpläne des Geräts.
 - Demo: einige Demo-Geräte haben eigene Zeitpläne zum Ausprobieren.
+
+## Pagurus Cloud 1.62.0
+- **Sprachsteuerung (Add-on, Standard aus):** Sprachbefehle ohne Alexa und ohne Internet. Neuer Dienst
+  `pagurus-voice` (cloud/voice) mit Spracherkennung faster-whisper und Sprachausgabe Piper, die Befehle versteht die
+  Cloud selbst (voice.py). Einschalten mit `VOICE=1` und `COMPOSE_PROFILES=voice` in der `.env`, ohne Docker legt
+  `install.sh` `venv-voice` und den Dienst `pagurus-voice` an.
+- Versteht Licht/Schalter, Dimmen, Rollos (auch Position, Raum, alle, stopp), Klima (Temperatur, Modus, Lüfter),
+  Deckenventilatoren am IR-Sender, Szenen und Fragen nach Temperatur, Feuchte, Strom, Zustand, Uhrzeit und Datum.
+  Namen unscharf (Hörfehler, zusammengesetzte Wörter), Rückfragen („Welcher Rollladen?“ → „Terrasse“), Raum des
+  Mikrofons als Vorgabe. Türen, Schlösser und Taster nur nach Freigabe, Schlossbefehle gelten dann 30 s.
+- *Einstellungen → Sprache:* Modell (tiny bis large-v3-turbo) und Stimme wählbar, Sprechtempo, Rechenkerne, Antworten
+  vorlesen; je Gerät, Raum und Szene Freigabe und eigene Sprachnamen (auch als Hinweis für Whisper); Ausprobieren
+  per Text, WAV-Datei oder Browser-Mikrofon (https/localhost); letzte Befehle.
+- Schnittstelle: `POST /api/voice/text`, `POST /api/voice/audio`, `GET /api/voice/tts`. Grundlage für die
+  Sprach-Satelliten (eigene Firmware folgt).
+- Gemessen (Xeon 2,3 GHz, 4 Kerne): Modell `small` ~1,5 s je Befehl, ~800 MB RAM; Image ~850 MB.
 
 ## Pagurus Cloud 1.61.0
 - **Neuer Reiter „Verlauf“:** Messwerte und Zustände werden langfristig gespeichert und als Kurven gezeigt –
