@@ -242,6 +242,9 @@ void loadCfg() {
   cfg.mqPrefix = prefs.getString("mqPre", "");
   cfg.updUrl = prefs.getString("updUrl", DEF_UPD_URL);
   cfg.updUrl.replace("/oeltensack/pagurus-os/", "/riffos-dev/pagurus/");   // Repo umgezogen (GitHub leitet nur weiter)
+  // Vor 1.22 eingerichtet: Adresse zeigt noch auf update/hermit-<variante>.json – auf die eigene Datei umstellen
+  { int u = cfg.updUrl.indexOf("/update/hermit-");
+    if (u >= 0) cfg.updUrl = cfg.updUrl.substring(0, u) + "/update/" DEV_VARIANT ".json"; }
   cfg.updMode = prefs.getString("updMode", "check");
   cfg.beep = prefs.getBool("beep", DEF_BEEP);
   cfg.tOffset = prefs.getFloat("tOff", 0);

@@ -13,6 +13,12 @@
   Mikrofon-Verstärkung, Betriebsart und Sprachdienst in der Weboberfläche. Teileliste und Anschlüsse:
   `esp32/README.md`. Pagurus Werkzeug kennt die Variante.
 - Sprechstelle Haustür: Weboberfläche las ihre Einstellungen unter falschem Namen (`intercom` statt `intercom:0`).
+- **Updates für Geräte aus der Hermit-Zeit:** Wer vor 1.22 mit `update/hermit-<variante>.json` eingerichtet wurde
+  (z. B. Shelly Duo), heißt seit der Umbenennung `pagurus-<variante>` und fand in dieser Datei keinen passenden
+  Eintrag mehr („Keine Datei für pagurus-duo“). Die Firmware stellt die Update-Adresse beim Start jetzt auf
+  `update/pagurus-<variante>.json` um. Für ältere Stände enthält `update/hermit-*.json` ab sofort zusätzlich den
+  Eintrag `pagurus-<variante>` (Release-Skript und aktuelle 1.34.1-Dateien) – die Geräte finden ihr Update damit
+  auch ohne neue Firmware.
 
 ## Pagurus Cloud 1.66.0
 - **Sprach-Satelliten** für das Add-on Sprache: Mikrofon und Lautsprecher im Raum (Pagurus OS auf ESP32-S3,
