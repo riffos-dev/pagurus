@@ -43,6 +43,11 @@ def row_id(dev, comp):
 
 
 SENSOR_COMPS = ("temperature:", "humidity:", "illuminance:")
+# Energiezaehler (Shelly Pro 3EM, Pagurus OS auf Shelly 3EM): em:0 (Phasen, Leistung) und emdata:0 (Zaehlerstaende)
+# landen in der Hauptzeile des Geraets – beim 3EM zusammen mit dem Schuetz-Ausgang switch:0.
+EM_COMPS = ("em:", "emdata:")
+EM_KEYS = ("em", "em_raw", "emdata_raw", "phases", "apower", "current", "voltage", "freq", "aenergy", "ret_aenergy",
+           "em_errors")
 POLL_S = 30
 
 # Gen1-Batteriefuehler mit Original-Firmware (Shelly Door/Window 1/2, H&T): melden per MQTT im Gen1-Format
@@ -217,7 +222,9 @@ class Bus:
             comp = rest[7:]
             if comp == "wifi" and isinstance(d, dict) and d.get("sta_ip"):
                 set_ip(dev, d["sta_ip"])
-            if comp.startswith(MAIN_COMPS):
+            if comp.startswith(EM_COMPS) and isinstance(d, dict):
+                em_status(dev, comp, d, live=live)
+            elif comp.startswith(MAIN_COMPS):
                 set_status(self.chan_row(dev, comp), comp, d, live=live)
             elif comp.startswith(SENSOR_COMPS):
                 shade.sensor(dev, comp, d)
@@ -254,7 +261,9 @@ class Bus:
                 for k, v in p.items():
                     if k == "wifi" and isinstance(v, dict) and v.get("sta_ip"):
                         set_ip(dev, v["sta_ip"])
-                    if isinstance(v, dict) and k.startswith(MAIN_COMPS):
+                    if isinstance(v, dict) and k.startswith(EM_COMPS):
+                        em_status(dev, k, v)
+                    elif isinstance(v, dict) and k.startswith(MAIN_COMPS):
                         set_status(row_id(dev, k), k, v, merge=True)
                     elif isinstance(v, dict) and k.startswith(SENSOR_COMPS):
                         shade.sensor(dev, k, v)
@@ -287,7 +296,7 @@ class Bus:
         topics |= {f"{dev}/online", f"{dev}/info", f"{dev}/status/sys", f"{dev}/status/wifi",
                    f"{dev}/status/mqtt", f"{dev}/status/switch:0", f"{dev}/status/switch:1",
                    f"{dev}/status/input:0", f"{dev}/status/input:1", f"{dev}/status/input:2", f"{dev}/status/cover:0", f"{dev}/status/light:0", f"{dev}/status/cct:0", f"{dev}/status/rgbw:0",
-                   f"{dev}/status/fan:0", f"{dev}/status/ir:0"}
+                   f"{dev}/status/fan:0", f"{dev}/status/ir:0", f"{dev}/status/em:0", f"{dev}/status/emdata:0"}
         if self.connected:
             for t in topics:
                 self.c.publish(t, b"", retain=True)
@@ -307,7 +316,9 @@ class Bus:
         """Vollstaendigen Status per RPC holen – fuer Geraete, die keinen Status per MQTT senden."""
         st = self.rpc(dev, "Shelly.GetStatus")
         for k, v in (st or {}).items():
-            if isinstance(v, dict) and k.startswith(MAIN_COMPS):
+            if isinstance(v, dict) and k.startswith(EM_COMPS):
+                em_status(dev, k, v)
+            elif isinstance(v, dict) and k.startswith(MAIN_COMPS):
                 set_status(self.chan_row(dev, k), k, v, merge=True)
             elif isinstance(v, dict) and k.startswith(SENSOR_COMPS):
                 shade.sensor(dev, k, v)
@@ -327,7 +338,7 @@ class Bus:
             except Exception:
                 pass
             st = json.loads(r["status"] or "{}")
-            if not (r["comp"] or "").startswith(MAIN_COMPS) or not any(k in st for k in ("output", "state", "mode", "apower")):
+            if not (r["comp"] or "").startswith(MAIN_COMPS + ("em:",)) or not any(k in st for k in ("output", "state", "mode", "apower")):
                 self.fetch_status(dev)
             if dev in self.ntf_checked:
                 return
@@ -569,11 +580,57 @@ def set_ip(dev, ip):
     q("UPDATE devices SET ip=? WHERE (id=? OR id LIKE ?) AND COALESCE(ip,'')!=?", (ip, dev, dev + "~%", ip))
 
 
+def em_fields(comp, raw):
+    """em:/emdata: (Feldnamen wie Shelly Pro 3EM) in die Felder der Geraetezeile uebersetzen: Leistung, Strom,
+    Spannung fuer Karte, Regeln und Leistungsverlauf; Phasen fuer die Anzeige; aenergy.total = Bezug in Wh."""
+    out = {}
+    if comp.startswith("emdata:"):
+        if raw.get("total_act") is not None:
+            out["aenergy"] = {"total": float(raw["total_act"])}
+        if raw.get("total_act_ret") is not None:
+            out["ret_aenergy"] = {"total": float(raw["total_act_ret"])}
+        return out
+    out["em"] = True
+    if raw.get("total_act_power") is not None:
+        out["apower"] = raw["total_act_power"]
+    if raw.get("total_current") is not None:
+        out["current"] = raw["total_current"]
+    phases = []
+    for p in "abc":
+        if f"{p}_act_power" in raw or f"{p}_voltage" in raw:
+            phases.append({"w": raw.get(f"{p}_act_power"), "v": raw.get(f"{p}_voltage"), "a": raw.get(f"{p}_current"),
+                           "pf": raw.get(f"{p}_pf")})
+    if phases:
+        out["phases"] = phases
+        volts = [x["v"] for x in phases if isinstance(x.get("v"), (int, float)) and x["v"] > 50]
+        out["voltage"] = round(sum(volts) / len(volts), 1) if volts else None
+    if raw.get("a_freq") is not None:
+        out["freq"] = raw["a_freq"]
+    out["em_errors"] = raw.get("errors") or []
+    return out
+
+
+def em_status(dev, comp, d, live=True):
+    """Status eines Energiezaehlers (em:0 / emdata:0) – auch Teil-Meldungen (NotifyStatus) werden zusammengefuehrt."""
+    ensure(dev)
+    r = q("SELECT status, comp FROM devices WHERE id=?", (dev,), one=True)
+    old = json.loads(r["status"] or "{}") if r else {}
+    key = "emdata_raw" if comp.startswith("emdata:") else "em_raw"
+    raw = {**(old.get(key) or {}), **d}
+    f = em_fields(comp, raw)
+    f[key] = raw
+    main = r["comp"] if r and r["comp"] and r["comp"].startswith(MAIN_COMPS) else "em:0"
+    set_status(dev, main, f, merge=True, live=live)
+
+
 def set_status(dev, comp, st, merge=False, live=True):
     ensure(dev)
     r = q("SELECT status, comp, last_total FROM devices WHERE id=?", (dev,), one=True)
-    old = json.loads(r["status"] or "{}") if r["comp"] in (None, comp) else {}
+    prev = json.loads(r["status"] or "{}")
+    old = prev if r["comp"] in (None, comp) else {}
     new = {**old, **st} if merge else st
+    if prev.get("em") and not st.get("em"):      # Schuetz (switch:0) und Zaehler (em:0) teilen sich die Zeile
+        new = {**{k: prev[k] for k in EM_KEYS if k in prev}, **new}
     q("UPDATE devices SET status=?, comp=? WHERE id=?", (json.dumps(new), comp, dev))
     if not live:
         return                                    # alter Stand vom Broker: nichts verbuchen

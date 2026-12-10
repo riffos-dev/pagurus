@@ -14,7 +14,7 @@ from tkinter import ttk, filedialog, messagebox
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import pagurus_flash as hf  # noqa: E402
 
-VARIANTS = ["automatisch", "pagurus-1", "pagurus-1-addon", "pagurus-1pm", "pagurus-1pm-addon", "pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-rgbw2", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112", "pagurus-i3",
+VARIANTS = ["automatisch", "pagurus-1", "pagurus-1-addon", "pagurus-1pm", "pagurus-1pm-addon", "pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-rgbw2", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-3em", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112", "pagurus-i3",
             "pagurus-1pm-meter", "pagurus-plugs-meter", "pagurus-plug-meter"]
 KIND_NAMES = {"stock": "Original-Shelly-Firmware", "tasmota": "Tasmota", "esphome": "ESPHome", "loader": "Pagurus Loader", "pagurus": "Pagurus OS"}
 
@@ -40,7 +40,7 @@ class App:
         main = ttk.Frame(root, padding=12)
         main.pack(fill="both", expand=True)
         ttk.Label(main, text="\U0001F41A  RiffOS Flasher", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(main, text="Shelly 1 · 1PM · 2.5 · Plug · Plug S · Duo · Dimmer 2 (Gen1) – von Original-Firmware, Tasmota oder Pagurus",
+        ttk.Label(main, text="Shelly 1 · 1PM · 2.5 · 3EM · Plug · Plug S · Duo · Dimmer 2 (Gen1) – von Original-Firmware, Tasmota oder Pagurus",
                   foreground="#666").pack(anchor="w", pady=(0, 10))
 
         # --- Geraet

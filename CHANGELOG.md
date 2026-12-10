@@ -1,5 +1,23 @@
 # Änderungen
 
+## Pagurus OS 1.34.0
+- **Shelly 3EM** (`SHEM-3`) wird unterstützt: neue Variante `pagurus-3em` mit eigenem ADE7880-Treiber (I2C 0x38, IRQ0
+  jede Sekunde, Rückfall auf Abfrage). API wie Shelly Pro 3EM: `em:0` (Leistung, Scheinleistung, Spannung, Strom,
+  cos φ, Frequenz je Phase, Summen) und `emdata:0` (Bezug/Einspeisung je Phase in Wh), dazu `switch:0` für das Relais.
+  Gen1 `/status` mit `emeters[]`, `/emeter/0…2`. MQTT `status/em:0`, `status/emdata:0`, alle 15 s.
+- Kalibrierung aus der Original-Firmware: beim ersten Start wird `calib.dat` im alten Dateisystem gesucht und
+  übernommen; `Pagurus.EmCalib` liest/setzt sie, `Pagurus.EmTotals` übernimmt Zählerstände. Weboberfläche mit Karte
+  „Energiezähler“. Anlass: Shelly 3EM unter 192.168.3.105.
+
+## Pagurus Cloud 1.57.0
+- Energiezähler (Pagurus-3EM und Shelly Pro 3EM, `em:0`/`emdata:0`): Karte zeigt Gesamtleistung, Strom, Spannung,
+  Phasen L1–L3 und Einspeisung; Energieauswertung aus `total_act`. Beim Pagurus-3EM bleibt der Schaltknopf für das Relais.
+
+## Pagurus Werkzeug 1.0.9
+- Shelly 3EM (`SHEM-3`): Flasher spielt `pagurus-3em` über mg2tasmota-`ShellyEM` (App-Name `shellyem3`) auf. Vorher
+  werden `calib.dat`, Zählerstände und Einstellungen nach `backups/3em_<MAC>_<Zeit>.json` gesichert, danach
+  automatisch eingespielt. USB-Variante „Shelly 3EM (drei Phasen)“, Tasmota-Vorlage „Shelly 3EM“.
+
 ## Pagurus OS 1.33.0
 - **Shelly i3** (`SHIX3-1`) wird unterstützt: neue Variante `pagurus-i3` mit drei Eingängen und ohne Relais – wie ein
   Shelly Plus i4 nur `input:0…2` (SW1 GPIO14, SW2 GPIO12, SW3 GPIO13). Je Eingang Taster oder Schalter, Name,

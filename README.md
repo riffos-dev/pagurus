@@ -18,6 +18,7 @@ Alles läuft lokal; wer eine Übersicht will, nimmt die optionale **[Pagurus Clo
 | **Shelly Duo** (E27/GU10, weiß) | `pagurus-duo` | Shelly Duo Bulb Gen3 (`cct:0`) | Helligkeit, Farbtemperatur 2700–6500 K, Überblenden |
 | **Shelly 2.5** (`SHSW-25`) | `pagurus-25` | Shelly Plus 2PM (`switch:0`, `switch:1`) | zwei Kanäle mit Leistung, Spannung, Strom, cos φ, Energie (ADE7953), Temperatur |
 | **Shelly 2.5 Rollladen** | `pagurus-25-cover` | Shelly Plus 2PM im Rollladenbetrieb (`cover:0`) | Auf/Ab/Stopp, Position nach Kalibrierfahrt, Endlagen am Motorstrom, Hinderniserkennung |
+| **Shelly 3EM** (`SHEM-3`) | `pagurus-3em` | Shelly Pro 3EM (`em:0`, `emdata:0`) plus `switch:0` | drei Phasen: Leistung, Spannung, Strom, cos φ, Frequenz, Bezug/Einspeisung (ADE7880); Original-Kalibrierung und Zählerstände werden übernommen |
 | **Shelly i3** (`SHIX3-1`) | `pagurus-i3` | Shelly Plus i4 (`input:0…2`, kein Relais) | drei Eingänge als Taster oder Schalter, Aktionen, MQTT, Taster in der Cloud |
 | **Shelly Dimmer 2** (`SHDM-2`) | `pagurus-dimmer2` | Shelly Dimmer Gen3 (`light:0`) | Dimmen per Taster (1 oder 2), Leistung, Energie, Temperatur, Licht bleibt beim Update an |
 | **Sonoff RF Bridge 433** (R2 mit EFM8, 1 MB) | `pagurus-rfbridge` | eigene Komponente `rf`, Funksteckdosen als `switch:<n>` | Codes empfangen, speichern (Taste, Kontakt, Schalter), senden; Aktionen je Code; Standard- und Portisch-Firmware |
@@ -115,7 +116,7 @@ Einrichtung: **[cloud/README.md](cloud/README.md)**
 | Dokument | Inhalt |
 |---|---|
 | **[docs/FLASHEN.md](docs/FLASHEN.md)** | Flasher (grafisch, Konsole, EXE), Wege von Original-Firmware und Tasmota, Pagurus Loader, serielles Flashen, Updates, Fehlersuche |
-| **[docs/GERAETE.md](docs/GERAETE.md)** | Pinbelegung, Eingänge, Messung und Kalibrierung, LEDs, WLAN-Reset, Add-on, Plug S, Duo, Dimmer 2, Shelly 2.5, i3, RF Bridge |
+| **[docs/GERAETE.md](docs/GERAETE.md)** | Pinbelegung, Eingänge, Messung und Kalibrierung, LEDs, WLAN-Reset, Add-on, Plug S, Duo, Dimmer 2, Shelly 2.5, i3, 3EM, RF Bridge |
 | **[docs/API.md](docs/API.md)** | Alle RPC-Methoden, Statusfelder, Aktionen und Platzhalter, Gen1-Endpunkte, Diagnose, Unterschiede zu Gen2 |
 | **[docs/WERKZEUG.md](docs/WERKZEUG.md)** | Pagurus Werkzeug: USB-Flasher (Chip-Erkennung, alle Varianten ESP8266/ESP32/C3/S3) und Netzwerk-Updater für alle Geräte, mit Update über den PC als Rückfallweg |
 | **[docs/SCANNER.md](docs/SCANNER.md)** | Pagurus Scanner: findet Shelly Gen1/Gen2+, Tasmota und Pagurus OS im Netz (Windows) |

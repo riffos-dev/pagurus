@@ -14,7 +14,7 @@ h1{font-size:18px;margin:0}main{max-width:760px;margin:auto;padding:12px}
 h2{font-size:13px;margin:0 0 12px;color:var(--m);text-transform:uppercase;letter-spacing:.06em}
 .big{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
 #btn,#btn2{width:104px;height:104px;border-radius:50%;border:0;font-size:22px;font-weight:700;color:#fff;background:var(--off);cursor:pointer;transition:.2s}
-#btn.on,#btn2.on{background:var(--on);box-shadow:0 0 24px #3fb95066}.c2,.cv,.cvp,.chs,.cvx,.rf{display:none}.rft td{padding:6px 4px}.rft .bt{margin:0 4px 0 0;padding:5px 10px}
+#btn.on,#btn2.on{background:var(--on);box-shadow:0 0 24px #3fb95066}.c2,.cv,.cvp,.chs,.cvx,.rf,.em{display:none}.rft td{padding:6px 4px}.rft .bt{margin:0 4px 0 0;padding:5px 10px}
 .cvb{display:flex;gap:10px;flex-wrap:wrap}.cvb .bt{flex:1;min-width:90px;font-size:16px;padding:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;flex:1}
 .v{font-size:19px;font-weight:600}.l{font-size:12px;color:var(--m)}
@@ -57,6 +57,14 @@ code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px}
 <div><div class="v" id="up">–</div><div class="l">Laufzeit</div></div>
 <div><div class="v" id="fl">–</div><div class="l">Flash</div></div>
 </div></div><div class="l" id="src" style="margin-top:12px"></div></div>
+<div class="card em"><h2>Energiezähler <span id="emcal" style="text-transform:none;letter-spacing:0"></span></h2>
+<table id="emt"></table>
+<div class="grid" style="margin-top:12px"><div><div class="v" id="emw">–</div><div class="l">Leistung gesamt</div></div>
+<div><div class="v" id="emi">–</div><div class="l">Bezug gesamt</div></div><div><div class="v" id="emr">–</div><div class="l">Einspeisung gesamt</div></div></div>
+<div class="l" id="eme" style="margin-top:8px;color:var(--e)"></div>
+<details style="margin-top:10px"><summary class="l" style="cursor:pointer">Kalibrierung (calib.dat der Original-Firmware)</summary>
+<textarea id="emcj" placeholder='{"rms":{"current_a":…},"angles":{…},"powers":{"totactive":{…}}}'></textarea>
+<button class="bt" onclick="emCal()">Übernehmen</button><button class="bt g" onclick="emCalGet()">Aktuelle Werte zeigen</button></details></div>
 <div class="card lt"><h2>Licht</h2>
 <label>Helligkeit: <b id="brv">–</b></label><input type="range" id="bri" min="1" max="100" onchange="setL({brightness:+this.value})" oninput="$('brv').textContent=this.value+' %'">
 <div class="cto"><label>Farbtemperatur: <b id="ctv">–</b></label><input type="range" id="ctr" min="2700" max="6500" step="50" onchange="setL({ct:+this.value})" oninput="$('ctv').textContent=this.value+' K'">
@@ -310,6 +318,7 @@ $('tc').textContent=sw.temperature?fmt(sw.temperature.tC,1,'°C'):'–';$('in').
 $('xsg').innerHTML=Object.keys(s).filter(k=>/^(temperature|humidity):1\d\d$/.test(k)).map(k=>{const x=s[k],t=k[0]=='t',n=((CFG||{})[k]||{}).name;return `<div><div class="v">${x.errors?'Fehler':t?fmt(x.tC,1,'°C'):fmt(x.rh,0,'%')}</div><div class="l">${esc(n||(t?'Fühler '+(x.id-99):'Feuchte'))}</div></div>`}).join('');
 if(s.mqtt)$('q_st').textContent=$('q_en').checked?(s.mqtt.connected?'verbunden':'nicht verbunden'):'aus';$('rs').textContent=s.wifi.rssi!=null?s.wifi.rssi+' dBm':(s.wifi.ap_active?'AP':'–');$('w_bss').textContent=s.wifi.bssid?s.wifi.bssid+' · Kanal '+s.wifi.channel+' · '+s.wifi.rssi+' dBm'+(s.wifi.roams?' · '+s.wifi.roams+'× gewechselt':'')+(s.wifi.ap_switches?' · '+s.wifi.ap_switches+'× AP ohne Netz gemieden':''):'–';$('ip').textContent=(s.wifi.sta_ip||'–')+(s.wifi.fallback?' (Ersatz-IP, DHCP fehlt)':'');$('up').textContent=upt(s.sys.uptime);
 const fr=s.sys.flash_real,fh=s.sys.flash_size;$('fl').textContent=(fr/1048576)+' MB'+(fr<fh?' ⚠':'');$('fl').title='Header '+(fh/1048576)+' MB, Chip-ID '+s.sys.flash_id+', OTA frei '+Math.round(s.sys.ota_free/1024)+' KB';
+{const E=s['em:0'];SH('.em',!!E);if(E){const D=s['emdata:0']||{},kw=v=>fmt((v||0)/1000,1,'kWh');$('emt').innerHTML='<tr><td></td><td class="l">Leistung</td><td class="l">Spannung</td><td class="l">Strom</td><td class="l">cos φ</td><td class="l">Bezug</td></tr>'+['a','b','c'].map((p,i)=>`<tr><td><b>L${i+1}</b></td><td>${fmt(E[p+'_act_power'],1,'W')}</td><td>${fmt(E[p+'_voltage'],1,'V')}</td><td>${fmt(E[p+'_current'],2,'A')}</td><td>${E[p+'_pf']==null?'–':dez(E[p+'_pf'],2)}</td><td>${kw(D[p+'_total_act_energy'])}</td></tr>`).join('');$('emw').textContent=fmt(E.total_act_power,1,'W');$('emi').textContent=kw(D.total_act);$('emr').textContent=kw(D.total_act_ret);$('eme').textContent=E.errors?'Messchip antwortet nicht':''}}
 $('src').textContent=(RF||IX)?(s.sys.time||''):(CH2?'Kanal 1 · ':'')+'Quelle: '+sw.source+(sw.timer_duration?' · Timer '+sw.timer_duration+' s':'')+(sw.errors?' · Fehler: '+sw.errors.join(', '):'')+(s.sys.time?' · '+s.sys.time:'');
 document.querySelectorAll('.pm').forEach(e=>e.style.display=PM?'':'none');const VI='voltage' in sw;if(VI){$('vo').textContent=fmt(sw.voltage,1,'V');$('cu').textContent=sw.current==null?'–':fmt(sw.current,3,'A')+(sw.pf!=null?' · '+dez(sw.pf,2):'')}document.querySelectorAll('.vi').forEach(e=>e.style.display=VI?'block':'none')}catch(e){}}
 $('btn').onclick=()=>MT||run(async()=>{await rpc(cmp()+'.Toggle',{id:0});poll()});
@@ -332,6 +341,7 @@ stmLine()}
 if(!CV&&!RF){['in_mode','initial_state','auto_on_delay','auto_off_delay','power_limit','temp_limit'].forEach(k=>$('s_'+k).value=sw[k]??'');
 $('s_name').value=sw.name||'';$('s_auto_on').checked=sw.auto_on;$('s_auto_off').checked=sw.auto_off;$('i_type').value=inp.type;$('i_invert').checked=inp.invert;$('i_filter').value=inp.filter||'ac';if(CH2)fillSw()}
 showCal();
+{const e=c['em:0'];if(e){const k=(e.pm_calibration||{}).source;$('emcal').textContent='· Kalibrierung: '+({default:'Startwerte – ungenau!','stock-fs':'aus Original-Firmware',import:'aus calib.dat',manual:'von Hand'}[k]||k);$('emcal').style.color=k=='default'?'var(--e)':''}}
 $('y_name').value=c.sys.device.name||'';$('y_tz').value=c.sys.location.tz;$('y_sntp').value=c.sys.sntp.server;$('y_led').checked=c.sys.ui.led;
 AV=!!c.sensoraddon;SH('.ax',AV);if(AV)xaFill(c);const x=c['input:100'];AO=!!x;if(x){$('x_name').value=x.name||'';$('x_type').value=x.type;$('x_rel').value=x.relay_action;$('x_inv').checked=x.invert;$('x_out').checked=x.addon_out_invert}document.querySelectorAll('.ao').forEach(e=>e.style.display=AO?'block':'none');
 const w=c.wifi.sta;$('w_ssid').value=w.ssid||'';$('w_mode').value=w.ipv4mode;$('w_ip').value=w.ip||'';$('w_nm').value=w.netmask||'';$('w_gw').value=w.gw||'';$('w_dns').value=w.nameserver||'';const f=w.fallback||{};$('w_fb').value=f.mode||'last';$('w_fip').value=f.ip||'';$('w_fnm').value=f.netmask||'';$('w_fgw').value=f.gw||'';$('w_fdns').value=f.nameserver||'';$('w_fbi').textContent=f.last?`Letzte DHCP-Adresse: ${f.last.ip} (Gateway ${f.last.gw})`:'Noch keine DHCP-Adresse gemerkt';stat();if(c.wifi.roam){$('w_roam').checked=c.wifi.roam.enable;$('w_rthr').value=c.wifi.roam.rssi_thr}
@@ -377,6 +387,8 @@ const CSRC={default:'Standard (wie Tasmota)',reference:'mit Referenzlast kalibri
 function calCh(){return(CH2||CV)?+$('y_ch').value:0}
 function showCal(c){if(!c&&CFG){const ch=calCh();if(CV){const k=CFG['cover:0'].pm_calibration[ch];c={factor:k.factor,source:k.factor==1?'default':'manual',default:1}}else c=(CFG['switch:'+ch]||CFG['switch:0']||CFG['light:0']||{}).pm_calibration}if(!c)return;const FX=DM||CH2||CV;$('y_cf').textContent=(FX?'Faktor ':'')+dez(c.factor,4)+(FX?' · ':' W/Hz · ')+(FX&&c.source=='default'?'Standard':(CSRC[c.source]||c.source))+(c.source!='default'?' (Standard '+dez(c.default,4)+')':'');$('y_fac').value=dez(c.factor,4)}
 function calVI(){const p={};if($('y_vr').value)p.voltage=+$('y_vr').value;if($('y_ir').value)p.current=+$('y_ir').value;calib(p)}
+function emCal(){run(async()=>{let j;try{j=JSON.parse($('emcj').value)}catch(e){throw new Error('Kein gültiges JSON')}await rpc('Pagurus.EmCalib',{calib:j,source:'import'});await loadCfg()},'Kalibrierung übernommen')}
+function emCalGet(){run(async()=>{const r=await rpc('Pagurus.EmCalib');$('emcj').value=JSON.stringify(r.calib)})}
 function calib(p){run(async()=>{p.id=calCh();const r=await rpc(CV?'Switch.Calibrate':cmp()+'.Calibrate',p);CFG=await rpc('Shelly.GetConfig');if(r.factor!=null){showCal();toast('Faktor: '+dez(r.factor,4)+(DM||CH2||CV?'':' W/Hz'))}else toast('Spannung/Strom kalibriert')})}
 function showUpd(u,ver){if(!u)return;$('u_mode').value=u.mode;$('u_hour').value=u.hour;$('u_url').value=u.url;$('u_tok').placeholder=u.token_set?'gesetzt – leer lassen = unverändert':'kein Token';
 $('u_st').textContent=u.available?'Neue Version '+u.available+' verfügbar':'Aktuell ('+ver+')';$('u_inst').style.display=u.available?'':'none';

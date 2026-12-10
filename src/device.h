@@ -173,6 +173,28 @@
   #if defined(COVER_MODE)
     #define IS_COVER   1
   #endif
+#elif defined(DEVICE_SHELLY3EM)
+  // Shelly 3EM (SHEM-3): drei Phasen ueber ADE7880 (I2C 0x38), Schuetz-Ausgang, Taster, LED.
+  // Tasmota-Template {"NAME":"Shelly 3EM","GPIO":[1,1,288,1,32,8065,0,0,640,8064,608,224,8096,0],"FLAG":0,"BASE":18}
+  #define DEV_PREFIX   "pagurus-3em"
+  #define DEV_MODEL    "PAGURUS-3EM"
+  #define DEV_APP      "3EM"
+  #define GEN1_TYPE    "SHEM-3"
+  #define PIN_RELAY    15     // Schuetzsteuerung (O)
+  #define PIN_LED      2      // untere LED, aktiv HIGH
+  #define LED_ON_LEVEL HIGH
+  #define PIN_BTN      4      // Taster (gedrueckt = LOW): 10 s = WLAN-Reset
+  #define PIN_SDA      12     // ADE7880
+  #define PIN_SCL      14
+  #define PIN_EM_IRQ0  13     // LENERGY jede Sekunde
+  #define PIN_EM_IRQ1  5      // RSTDONE nach Reset
+  #define PIN_EM_RST   16
+  #define HAS_EM       1      // Gen2-Komponenten em:0 / emdata:0 wie Shelly Pro 3EM
+  #define HAS_INPUT    0
+  #define HAS_PM       0      // Relais ohne eigene Messung
+  #define HAS_TEMP     0
+  #define HAS_LED      1
+  #define PWR_CAL_DEFAULT 1.0f
 #elif defined(DEVICE_SHELLY1)
   #define DEV_PREFIX   "pagurus-1"
   #define DEV_MODEL    "PAGURUS-1"
@@ -267,8 +289,8 @@
 // Variante mit Shelly-Temperatur-Add-on (Gen1), genutzt als externer Tastereingang input:100.
 // Das Add-on fuehrt die Datenleitung ueber Optokoppler: GPIO0 = Ausgang (Leitung freigeben),
 // GPIO3 = Eingang. Taster zwischen DATA und GND des Add-ons.
-#if defined(WITH_ADDON) && (defined(DEVICE_PLUGS) || defined(DEVICE_PLUG) || defined(DEVICE_DUO) || defined(DEVICE_RGBW2) || defined(DEVICE_DIMMER2) || defined(DEVICE_SHELLY25) || defined(DEVICE_I3))
-  #error "Plug / Plug S / Duo / RGBW2 / Dimmer 2 / Shelly 2.5 / i3 haben keinen Add-on-Anschluss"
+#if defined(WITH_ADDON) && (defined(DEVICE_PLUGS) || defined(DEVICE_PLUG) || defined(DEVICE_DUO) || defined(DEVICE_RGBW2) || defined(DEVICE_DIMMER2) || defined(DEVICE_SHELLY25) || defined(DEVICE_I3) || defined(DEVICE_SHELLY3EM))
+  #error "Plug / Plug S / Duo / RGBW2 / Dimmer 2 / Shelly 2.5 / i3 / 3EM haben keinen Add-on-Anschluss"
 #endif
 // Messfirmware: nur Energiemessung, Relais bleibt an. Abschaltung bei Ueberlast/Uebertemperatur,
 // Wiedereinschalten nur von Hand am Taster bzw. SW-Eingang. Kein Schalten per RPC/HTTP.
@@ -411,6 +433,9 @@
 #endif
 #ifndef HAS_MGOS
   #define HAS_MGOS 1
+#endif
+#ifndef HAS_EM
+  #define HAS_EM 0
 #endif
 #define SERIAL_BUSY (HAS_DIM || HAS_RF)   // UART0 gehoert einem Koprozessor
 #if IS_COVER

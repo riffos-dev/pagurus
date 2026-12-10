@@ -48,7 +48,11 @@ GEN1_MODELS = {"SHSW-1": ("Shelly1", "pagurus-1"), "SHSW-PM": ("Shelly1PM", "pag
                "SHRGBW2": ("ShellyRGBW2", "pagurus-rgbw2"),
                "SHDM-2": ("ShellyDimmer2", "pagurus-dimmer2"),
                "SHSW-25": ("Shelly25", "pagurus-25"),
-               "SHIX3-1": ("ShellyI3", "pagurus-i3")}
+               "SHIX3-1": ("ShellyI3", "pagurus-i3"),
+               "SHEM-3": ("ShellyEM", "pagurus-3em")}
+# Kein eigenes mg2tasmota-Paket: Paket des baugleichen Modells (gleiches 2-MB-Layout), App-Name des Geraets eintragen
+MG2X_APP = {"SHEM-3": "shellyem3"}
+BACKUPS = (ROOT if getattr(sys, "frozen", False) else ROOT / "tools") / "backups"
 ONE_MB = {"pagurus-rfbridge": "pagurus-loader-1m", "pagurus-plug1m": "pagurus-loader-1m-plug1m",
           "pagurus-sp112": "pagurus-loader-1m-sp112"}   # 1 MB: .bin.gz, Umweg ueber den 1-MB-Loader
 TASMOTA_MINIMAL = "http://ota.tasmota.com/tasmota/release/tasmota-minimal.bin.gz"
@@ -242,6 +246,8 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
             v = "pagurus-plug"
         elif "2.5" in name:
             v = "pagurus-25-cover" if (jget(dev, "/cm?cmnd=SetOption80") or {}).get("SetOption80") == "ON" else "pagurus-25"
+        elif "3em" in name:
+            v = "pagurus-3em"
         elif "dimmer 2" in name:
             v = "pagurus-dimmer2"
         elif "duo" in name and "rgbw" not in name:
@@ -263,8 +269,8 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
         elif "bridge" in n:
             v = "pagurus-rfbridge"
     if v and addon:
-        if v in ("pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-rgbw2", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112", "pagurus-i3"):
-            die("Plug / Plug S / Duo / Dimmer 2 / Shelly 2.5 / i3 / RF Bridge / 1-MB-Steckdosen haben keinen Add-on-Anschluss")
+        if v in ("pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-rgbw2", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112", "pagurus-i3", "pagurus-3em"):
+            die("Plug / Plug S / Duo / Dimmer 2 / Shelly 2.5 / i3 / 3EM / RF Bridge / 1-MB-Steckdosen haben keinen Add-on-Anschluss")
         v += "-addon"
     if v and cover is not None and v.startswith("pagurus-25"):
         v = "pagurus-25-cover" if cover else "pagurus-25"
@@ -538,12 +544,14 @@ def wait_pagurus(dev, seconds=180, mac=""):
         info = jget(dev, "/shelly", timeout=3) or {}
         if str(info.get("fw_id", "")).startswith(("pagurus-os", "hermit-os")):
             log(f"FERTIG: {info.get('id')} läuft mit {info.get('fw_id')} unter {dev.base}")
+            info["_ip"] = near
             return info
         if mac and time.time() >= next_mac:
             r = find_by_mac(mac, near)
             check_cancel()
             if r:
                 log(f"FERTIG: {r[1].get('id')} läuft mit {r[1].get('fw_id')} unter der NEUEN Adresse http://{r[0]}")
+                r[1]["_ip"] = r[0]
                 return r[1]
             next_mac = time.time() + 30
         for _ in range(6):
@@ -580,12 +588,63 @@ def apply_wifi(fw, kind, ssid, password):
     return out
 
 
+def em3_save(dev, info):
+    """Shelly 3EM: Kalibrierung (calib.dat) und Zaehlerstaende der Original-Firmware sichern.
+    Ohne calib.dat stimmen Spannung, Strom und Leistung unter Pagurus OS nur ungefaehr."""
+    st, body = dev.get("/calib.dat", 10)
+    try:
+        calib = json.loads(body) if st == 200 else None
+    except Exception:
+        calib = None
+    if not (isinstance(calib, dict) and isinstance(calib.get("rms"), dict) and "current_a" in calib["rms"]):
+        die("calib.dat des 3EM nicht lesbar (http://<ip>/calib.dat) – ohne Kalibrierung messen 3EM ungenau. Abbruch.")
+    status = jget(dev, "/status", 10) or {}
+    ems = status.get("emeters") or []
+    if len(ems) != 3:
+        die("Zählerstände des 3EM nicht lesbar (/status) – Abbruch")
+    totals = {}
+    for k, e in zip("abc", ems):
+        totals[f"{k}_total_act_energy"] = float(e.get("total") or 0)
+        totals[f"{k}_total_act_ret_energy"] = float(e.get("total_returned") or 0)
+    data = {"type": info.get("type"), "mac": info.get("mac"), "fw": info.get("fw"), "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "calib": calib, "totals": totals, "status": status, "settings": jget(dev, "/settings", 10)}
+    BACKUPS.mkdir(parents=True, exist_ok=True)
+    f = BACKUPS / f"3em_{norm_mac(info.get('mac'))}_{time.strftime('%Y%m%d-%H%M%S')}.json"
+    f.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    log(f"3EM gesichert: Kalibrierung und Zählerstände ({sum(v for k, v in totals.items() if 'ret' not in k) / 1000:.1f} kWh) → {f}")
+    return data
+
+
+def em3_restore(ip, args, saved):
+    """Nach dem Umflashen: Kalibrierung und Zaehlerstaende an Pagurus OS geben (RPC)."""
+    dev = Dev(ip, args.user, args.password)
+
+    def rpc(method, params):
+        body = json.dumps({"id": 1, "method": method, "params": params}).encode()
+        st, out = dev.req("/rpc", data=body, headers={"Content-Type": "application/json"}, timeout=15)
+        return json.loads(out)
+    for what, method, params in (("Kalibrierung", "Pagurus.EmCalib", {"calib": saved["calib"], "source": "import"}),
+                                 ("Zählerstände", "Pagurus.EmTotals", saved["totals"])):
+        for attempt in range(4):
+            try:
+                r = rpc(method, params)
+                if "error" in r or "code" in r:
+                    raise RuntimeError(r.get("message") or r.get("error"))
+                log(f"3EM: {what} übernommen")
+                break
+            except Exception as e:
+                if attempt == 3:
+                    log(f"3EM: {what} NICHT übernommen ({e}) – Sicherung liegt in {BACKUPS}, später per RPC {method} setzen")
+                time.sleep(3)
+
+
 def flash_stock(dev, args, info, variant, fw):
     model = GEN1_MODELS[info["type"]][0]
     pc = args.serve_ip or local_ip_for(args.ip)
     srv = Server(args.port, {"h.bin": fw})
     base = f"http://{pc}:{srv.port}"
-    app = getattr(args, "mg2x_app", None)
+    app = getattr(args, "mg2x_app", None) or MG2X_APP.get(info.get("type"))
+    em3 = em3_save(dev, info) if info.get("type") == "SHEM-3" else None
     if not app and info.get("type") == "SHRGBW2":
         mode = (jget(dev, "/settings") or {}).get("mode") or "color"
         app = f"rgbw2-{mode}"
@@ -624,7 +683,9 @@ def flash_stock(dev, args, info, variant, fw):
         if not wait_for(lambda: srv.served.get("h.bin"), 360, "Download von Pagurus OS"):
             die("Pagurus OS wurde nicht geladen. Gerät aus-/einschalten – mg2pagurus versucht es erneut, solange dieses Tool läuft.")
         time.sleep(10)
-        wait_pagurus(dev, 180, getattr(args, "mac", ""))
+        res = wait_pagurus(dev, 180, getattr(args, "mac", ""))
+        if em3 and res:
+            em3_restore(res.get("_ip") or dev.base.split("//")[1], args, em3)
     finally:
         srv.stop()
 
@@ -746,7 +807,7 @@ def flash_pagurus(dev, args, variant, fw):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Pagurus OS auf Shelly 1 / 1PM / Plug / Plug S / Duo / Dimmer 2 / 2.5 (Gen1) und Sonoff RF Bridge schreiben")
+    ap = argparse.ArgumentParser(description="Pagurus OS auf Shelly 1 / 1PM / Plug / Plug S / Duo / Dimmer 2 / 2.5 / 3EM (Gen1) und Sonoff RF Bridge schreiben")
     ap.add_argument("ip", help="IP-Adresse des Shelly")
     ap.add_argument("--addon", action="store_true", help="Variante mit Shelly Add-on installieren (Taster oder Fühler; bei Original-Firmware wird ein Add-on mit Fühler auch selbst erkannt)")
     ap.add_argument("--meter", action="store_true", help="Messfirmware (1PM / Plug S / Plug): nur Energiemessung, Reset nur am Taster/SW")
@@ -779,6 +840,7 @@ def main():
         log("Flashen per Kabel." + (" Lampe während des Vorgangs nicht ausschalten." if "duo" in variant
                                     else " Das Licht kann während des Vorgangs kurz ausgehen." if "dimmer" in variant
                                     else " Beide Relais bleiben während des Vorgangs aus." if "pagurus-25" in variant
+                                    else " Die Messung setzt kurz aus, Kalibrierung und Zählerstände werden übernommen." if "3em" in variant
                                     else " Relais bleibt während des Vorgangs aus."))
     if not args.yes and input("Fortfahren? [j/N] ").strip().lower() not in ("j", "ja", "y", "yes"):
         sys.exit(0)
