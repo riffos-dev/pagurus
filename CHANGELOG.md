@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus Cloud 1.60.0
+## Pagurus Cloud 1.61.0
 - **Sprachsteuerung (Add-on, Standard aus):** Sprachbefehle ohne Alexa und ohne Internet. Neuer Dienst
   `pagurus-voice` (cloud/voice) mit Spracherkennung faster-whisper und Sprachausgabe Piper, die Befehle versteht die
   Cloud selbst (voice.py). Einschalten mit `VOICE=1` und `COMPOSE_PROFILES=voice` in der `.env`, ohne Docker legt
@@ -15,6 +15,20 @@
 - Schnittstelle: `POST /api/voice/text`, `POST /api/voice/audio`, `GET /api/voice/tts`. Grundlage für die
   Sprach-Satelliten (eigene Firmware folgt).
 - Gemessen (Xeon 2,3 GHz, 4 Kerne): Modell `small` ~1,5 s je Befehl, ~800 MB RAM; Image ~850 MB.
+
+## Pagurus Cloud 1.60.0
+- **Benachrichtigungen** (Einstellungen → Benachrichtigungen, neues Modul `notify.py`): beliebig viele Empfänger
+  über **Telegram** (ein Bot, je Empfänger ein Chat; „Chats suchen“ findet die Chat-ID), **ntfy** (je Empfänger
+  eigenes Thema/Token), **E-Mail** (SMTP mit STARTTLS/SSL, Bild als Anhang) und die **Pagurus-App**. Je Empfänger
+  eigene Meldungsarten, Bilder an/aus und **Ruhezeit** mit Wochentagen; in der Ruhezeit nur erlaubte Arten
+  (Standard Rauch, Wasser, Alarm-Regeln). Test je Empfänger, Liste „Zuletzt gesendet“ mit Fehlern, Hauptschalter.
+  Die bisherige Push-Einstellung wird beim ersten Start als Empfänger übernommen.
+- Regel-Aktion **Benachrichtigen**: Empfänger wählbar, Kamerabild anhängen, Priorität normal/hoch/Alarm.
+- Neue feste Meldungen: **Tür/Fenster lange offen** (je Kontakt nach N min, Wiederholung, „wieder zu“),
+  **Wasseralarm** (Shelly Flood Gen2+, BTHome-Feuchte), **neuer fremder DHCP-Server** auch beim Mitlesen.
+- Meldungen haben jetzt `app` (soll die App klingeln) und `img` (Bild unter `/api/alerts/<id>/img`); Klingel,
+  Kamera und Erkennung speichern ihr Bild dort, die Meldungsliste zeigt „📷 Bild“. Portal reicht `app` und `img` durch
+  (portal/ neu hochladen, sonst klingelt die App unterwegs wie bisher).
 
 ## Pagurus Cloud 1.59.0
 - **Rauchmelder (Shelly Plus Smoke) mit Original-Firmware** per MQTT: eigene Karte mit Rauch/kein Rauch, Batterie

@@ -404,7 +404,15 @@ def events_after(seq):
 
 
 def push_photo(title, text, jpeg, prio=4):
-    """Push mit Bild (ntfy als Anhang, Telegram sendPhoto); ohne Bild wie core.notify."""
+    """Push mit Bild an alle Empfaenger ohne Eintrag in den Meldungen (aeltere Aufrufe; neu: core.alert(img=…))."""
+    n = core.NOTIFY
+    if n:
+        c = n.cfg()
+        if c["enabled"]:
+            for r in c["recipients"]:
+                if r["type"] != "app" and r.get("enabled", True) and n._ready(r, c):
+                    n._put(r["id"], "camera", title, text, prio, jpeg if r.get("img", True) else None, False)
+        return
     cfg = core.push_cfg()
     if not jpeg:
         core.notify(title, text, prio)
@@ -444,6 +452,8 @@ def push_photo(title, text, jpeg, prio=4):
 
 
 def _push_ok(kind):
+    if core.NOTIFY:                               # Auswahl je Empfaenger (notify.py)
+        return True
     return kind in (setting("push_kinds", core.DEFAULT_PUSH) or [])
 
 
@@ -473,12 +483,11 @@ def _motion(c, active, kinds):
         if now - st.get("last_push", 0) >= float(c.get("cooldown_s") or 120):
             st["last_push"] = now
             text = f"{name}: {AI_TEXT[what]} erkannt"
-            q("INSERT INTO alerts(ts, dev, kind, text) VALUES(?,?,?,?)", (now, c["id"], "camera", text))
             try:
                 img = snap_cached(c["id"], 1280, 0.3)
             except Exception:
                 img = None
-            push_photo("Kamera", text, img, 4)
+            alert(c["id"], "camera", text, title="Kamera", prio=4, img=img)
 
 
 def _poll_url(c):
@@ -602,15 +611,13 @@ def ring(b, why=""):
     if b.get("relay"):
         threading.Thread(target=_relay, args=(b,), daemon=True).start()
     text = f"Es klingelt – {name}" + (f" ({why})" if why else "")
-    q("INSERT INTO alerts(ts, dev, kind, text) VALUES(?,?,?,?)", (now, b.get("dev") or "cloud", "doorbell", text))
-    if b.get("push", True) and _push_ok("doorbell"):
-        img = None
-        if ids:
-            try:
-                img = snap_cached(ids[0], 1280, 0.3)
-            except Exception:
-                pass
-        push_photo("Klingel", text, img, 5)
+    img = None
+    if b.get("push", True) and ids:
+        try:
+            img = snap_cached(ids[0], 1280, 0.3)
+        except Exception:
+            pass
+    alert(b.get("dev") or "cloud", "doorbell", text, push=bool(b.get("push", True)), title="Klingel", prio=5, img=img)
     return True
 
 

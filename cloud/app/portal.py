@@ -88,7 +88,7 @@ def _compact(d):
 
 
 def _alerts():
-    rows = q("""SELECT a.id, a.ts, a.dev, a.kind, a.text, a.ack, COALESCE(NULLIF(d.name,''), a.dev) AS name
+    rows = q("""SELECT a.id, a.ts, a.dev, a.kind, a.text, a.ack, a.app, a.img, COALESCE(NULLIF(d.name,''), a.dev) AS name
                 FROM alerts a LEFT JOIN devices d ON d.id=a.dev ORDER BY a.id DESC LIMIT 100""")
     return [dict(r) for r in rows]
 

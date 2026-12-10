@@ -440,6 +440,8 @@ def handle(text, room=None, execute=True):
     question = utt[0] in ("wie", "wieviel", "welche", "welcher", "welches", "was", "wo", "wann", "ist", "sind",
                           "laeuft", "brennt", "steht") or "?" in str(text)
     act_devs = [d for d in devs if d["k"] not in ("sensor", "meter", "camera")]
+    sp_all = specific(utt, act_devs, rooms)          # Geraet beim Namen genannt (auch ohne „Rollo“, „Klima“ …)
+    sp_kind = sp_all["k"] if sp_all else ""
 
     # --- Abbrechen, Hilfe
     if n in ("abbrechen", "nichts", "vergiss es", "egal", "danke", "stopp", "stop"):
@@ -607,7 +609,7 @@ def handle(text, room=None, execute=True):
                    "tuer", [d["key"]])
 
     # --- Klima
-    clima_kw = has_part(CLIMA_W)
+    clima_kw = has_part(CLIMA_W) or sp_kind == "climate"
     if clima_kw or (has(("heizen", "kuehlen", "entfeuchten")) and any(d["k"] == "climate" for d in devs)):
         cl = [d for d in devs if d["k"] == "climate"]
         if not cl:
@@ -679,7 +681,7 @@ def handle(text, room=None, execute=True):
         return out(True, f"{d['name']} {what}.", "ventilator", [d["key"]])
 
     # --- Rollladen
-    if has_part(COVER_W):
+    if has_part(COVER_W) or sp_kind == "cover" or any(tok_match(w, u) >= 0.72 for w in ("rollladen", "rollo") for u in utt):
         cov = [d for d in devs if d["k"] == "cover"]
         if not cov:
             return out(False, "Ich kenne keine Rollläden.", "rollo")

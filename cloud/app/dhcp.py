@@ -250,6 +250,19 @@ def _check(c, st):
             alert("cloud", "net", f"{st['block']} – Pagurus-DHCP vergibt keine Adressen, bis er aus ist.")
     else:
         _alerted.pop("block", None)
+    # Neuer fremder DHCP-Server (auch beim Mitlesen): einmal je Server melden. Beim ersten Mal gelten die gerade
+    # gesehenen als bekannt (z. B. Technitium vor dem Umstieg), damit nur wirklich neue gemeldet werden.
+    fr = {ip: f for ip, f in (st.get("foreign") or {}).items()
+          if isinstance(f, dict) and now - float(f.get("seen") or 0) < 300}
+    if c["mode"] in ("on", "watch") and st:
+        known = setting("dhcp_foreign_known")
+        new = [ip for ip in fr if ip not in (known or [])]
+        if known is None or new:
+            set_setting("dhcp_foreign_known", sorted(set(known or []) | set(fr)))
+        if known is not None and c["mode"] == "watch":      # bei „on“ meldet das schon die Sperre oben
+            for ip in new:
+                alert("cloud", "net", f"Fremder DHCP-Server im Netz: {ip}" +
+                      (f" ({fr[ip]['via']})" if fr[ip].get("via") else ""))
     dead = c["mode"] in ("on", "watch") and (not st or now - st.get("ts", 0) > 150)
     if dead and not _alerted.get("dead"):
         _alerted["dead"] = True

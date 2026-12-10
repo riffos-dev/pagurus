@@ -203,7 +203,7 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 </section>
 
 <section class="tab" id="se">
-<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="dev">Geräte</a><a data-g="mt">Matter</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
+<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="mt">Matter</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
 <div class="row"><span class="l" id="me"></span><button class="bt g s" id="lo" onclick="logout()" style="display:none">Abmelden</button></div></div>
 <div data-sg="allg" class="card admin-only"><h2>Ansicht</h2><label class="ck"><input type="checkbox" id="s_navall" style="width:auto" onchange="saveNavAll()"> Alle Bereiche anzeigen, auch ungenutzte</label><p class="l" style="margin:6px 0 0">Sonst blendet die Cloud Bereiche ohne Geräte aus (z. B. Kameras, Warmwasser, Beschattung) – zum Einrichten hier einschalten.</p>
 <label class="ck" style="margin-top:10px;display:block"><input type="checkbox" id="s_cvdev" style="width:auto" onchange="saveCvDev()"> Rollos auch unter „Geräte“ zeigen</label><p class="l" style="margin:6px 0 0">Aus: Rollos stehen nur in der Rubrik „Rollos“.</p></div>
@@ -349,14 +349,34 @@ Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → 
 <label>Broker-Adresse für die Geräte</label><input id="g2_br" placeholder="IP dieses Rechners, z. B. 192.168.0.50"></div>
 <div class="scroll"><table id="g2tab" style="margin-top:8px"></table></div></div>
 
-<div data-sg="allg" class="card admin-only"><h2>Push-Nachrichten</h2><div class="f">
-<label>ntfy-Adresse</label><input id="p_ntfy" placeholder="https://ntfy.sh/pagurus-langes-zufaelliges-thema">
-<label>ntfy-Token</label><input id="p_ntok" type="password" placeholder="optional">
-<label>Telegram-Bot-Token</label><input id="p_ttok" type="password" placeholder="optional">
-<label>Telegram-Chat-ID</label><input id="p_tchat" placeholder="optional">
-<label>Senden bei</label><div id="p_kinds" class="days"></div></div>
-<p class="l">ntfy: App „ntfy“ installieren und das gleiche Thema abonnieren. Das Thema wirkt wie ein Passwort – lang und zufällig wählen oder einen eigenen ntfy-Server nutzen.</p>
-<div class="row"><button class="bt" onclick="savePush()">Speichern</button><button class="bt g" onclick="testPush()">Testnachricht</button><button class="bt r s" id="p_lo" onclick="pushOff()">Abmelden</button></div></div>
+<div data-sg="bn" class="card admin-only"><div class="row sp"><h2 style="margin:0">Benachrichtigungen</h2><div class="row"><button class="bt g" onclick="bnTest('')">Alle testen</button><button class="bt" onclick="bnRecDlg('')">Empfänger hinzufügen</button></div></div>
+<label class="ck" style="margin:8px 0"><input type="checkbox" id="bn_en" style="width:auto" onchange="bnSave({enabled:this.checked},this.checked?'Benachrichtigungen an':'Benachrichtigungen aus – Meldungen werden nur noch gelistet')"> Benachrichtigungen senden</label>
+<p class="l">Jeder Empfänger bekommt nur die Arten, die bei ihm angehakt sind. In seiner Ruhezeit gehen nur die dort erlaubten Arten raus (Standard: Rauch, Wasser, Regel-Nachrichten mit Priorität „Alarm“). Regel-Aktionen „Benachrichtigen“ können gezielt an einzelne Empfänger gehen und ein Kamerabild anhängen.</p>
+<div class="scroll"><table id="bntab" style="margin-top:8px"></table></div></div>
+
+<div data-sg="bn" class="card admin-only"><h2>Telegram-Bot</h2><div class="f">
+<label>Bot-Token</label><input id="bn_tt" type="password" autocomplete="new-password" placeholder="123456789:ABC… von @BotFather">
+<label>Bot</label><div class="l" id="bn_tb">–</div></div>
+<p class="l">In Telegram <b>@BotFather</b> öffnen → <code>/newbot</code> → Namen vergeben → Token hier eintragen. Danach jeder Person, die Nachrichten bekommen soll: dem Bot einmal schreiben (z. B. <code>/start</code>), Empfänger „Telegram“ anlegen und „Chats suchen“ drücken. Für eine Gruppe: Bot in die Gruppe aufnehmen und dort etwas schreiben.</p>
+<div class="row"><button class="bt" onclick="bnTg()">Speichern</button><button class="bt r s" id="bn_tlo" onclick="bnTgOff()">Bot entfernen</button></div></div>
+
+<div data-sg="bn" class="card admin-only"><h2>E-Mail (SMTP)</h2><div class="f">
+<label>Server</label><div class="row"><input id="bn_sh" placeholder="z. B. smtp.gmail.com, mail.gmx.net" style="flex:1"><input id="bn_sp" type="number" placeholder="Port" style="width:90px"></div>
+<label>Verschlüsselung</label><select id="bn_ss"><option value="starttls">STARTTLS (meist Port 587)</option><option value="ssl">SSL/TLS (meist Port 465)</option><option value="none">keine (nur im eigenen Netz)</option></select>
+<label>Benutzer</label><input id="bn_su" autocomplete="off" placeholder="meist die E-Mail-Adresse">
+<label>Passwort</label><input id="bn_sw" type="password" autocomplete="new-password" placeholder="App-Passwort">
+<label>Absender</label><input id="bn_sf" placeholder="leer = Benutzer, z. B. Pagurus &lt;haus@example.de&gt;"></div>
+<p class="l">Gmail, GMX, web.de &amp; Co. verlangen meist ein eigenes App-Passwort (Konto → Sicherheit), nicht das normale Passwort.</p>
+<div class="row"><button class="bt" onclick="bnSmtp()">Speichern</button><button class="bt r s" id="bn_slo" onclick="bnSave({smtp:{password_clear:true}},'Passwort gelöscht')">Passwort löschen</button></div></div>
+
+<div data-sg="bn" class="card admin-only"><div class="row sp"><h2 style="margin:0">Feste Meldungen</h2><button class="bt g" onclick="bnDoorAdd()">Tür/Fenster hinzufügen</button></div>
+<p class="l">Tür oder Fenster zu lange offen (Kontakte von BLU Door/Window, FRITZ!DECT, Nuki-Türsensor). „Wiederholen“ 0 = nur einmal.</p>
+<div class="scroll"><table id="bn_dt" style="margin-top:6px"></table></div>
+<div class="row" style="margin-top:8px"><button class="bt" onclick="bnDoorSave()">Speichern</button></div>
+<label class="ck" style="display:block;margin-top:16px"><input type="checkbox" id="bn_wa" style="width:auto" onchange="bnSave({water:this.checked},'Gespeichert')"> Wasseralarm von Wassermeldern (Shelly Flood, BTHome-Feuchte)</label>
+<p class="l">Gerät offline, Rauchalarm, fremder DHCP-Server, Klingel, Überlast usw. kommen von selbst – welche wohin, steht beim Empfänger.</p></div>
+
+<div data-sg="bn" class="card admin-only"><div class="row sp"><h2 style="margin:0">Zuletzt gesendet</h2><button class="bt g s" onclick="run(loadBn)">Neu laden</button></div><div class="scroll"><table id="bn_log" style="margin-top:6px"></table></div></div>
 
 <div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Firmware</h2><div class="row"><button class="bt g" onclick="fwCheck()">Prüfen</button><button class="bt" id="fw_all" onclick="fwAll()">Alle aktualisieren</button></div></div>
 <div class="l" id="fw_s" style="margin:6px 0"></div><div class="scroll"><table id="fwtab"></table></div></div>
@@ -1075,7 +1095,7 @@ function actRe(sel,el){if(el)el.outerHTML=actHtml(sel.value,actVal(el),1)}
 function actVal(el){const k=el.querySelector('.am').value,p=parseInt(el.querySelector('.ap').value),f=Math.round(nIn(el.querySelector('.fp').value)*60);
 let m=k=='pos'?'pos:'+Math.max(0,Math.min(100,isNaN(p)?30:p)):k=='dim'?'dim:'+Math.max(1,Math.min(100,p||50)):k;if((k=='dim'||k=='off')&&el.dataset.dim&&f>0)m+='~'+Math.min(21600,f);return m}
 const timeTxt=t=>t.startsWith('sunrise')?'Sonnenaufgang'+(t.slice(7)?' '+t.slice(7)+' min':''):t.startsWith('sunset')?'Sonnenuntergang'+(t.slice(6)?' '+t.slice(6)+' min':''):t;
-async function loadAuto(){SCN=await api('scenes');
+async function loadAuto(){SCN=await api('scenes');BNR=await api('notify/recipients').catch(()=>BNR);
 $('scntab').innerHTML=SCN.length?'<tr><th>Szene</th><th>Was</th><th></th></tr>'+SCN.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${x.actions.map(a=>esc(a.target.startsWith('room:')?'Raum '+a.target.slice(5):devName(a.target.slice(4)))+' '+esc(actName(a.mode,a.target))).join('<br>')}</td><td class="n" style="white-space:nowrap"><a class="lk user-only" onclick="scnRun(${x.id})">Ausführen</a> <a class="lk admin-only" onclick="scnDlg(${x.id})">Bearbeiten</a></td></tr>`).join(''):'<tr><td class="empty">Noch keine Szenen.</td></tr>';
 const S=await api('schedules');window._S=S;
 $('stab').innerHTML=S.length?'<tr><th>Name</th><th>Wann</th><th>Was</th><th class="admin-only"></th></tr>'+S.map(s=>`<tr class="${s.enabled?'':'ack'}"><td>${esc(s.name||'–')}${s.enabled?'':' <span class="tag">aus</span>'}</td><td>${daysTxt(s.days)}, ${esc(timeTxt(s.time))}${s.today&&s.today!=s.time?` <span class="l">(heute ${s.today})</span>`:''}</td><td>${esc(s.target_label)} ${esc(actName(s.action,s.target))}</td><td class="n admin-only"><a class="lk" onclick="schDlg(${s.id})">Bearbeiten</a></td></tr>`).join(''):'<tr><td class="empty">Keine Zeitpläne.</td></tr>';
@@ -1085,7 +1105,7 @@ const TRIG={power:'Leistung',switch:'Schalter',event:'Ereignis am Gerät',offlin
 function trigTxt(t){const n=t.dev?esc(devName(t.dev)):'';let s={power:`${n}: Leistung ${t.op=='<'?'unter':'über'} ${fmt(t.w,0,'W')}${t.for_s?` für ${dur(t.for_s)}`:''}`,switch:`${n} wird ${t.state=='off'?'ausgeschaltet':'eingeschaltet'}`,event:`${n}: Ereignis „${esc(t.event)}“`,offline:`${n} geht offline`,online:`${n} kommt online`,finished:`${n} ist fertig`,started:`${n} startet`,webhook:'URL wird aufgerufen',smoke:`${n||'Jeder Rauchmelder'}: ${{alarm:'Rauch erkannt',clear:'Alarm vorbei',test:'Probealarm'}[t.state||'alarm']}`}[t.type]||esc(t.type);
 if(t.need_ring)s+=` <span class="l">+ Klingel ${t.need_ring.s||30} s</span>`;if(t.block&&t.block.dev)s+=` <span class="l">· Sperre ${esc(devName(t.block.dev))} ${t.block.min} min</span>`;
 if(t.window&&t.window.from)s+=` <span class="l">(${t.window.from}–${t.window.to})</span>`;if(t.days!=null&&t.days!=127)s+=` <span class="l">${daysTxt(t.days)}</span>`;return s}
-function actTxt(a){if(a.type=='notify')return `Push: „${esc(a.text||'')}“`;const sc=(a.target||'').startsWith('scene:');if(sc){const x=SCN.find(y=>'scene:'+y.id==a.target);return `Szene ${esc(x?x.name:a.target.slice(6))} ausführen${a.delay_s?` nach ${dur(a.delay_s)}`:''}`}
+function actTxt(a){if(a.type=='notify')return `Nachricht${a.to&&a.to.length?' an '+esc(a.to.map(i=>(BNR.find(r=>r.id==i)||{}).name||'?').join(', ')):''}${a.cam?' mit Bild':''}${a.prio=='alarm'?' (Alarm)':''}: „${esc(a.text||'')}“`;const sc=(a.target||'').startsWith('scene:');if(sc){const x=SCN.find(y=>'scene:'+y.id==a.target);return `Szene ${esc(x?x.name:a.target.slice(6))} ausführen${a.delay_s?` nach ${dur(a.delay_s)}`:''}`}
 const tl=(a.target||'').startsWith('room:')?'Raum '+esc(a.target.slice(5)):esc(devName((a.target||'').slice(4)));
 return `${tl} ${esc(actName(a.mode,a.target))}${a.delay_s?` nach ${dur(a.delay_s)}`:''}${a.auto_off_s?`, nach ${dur(a.auto_off_s)} wieder aus`:''}`}
 function schDlg(id){const s=(window._S||[]).find(x=>x.id==id)||{name:'',enabled:1,days:127,time:'07:00',target:'',action:'on'};
@@ -1112,10 +1132,13 @@ function scnSave(id){const actions=[...document.querySelectorAll('#sn_a [data-sa
 run(async()=>{await api('scenes',{method:'POST',body:{id,name:$('sn_n').value,sort:parseInt($('sn_s').value)||0,actions}});closeDlg();await loadAuto()},'Gespeichert')}
 function scnDel(id){if(!confirm('Szene löschen? Zeitpläne und Regeln mit dieser Szene laufen dann ins Leere.'))return;run(async()=>{await api('scenes/'+id,{method:'DELETE'});closeDlg();await loadAuto()})}
 function schDel(id){if(!confirm('Zeitplan löschen?'))return;run(async()=>{await api('schedules/'+id,{method:'DELETE'});closeDlg();await loadAuto()})}
-function stepHtml(a){return `<div class="card" style="background:var(--c2);margin:8px 0;padding:10px" data-step><div class="row sp"><select class="st_t"><option value="switch" ${a.type!='notify'?'selected':''}>Schalten</option><option value="notify" ${a.type=='notify'?'selected':''}>Push-Nachricht</option></select><a class="lk" onclick="this.closest('[data-step]').remove()">entfernen</a></div>
+function stepHtml(a){return `<div class="card" style="background:var(--c2);margin:8px 0;padding:10px" data-step><div class="row sp"><select class="st_t"><option value="switch" ${a.type!='notify'?'selected':''}>Schalten</option><option value="notify" ${a.type=='notify'?'selected':''}>Benachrichtigen</option></select><a class="lk" onclick="this.closest('[data-step]').remove()">entfernen</a></div>
 <div class="st_sw" style="margin-top:8px;${a.type=='notify'?'display:none':''}"><div class="row"><select class="st_g" onchange="actRe(this,this.parentNode.querySelector('.act'))">${targetOpts(a.target,1)}</select>${actHtml(a.target,a.mode||'on')}</div>
 <div class="row" style="margin-top:6px"><span class="l">nach</span><input class="st_dl" style="width:60px" value="${(a.delay_s||0)/60}"><span class="l">min · bei „einschalten“ (auch mit Helligkeit) wieder aus nach</span><input class="st_ao" style="width:60px" value="${(a.auto_off_s||0)/60}"><span class="l">min (0 = nie)</span></div></div>
-<div class="st_nt" style="margin-top:8px;${a.type=='notify'?'':'display:none'}"><input class="st_x" style="width:100%" value="${esc(a.text||'')}" placeholder="Text – {why} wird durch den Auslöser ersetzt"></div></div>`}
+<div class="st_nt" style="margin-top:8px;${a.type=='notify'?'':'display:none'}"><input class="st_x" style="width:100%" value="${esc(a.text||'')}" placeholder="Text – {why} wird durch den Auslöser ersetzt">
+<div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px"><span class="l">an</span>${BNR.length?BNR.map(r=>`<label class="ck" style="font-size:13px"><input type="checkbox" class="st_to" value="${esc(r.id)}" ${(a.to||[]).includes(r.id)?'checked':''} style="width:auto"> ${esc(r.name)}</label>`).join(''):'<span class="l">(noch keine Empfänger)</span>'}<span class="l">– nichts angehakt = alle, die „Regel“ gewählt haben</span></div>
+<div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px"><span class="l">Bild</span><select class="st_cam"><option value="">– kein Bild –</option>${DEVS.filter(d=>d.comp=='camera:0').map(d=>`<option value="${esc(d.id)}" ${a.cam==d.id?'selected':''}>📷 ${esc(d.name||d.id)}</option>`).join('')}</select>
+<span class="l">Priorität</span><select class="st_pr"><option value="">normal</option><option value="high" ${a.prio=='high'?'selected':''}>hoch</option><option value="alarm" ${a.prio=='alarm'?'selected':''}>Alarm (auch in Ruhezeit)</option></select></div></div></div>`}
 function ruleDlg(id,preset){const r=(window._R||[]).find(x=>x.id==id)||preset||{name:'',enabled:1,trig:{type:'power',op:'>',w:100,for_s:0},action:[{type:'switch',mode:'off'}]};const t=r.trig,w=t.window||{};
 dlg(`<h2>${id?'Regel bearbeiten':'Neue Regel'}</h2><div class="f"><label>Name</label><input id="ru_n" value="${esc(r.name)}" placeholder="z. B. Fenster auf → Heizung aus">
 <label>Wenn</label><select id="ru_t">${Object.entries(TRIG).map(([k,v])=>`<option value="${k}" ${k==t.type?'selected':''}>${v}</option>`).join('')}</select>
@@ -1147,31 +1170,84 @@ if(v!='webhook')trig.dev=$('ru_d').value;if(v=='power'){trig.op=$('ru_op').value
 if(v=='switch')trig.state=$('ru_s').value;if(v=='smoke')trig.state=$('ru_sm').value;if(v=='event')trig.event=$('ru_e').value.trim();
 if($('ru_wf').value&&$('ru_wt').value)trig.window={from:$('ru_wf').value,to:$('ru_wt').value};trig.days=daysVal('ru_dy');
 if(v=='event'){if($('ru_rb').value)trig.need_ring={bell:$('ru_rb').value=='*'?'':$('ru_rb').value,s:Math.max(5,Math.min(600,parseInt($('ru_rs').value)||30))};if($('ru_bd').value)trig.block={dev:$('ru_bd').value,min:Math.max(0,nIn($('ru_bm').value)||0)};trig.lock_ttl=Math.max(3,Math.min(300,parseInt($('ru_lt').value)||15))}
-const action=[...document.querySelectorAll('#ru_steps [data-step]')].map(el=>el.querySelector('.st_t').value=='notify'?{type:'notify',text:el.querySelector('.st_x').value}:
+const action=[...document.querySelectorAll('#ru_steps [data-step]')].map(el=>el.querySelector('.st_t').value=='notify'?{type:'notify',text:el.querySelector('.st_x').value,to:[...el.querySelectorAll('.st_to:checked')].map(c=>c.value),cam:el.querySelector('.st_cam').value||undefined,prio:el.querySelector('.st_pr').value||undefined}:
 {type:'switch',target:el.querySelector('.st_g').value,mode:actVal(el.querySelector('.act')),delay_s:Math.round(nIn(el.querySelector('.st_dl').value)*60),auto_off_s:Math.round(nIn(el.querySelector('.st_ao').value)*60)});
 await api('rules',{method:'POST',body:{id,name:$('ru_n').value,enabled:$('ru_en').checked,trig,action}});closeDlg();await loadAuto();if(TAB=='km')await loadVision()},'Gespeichert')}
 function ruleDel(id){if(!confirm('Regel löschen?'))return;run(async()=>{await api('rules/'+id,{method:'DELETE'});closeDlg();await loadAuto();if(TAB=='km')await loadVision()})}
 function ruleRun(id){run(async()=>{await api('rules/'+id+'/run',{method:'POST'});setTimeout(loadAuto,800)},'Regel ausgeführt')}
 
 // ---------- Meldungen ----------
-const KIND={overpower:'Überlast',overtemp:'Übertemperatur',offline:'Offline',online:'Online',reset:'Reset',overvoltage:'Überspannung',update:'Update',finished:'Fertig',reminder:'Erinnerung',rule:'Regel',fridge:'Kühlgerät',window:'Fenster offen',info:'Hinweis',net:'Netz',smoke:'Rauchalarm',smoke_test:'Probealarm',battery:'Batterie'};
+const KIND={overpower:'Überlast',overtemp:'Übertemperatur',offline:'Offline',online:'Online',reset:'Reset',overvoltage:'Überspannung',update:'Update',finished:'Fertig',reminder:'Erinnerung',rule:'Regel',fridge:'Kühlgerät',window:'Fenster offen',info:'Hinweis',net:'Netz',water:'Wasser',smoke:'Rauchalarm',smoke_test:'Probealarm',open_long:'Lange offen',doorbell:'Klingel',camera:'Kamera',lock:'Schloss',battery:'Batterie',heating:'Warmwasser',adopt:'Neues Gerät'};
 const QUIET=['online','reset','update','rule','finished'];
 async function loadAl(){const a=await api('alerts');const n=a.filter(x=>!x.ack&&!QUIET.includes(x.kind)).length;$('nb').textContent=n;$('nb').style.display=n?'':'none';
 if(TAB!='al')return;$('atab').innerHTML=a.length?'<tr><th>Zeit</th><th>Art</th><th>Meldung</th><th class="user-only"></th></tr>'+a.map(x=>`<tr class="${x.ack?'ack':''}"><td>${dt(x.ts)}</td>
-<td><span class="kind ${x.kind}">${KIND[x.kind]||esc(x.kind)}</span></td><td>${esc(x.text)}</td><td class="n user-only">${x.ack?'':`<a class="lk" onclick="ack(${x.id})">quittieren</a>`}</td></tr>`).join(''):'<tr><td class="empty">Keine Meldungen.</td></tr>'}
+<td><span class="kind ${x.kind}">${KIND[x.kind]||esc(x.kind)}</span></td><td>${esc(x.text)}${x.img?` <a class="lk" href="/api/alerts/${x.id}/img" target="_blank" rel="noopener">📷 Bild</a>`:''}</td><td class="n user-only">${x.ack?'':`<a class="lk" onclick="ack(${x.id})">quittieren</a>`}</td></tr>`).join(''):'<tr><td class="empty">Keine Meldungen.</td></tr>'}
 function ack(id){run(async()=>{await api('alerts/ack',{method:'POST',body:{id}});await loadAl()})}
 function ackAll(){run(async()=>{await api('alerts/ack',{method:'POST',body:{}});await loadAl()})}
 function clrAl(){if(confirm('Alle Meldungen löschen?'))run(async()=>{await api('alerts',{method:'DELETE'});await loadAl()},'Gelöscht')}
+
+// ---------- Benachrichtigungen ----------
+let BN=null,BNR=[];
+const BNT={telegram:'Telegram',ntfy:'ntfy',email:'E-Mail',app:'Pagurus-App'};
+function bnQuietTxt(r){const q=r.quiet||{};return q.on?`${esc(q.from)}–${esc(q.to)}${(q.days&127)!=127?' · '+daysTxt(q.days):''}`:'–'}
+async function loadBn(){BN=await api('notify');BNR=BN.recipients.map(r=>({id:r.id,name:r.name,type:r.type}));
+$('bn_en').checked=BN.enabled;$('bn_wa').checked=BN.water;
+$('bn_tt').placeholder=BN.tg_token_set?'gesetzt – leer = unverändert':'123456789:ABC… von @BotFather';$('bn_tb').innerHTML=BN.tg_bot?`<b>${esc(BN.tg_bot)}</b>`:BN.tg_token_set?'gesetzt':'– noch keiner –';$('bn_tlo').style.display=BN.tg_token_set?'':'none';
+const sm=BN.smtp||{};$('bn_sh').value=sm.host||'';$('bn_sp').value=sm.port||'';$('bn_ss').value=sm.sec||'starttls';$('bn_su').value=sm.user||'';$('bn_sf').value=sm.sender||'';$('bn_sw').value='';$('bn_sw').placeholder=sm.password_set?'gesetzt – leer = unverändert':'App-Passwort';$('bn_slo').style.display=sm.password_set?'':'none';
+$('bntab').innerHTML=BN.recipients.length?'<tr><th>Empfänger</th><th>Weg</th><th>Ziel</th><th>Arten</th><th>Ruhezeit</th><th></th></tr>'+BN.recipients.map(r=>`<tr class="${r.enabled?'':'ack'}"><td><b>${esc(r.name)}</b>${r.ready?'':' <span class="tag r">Zugang fehlt</span>'}${r.enabled?'':' <span class="tag">aus</span>'}</td><td>${BNT[r.type]||esc(r.type)}${r.img&&r.type!='app'?' <span class="l">+ Bild</span>':''}</td>
+<td class="l" style="word-break:break-all">${r.type=='app'?'alle Handys mit der App':esc(r.to||'–')}</td><td>${r.kinds.length}</td><td>${bnQuietTxt(r)}</td>
+<td class="n" style="white-space:nowrap"><a class="lk" onclick="bnTest('${r.id}')">Test</a> <a class="lk" onclick="bnRecDlg('${r.id}')">Bearbeiten</a></td></tr>`).join(''):'<tr><td class="empty">Noch kein Empfänger.</td></tr>';
+bnDoorsShow(BN.doors);
+$('bn_log').innerHTML=BN.log.length?'<tr><th>Zeit</th><th>An</th><th>Nachricht</th><th></th></tr>'+BN.log.map(x=>`<tr><td>${dt(x.ts)}</td><td>${esc(x.to)} <span class="l">(${BNT[x.type]||x.type})</span></td><td><b>${esc(x.title)}</b> ${esc(x.text)}${x.img?' 📷':''}</td><td>${x.err?`<span class="tag r" title="${esc(x.err)}">Fehler</span> <span class="l">${esc(x.err).slice(0,80)}</span>`:'<span class="tag g">ok</span>'}</td></tr>`).join(''):'<tr><td class="empty">Seit dem Start nichts gesendet.</td></tr>'}
+function bnSave(body,ok){return run(async()=>{BN=await api('notify',{method:'POST',body});await loadBn()},ok||'Gespeichert')}
+function bnTest(id){run(async()=>{await api('notify/test',{method:'POST',body:id?{id}:{}});setTimeout(()=>run(loadBn),2500)},'Testnachricht gesendet')}
+function bnTg(){const t=$('bn_tt').value.trim();if(!t){toast('Token eintragen');return}run(async()=>{await api('notify',{method:'POST',body:{tg_token:t}});$('bn_tt').value='';await loadBn()},'Bot gespeichert')}
+function bnTgOff(){if(!confirm('Telegram-Bot entfernen? Telegram-Empfänger bekommen dann nichts mehr.'))return;bnSave({tg_token_clear:true},'Bot entfernt')}
+function bnSmtp(){const sm={host:$('bn_sh').value,port:$('bn_sp').value,sec:$('bn_ss').value,user:$('bn_su').value,sender:$('bn_sf').value};if($('bn_sw').value)sm.password=$('bn_sw').value;bnSave({smtp:sm})}
+function bnRecDlg(id){const r=id?BN.recipients.find(x=>x.id==id):{id:'',name:'',type:BN.recipients.some(x=>x.type=='app')?'telegram':'app',to:'',enabled:true,img:true,kinds:null,quiet:{on:false,from:'22:00',to:'07:00',days:127,allow:BN.quiet_allow}};
+const ks=Object.entries(BN.kinds),def=r.kinds;
+dlg(`<h2>${id?'Empfänger bearbeiten':'Neuer Empfänger'}</h2><div class="f">
+<label>Weg</label><select id="br_t" ${id?'disabled':''} onchange="bnRecType()">${Object.entries(BNT).filter(([k])=>k!='app'||id&&r.type=='app'||!BN.recipients.some(x=>x.type=='app')).map(([k,v])=>`<option value="${k}" ${r.type==k?'selected':''}>${v}</option>`).join('')}</select>
+<label>Name</label><input id="br_n" value="${esc(r.name)}" placeholder="z. B. Daniel, Familie">
+<label id="br_tol">Ziel</label><div id="br_tow"><div class="row"><input id="br_to" value="${esc(r.to||'')}" style="flex:1"><button class="bt g s" id="br_chb" onclick="bnChats()">Chats suchen</button></div><div id="br_ch" class="l" style="font-size:12px;margin-top:3px"></div></div>
+<label id="br_tkl">ntfy-Token</label><input id="br_tk" type="password" autocomplete="new-password" placeholder="${r.token_set?'gesetzt – leer = unverändert':'optional'}">
+<label>Ein</label><label class="ck"><input type="checkbox" id="br_en" ${r.enabled?'checked':''} style="width:auto"> bekommt Nachrichten</label>
+<label id="br_iml">Bilder</label><label class="ck" id="br_imw"><input type="checkbox" id="br_im" ${r.img?'checked':''} style="width:auto"> Kamerabild mitsenden (Klingel, Kamera, Regeln)</label>
+<label>Arten</label><div><div class="days" id="br_k">${ks.map(([k,v])=>`<label style="display:inline-block;min-width:46%"><input type="checkbox" value="${k}" ${(def?def.includes(k):!['online','reset','update'].includes(k))?'checked':''}>${esc(v)}</label>`).join('')}</div>
+<div class="l" style="font-size:12px"><a class="lk" onclick="document.querySelectorAll('#br_k input').forEach(c=>c.checked=true)">alle</a> · <a class="lk" onclick="document.querySelectorAll('#br_k input').forEach(c=>c.checked=false)">keine</a></div></div>
+<label>Ruhezeit</label><div><label class="ck"><input type="checkbox" id="br_qo" ${r.quiet.on?'checked':''} style="width:auto"> von <input id="br_qf" type="time" value="${esc(r.quiet.from)}" style="width:auto"> bis <input id="br_qt" type="time" value="${esc(r.quiet.to)}" style="width:auto"></label>${daysHtml(r.quiet.days,'br_qd')}</div>
+<label>In der Ruhezeit trotzdem</label><div class="days" id="br_qa">${Object.entries(BN.quiet_kinds).map(([k,v])=>`<label style="display:inline-block;min-width:46%"><input type="checkbox" value="${k}" ${(r.quiet.allow||[]).includes(k)?'checked':''}>${esc(v)}</label>`).join('')}</div></div>
+<p class="l" id="br_hint"></p>
+<div class="row sp" style="margin-top:14px"><div>${id?`<button class="bt r" onclick="bnRecDel('${id}')">Löschen</button>`:''}</div><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="bnRecSave('${id}')">Speichern</button></div></div>`);bnRecType()}
+function bnRecType(){const t=$('br_t').value;const L={telegram:'Chat-ID',ntfy:'ntfy-Adresse',email:'E-Mail-Adresse'};
+$('br_tol').style.display=$('br_tow').style.display=t=='app'?'none':'';$('br_tol').textContent=L[t]||'Ziel';$('br_chb').style.display=t=='telegram'?'':'none';
+$('br_tkl').style.display=$('br_tk').style.display=t=='ntfy'?'':'none';$('br_iml').style.display=$('br_imw').style.display=t=='app'?'none':'';
+$('br_to').placeholder={telegram:'z. B. 123456789 – oder „Chats suchen“',ntfy:'https://ntfy.sh/pagurus-langes-zufaelliges-thema',email:'name@example.de'}[t]||'';
+$('br_hint').innerHTML={telegram:BN.tg_token_set?'Dem Bot '+esc(BN.tg_bot||'')+' vorher eine Nachricht schreiben, dann „Chats suchen“.':'Zuerst unten unter „Telegram-Bot“ den Bot-Token eintragen.',ntfy:'App „ntfy“ installieren und das gleiche Thema abonnieren. Das Thema wirkt wie ein Passwort – lang und zufällig wählen oder einen eigenen ntfy-Server nutzen.',email:(BN.smtp||{}).host?'':'Zuerst unten den SMTP-Zugang eintragen.',app:'Gilt für alle Handys mit der Pagurus-App (ab App 1.8.0; ältere Apps melden wie bisher alles außer online/Reset/Update). Bilder zeigt die App zu Hause.'}[t]||''}
+function bnChats(){$('br_ch').textContent='suche …';run(async()=>{const r=await api('notify/tg_chats',{method:'POST',body:{}});
+$('br_ch').innerHTML=r.chats.length?'Gefunden: '+r.chats.map(c=>`<a class="lk" onclick="$('br_to').value='${esc(c.id)}';if(!$('br_n').value)$('br_n').value='${esc(c.name).replace(/'/g,'')}'">${esc(c.name)} (${esc(c.id)})</a>`).join(' · '):'Keine Chats – dem Bot erst eine Nachricht schreiben und noch einmal suchen.'})}
+function bnRecSave(id){const vals=sel=>[...document.querySelectorAll(sel+' input:checked')].map(c=>c.value);
+const x={id:id||undefined,type:$('br_t').value,name:$('br_n').value,to:$('br_to').value,enabled:$('br_en').checked,img:$('br_im').checked,kinds:vals('#br_k'),
+quiet:{on:$('br_qo').checked,from:$('br_qf').value,to:$('br_qt').value,days:daysVal('br_qd'),allow:vals('#br_qa')}};if($('br_tk').value)x.token=$('br_tk').value;
+run(async()=>{await api('notify',{method:'POST',body:{recipient:x}});closeDlg();await loadBn()},'Gespeichert')}
+function bnRecDel(id){if(!confirm('Empfänger löschen?'))return;run(async()=>{await api('notify',{method:'POST',body:{recipient:{id,delete:true}}});closeDlg();await loadBn()},'Gelöscht')}
+function bnDoorsShow(L){const cs=DEVS.filter(x=>x.status&&'contact' in x.status&&!x.id.includes('~'));
+$('bn_dt').innerHTML=L.length?'<tr><th>Kontakt</th><th>nach</th><th>wiederholen</th><th>„wieder zu“</th><th></th></tr>'+L.map((d,i)=>`<tr data-door><td><select class="bd_d">${cs.map(x=>`<option value="${esc(x.id)}" ${x.id==d.dev?'selected':''}>${esc(x.name||x.id)}${x.room?' · '+esc(x.room):''}</option>`).join('')}${cs.some(x=>x.id==d.dev)?'':`<option value="${esc(d.dev)}" selected>${esc(devName(d.dev))}</option>`}</select></td>
+<td><input class="bd_m" type="number" min="1" value="${d.min||10}" style="width:70px"> <span class="l">min</span></td><td><input class="bd_r" type="number" min="0" value="${d.repeat_min||0}" style="width:70px"> <span class="l">min</span></td>
+<td><label class="ck"><input type="checkbox" class="bd_c" ${d.closed?'checked':''} style="width:auto"> senden</label></td><td class="n"><a class="lk" onclick="this.closest('tr').remove()">entfernen</a></td></tr>`).join(''):`<tr><td class="empty">${cs.length?'Keine Tür/Fenster überwacht.':'Keine Kontakte gefunden.'}</td></tr>`}
+function bnDoorsVal(){return [...document.querySelectorAll('#bn_dt [data-door]')].map(r=>({dev:r.querySelector('.bd_d').value,min:r.querySelector('.bd_m').value,repeat_min:r.querySelector('.bd_r').value,closed:r.querySelector('.bd_c').checked}))}
+function bnDoorAdd(){const cs=DEVS.filter(x=>x.status&&'contact' in x.status&&!x.id.includes('~'));if(!cs.length){toast('Keine Kontakte gefunden');return}
+const L=bnDoorsVal(),used=new Set(L.map(d=>d.dev)),f=cs.find(x=>!used.has(x.id))||cs[0];L.push({dev:f.id,min:10,repeat_min:0,closed:false});bnDoorsShow(L)}
+function bnDoorSave(){bnSave({doors:bnDoorsVal()})}
 
 // ---------- Einstellungen ----------
 async function loadSet(){seTab(document.querySelector('#se_nav a.a')?.dataset.g||'allg');if(!isAdmin())return;const s=await api('settings');
 $('s_price').value=num(s.price_ct,2);$('s_lat').value=s.location.lat!=null?num(s.location.lat,4):'';$('s_lon').value=s.location.lon!=null?num(s.location.lon,4):'';$('s_pub').value=s.public_url||'';$('s_navall').checked=!!s.nav_all;$('s_cvdev').checked=CV_IN_DEVS;
 const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.token_set?'gesetzt – leer = unverändert':'SYNC_TOKEN aus config.php';
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
-if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';if($('p_lo'))$('p_lo').style.display=s.push.ntfy_url||s.push.tg_chat||s.push.ntfy_token_set||s.push.tg_token_set?'':'none';$('p_ntfy').value=s.push.ntfy_url;$('p_tchat').value=s.push.tg_chat;$('p_ntok').placeholder=s.push.ntfy_token_set?'gesetzt – leer = unverändert':'optional';$('p_ttok').placeholder=s.push.tg_token_set?'gesetzt – leer = unverändert':'optional';
-$('p_kinds').innerHTML=Object.entries(s.push_all).map(([k,v])=>`<label><input type="checkbox" value="${k}" ${s.push_kinds.includes(k)?'checked':''}>${v}</label>`).join(' ');
+if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadNt(),loadVo()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadNt(),loadBn(),loadVo()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -1214,11 +1290,6 @@ run(async()=>{await api('settings',{method:'POST',body:{portal:p}});$('po_tok').
 function saveCvDev(){const v=$('s_cvdev').checked;run(async()=>{await api('covers/settings',{method:'POST',body:{in_devs:v}});CV_IN_DEVS=v;NAVSIG=''},v?'Rollos auch unter Geräte':'Rollos nur unter Rollos')}
 function saveNavAll(){const v=$('s_navall').checked;run(async()=>{await api('settings',{method:'POST',body:{nav_all:v}});NAV_ALL=v;renderNav()},v?'Alle Bereiche sichtbar':'Ungenutzte Bereiche ausgeblendet')}
 function saveBase(){run(async()=>{const s=await api('settings',{method:'POST',body:{price_ct:$('s_price').value,location:{lat:$('s_lat').value,lon:$('s_lon').value},public_url:$('s_pub').value}});PRICE=s.price_ct},'Gespeichert')}
-function savePush(){const p={ntfy_url:$('p_ntfy').value,tg_chat:$('p_tchat').value};if($('p_ntok').value)p.ntfy_token=$('p_ntok').value;if($('p_ttok').value)p.tg_token=$('p_ttok').value;
-run(async()=>{await api('settings',{method:'POST',body:{push:p,push_kinds:[...document.querySelectorAll('#p_kinds input:checked')].map(c=>c.value)}});$('p_ntok').value='';$('p_ttok').value='';await loadSet()},'Gespeichert')}
-function pushOff(){if(!confirm('Push abmelden? ntfy-Adresse, ntfy-Token, Telegram-Token und Chat-ID werden gelöscht.'))return;
-run(async()=>{await api('settings',{method:'POST',body:{push:{clear:true}}});['p_ntfy','p_ntok','p_ttok','p_tchat'].forEach(x=>$(x).value='');await loadSet()},'Abgemeldet')}
-function testPush(){run(async()=>{await api('push/test',{method:'POST'})},'Testnachricht gesendet')}
 async function loadFw(){const f=await api('firmware');window._FW=f;const upd=f.devices.filter(d=>d.fw_new&&d.online);
 $('fw_s').textContent=(f.hermit_latest?'Aktuelle Pagurus-OS-Version: '+f.hermit_latest:'Pagurus-OS-Version noch nicht geprüft')+(f.checked?' · geprüft '+dt(f.checked):'');
 $('fw_all').disabled=!upd.length;$('fw_all').textContent=upd.length?`Alle aktualisieren (${upd.length})`:'Alle aktuell';
