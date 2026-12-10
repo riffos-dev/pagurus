@@ -39,6 +39,7 @@ import gen2
 import hacompat
 import matter
 import heizung
+import history
 import scripts
 import panel
 import elevate
@@ -262,6 +263,7 @@ def watchdog():
 @app.on_event("startup")
 def startup():
     core.init_db()
+    history.init_db()                           # eigene Datei data/history.db (HISTORY=0: aus)
     blu.init_db()
     winopen.init_db()
     climate.init_db()
@@ -315,9 +317,15 @@ def startup():
     scripts.start(BUS)
     voice.start(BUS)                            # nur mit VOICE=1: Sprachsteuerung (Whisper/Piper)
     demo.start()                                # nur mit DEMO=1: simulierte Geraete
+    history.start()                             # Verlauf: Abtasten, Verdichten, bisherigen Verlauf uebernehmen
     threading.Thread(target=watchdog, daemon=True).start()
     threading.Thread(target=updater_loop, daemon=True).start()
     portal.start(devices)
+
+
+@app.on_event("shutdown")
+def shutdown():
+    history.flush_now()                         # offene 5-Minuten-Werte nicht verlieren
 
 
 app.include_router(hacompat.router)
@@ -333,6 +341,7 @@ app.include_router(victron.router)
 app.include_router(wiz.router)
 app.include_router(elevate.router)
 app.include_router(notify.router)
+app.include_router(history.router)
 app.include_router(voice.router)
 
 
@@ -978,6 +987,7 @@ def dev_delete(dev: str, request: Request):
                 pass
         q("DELETE FROM devices WHERE id=?", (d,))
         q("UPDATE devices SET meter=NULL WHERE meter=?", (d,))
+        history.forget(d)
     if "~" not in dev:
         BUS.forget(dev)                          # sonst legt der Broker es beim naechsten Neustart wieder an
     return {"ok": True}
@@ -1820,7 +1830,8 @@ def used_areas():
             "hz": hz,
             "rl": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1"),
             "sh": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1")
-                  or _has("SELECT 1 FROM shades LIMIT 1")}
+                  or _has("SELECT 1 FROM shades LIMIT 1"),
+            "vl": history.has_data()}
 
 
 @app.get("/api/info")
@@ -1828,7 +1839,8 @@ def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
-            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED, "voice": voice.ENABLED},
+            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED,
+                       "history": history.ENABLED, "voice": voice.ENABLED},
             "used": used_areas(), "nav_all": bool(setting("nav_all", False)),
             "covers_in_devs": bool(setting("covers_in_devs", True))}
 

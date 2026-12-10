@@ -40,6 +40,7 @@ services:
       DEMO: ${DEMO:-}
       WIZ: ${WIZ:-1}               # WiZ-Lampen/-Steckdosen lokal (UDP 38899); 0 = aus
       DHCP: ${DHCP:-0}             # Add-on DHCP + DNS (Adressen und Namen der Geraete); 1 = an
+      HISTORY: ${HISTORY:-1}       # Verlauf (Messwerte und Zustaende langfristig, data/history.db); 0 = aus
       VOICE: ${VOICE:-0}           # Add-on Sprachsteuerung (Dienst voice, siehe unten); 1 = an
       VOICE_URL: ${VOICE_URL:-http://voice:10300}
       TZ: ${TZ:-Europe/Berlin}
