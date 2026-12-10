@@ -14,6 +14,10 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   Stillstand und auffälligem Verbrauch
 - **Energie:** Leistungsverlauf 6 h bis 30 Tage mit Spitzenwerten und Zoom, Energie pro Tag/Monat mit Kosten,
   Verbrauch je Gerät, **Grundlast/Standby** mit Kosten pro Jahr, **CSV-Export** für Excel
+- **Verlauf:** Messwerte und Zustände langfristig – Leistung, Phasen L1–L3 (3EM), Temperatur, Feuchte, Helligkeit,
+  Klima, Rollo-Position, Batterie, Victron, dazu an/aus, Kontakte, Bewegung, Wasser, Rauch, Schloss, Eingänge und
+  online/offline. Kurven je Tag/Woche/Monat/Jahr mit Min/Max, mehrere Geräte zum Vergleich, Zoom, CSV-Export.
+  Alte Werte werden zu Stundenwerten verdichtet (siehe [Verlauf](#verlauf))
 - **Rollos:** eigene Rubrik mit allen Rollläden/Rollos nach Räumen – Auf/Stopp/Zu, Position in %, ganzer Raum
   oder alle auf einmal, Szenen mit Rollos, welche Beschattung gerade hält, nächster Zeitplan, Fehler (Hindernis,
   Überlast …), Kalibrieren
@@ -55,7 +59,9 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   MJPEG oder RTSP (z. B. ESP32-CAM)
 - **Erkennung in Kamerabildern** (lokal, nur CPU): **Gesichter** (Personen einlernen), **QR-Codes** und
   **Kennzeichen** – als Ereignis für Regeln (z. B. Türfalle öffnen), per MQTT und als Push mit Bild
-- **Meldungen** mit **Push** über ntfy oder Telegram
+- **Benachrichtigungen** an mehrere Empfänger über **Telegram**, **ntfy**, **E-Mail** und die **Pagurus-App** –
+  je Empfänger eigene Meldungsarten und Ruhezeit, Kamerabild bei Klingel/Kamera/Regeln, feste Meldungen für
+  Tür/Fenster lange offen und Wasseralarm
 - **Firmware-Übersicht** mit Update einzeln oder für alle Geräte
 - **Sicherung** der Geräte-Einstellungen (nachts automatisch) und Zurückspielen, auch auf ein Ersatzgerät
 - **Benutzer** mit Rollen (Administrator, Benutzer, Betrachter)
@@ -119,6 +125,34 @@ Selbst-Update. Gebaut wird das Paket von GitHub Actions (`cloud/windows/build.py
 inklusive Starttest auf Windows.
 
 Den Demo-Modus gibt es auch unter Linux: `DEMO=1` in der `.env` (bzw. `install.sh --demo`).
+
+## Verlauf
+
+Reiter **Verlauf**: Gerät wählen, Messwerte und Zustände anklicken (bis zu 12, auch von mehreren Geräten – Haken
+„vergleichen“ behält beim Gerätewechsel die bisherigen), Zeitraum Tag/Woche/Monat/Jahr, mit ‹ › blättern, mit der
+Maus einen Bereich zum Vergrößern ziehen. Linie = Mittelwert, Fläche = kleinster bis größter Wert. Zustände
+(an/aus, Kontakt offen, Bewegung, Schloss …) erscheinen als Zeitleiste, grau = Gerät war nicht erreichbar. Unter
+der Grafik stehen Minimum, Maximum und Mittel mit Zeitpunkt, bei Leistung die Energie und Kosten des Zeitraums,
+bei Schaltern die Einschaltdauer. **Als CSV** gibt den gewählten Zeitraum für Excel aus (Semikolon, Komma als
+Dezimalzeichen). Auf jeder Gerätekarte führt „Verlauf“ direkt dorthin.
+
+So wird gespeichert (eigene Datei `data/history.db`, unabhängig von `cloud.db`):
+- Jede Minute wird der aktuelle Wert jeder Reihe abgetastet – der zuletzt gemeldete gilt, bis ein neuer kommt,
+  solange das Gerät erreichbar ist (Batteriefühler höchstens 6 h). Das Mittel ist dadurch zeitgewichtet, bei
+  Leistung ergibt sich daraus die Energie. Kleinster und größter Wert kommen aus allen Meldungen.
+- **5-Minuten-Werte** (Standard 30 Tage), danach bleiben nur **Stundenwerte** (Standard unbegrenzt). Die Jahresansicht
+  fasst sie zu Tagen zusammen.
+- **Zustände** nur als Wechsel mit Zeitstempel (Standard unbegrenzt).
+- Beim ersten Start wird der vorhandene Leistungsverlauf (31 Tage) und das Klima-Protokoll übernommen.
+
+Unter *Verlauf → Aufzeichnung* (Administrator): Aufzeichnung an/aus, was aufgezeichnet wird (Leistung, Phasen,
+Spannung/Strom der Steckdosen, Fühler, Klima, Rollo, Batterie, Victron, Elektronik-Temperatur, Zustände,
+Erreichbarkeit), Aufbewahrung, Größe der Datei, einzelne Werte oder alles löschen. Grob 60 Bytes je Wert: 60 Reihen
+brauchen etwa 35 MB für 30 Tage 5-Minuten-Werte und etwa 35 MB pro Jahr Stundenwerte. `HISTORY=0` in der `.env`
+schaltet das Modul ganz ab. Verbrauch in kWh je Tag/Monat steht weiter im Reiter **Energie**.
+
+API: `GET /api/history/series`, `GET /api/history/data?ids=1,2&kind=day|week|month|year&date=JJJJ-MM-TT`
+(oder `start`/`end` als Unix-Zeit), `GET /api/history/export.csv?…` mit denselben Angaben.
 
 ## Geräte verbinden
 
@@ -383,8 +417,10 @@ und macht aus jedem Gerät eine Cloud-Zeile `zb-<IEEE>`:
 Regel-Ereignisse (Automatik → Regel → *Ereignis*, Gerät = Zigbee-Gerät): Taster-Aktionen (Vorschläge in der Liste),
 `open`/`closed`, `motion`/`no_motion`, `leak`/`dry`, `smoke`/`smoke_off`. Zigbee-Rauchmelder laufen wie die
 Shelly-Rauchmelder (Push „Rauchalarm“, roter Hinweis oben, Regel-Auslöser *Rauchalarm*, Matter „Smoke CO Alarm“).
-Wasser, Gas und CO melden sich als Push „Wasser-/Gas-/CO-Alarm“, schwache Batterien als „Batterie schwach“, neu
-angelernte Geräte als „Neues Gerät gefunden“, ein ausgefallenes Zigbee2MQTT als „Gerät offline“.
+Wassermelder lösen den „Wasseralarm“ aus, Gas- und CO-Melder laufen unter der Push-Art „Rauchalarm“, Tür-/
+Fensterkontakte stehen unter *Benachrichtigungen → Tür/Fenster lange offen* zur Wahl. Schwache Batterien melden sich
+als „Batterie schwach“, neu angelernte Geräte als „Neues Gerät gefunden“, ein ausgefallenes Zigbee2MQTT als „Gerät
+offline“.
 
 **Cloud → Einstellungen → Zigbee:** Zustand (Koordinator, Kanal), **Anlernen** (4 min, auch gezielt neben einem
 Router), Geräteliste mit Empfang und Batterie, Entfernen aus dem Zigbee-Netz, Link auf die eigene Oberfläche von
@@ -521,19 +557,36 @@ bis du sie mit **Entfernen** löschst.
 
 1. **Einstellungen → Strom & Standort:** Strompreis in ct/kWh, Breiten-/Längengrad (für Sonnenzeiten) und die
    Adresse der Cloud (z. B. `http://192.168.0.50:8080`, für URL-Auslöser).
-2. **Einstellungen → Push:** ntfy oder Telegram eintragen, **Testnachricht** senden.
+2. **Einstellungen → Benachrichtigungen:** Empfänger anlegen (Telegram, ntfy, E-Mail, App), **Test** senden.
 3. **Geräte → Bearbeiten:** Name und Raum vergeben.
 4. **Kühlgeräte → Gerät hinzufügen:** die Messsteckdose von Kühlschrank bzw. Gefriergerät zuordnen.
 5. **Wäsche → Gerät hinzufügen:** die Messsteckdose der Waschmaschine bzw. des Trockners zuordnen.
    Die Vorgaben passen für die meisten Geräte; nach ein paar Läufen zeigt die Cloud auch die Restzeit.
 
-**Push über ntfy:** App „ntfy“ installieren, ein langes, zufälliges Thema abonnieren (z. B.
-`pagurus-k7f3q9x2`) und in der Cloud `https://ntfy.sh/pagurus-k7f3q9x2` eintragen. Wer nichts über ntfy.sh
-schicken will, startet den eigenen ntfy-Server mit `docker compose --profile ntfy up -d` und trägt
-`http://<IP>:8090/<thema>` ein (Server in der App hinzufügen).
+**Benachrichtigungen** (*Einstellungen → Benachrichtigungen*): beliebig viele Empfänger, jeder mit eigener
+Auswahl der Meldungsarten (Überlast, offline, Klingel, Rauch, Wasser, Regel …) und **Ruhezeit** (z. B. 22–7 Uhr,
+Wochentage). In der Ruhezeit gehen nur die dort erlaubten Arten raus – Standard: Rauch, Wasser und
+Regel-Nachrichten mit Priorität „Alarm“. Gleiche Nachricht an denselben Empfänger höchstens einmal je Minute.
+„Benachrichtigungen senden“ aus = nichts wird verschickt, die Meldungen werden weiter gelistet.
 
-**Push über Telegram:** Bei @BotFather einen Bot anlegen (Token), dem Bot schreiben, die Chat-ID z. B. über
-`https://api.telegram.org/bot<TOKEN>/getUpdates` ablesen.
+- **Telegram:** Bei @BotFather einen Bot anlegen und den Token unter *Telegram-Bot* eintragen. Jede Person schreibt
+  dem Bot einmal (`/start`), dann beim Empfänger **Chats suchen** – die Chat-ID wird übernommen. Gruppen: Bot
+  aufnehmen und dort etwas schreiben. Bilder kommen als Foto.
+- **ntfy:** App „ntfy“ installieren, ein langes, zufälliges Thema abonnieren (z. B. `pagurus-k7f3q9x2`) und
+  `https://ntfy.sh/pagurus-k7f3q9x2` als Ziel eintragen. Eigener Server: `docker compose --profile ntfy up -d`,
+  Ziel `http://<IP>:8090/<thema>`.
+- **E-Mail:** SMTP-Zugang einmal eintragen (Server, Port, STARTTLS/SSL, Benutzer, App-Passwort), je Empfänger
+  eine Adresse. Bilder als Anhang.
+- **Pagurus-App:** klingelt nur bei den Arten des Empfängers „Pagurus-App“ (ab App 1.8.0; ältere Apps melden wie
+  bisher alles außer online/Reset/Update). Bilder zu Meldungen: `/api/alerts/<id>/img`.
+
+Regel-Aktion **Benachrichtigen**: Text (`{why}` = Auslöser), wahlweise nur an bestimmte Empfänger, mit Bild einer
+Kamera und Priorität normal/hoch/**Alarm** (Alarm geht auch in Ruhezeiten raus).
+Feste Meldungen: **Tür/Fenster lange offen** (Kontakte von BLU Door/Window, FRITZ!DECT, Nuki-Türsensor; nach N
+Minuten, optional wiederholt und „wieder zu“), **Wasseralarm** (Shelly Flood Gen2+ `flood:N`, BTHome-Feuchte),
+**fremder DHCP-Server** (Add-on DHCP, auch beim Mitlesen; je Server einmal). Gerät offline, Rauch, Klingel,
+Überlast usw. melden die jeweiligen Teile selbst. Bisherige Push-Einstellung (ein ntfy-Thema, ein Telegram-Chat)
+wird beim ersten Start als Empfänger übernommen.
 
 **Tür-/Fensterkontakt (z. B. Shelly Door/Window 2):** Regel mit Auslöser „URL-Aufruf“ anlegen, die angezeigte
 URL am Kontakt unter *Actions → Open* eintragen. Beispiel: Fenster auf → Raum Bad ausschalten.

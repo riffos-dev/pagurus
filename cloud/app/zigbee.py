@@ -434,14 +434,17 @@ def _state(ieee, payload, live=True):
         ev = ev_on if st[field] else ev_off
         if ev:
             engine.on_event(dev, f"{field}:0", ev)
+        name = dev_name(dev)
         if field == "smoke":                    # wie Shelly-Rauchmelder: Push „Rauchalarm“ + Regel-Ausloeser
-            name = dev_name(dev)
             alert(dev, "smoke", f"🔥 Rauchalarm: {name}{_where(dev)}" if st[field]
                   else f"Rauchalarm vorbei: {name}{_where(dev)}", prio=5 if st[field] else 4)
             engine.on_smoke(dev, "alarm" if st[field] else "clear",
                             f"Rauch: {name}" if st[field] else f"Rauchalarm vorbei: {name}")
-        elif st[field] and field in ALARMS:
-            alert(dev, "alarm", f"{dev_name(dev)}: {ALARMS[field]}{_where(dev)}", prio=5)
+        elif field in ("gas", "co_alarm") and st[field]:
+            # Gas/CO laufen unter der Push-Art Rauchalarm (gleiche Empfaenger, auch in der Ruhezeit).
+            # Wasser (moisture) meldet notify.on_status selbst als „Wasseralarm“.
+            alert(dev, "smoke", f"🚨 {ALARMS[field]}: {name}{_where(dev)}", prio=5,
+                  title="Gasalarm" if field == "gas" else "CO-Alarm")
     if act not in (None, ""):
         engine.on_event(dev, "button:0", str(act))
     e = _echo.get(ieee)

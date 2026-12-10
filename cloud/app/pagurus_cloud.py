@@ -39,6 +39,7 @@ import gen2
 import hacompat
 import matter
 import heizung
+import history
 import scripts
 import panel
 import elevate
@@ -46,6 +47,7 @@ import fritz
 import victron
 import wiz
 import zigbee
+import notify
 import nuki
 import portal
 import roomctl
@@ -262,6 +264,7 @@ def watchdog():
 @app.on_event("startup")
 def startup():
     core.init_db()
+    history.init_db()                           # eigene Datei data/history.db (HISTORY=0: aus)
     blu.init_db()
     winopen.init_db()
     climate.init_db()
@@ -292,11 +295,8 @@ def startup():
     if pk is not None and "smoke" not in pk and not setting("mig_push_smoke"):
         set_setting("push_kinds", pk + ["smoke"])     # Rauchalarm muss auch bei alter Auswahl ankommen
     set_setting("mig_push_smoke", True)
-    pk = setting("push_kinds")
-    if pk is not None and "alarm" not in pk and not setting("mig_push_alarm"):
-        set_setting("push_kinds", pk + ["alarm"])
-    set_setting("mig_push_alarm", True)
     core.start_push()
+    notify.start()                              # Empfaenger, Ruhezeiten, Tuer lange offen, Wasser
     BUS.start()
     engine.start(BUS)
     shade.start(BUS)
@@ -318,9 +318,15 @@ def startup():
     vision.start()
     scripts.start(BUS)
     demo.start()                                # nur mit DEMO=1: simulierte Geraete
+    history.start()                             # Verlauf: Abtasten, Verdichten, bisherigen Verlauf uebernehmen
     threading.Thread(target=watchdog, daemon=True).start()
     threading.Thread(target=updater_loop, daemon=True).start()
     portal.start(devices)
+
+
+@app.on_event("shutdown")
+def shutdown():
+    history.flush_now()                         # offene 5-Minuten-Werte nicht verlieren
 
 
 app.include_router(hacompat.router)
@@ -336,6 +342,8 @@ app.include_router(victron.router)
 app.include_router(wiz.router)
 app.include_router(zigbee.router)
 app.include_router(elevate.router)
+app.include_router(notify.router)
+app.include_router(history.router)
 
 
 @app.get("/")
@@ -980,6 +988,7 @@ def dev_delete(dev: str, request: Request):
                 pass
         q("DELETE FROM devices WHERE id=?", (d,))
         q("UPDATE devices SET meter=NULL WHERE meter=?", (d,))
+        history.forget(d)
     if "~" not in dev:
         BUS.forget(dev)                          # sonst legt der Broker es beim naechsten Neustart wieder an
     return {"ok": True}
@@ -1611,6 +1620,8 @@ async def settings_set(request: Request):
 @app.post("/api/push/test")
 async def push_test(request: Request):
     need(request, "admin")
+    if core.NOTIFY:                              # neue Empfaenger-Verwaltung: Test an alle
+        return await notify.notify_test(request)
     errs = await asyncio.to_thread(core.push_test)
     if errs:
         raise HTTPException(502, "; ".join(errs))
@@ -1820,7 +1831,8 @@ def used_areas():
             "hz": hz,
             "rl": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1"),
             "sh": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1")
-                  or _has("SELECT 1 FROM shades LIMIT 1")}
+                  or _has("SELECT 1 FROM shades LIMIT 1"),
+            "vl": history.has_data()}
 
 
 @app.get("/api/info")
@@ -1828,7 +1840,8 @@ def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
-            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED, "zigbee": zigbee.ENABLED},
+            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED,
+                       "history": history.ENABLED, "zigbee": zigbee.ENABLED},
             "used": used_areas(), "nav_all": bool(setting("nav_all", False)),
             "covers_in_devs": bool(setting("covers_in_devs", True))}
 

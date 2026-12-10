@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus Cloud 1.60.0
+## Pagurus Cloud 1.62.0
 - **Add-on Zigbee** (Standard aus, `ZIGBEE=1`): Zigbee2MQTT 2.14.4 als eigener Container `pagurus-zigbee`
   (`docker-compose.zigbee.yml`) am Broker der Cloud, startet ohne Einrichtungs-Assistenten. Koordinator per Netz
   (SLZB-06…, `ZIGBEE_PORT=tcp://IP:6638`, `ZIGBEE_ADAPTER`) oder USB-Stick (`docker-compose.zigbee-usb.yml`,
@@ -13,12 +13,42 @@
 - Regel-Ereignisse: Taster-Aktionen wie in Zigbee2MQTT (`single`, `double`, `hold`, `on`, `off` …, Vorschläge in der
   Liste), `open`/`closed`, `motion`/`no_motion`, `leak`/`dry`, `smoke`/`smoke_off`.
 - Zigbee-Rauchmelder laufen wie die Shelly-Rauchmelder: Push „Rauchalarm“, roter Hinweis oben, Regel-Auslöser
-  **Rauchalarm**, Matter „Smoke CO Alarm“. Neue Push-Art „Wasser-/Gas-/CO-Alarm“ (höchste Priorität). Schwache
-  Batterie, neu angelernte Geräte und ein ausgefallenes Zigbee2MQTT melden sich wie gewohnt.
+  **Rauchalarm**, Matter „Smoke CO Alarm“. Gas- und CO-Melder melden sich ebenfalls als „Rauchalarm“, Wassermelder
+  als „Wasseralarm“, Kontakte stehen bei „Tür/Fenster lange offen“ zur Wahl, Messwerte und Zustände landen im
+  Verlauf. Schwache Batterie, neu angelernte Geräte und ein ausgefallenes Zigbee2MQTT melden sich wie gewohnt.
 - **Einstellungen → Zigbee:** Zustand (Koordinator, Kanal), Anlernen (4 min, auch gezielt neben einem Router),
   Geräteliste mit Empfang und Batterie, Entfernen aus dem Zigbee-Netz, Wieder-Einbinden, Neustart, Link auf die
   Oberfläche von Zigbee2MQTT (Port 8091, Kennwort = `CLOUD_PASSWORD`).
 - Updater lädt bei eingebundenem Zigbee-Add-on die in der Compose-Datei festgelegte Zigbee2MQTT-Version mit.
+
+## Pagurus Cloud 1.61.0
+- **Neuer Reiter „Verlauf“:** Messwerte und Zustände werden langfristig gespeichert und als Kurven gezeigt –
+  Leistung, beim Energiezähler (3EM/Pro 3EM) Leistung, Spannung und Strom je Phase L1–L3, Temperatur, Feuchte und
+  Helligkeit aller Fühler (H&T, BLU, Add-on, Wall Display, FRITZ!DECT), Klimageräte und Thermostate (Raum-, Soll-,
+  Ausblastemperatur), Rollo-Position, Batterie, Victron. Zustände als Zeitleiste: an/aus, Kontakt offen/zu,
+  Bewegung, Wasser, Rauch, Nuki-Schloss und -Tür, Eingänge im Schaltermodus, online/offline.
+- Zeitraum Tag/Woche/Monat/Jahr mit Blättern und Zoom, mehrere Werte und Geräte in einer Ansicht (je Einheit eine
+  Grafik), Min/Max/Mittel mit Zeitpunkt, Energie und Kosten bei Leistung, Einschaltdauer bei Schaltern,
+  **CSV-Export**. „Verlauf“-Link auf jeder Gerätekarte und bei Klimageräten.
+- Speicherung in eigener Datei `data/history.db`: jede Minute abgetastet (zeitgewichtetes Mittel), 5-Minuten-Werte
+  30 Tage, danach Stundenwerte unbegrenzt (beides einstellbar), Zustände nur als Wechsel. Der bisherige
+  Leistungsverlauf (31 Tage) und das Klima-Protokoll werden beim ersten Start übernommen.
+- Abschaltbar: Aufzeichnung und einzelne Bereiche unter *Verlauf → Aufzeichnung*, das ganze Modul mit `HISTORY=0`.
+- Demo-Modus: eine Woche Temperatur, Feuchte, Rollo-Positionen und Schaltzustände.
+
+## Pagurus Cloud 1.60.0
+- **Benachrichtigungen** (Einstellungen → Benachrichtigungen, neues Modul `notify.py`): beliebig viele Empfänger
+  über **Telegram** (ein Bot, je Empfänger ein Chat; „Chats suchen“ findet die Chat-ID), **ntfy** (je Empfänger
+  eigenes Thema/Token), **E-Mail** (SMTP mit STARTTLS/SSL, Bild als Anhang) und die **Pagurus-App**. Je Empfänger
+  eigene Meldungsarten, Bilder an/aus und **Ruhezeit** mit Wochentagen; in der Ruhezeit nur erlaubte Arten
+  (Standard Rauch, Wasser, Alarm-Regeln). Test je Empfänger, Liste „Zuletzt gesendet“ mit Fehlern, Hauptschalter.
+  Die bisherige Push-Einstellung wird beim ersten Start als Empfänger übernommen.
+- Regel-Aktion **Benachrichtigen**: Empfänger wählbar, Kamerabild anhängen, Priorität normal/hoch/Alarm.
+- Neue feste Meldungen: **Tür/Fenster lange offen** (je Kontakt nach N min, Wiederholung, „wieder zu“),
+  **Wasseralarm** (Shelly Flood Gen2+, BTHome-Feuchte), **neuer fremder DHCP-Server** auch beim Mitlesen.
+- Meldungen haben jetzt `app` (soll die App klingeln) und `img` (Bild unter `/api/alerts/<id>/img`); Klingel,
+  Kamera und Erkennung speichern ihr Bild dort, die Meldungsliste zeigt „📷 Bild“. Portal reicht `app` und `img` durch
+  (portal/ neu hochladen, sonst klingelt die App unterwegs wie bisher).
 
 ## Pagurus Cloud 1.59.0
 - **Rauchmelder (Shelly Plus Smoke) mit Original-Firmware** per MQTT: eigene Karte mit Rauch/kein Rauch, Batterie

@@ -104,7 +104,7 @@ def on_msg(topic, payload, retained):
         comp, f = SENS[key]
         v = _num(s)
         if v is not None:
-            shade.sensor(dev, comp, {f: v})
+            shade.sensor(dev, comp, {f: v}, live=live)
             _base_status(dev, {key: v}, live=False)
             if live:
                 bus.seen(dev)

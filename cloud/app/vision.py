@@ -448,14 +448,15 @@ def _report(cid, h, cfg, frame_jpeg):
             print("Erkennung/Ereignis:", e, flush=True)
     pk = f"{h['kind']}_{'known' if h['known'] else 'unknown'}"
     if cfg["push"].get(pk):
-        import cameras
         what = {"face": h["label"] if h["known"] else "Unbekanntes Gesicht",
                 "qr": f"QR-Code {h['label'] if h['known'] else '„' + h['value'][:60] + '“'}",
                 "plate": f"Kennzeichen {h['value']}" + (f" ({h['label']})" if h["known"] else "")}[h["kind"]]
         text = f"{dev_name(cid)}: {what}" + (" erkannt" if h["kind"] != "face" or h["known"] else "")
-        q("INSERT INTO alerts(ts, dev, kind, text) VALUES(?,?,?,?)", (now, cid, "camera", text))
-        if "camera" in (setting("push_kinds", core.DEFAULT_PUSH) or []):
-            cameras.push_photo("Erkennung", text, _draw(frame_jpeg, [h]), 4)
+        try:
+            img = _draw(frame_jpeg, [h])
+        except Exception:
+            img = frame_jpeg
+        core.alert(cid, "camera", text, title="Erkennung", prio=4, img=img)
 
 
 def current_faces(cid, max_age=None):

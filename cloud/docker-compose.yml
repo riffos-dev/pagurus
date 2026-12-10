@@ -43,6 +43,7 @@ services:
       ZIGBEE: ${ZIGBEE:-0}         # Add-on Zigbee (Zigbee2MQTT, docker-compose.zigbee.yml); 1 = an
       ZIGBEE_TOPIC: ${ZIGBEE_TOPIC:-zigbee2mqtt}
       ZIGBEE_WEB_PORT: ${ZIGBEE_WEB_PORT:-8091}
+      HISTORY: ${HISTORY:-1}       # Verlauf (Messwerte und Zustaende langfristig, data/history.db); 0 = aus
       TZ: ${TZ:-Europe/Berlin}
     ports:
       - "${WEB_PORT:-8080}:8080"
