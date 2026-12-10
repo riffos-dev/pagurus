@@ -11,7 +11,10 @@
   „Rauchmelder-Probealarm“ (standardmäßig nur Meldung). Batterie unter 20 % meldet einmal „Batterie schwach“.
 - Regeln: neuer Auslöser **Rauchalarm** (bestimmter oder jeder Melder; Rauch erkannt, Alarm vorbei, Probealarm),
   Ereignisse am Gerät `smoke`, `smoke_off`, `smoke_test`, `muted`, `battery_low`. Link „Regel bei Rauch …“ in der Karte.
-- „Verbinden“ unter *Shelly Gen2+ anbinden* führt Rauchmelder sofort als solche (kein Offline-Alarm beim ersten Schlafen).
+- „Verbinden“ unter *Shelly Gen2+ anbinden* sichert vorher die bisherige Konfiguration des Geräts per HTTP
+  (Config, Webhooks, Zeitpläne, KVS, Status → *Einstellungen → Sicherungen*) und führt Rauchmelder sofort als solche
+  (kein Offline-Alarm beim ersten Schlafen). Rauchmelder werden einmal am Tag beim Aufwachen gesichert, die nächtliche
+  Sicherung lässt sie aus (sie schlafen).
 - Matter-Bridge 1.1.0: Rauchmelder als „Smoke CO Alarm“ (Rauchzustand, stumm, Probealarm, Batterie als Stromquelle).
 - Schnittstelle: `POST /api/devices/{id}/smoke/mute`. Anlass: Rauchmelder „Smoke Flur“ (Eingang).
 

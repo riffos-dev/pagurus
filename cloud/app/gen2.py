@@ -15,6 +15,7 @@ import ipaddress
 import json
 import os
 import secrets
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -169,6 +170,29 @@ def connect_gen1(ip, password="", broker="", force=False):
     return {"id": did, "model": dev["type"], "restarted": True}
 
 
+def _backup(ip, password, did, info):
+    """Vor dem Umstellen die bisherige Konfiguration sichern (Einstellungen → Sicherungen), per HTTP direkt vom
+    Geraet – wichtig bei schlafenden Batteriegeraeten (Rauchmelder), die danach kaum noch erreichbar sind."""
+    try:
+        cfg = rpc(ip, "Shelly.GetConfig", password=password, timeout=6)
+    except Exception as e:
+        print(f"Sicherung {did}: {e}", flush=True)
+        return None
+    extra = {}
+    for key, method in (("hooks", "Webhook.List"), ("schedules", "Schedule.List"), ("kvs", "KVS.GetMany"),
+                        ("status", "Shelly.GetStatus")):
+        try:
+            r = rpc(ip, method, password=password, timeout=4) or {}
+            extra[key] = r.get("hooks", r.get("jobs", r.get("items", r))) if key != "status" else r
+        except Exception:
+            pass
+    data = {"config": cfg, "hooks": extra.pop("hooks", []), "info": info, **extra, "source": "vor MQTT-Umstellung"}
+    q("INSERT OR IGNORE INTO devices(id, first_seen) VALUES(?, strftime('%s','now'))", (did,))
+    q("INSERT INTO backups(dev, ts, model, ver, data) VALUES(?,?,?,?,?)",
+      (did, time.time(), info.get("model"), info.get("ver"), json.dumps(data)))
+    return True
+
+
 def connect(ip, password="", broker="", force=False):
     """MQTT am Geraet auf die Pagurus Cloud stellen und neu starten. Liefert Info-Dict."""
     try:
@@ -183,6 +207,7 @@ def connect(ip, password="", broker="", force=False):
         raise RuntimeError("Kein Gen2+-Gerät")
     did = info["id"]
     broker = _broker(broker)
+    _backup(ip, password, did, info)
     cur = rpc(ip, "MQTT.GetConfig", password=password) or {}
     if cur.get("enable") and cur.get("server") and cur.get("server") != broker and not force:
         raise RuntimeError(f"MQTT ist schon auf {cur.get('server')} eingestellt – ein Gerät kann nur einen "

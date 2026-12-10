@@ -158,7 +158,8 @@ Bewegung, Neigung, Wasser, Batterie und Tasten. Für Regeln („Ereignis am Ger�
 
 **Rauchmelder (Shelly Plus Smoke, Original-Firmware)** bleiben bei Shelly-Firmware und Shelly Cloud, die Cloud
 hängt sich nur per MQTT dazu. Der Melder schläft fast immer: Taste **3× kurz** drücken (Einrichtungsmodus, 2 min wach,
-grüne LED blinkt schnell), sofort unter *Einstellungen → Shelly Gen2+ anbinden* die IP suchen und „Verbinden“.
+grüne LED blinkt schnell), sofort unter *Einstellungen → Shelly Gen2+ anbinden* die IP suchen und „Verbinden“
+(die bisherige Konfiguration landet vorher unter *Sicherungen*).
 Danach meldet er sich alle 24 h (bzw. `sys.wakeup_period`), bei Rauch und beim Probealarm (Taste 3 s). Das Abmelden
 zum Schlafen ist kein Ausfall; erst wenn er seinen Rhythmus um mehr als 3 h verpasst (`SMOKE_GRACE`), kommt
 „Rauchmelder … meldet sich nicht mehr“. Die Karte zeigt Rauch/kein Rauch, Batterie, letzten Probealarm,

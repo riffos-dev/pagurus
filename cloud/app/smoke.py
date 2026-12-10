@@ -195,20 +195,30 @@ def online(dev, on, retained=False):
 
 
 def _after_wake(dev):
-    """Kam kein NotifyFullStatus (RPC-Benachrichtigungen aus), den Status selbst holen, solange der Melder wach ist."""
+    """Solange der Melder wach ist: kam kein NotifyFullStatus (RPC-Benachrichtigungen aus), den Status selbst holen;
+    einmal am Tag die Konfiguration sichern."""
     t0 = time.time()
     time.sleep(3)
-    if _full.get(dev, 0) >= t0 or not BUS:
+    if not BUS:
+        return
+    if _full.get(dev, 0) < t0:
+        try:
+            st = BUS.rpc(dev, "Shelly.GetStatus", timeout=4) or {}
+        except Exception:
+            st = {}
+        for k, v in st.items():
+            if k == "wifi" and isinstance(v, dict) and v.get("sta_ip"):
+                from bus import set_ip
+                set_ip(dev, v["sta_ip"])
+            status(dev, k, v)
+    last = q("SELECT MAX(ts) AS t FROM backups WHERE dev=?", (dev,), one=True)
+    if last and last["t"] and time.time() - last["t"] < 20 * 3600:
         return
     try:
-        st = BUS.rpc(dev, "Shelly.GetStatus", timeout=4) or {}
-    except Exception:
-        return
-    for k, v in st.items():
-        if k == "wifi" and isinstance(v, dict) and v.get("sta_ip"):
-            from bus import set_ip
-            set_ip(dev, v["sta_ip"])
-        status(dev, k, v)
+        import engine
+        engine.backup_device(dev)          # einmal am Tag, solange wach (die naechtliche Sicherung erreicht ihn nicht)
+    except Exception as e:
+        print(f"Sicherung {dev}: {e}", flush=True)
 
 
 def mute(dev):

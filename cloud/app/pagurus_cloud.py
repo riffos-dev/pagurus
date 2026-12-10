@@ -1662,7 +1662,7 @@ def backups():
 async def backup_now(request: Request):
     need(request, "admin")
     d = await request.json() if (await request.body()) else {}
-    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%'")]
+    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND COALESCE(comp,'') NOT LIKE 'smoke:%' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%'")]
     res = {}
     for dev in devs:
         try:

@@ -776,7 +776,7 @@ def restore_backup(bid, dev, with_hooks=True):
 
 def _auto_backups():
     for d in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' "
-               "AND COALESCE(comp,'')!='sensor:0' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%'"):
+               "AND COALESCE(comp,'')!='sensor:0' AND COALESCE(comp,'') NOT LIKE 'smoke:%' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%'"):
         last = q("SELECT MAX(ts) AS t FROM backups WHERE dev=?", (d["id"],), one=True)
         if last and last["t"] and time.time() - last["t"] < 20 * 3600:
             continue
