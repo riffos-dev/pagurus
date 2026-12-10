@@ -525,6 +525,7 @@ Sicherung: den Ordner `data/` kopieren.
 | `VOICE` | `0` (Standard) = aus, `1` = Add-on Sprachsteuerung (mit `COMPOSE_PROFILES=voice`, siehe „Sprachsteuerung“) |
 | `WHISPER_MODEL`, `PIPER_VOICE` | Startwerte für Spracherkennung (Standard `small`) und Stimme (`de_DE-thorsten-medium`); danach in der Oberfläche |
 | `VOICE_THREADS` | Rechenkerne für die Spracherkennung (Standard `0` = alle) |
+| `ANWESENHEIT` | `1` (Standard) = Anwesenheit (wer ist zuhause), `0` = aus (keine Abfragen, Reiter weg) |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
 `OFFLINE_AFTER` (s ohne Lebenszeichen bis „offline“, Standard 180), `OFFLINE_ALERT_AFTER` (s offline bis zur
@@ -654,6 +655,33 @@ entschlüsselt mit dem Schlüssel aus VictronConnect. Nur lesen.
 2. VictronConnect → Gerät → Zahnrad → ⋮ → **Produktinfo** → **Instant Readout über Bluetooth** einschalten →
    **Anzeigen** (Schlüssel, 32 Zeichen).
 3. Das Gerät erscheint in der Liste der Cloud → **Schlüssel …** → eintragen. Danach gibt es `victron-<adresse>`.
+
+## Anwesenheit (wer ist zuhause?)
+
+Reiter **Automatik → Anwesenheit**: Personen anlegen und ihnen Geräte zuordnen. Eine Person ist zuhause, wenn eines
+ihrer Geräte in den letzten *Weg nach* Minuten (Standard 10) gesehen wurde.
+
+| Quelle | Wie | Hinweis |
+|---|---|---|
+| Handy im WLAN, Omada | Open API des Controllers (Globale Ansicht → Einstellungen → Plattform-Integration → Open API → Neue Anmeldedaten, Modus *Client*), Abfrage alle 30 s | zuverlässigste Quelle, schlafende Handys bleiben angemeldet; MAC aus der Liste wählen |
+| Handy im WLAN, Ping | ICMP-Ping und offener TCP-Port (iPhone 62078), vorher mDNS-Weckpaket | braucht feste IP, eine Reservierung oder das DHCP-Add-on (IP per MAC) |
+| Bluetooth | Shelly Gen2+/Gen3/Gen4 mit Script `pagurus-anwesenheit` (wie beim Victron-Empfänger) | Anhänger/Uhren mit fester Adresse oder iBeacon (UUID, optional Major/Minor); Handys wechseln ihre Bluetooth-Adresse |
+| Gesicht | Erkennung an einer Kamera (`face.<person>`) | zählt als „kommt nach Hause“ |
+| URL | `…/hook/anwesenheit/<schlüssel>/home` bzw. `/away`, GET oder POST; OwnTracks (HTTP-Modus, POST ohne `/home`, Ereignis *transition*) | z. B. iOS-Kurzbefehl „WLAN verbunden“; von unterwegs nur mit VPN |
+| Von Hand | Knöpfe *Zuhause* / *Weg* / *Automatisch* | gilt, bis die Geräte etwas anderes melden |
+
+Meldungen (Hand, URL, Gesicht) und gemessene Geräte: Das Neuere gewinnt. **Gäste:** Personen mit Haken *Gast* oder der
+Gäste-Modus (an, für 24 h, 3 Tage, 1 Woche) zählen als „jemand zuhause“ und „Gäste da“.
+
+**Regeln:** Wenn *Anwesenheit* – Person kommt/geht, „Jemand kommt nach Hause (vorher alle weg)“, „Alle weg“, „Alle
+Bewohner zuhause“, „Gäste kommen/weg“. Jede Regel und jeder Zeitplan hat außerdem **Nur wenn …** (jemand zuhause, alle
+weg, Person zuhause/weg, Gäste da …). Für die Haustür per Gesicht: *Nur wenn Daniel weg oder gerade gekommen*
+(höchstens N min zuhause) – öffnet beim Heimkommen, aber nicht beim Rausgehen, auch wenn das Handy schon in der
+Einfahrt im WLAN ist.
+
+**MQTT** (retain): `pagurus-cloud/anwesenheit/<person-id>` `{"name","home","since","via","guest"}` und
+`pagurus-cloud/anwesenheit/haus` `{"anyone_home","all_home","guests","guest_mode","home":[…]}`. Push-Art
+*Anwesenheit* (Einstellungen → Benachrichtigungen, je Empfänger, Standard aus). Abschalten: `ANWESENHEIT=0`.
 
 ## FRITZ!DECT (FRITZ!Box)
 

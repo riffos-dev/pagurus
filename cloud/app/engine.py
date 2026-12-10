@@ -411,6 +411,9 @@ def _schedules():
         if t is None or s["last_run"] == key:
             continue
         if t <= now < t + timedelta(minutes=10):
+            cond = s["cond"] if "cond" in s.keys() else None
+            if cond and not presence_ok(json.loads(cond)):
+                continue                                 # Anwesenheit passt (noch) nicht – im Zeitfenster weiter pruefen
             q("UPDATE schedules SET last_run=? WHERE id=?", (key, s["id"]))
             errs = do_switch(s["target"], s["action"], auto_ttl())
             if errs:
@@ -418,6 +421,16 @@ def _schedules():
 
 
 # ======================= Regeln =======================
+def presence_ok(cond):
+    """Bedingung „Nur wenn …“ (Anwesenheit) fuer Regeln und Zeitplaene, siehe anwesenheit.py."""
+    try:
+        import anwesenheit
+        return anwesenheit.cond_ok(cond)
+    except Exception as e:
+        print("Anwesenheit:", e, flush=True)
+        return False
+
+
 _rule_since = {}       # rule id -> Zeitpunkt, seit dem die Leistungsbedingung erfuellt ist
 
 
@@ -448,6 +461,9 @@ def auto_ttl(trig=None):
 def fire(rule, why=""):
     trig = json.loads(rule["trig"])
     if not rule["enabled"] or not _in_window(trig):
+        return False
+    if trig.get("presence") and not presence_ok(trig["presence"]):
+        print(f"Regel „{rule['name']}“ nicht ausgeführt – Anwesenheit passt nicht", flush=True)
         return False
     q("UPDATE rules SET last_fire=? WHERE id=?", (time.time(), rule["id"]))
     ttl = auto_ttl(trig)
@@ -664,6 +680,12 @@ def note_ring(bell_id, name=""):
 
 def on_event(dev, comp, ev):
     _recent[(dev, ev)] = time.time()
+    if comp.startswith("face:") and ev not in ("known", "unknown"):
+        try:
+            import anwesenheit
+            anwesenheit.on_face(ev, dev)                # bekanntes Gesicht: Person kommt nach Hause
+        except Exception as e:
+            print("Anwesenheit:", e, flush=True)
     try:
         notify.on_event(dev, comp, ev)
     except Exception as e:
