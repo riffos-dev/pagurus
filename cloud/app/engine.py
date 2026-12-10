@@ -9,6 +9,7 @@ import time
 import urllib.request
 
 import fridge
+import notify
 from datetime import datetime, timedelta
 
 from core import (TZ, alert, dev_name, fmt_dur, fmt_eur, fmt_kwh, now_local, price_eur_kwh, q,
@@ -498,8 +499,17 @@ def _run_step(name, step, why, ttl=None):
                     and not str(step.get("target")).startswith("scene:"):
                 threading.Timer(float(step["auto_off_s"]), do_switch, args=(step.get("target"), "off")).start()
         elif step.get("type") == "notify":
-            text = step.get("text") or f"Regel „{name}“ ausgelöst"
-            alert("cloud", "rule", text.replace("{why}", why), title=step.get("title") or name)
+            text = (step.get("text") or f"Regel „{name}“ ausgelöst").replace("{why}", why)
+            img = None
+            if step.get("cam"):                      # Kamerabild anhaengen (Klingel, Einfahrt …)
+                try:
+                    import cameras
+                    img = cameras.snap_cached(step["cam"], 1280, 1.0)
+                except Exception as e:
+                    print(f"Regel {name}: Kamerabild fehlt: {e}", flush=True)
+            alarm = step.get("prio") == "alarm"
+            alert("cloud", "rule", text, title=step.get("title") or name, img=img, to=step.get("to") or None,
+                  alarm=alarm, prio=5 if alarm else 4 if step.get("prio") == "high" else None)
     except Exception as e:
         print("Regel", name, e, flush=True)
 
@@ -538,6 +548,10 @@ def new_token():
 
 # ======================= Hooks aus bus.py =======================
 def on_status(dev, comp, new, old):
+    try:
+        notify.on_status(dev, comp, new, old)
+    except Exception as e:
+        print("Benachrichtigung:", e, flush=True)
     try:
         _appliance_step(dev, new)
         fridge.step(dev, new)
@@ -677,6 +691,10 @@ def note_ring(bell_id, name=""):
 
 def on_event(dev, comp, ev):
     _recent[(dev, ev)] = time.time()
+    try:
+        notify.on_event(dev, comp, ev)
+    except Exception as e:
+        print("Benachrichtigung:", e, flush=True)
     try:
         for r, t in _rules(dev, "event"):
             # "single_push", "input.single_push" oder mit Komponente "rf:3.button" (RF Bridge: Code Nr. 3)

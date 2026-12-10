@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus Cloud 1.60.0
+## Pagurus Cloud 1.61.0
 - **Rollos fahren versetzt.** Zeitpläne, Regeln, Szenen und Beschattung fahren mehrere Rollos nacheinander: das erste
   sofort, dann je eins im Abstand von 60 s (Rubrik Rollos → *Versetzt fahren*, 0 = alle gleichzeitig). „Auch von
   Hand“ (Standard an) gilt für *Alle auf/zu*, Räume und Szenen; ein einzelnes Rollo von Hand fährt immer sofort und
@@ -16,6 +16,20 @@
   und stellt Shellys und Pagurus-Geräte auf den eigenen Zeitserver.
 - Geräte-Sicherung (Einstellungen → Geräte) enthält bei Shellys jetzt auch die Zeitpläne des Geräts.
 - Demo: einige Demo-Geräte haben eigene Zeitpläne zum Ausprobieren.
+
+## Pagurus Cloud 1.60.0
+- **Benachrichtigungen** (Einstellungen → Benachrichtigungen, neues Modul `notify.py`): beliebig viele Empfänger
+  über **Telegram** (ein Bot, je Empfänger ein Chat; „Chats suchen“ findet die Chat-ID), **ntfy** (je Empfänger
+  eigenes Thema/Token), **E-Mail** (SMTP mit STARTTLS/SSL, Bild als Anhang) und die **Pagurus-App**. Je Empfänger
+  eigene Meldungsarten, Bilder an/aus und **Ruhezeit** mit Wochentagen; in der Ruhezeit nur erlaubte Arten
+  (Standard Rauch, Wasser, Alarm-Regeln). Test je Empfänger, Liste „Zuletzt gesendet“ mit Fehlern, Hauptschalter.
+  Die bisherige Push-Einstellung wird beim ersten Start als Empfänger übernommen.
+- Regel-Aktion **Benachrichtigen**: Empfänger wählbar, Kamerabild anhängen, Priorität normal/hoch/Alarm.
+- Neue feste Meldungen: **Tür/Fenster lange offen** (je Kontakt nach N min, Wiederholung, „wieder zu“),
+  **Wasseralarm** (Shelly Flood Gen2+, BTHome-Feuchte), **neuer fremder DHCP-Server** auch beim Mitlesen.
+- Meldungen haben jetzt `app` (soll die App klingeln) und `img` (Bild unter `/api/alerts/<id>/img`); Klingel,
+  Kamera und Erkennung speichern ihr Bild dort, die Meldungsliste zeigt „📷 Bild“. Portal reicht `app` und `img` durch
+  (portal/ neu hochladen, sonst klingelt die App unterwegs wie bisher).
 
 ## Pagurus Cloud 1.59.0
 - **Rauchmelder (Shelly Plus Smoke) mit Original-Firmware** per MQTT: eigene Karte mit Rauch/kein Rauch, Batterie
