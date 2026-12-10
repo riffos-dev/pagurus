@@ -77,7 +77,9 @@ So läuft es im Hintergrund:
 - Internet nur für den einmaligen Download des mg2tasmota-Pakets.
 
 Unterstützte Modelle: Shelly 1 (`SHSW-1`), 1PM (`SHSW-PM`), Plug S (`SHPLG-S`), Plug (`SHPLG-1`, `SHPLG2-1`, über das Paket
-`mg2tasmota-ShellyPlug2`), Duo (`SHBDUO-1`), RGBW2 (`SHRGBW2`), Dimmer 2 (`SHDM-2`), Shelly 2.5 (`SHSW-25`), i3 (`SHIX3-1`, ab 1.33.0).
+`mg2tasmota-ShellyPlug2`), Duo (`SHBDUO-1`), RGBW2 (`SHRGBW2`), Dimmer 2 (`SHDM-2`), Shelly 2.5 (`SHSW-25`), i3 (`SHIX3-1`, ab 1.33.0),
+3EM (`SHEM-3`, ab 1.34.0, über das Paket `mg2tasmota-ShellyEM` mit App-Name `shellyem3`; der Flasher sichert vorher
+`calib.dat` und die Zählerstände nach `tools/backups/` und spielt sie danach per `Pagurus.EmCalib`/`Pagurus.EmTotals` ein).
 
 ## 3. Von Tasmota (Pagurus Loader)
 

@@ -35,6 +35,9 @@
 #if PM_ADE
 #include "ade7953.h"
 #endif
+#if HAS_EM
+#include "ade7880.h"           // Shelly 3EM: drei Phasen (em:0 / emdata:0 wie Shelly Pro 3EM)
+#endif
 
 // Debug-Ausgaben ueber UART0 – beim Dimmer gehoert die Schnittstelle dem STM32
 #if SERIAL_BUSY
@@ -123,6 +126,7 @@ struct Cfg {
   float transition = HAS_DIM ? 1.0f : 0.5f;   // Licht: Ueberblendzeit in s
   // Dimmer
   String in2Name, in2Type = "button";     // SW2 (input:1)
+  String emName;                          // Shelly 3EM: Name des Zaehlers (em:0)
   bool in2Invert = false;
   String in3Name, in3Type = "button";     // SW3 (input:2, Shelly i3)
   bool in3Invert = false;
@@ -211,6 +215,10 @@ static const char* METHODS[] = {
 #if HAS_PM
   "Switch.ResetCounters", "Switch.Calibrate",
 #endif
+#endif
+#if HAS_EM
+  "EM.GetStatus", "EM.GetConfig", "EM.SetConfig", "EMData.GetStatus", "EMData.GetConfig", "EMData.ResetCounters",
+  "Pagurus.EmCalib", "Pagurus.EmTotals", "Pagurus.Ade",
 #endif
 #if HAS_INPUT || HAS_ADDON
   "Input.GetStatus", "Input.GetConfig", "Input.SetConfig", "Input.Diag",
@@ -373,6 +381,9 @@ void saveCfg() {
 #if HAS_IN3
   d["in3name"] = cfg.in3Name; d["in3type"] = cfg.in3Type; d["in3inv"] = cfg.in3Invert;
 #endif
+#if HAS_EM
+  d["emname"] = cfg.emName;
+#endif
 #if IS_COVER
   { JsonObject v = d["cv"].to<JsonObject>();
     v["mo"] = cfg.cvMaxOpen; v["mc"] = cfg.cvMaxClose; v["si"] = cfg.cvSwapIn; v["inv"] = cfg.cvInvert;
@@ -465,6 +476,9 @@ void loadCfg() {
 #if HAS_IN3
   cfg.in3Name = jstr(d["in3name"], ""); cfg.in3Type = jstr(d["in3type"], cfg.in3Type); cfg.in3Invert = d["in3inv"] | false;
 #endif
+#if HAS_EM
+  cfg.emName = jstr(d["emname"], "");
+#endif
 #if IS_COVER
   { JsonObjectConst v = d["cv"];
     cfg.cvMaxOpen = v["mo"] | 60.0f; cfg.cvMaxClose = v["mc"] | 60.0f; cfg.cvSwapIn = v["si"] | false; cfg.cvInvert = v["inv"] | false;
@@ -498,6 +512,9 @@ void loadCfg() {
 
 // Energiezaehler: Kanal 0 in /energy, weitere in /energy1 …
 static String energyFile(int c) { return c ? String("/energy") + c : String("/energy"); }
+#if HAS_EM
+double emSum(); void emSaveTotals();
+#endif
 void saveEnergy() {
 #if HAS_PM
   for (int c = 0; c < NCH; c++) {
@@ -505,6 +522,9 @@ void saveEnergy() {
     if (f) { f.print(CH[c].energyWh, 4); f.close(); CH[c].energySavedWh = CH[c].energyWh; }
   }
   lastEnergySaveMs = millis();
+#endif
+#if HAS_EM
+  if (fabs(emSum() - em7880::savedSum) > 0.0005) emSaveTotals();
 #endif
 }
 void loadEnergy() {
@@ -515,6 +535,48 @@ void loadEnergy() {
   }
 #endif
 }
+#if HAS_EM
+// Shelly 3EM: Zaehlerstaende je Phase (Wh Bezug/Einspeisung) in /emdata, Kalibrierung des ADE7880 in /em7880.
+// Beide Dateien ueberstehen das Zuruecksetzen auf Werkseinstellungen.
+double emSum() { double s = 0; for (int k = 0; k < 3; k++) s += em7880::ph[k].act + em7880::ph[k].ret; return s; }
+void emSaveTotals() {
+  File f = LittleFS.open("/emdata", "w");
+  if (!f) return;
+  for (int k = 0; k < 3; k++) { f.print(em7880::ph[k].act, 3); f.print('\n'); f.print(em7880::ph[k].ret, 3); f.print('\n'); }
+  f.close();
+  em7880::savedSum = emSum();
+}
+void emLoadTotals() {
+  File f = LittleFS.open("/emdata", "r");
+  if (!f) return;
+  for (int k = 0; k < 3; k++) {
+    em7880::ph[k].act = strtod(f.readStringUntil('\n').c_str(), nullptr);
+    em7880::ph[k].ret = strtod(f.readStringUntil('\n').c_str(), nullptr);
+  }
+  f.close();
+  em7880::savedSum = emSum();
+}
+void emSaveCal() {
+  JsonDocument d;
+  em7880::calToJson(d.to<JsonObject>(), em7880::cal);
+  d["src"] = em7880::calSrc;
+  File f = LittleFS.open("/em7880", "w");
+  if (f) { serializeJson(d, f); f.close(); }
+}
+void emLoadCal() {
+  File f = LittleFS.open("/em7880", "r");
+  if (!f) return;
+  JsonDocument d;
+  if (!deserializeJson(d, f)) {
+    em7880::Cal c;
+    if (em7880::calFromJson(d.as<JsonVariantConst>(), c)) { em7880::cal = c; em7880::calSrc = jstr(d["src"], "manual"); }
+  }
+  f.close();
+}
+bool emStockFound = false;           // calib.dat beim ersten Start im Dateisystem der Original-Firmware gefunden
+em7880::Cal emStockCal;
+#endif
+
 // Letzter Schaltzustand: ein Zeichen je Kanal ("1", "10" …)
 void saveRelayState() {
   File f = LittleFS.open("/relay", "w");
@@ -2405,6 +2467,59 @@ void switchConfig(JsonObject o, int c = 0) {
 #endif
 }
 
+#if HAS_EM
+// ---- Shelly 3EM: em:0 und emdata:0 wie Shelly Pro 3EM (Feldnamen a_/b_/c_ …) ----
+static const char* EM_PH[3] = {"a_", "b_", "c_"};
+static float emRound(float v, float m) { return roundf(v * m) / m; }
+static void emPut(JsonObject o, const String& k, float v, float m) { if (isnan(v)) o[k] = nullptr; else o[k] = emRound(v, m); }
+float emPf(const em7880::Phase& p) {               // cos φ = |P| / S, Vorzeichen wie P (negativ = Einspeisung)
+  if (isnan(p.w) || isnan(p.va) || fabsf(p.va) < 1) return 0;
+  float pf = fabsf(p.w) / fabsf(p.va);
+  if (pf > 1) pf = 1;
+  return p.w < 0 ? -pf : pf;
+}
+void emStatus(JsonObject o) {
+  o["id"] = 0;
+  bool ok = em7880::ok();
+  float tA = 0, tW = 0, tVA = 0;
+  for (int k = 0; k < 3; k++) {
+    const em7880::Phase& p = em7880::ph[k];
+    String pre = EM_PH[k];
+    emPut(o, pre + "current", ok ? p.a : NAN, 1000);
+    emPut(o, pre + "voltage", ok ? p.v : NAN, 10);
+    emPut(o, pre + "act_power", ok ? p.w : NAN, 10);
+    emPut(o, pre + "aprt_power", ok ? p.va : NAN, 10);
+    emPut(o, pre + "pf", ok ? emPf(p) : NAN, 100);
+    emPut(o, pre + "freq", ok ? p.hz : NAN, 10);
+    if (ok) { tA += isnan(p.a) ? 0 : p.a; tW += isnan(p.w) ? 0 : p.w; tVA += isnan(p.va) ? 0 : p.va; }
+  }
+  o["n_current"] = nullptr;
+  emPut(o, "total_current", ok ? tA : NAN, 1000);
+  emPut(o, "total_act_power", ok ? tW : NAN, 10);
+  emPut(o, "total_aprt_power", ok ? tVA : NAN, 10);
+  o["user_calibrated_phase"].to<JsonArray>();
+  if (!ok) o["errors"].to<JsonArray>().add("power_meter_failure");
+}
+void emDataStatus(JsonObject o) {
+  o["id"] = 0;
+  double ta = 0, tr = 0;
+  for (int k = 0; k < 3; k++) {
+    String pre = EM_PH[k];
+    o[pre + "total_act_energy"] = r3(em7880::ph[k].act);
+    o[pre + "total_act_ret_energy"] = r3(em7880::ph[k].ret);
+    ta += em7880::ph[k].act; tr += em7880::ph[k].ret;
+  }
+  o["total_act"] = r3(ta); o["total_act_ret"] = r3(tr);
+}
+void emConfig(JsonObject o) {
+  o["id"] = 0;
+  if (cfg.emName.length()) o["name"] = cfg.emName; else o["name"] = nullptr;
+  o["blink_mode_selector"] = "active_energy"; o["phase_selector"] = "all";
+  o["monitor_phase_sequence"] = false; o["ct_type"] = "120A";
+  JsonObject pc = o["pm_calibration"].to<JsonObject>();
+  pc["source"] = em7880::calSrc; pc["freq_60hz"] = em7880::cal.f60;
+}
+#endif
 #if HAS_LIGHT
 void cctStatus(JsonObject o) {
   o["id"] = 0; o["source"] = CH[0].src; o["output"] = CH[0].on;
@@ -2819,6 +2934,10 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 #elif !NO_OUTPUT
     for (int c = 0; c < NCH; c++) switchStatus(o[String("switch:") + c].to<JsonObject>(), c);
 #endif
+#if HAS_EM
+    emStatus(o["em:0"].to<JsonObject>());
+    emDataStatus(o["emdata:0"].to<JsonObject>());
+#endif
 #if HAS_INPUT
     inputStatus(o["input:0"].to<JsonObject>());
 #endif
@@ -2887,6 +3006,10 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
       for (auto& e : rfList) if (e.type == "switch") { JsonObject k = o[String("switch:") + e.id].to<JsonObject>(); k["id"] = e.id; k["name"] = e.name; } }
 #elif !NO_OUTPUT
     for (int c = 0; c < NCH; c++) switchConfig(o[String("switch:") + c].to<JsonObject>(), c);
+#endif
+#if HAS_EM
+    emConfig(o["em:0"].to<JsonObject>());
+    o["emdata:0"]["id"] = 0;
 #endif
 #if HAS_INPUT
     inputConfig(o["input:0"].to<JsonObject>());
@@ -3274,6 +3397,67 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 #endif
 #if HAS_DIM
   if (m == "pagurus.stm") { stmInfo(out.to<JsonObject>()); return 0; }
+#endif
+#if HAS_EM
+  if (m == "em.getstatus") { emStatus(out.to<JsonObject>()); return 0; }
+  if (m == "em.getconfig") { emConfig(out.to<JsonObject>()); return 0; }
+  if (m == "em.setconfig") {
+    JsonVariantConst c = p["config"];
+    if (!c.is<JsonObjectConst>()) ERR(-103, "config fehlt");
+    if (c["name"].is<const char*>()) cfg.emName = c["name"].as<const char*>();
+    else if (c["name"].isNull() && c.containsKey("name")) cfg.emName = "";
+    saveCfg();
+    out["restart_required"] = false;
+    return 0;
+  }
+  if (m == "emdata.getstatus") { emDataStatus(out.to<JsonObject>()); return 0; }
+  if (m == "emdata.getconfig") { out["id"] = 0; return 0; }
+  if (m == "emdata.resetcounters") {
+    for (int k = 0; k < 3; k++) em7880::ph[k].act = em7880::ph[k].ret = 0;
+    emSaveTotals();
+    out.set(nullptr);
+    return 0;
+  }
+  if (m == "pagurus.emtotals") {
+    // Zaehlerstaende setzen (Wh), z. B. aus der Original-Firmware: {"a_total_act_energy":6647067.8,
+    // "a_total_act_ret_energy":0, "b_…", "c_…"} – fehlende Felder bleiben unveraendert
+    bool any = false;
+    for (int k = 0; k < 3; k++) {
+      String pre = EM_PH[k];
+      JsonVariantConst a = p[pre + "total_act_energy"], r = p[pre + "total_act_ret_energy"];
+      if (a.is<double>()) { double v = a; if (v < 0 || v > 1e11) ERR(-103, "Zählerstand unplausibel"); em7880::ph[k].act = v; any = true; }
+      if (r.is<double>()) { double v = r; if (v < 0 || v > 1e11) ERR(-103, "Zählerstand unplausibel"); em7880::ph[k].ret = v; any = true; }
+    }
+    if (!any) ERR(-103, "a_total_act_energy … c_total_act_ret_energy (Wh) angeben");
+    emSaveTotals();
+    emDataStatus(out.to<JsonObject>());
+    return 0;
+  }
+  if (m == "pagurus.emcalib") {
+    // Kalibrierung des ADE7880: ohne Parameter lesen | {"calib":{…Inhalt von calib.dat…}} setzen
+    // (optional "source":"import"|"manual", "partial":true fuer einzelne Werte) | {"reset":true} Startwerte
+    if (p["calib"].is<JsonObjectConst>()) {
+      bool partial = p["partial"] | false;
+      em7880::Cal c = partial ? em7880::cal : em7880::Cal();
+      if (!em7880::calFromJson(p["calib"], c, !partial)) ERR(-103, "calib unvollständig oder unplausibel (rms.current_a/b/c, rms.voltage_a/b/c nötig)");
+      em7880::cal = c;
+      em7880::calSrc = jstr(p["source"], partial ? "manual" : "import");
+      emSaveCal();
+      em7880::begin();
+    } else if (p["reset"] | false) {
+      em7880::cal = em7880::Cal(); em7880::calSrc = "default";
+      LittleFS.remove("/em7880");
+      em7880::begin();
+    }
+    JsonObject o = out.to<JsonObject>();
+    o["source"] = em7880::calSrc; o["chip_ok"] = em7880::up;
+    em7880::calToJson(o["calib"].to<JsonObject>(), em7880::cal);
+    return 0;
+  }
+  if (m == "pagurus.ade") {
+    if (p["reinit"] | false) em7880::begin();
+    em7880::diag(out.to<JsonObject>()); return 0;
+  }
 #endif
 #if PM_ADE
   if (m == "pagurus.ade") {
@@ -4020,6 +4204,19 @@ void gen1Status() {
     mt["power"] = r1(CH[c].apower); mt["is_valid"] = true; mt["total"] = (long)(CH[c].energyWh * 60);  // Watt-Minuten wie Gen1
   }
 #endif
+#if HAS_EM
+  { JsonArray ea = d["emeters"].to<JsonArray>();
+    bool ok = em7880::ok(); float tp = 0;
+    for (int k = 0; k < 3; k++) {
+      const em7880::Phase& ph = em7880::ph[k];
+      JsonObject e = ea.add<JsonObject>();
+      e["power"] = ok ? emRound(ph.w, 100) : 0; e["pf"] = ok ? emRound(emPf(ph), 100) : 0;
+      e["current"] = ok ? emRound(ph.a, 100) : 0; e["voltage"] = ok ? emRound(ph.v, 100) : 0;
+      e["is_valid"] = ok; e["total"] = round(ph.act * 10) / 10; e["total_returned"] = round(ph.ret * 10) / 10;
+      if (ok) tp += ph.w;
+    }
+    d["total_power"] = emRound(tp, 100); }
+#endif
 #if HAS_TEMP
   if (!isnan(tempC)) { d["temperature"] = r1(tempC); d["overtemperature"] = overtemp; }
 #endif
@@ -4140,6 +4337,20 @@ void handleNotFound() {
     d["ison"] = CH[0].on; d["source"] = CH[0].src; d["has_timer"] = CH[0].tAct;
     d["mode"] = "white"; d["brightness"] = lBri;
     d["transition"] = (int)(cfg.transition * 1000);
+    sendJson(200, d);
+    return;
+  }
+#endif
+#if HAS_EM
+  if (uri == "/emeter/0" || uri == "/emeter/1" || uri == "/emeter/2") {
+    if (!checkAuth()) return;
+    int k = uri[8] - '0';
+    const em7880::Phase& ph = em7880::ph[k];
+    bool ok = em7880::ok();
+    JsonDocument d;
+    d["power"] = ok ? emRound(ph.w, 100) : 0; d["pf"] = ok ? emRound(emPf(ph), 100) : 0;
+    d["current"] = ok ? emRound(ph.a, 100) : 0; d["voltage"] = ok ? emRound(ph.v, 100) : 0;
+    d["is_valid"] = ok; d["total"] = round(ph.act * 10) / 10; d["total_returned"] = round(ph.ret * 10) / 10;
     sendJson(200, d);
     return;
   }
@@ -4329,6 +4540,9 @@ void setup() {
 #if HAS_MGOS
     if (!safeMode) mgosimport::readAll(mgCands);
 #endif
+#if HAS_EM
+    if (!safeMode) emStockFound = em7880::scanStock(emStockCal);   // calib.dat der Original-Firmware
+#endif
     LittleFS.format(); LittleFS.begin();
   }
 
@@ -4341,6 +4555,11 @@ void setup() {
   devId = devPrefix() + "-" + lower;
 
   loadCal();
+#if HAS_EM
+  emLoadCal();
+  if (emStockFound && em7880::calSrc == "default") { em7880::cal = emStockCal; em7880::calSrc = "stock-fs"; emSaveCal(); }
+  emLoadTotals();
+#endif
   bool firstBoot = !LittleFS.exists("/config.json") && !LittleFS.exists("/noimport");
   loadCfg();
   if (firstBoot && !cfg.ssid.length() && !safeMode) {   // nur beim allerersten Start: WLAN (und feste IP) uebernehmen
@@ -4378,6 +4597,9 @@ void setup() {
   loadEnergy();
 #if PM_ADE
   ade::init(PIN_SDA, PIN_SCL);
+#endif
+#if HAS_EM
+  em7880::init(PIN_SDA, PIN_SCL, PIN_EM_IRQ0, PIN_EM_IRQ1, PIN_EM_RST);
 #endif
 #ifdef PIN_BTN
   pinMode(PIN_BTN, INPUT_PULLUP);
@@ -4537,6 +4759,10 @@ void mqStatusComp(const String& comp) {
 #elif !NO_OUTPUT
   else if (comp.startsWith("switch:") && comp.substring(7).toInt() < NCH) switchStatus(o, comp.substring(7).toInt());
 #endif
+#if HAS_EM
+  else if (comp == "em:0") emStatus(o);
+  else if (comp == "emdata:0") emDataStatus(o);
+#endif
 #if HAS_INPUT
   else if (comp == "input:0") inputStatus(o);
 #endif
@@ -4586,6 +4812,9 @@ void mqStatusAll() {
     "switch:1",
 #endif
 #endif
+#if HAS_EM
+    "em:0", "emdata:0",
+#endif
 #if HAS_INPUT
     "input:0",
 #endif
@@ -4626,6 +4855,10 @@ void mqStatusAll() {
     input3Status(p["input:2"].to<JsonObject>());
 #else
     for (int c = 0; c < NCH; c++) switchStatus(p[String("switch:") + c].to<JsonObject>(), c);
+#endif
+#if HAS_EM
+    emStatus(p["em:0"].to<JsonObject>());
+    emDataStatus(p["emdata:0"].to<JsonObject>());
 #endif
     mqPub(mqPre() + "/events/rpc", d);
   }
@@ -4715,7 +4948,7 @@ void handleMqtt() {
     return;
   }
   mq.loop();
-#if HAS_PM
+#if HAS_PM || HAS_EM
   const uint32_t iv = 15000;
 #else
   const uint32_t iv = 60000;
@@ -4745,6 +4978,11 @@ void loop() {
   handleAddon();
   handleTimer();
   handlePm();
+#if HAS_EM
+  em7880::loop();
+  { static uint32_t emSaveMs = 0;            // Zaehlerstaende alle 5 min sichern (nur bei Aenderung)
+    if (millis() - emSaveMs > 300000UL) { emSaveMs = millis(); if (fabs(emSum() - em7880::savedSum) > 0.5) emSaveTotals(); } }
+#endif
   handleCover();
 #if HAS_RF
   handleRf();

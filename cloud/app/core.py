@@ -164,8 +164,8 @@ def dev_name(dev):
 
 
 # Offline-Geraete: Schaltzustand und Messwerte gelten nur, solange das Geraet erreichbar ist
-LIVE_KINDS = ("switch", "light", "cct", "rgbw", "cover", "pm1", "climate", "fan")
-LIVE_KEYS = ("output", "apower", "voltage", "current", "freq", "pf", "temperature", "compressor")
+LIVE_KINDS = ("switch", "light", "cct", "rgbw", "cover", "pm1", "climate", "fan", "em")
+LIVE_KEYS = ("output", "apower", "voltage", "current", "freq", "pf", "temperature", "compressor", "phases")
 
 
 def offline_status(comp, st):

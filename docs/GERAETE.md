@@ -310,6 +310,32 @@ Shelly Plus i4: nur die Komponenten `input:0`, `input:1`, `input:2`, keine `swit
 
 ---
 
+## Shelly 3EM
+
+Drei-Phasen-Energiezähler (`SHEM-3`) mit ADE7880 und einem Schützrelais. Pagurus macht daraus ein Gerät wie den
+Shelly Pro 3EM (`em:0`, `emdata:0`) mit zusätzlichem `switch:0` für das Relais. Firmware `pagurus-3em` (ab 1.34.0).
+
+| | |
+|---|---|
+| Relais | GPIO15 (Schützausgang, nach Stromausfall standardmäßig aus) |
+| LED | GPIO2 |
+| Taster | GPIO4 (Reset-Taste) |
+| ADE7880 | I2C SDA GPIO12, SCL GPIO14 (Adresse 0x38), IRQ0 GPIO13, IRQ1 GPIO5, Reset GPIO16 |
+
+- Messwerte je Phase L1–L3: Wirkleistung, Scheinleistung, Spannung, Strom, cos φ, Frequenz und Summen; Neutralleiterstrom
+  wird nicht gemessen (`n_current` = null). Energie aus den Zählerregistern des ADE7880 (Bezug und Einspeisung
+  getrennt), gespeichert alle 5 min und beim Update.
+- **Kalibrierung:** Die Werte stehen beim Original in `calib.dat`. Beim ersten Start sucht Pagurus die Datei im alten
+  Dateisystem und übernimmt sie (`source: stock-fs`); der Flasher spielt sie zusätzlich aus seiner Sicherung ein
+  (`source: import`). Ohne beides laufen Startwerte (`default`, in der Weboberfläche rot) – Werte können dann um
+  einige Prozent abweichen. Lesen/setzen mit `Pagurus.EmCalib`.
+- **Zählerstände** der Original-Firmware übernimmt der Flasher per `Pagurus.EmTotals` (Wh je Phase).
+- Weboberfläche: Karte **Energiezähler** mit Tabelle je Phase, Summen und Kalibrierquelle; Feld zum Einfügen von `calib.dat`.
+- Gen1: `/status` mit `emeters[]` und `total_power`, `/emeter/0…2`.
+- Kein Add-on, kein Alexa-Dimmer; das Relais lässt sich normal schalten (`Switch.Set`, `/relay/0`).
+
+---
+
 ## Weboberfläche
 
 | Reiter | Inhalt |

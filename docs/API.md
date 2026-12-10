@@ -136,6 +136,20 @@ Ohne `on` ändert `Light.Set` nur die Helligkeit – ausgeschaltet bleibt aus. E
 `light.overpower`, `light.overtemperature`, `light.power_above`/`_below`; Eingänge `input:0` (SW1) und `input:1` (SW2).
 Fehler `stm_no_response`: Der STM32 antwortet nicht.
 
+## EM / EMData (Shelly 3EM, ab 1.34.0)
+
+Wie Shelly Pro 3EM. `EM.GetStatus` (`id:0`): `a_current`, `a_voltage`, `a_act_power`, `a_aprt_power`, `a_pf`, `a_freq`
+(ebenso `b_…`, `c_…`), `n_current` (null), `total_current`, `total_act_power`, `total_aprt_power`,
+`user_calibrated_phase`, bei Chipfehler `errors: ["power_meter_failure"]`. `EM.GetConfig`/`EM.SetConfig` (`name`).
+`EMData.GetStatus`: `a_total_act_energy`, `a_total_act_ret_energy` … `total_act`, `total_act_ret` (Wh).
+`EMData.ResetCounters` setzt alle Zähler auf 0.
+
+| Methode | Zweck |
+|---|---|
+| `Pagurus.EmCalib` | ohne Parameter lesen; `{"calib":{…Inhalt von calib.dat…}}` setzen (`source` `import`/`manual`, `partial:true` für einzelne Werte); `{"reset":true}` Startwerte |
+| `Pagurus.EmTotals` | Zählerstände setzen (Wh): `a_total_act_energy`, `a_total_act_ret_energy` … `c_…`; fehlende Felder bleiben |
+| `Pagurus.Ade` | ADE7880-Diagnose (Register, Zyklen, letzter Fehler), `{"reinit":true}` neu starten |
+
 ## RF (Sonoff RF Bridge)
 
 | Methode | Parameter |
@@ -298,6 +312,7 @@ erreichbar (Alexa kann sich nicht anmelden) – nur bei eingeschalteter Emulatio
 | `/roller/0?go=open|close|stop|to_pos&roller_pos=50` | Shelly 2.5 Rollladen |
 | `/status` (RF Bridge) | `relays` = gespeicherte Funksteckdosen, `rfcode` = zuletzt empfangener Code |
 | `/meter/0` | `power`, `total` (Watt-Minuten wie Gen1) |
+| `/emeter/0…2` | Shelly 3EM: `power`, `pf`, `current`, `voltage`, `is_valid`, `total`, `total_returned` (Wh wie Gen1 3EM) |
 | `/light/0?turn=on&brightness=50&temp=3000&transition=500` | Duo und Dimmer 2 (`transition` in ms, `temp` nur Duo) |
 | `/update` | Firmware hochladen (Formularfeld beliebig) |
 
