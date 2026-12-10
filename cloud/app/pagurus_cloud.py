@@ -458,7 +458,8 @@ def devices():
     latest = engine.FW["pagurus"]
     rows = q("SELECT * FROM devices WHERE hidden=0 ORDER BY COALESCE(NULLIF(room,''),'~'), COALESCE(NULLIF(name,''), id)")
     out = [dev_row(r, latest) for r in rows]
-    out.sort(key=lambda d: (d["room"] == "", d["room"].lower(), (d["name"] or d["id"]).lower()))   # Kanal 2 neben Kanal 1
+    rk = room_key(layout()["rooms"])             # Raeume in der eingestellten Reihenfolge
+    out.sort(key=lambda d: (rk(d["room"]), (d["name"] or d["id"]).lower()))   # Kanal 2 neben Kanal 1
     comb = {r["id"]: r for r in rows if r["combine"] and "~" not in r["id"]}
     if comb:                                     # mehrkanalige Geraete: Kanaele in der Karte von Kanal 1
         by = {d["id"]: d for d in out}
@@ -1013,9 +1014,51 @@ def dev_delete(dev: str, request: Request):
     return {"ok": True}
 
 
+# ======================= Anordnung (Reihenfolge der Raeume, Favoriten) =======================
+# Gilt fuer den ganzen Haushalt: Weboberflaeche, App (zu Hause und ueber das Portal) teilen sie.
+def layout():
+    L = setting("ui_layout", {}) or {}
+    return {"rooms": [str(x) for x in L.get("rooms") or []], "favs": [str(x) for x in L.get("favs") or []]}
+
+
+def room_key(order):
+    """Sortierschluessel: zuerst die gespeicherte Reihenfolge, neue Raeume alphabetisch dahinter, ohne Raum zuletzt."""
+    pos = {r: i for i, r in enumerate(order)}
+    return lambda r: (r == "", pos.get(r, len(pos)), r.lower())
+
+
+@app.get("/api/layout")
+def layout_get():
+    return layout()
+
+
+@app.post("/api/layout")
+async def layout_save(request: Request):
+    need(request, "user")
+    d = await request.json()
+    L = layout()
+
+    def clean(v, n, pat=None):
+        if not isinstance(v, list):
+            raise HTTPException(400, "Liste erwartet")
+        out = []
+        for x in v[:n]:
+            x = str(x).strip()[:120]
+            if x and x not in out and (pat is None or x.split(":", 1)[0] in pat and ":" in x):
+                out.append(x)
+        return out
+    if "rooms" in d:
+        L["rooms"] = clean(d["rooms"], 200)
+    if "favs" in d:
+        L["favs"] = clean(d["favs"], 100, ("dev", "scene"))
+    set_setting("ui_layout", L)
+    return L
+
+
 @app.get("/api/rooms")
 def rooms():
-    return [r["room"] for r in q("SELECT DISTINCT room FROM devices WHERE room!='' AND hidden=0 ORDER BY room")]
+    rs = [r["room"] for r in q("SELECT DISTINCT room FROM devices WHERE room!='' AND hidden=0")]
+    return sorted(rs, key=room_key(layout()["rooms"]))
 
 
 @app.post("/api/rooms/switch")

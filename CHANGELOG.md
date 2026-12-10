@@ -26,6 +26,15 @@
 - Verlauf zeichnet Wind, Böen, Regen, Luftdruck, UV und Bodenfeuchte auf; Werte von Funkfühlern gelten nur bis
   „offline“, nicht 6 h. Fühlerliste (Beschattung, Raumregelung) mit deutschen Namen statt `temperature:0`.
 
+## Pagurus Cloud 1.69.0
+- **Räume sortieren:** Die Reihenfolge der Räume lässt sich festlegen (Geräte → „⇅ Räume sortieren“, am Griff ☰
+  ziehen oder ▲▼). Sie gilt unter Geräte und Rollos, in `/api/rooms` und `/api/devices` und in der Pagurus App.
+  Neue Räume kommen alphabetisch dahinter, „Ohne Raum“ bleibt am Ende.
+- **Favoriten:** Die wichtigsten Geräte und Szenen stehen als eigener Block „★ Favoriten“ oben unter Geräte
+  (Geräte → „☆ Favoriten wählen“, Reihenfolge per Ziehen). Die App zeigt sie auf ihrer Startseite.
+- Gespeichert für den ganzen Haushalt unter `GET/POST /api/layout` (`{"rooms": […], "favs": ["dev:<id>", "scene:<id>"]}`,
+  Ändern ab Rolle Benutzer) – Weboberfläche, App zu Hause und App über das Portal sehen dasselbe.
+
 ## Pagurus OS 1.35.0
 - **Shelly H&T Gen1** (`SHHT-1`) wird unterstützt: neue Variante `pagurus-ht`. Der Fühler hängt am STM32-Koprozessor,
   der auch Batterie, Taste, Weck-Timer und den Strom des ESP verwaltet; Pagurus spricht dessen SPI-Protokoll
