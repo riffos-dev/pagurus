@@ -37,7 +37,7 @@ router = APIRouter()
 BUS = None
 _lock = threading.RLock()
 _alerted = {}
-HOOK_SKIP = ("fritz-", "wiz-", "victron-", "elevate-", "tuya", "nuki", "blu-", "shellyblu", "zb-")
+HOOK_SKIP = ("fritz-", "wiz-", "victron-", "elevate-", "tuya", "nuki", "blu-", "shellyblu", "zb-", "rtl-")
 DEFAULTS = {"mode": "off", "iface": "", "net": "", "gateway": "", "pool": "", "dns": "", "domain": "lan",
             "lease_h": 24, "upstream": "", "dns_on": True, "probe": True, "auto_fix": True, "server_ip": "",
             "dns2": False, "ntp_opt": True}

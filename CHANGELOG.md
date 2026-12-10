@@ -1,5 +1,31 @@
 # Änderungen
 
+## Pagurus OS 1.37.0
+- **RF Bridge: Direktempfang für Wetterstationen und Funkthermometer.** Deren Telegramme (Manchester/PWM, 40–200 Bit)
+  liefert der EFM8 auch mit Portisch nur in Bruchstücken. Nach einem kleinen Umbau (Ausgang des Empfängers über
+  330 Ω an GPIO4, Anleitung als PDF) misst Pagurus OS die Pulse selbst per Interrupt, fasst Störspitzen zusammen,
+  schneidet das Telegramm aus (Pulslängen-Klassen je Pegel, Mindestlänge, Pause als Ende), verwirft Rauschen und
+  begrenzt die Rate (2/s). Erkannte Telegramme gehen an `<prefix>/rf/pulses`, die Pagurus Cloud dekodiert sie mit
+  rtl_433. Am PC geprüft mit Nexus, TFA 30.3208 (F007TH) und LaCrosse TX141TH-Bv2, auch mit Zeitversatz und Zittern;
+  60 s Rauschen ergeben keine bzw. vereinzelte Fehltelegramme. Der EFM8 empfängt und sendet weiter wie bisher.
+- `RF.SetConfig` mit `direct: {enable, pin, min_us, min_pulses, gap_us}`, Status `direct` in `RF.GetStatus`
+  (Flanken/s, Telegramme, Rauschen, verworfen), neu `RF.Capture` (Mitschnitt: s Sekunden alle Pulse an `rf/raw`).
+  Weboberfläche: Haken „Direktempfang an GPIO4“ unter Funk. Standard aus – ohne Umbau ändert sich nichts.
+
+## Pagurus Cloud 1.70.0
+- **Funkfühler und Wetterstationen (433 MHz)** – auch die der Nachbarn. Neuer Reiter Einstellungen → **Funk**:
+  RF Bridges mit Direktempfang (an/aus, Flanken/s, Telegramme, Filter, Mitschnitt), weitere Quellen per MQTT
+  (rtl_433 mit SDR-Stick, OpenMQTTGateway), Liste **Empfangen** mit Modell, Kanal, ID, Werten und Meldeabstand.
+  Dekodiert wird mit rtl_433 (im Docker-Image, `RTL433=0` = ohne).
+- **Übernehmen** macht aus einem Sender ein Gerät `rtl-…`: Temperatur, Feuchte, Wind, Böen, Windrichtung, Regen heute,
+  Luftdruck, UV, Helligkeit, Bodenfeuchte, Batterie schwach (Meldung). Offline nach 20 min ohne Meldung
+  (einstellbar). **Zuordnen** übernimmt einen neuen Sender (neue ID nach Batteriewechsel) in ein vorhandenes Gerät.
+  Nicht erkannte Telegramme und Mitschnitte (Download) zum Abstimmen.
+- Neuer Regel-Auslöser **Messwert**: beliebiger Fühler (auch Shelly H&T, Add-on-Fühler, Zigbee) über/unter einer
+  Schwelle, optional „für N min“ und mit Rückschaltabstand, z. B. „Böen über 50 km/h → Rollos hoch“.
+- Verlauf zeichnet Wind, Böen, Regen, Luftdruck, UV und Bodenfeuchte auf; Werte von Funkfühlern gelten nur bis
+  „offline“, nicht 6 h. Fühlerliste (Beschattung, Raumregelung) mit deutschen Namen statt `temperature:0`.
+
 ## Pagurus OS 1.35.0
 - **Shelly H&T Gen1** (`SHHT-1`) wird unterstützt: neue Variante `pagurus-ht`. Der Fühler hängt am STM32-Koprozessor,
   der auch Batterie, Taste, Weck-Timer und den Strom des ESP verwaltet; Pagurus spricht dessen SPI-Protokoll

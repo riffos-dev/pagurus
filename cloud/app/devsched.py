@@ -23,7 +23,7 @@ from datetime import datetime
 from core import DATA, dev_name, q, qid, set_setting, setting
 
 BUS = None
-SKIP = ("fritz-", "wiz-", "victron-", "elevate-", "tuya", "nuki", "blu-", "shellyblu", "demo-", "zb-")
+SKIP = ("fritz-", "wiz-", "victron-", "elevate-", "tuya", "nuki", "blu-", "shellyblu", "demo-", "zb-", "rtl-")
 BACKUP_DIR = DATA / "zeitplaene-geraete"
 DOW = {"SUN": 0, "MON": 1, "TUE": 2, "WED": 3, "THU": 4, "FRI": 5, "SAT": 6}
 WD = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]

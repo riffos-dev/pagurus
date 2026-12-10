@@ -425,6 +425,30 @@ Läuft der Dienst nicht, behalten die Geräte ihre Adresse bis zum Ablauf der Le
 Ohne VLAN-Karte geht auch ein DHCP-Relay im Router auf die Cloud-Adresse (Dienst dann im Host-Netz,
 `network_mode: host`, Karte unter *Netz* leer lassen).
 
+## Funkfühler und Wetterstationen (433 MHz)
+
+Die Cloud dekodiert Funkthermometer, Wetterstationen, Regen-, Wind- und Bodenfühler mit
+[rtl_433](https://github.com/merbanan/rtl_433) (über 250 Modelle, auch die Sender der Nachbarn). Quellen:
+
+- **RF Bridge mit Pagurus OS und Direktempfang** (ab OS 1.37.0, Umbau mit einem Draht + 330 Ω an GPIO4, siehe
+  docs/GERAETE.md). Die Bridge schickt erkannte Telegramme als Pulsfolge, die Cloud dekodiert sie.
+- **SDR-Stick mit rtl_433** auf einem beliebigen Rechner: `rtl_433 -F "mqtt://<Cloud>:1883,user=…,pass=…,events=rtl_433/stick1/events"`.
+- **OpenMQTTGateway / rtl_433_ESP** (ESP32 + CC1101, auch 868 MHz): Thema `home/+/RTL_433toMQTT/#`.
+
+Unter **Einstellungen → Funk** stehen alle empfangenen Sender (Modell, Kanal, ID, Werte, Abstand der Meldungen).
+**Übernehmen** legt ein Gerät `rtl-<modell>-<kanal>-<id>` an: Temperatur, Feuchte, Wind, Böen, Windrichtung, Regen
+heute, Luftdruck, UV und Helligkeit erscheinen auf der Gerätekarte, im Verlauf, als Matter-Fühler (Temperatur/Feuchte)
+und im Regel-Auslöser **Messwert** (z. B. „Böen über 50 km/h → Rollos hoch“, mit Rückschaltabstand gegen Flattern).
+Wechselt ein Sensor nach dem Batterietausch die ID, ordnet **Zuordnen** den neuen Sender dem bisherigen Gerät zu.
+Kommt länger als „Offline nach“ (Standard 20 min) nichts, ist der Fühler offline. Reifendrucksensoren vorbeifahrender
+Autos werden ohne Haken nicht aufgenommen.
+
+**Mitschnitt** an einer Bridge schickt 20 s alle Pulse ungefiltert (Datei zum Herunterladen, wird gleich durch
+rtl_433 geschickt) – zum Abstimmen des Rauschfilters („Filter …“: kürzester Puls, Mindestlänge, Telegrammende).
+
+rtl_433 ist im Docker-Image enthalten (`RTL433=0` in der .env baut ohne); ohne Docker installiert `install.sh` das
+Paket `rtl-433`. Windows: `rtl_433.exe` herunterladen und den Pfad in `RTL433_BIN` angeben.
+
 ## Zigbee (Add-on, Standard aus)
 
 Zigbee-Geräte über [Zigbee2MQTT](https://www.zigbee2mqtt.io/) – lokal, ohne Hersteller-Hub. Zigbee2MQTT läuft als
@@ -644,6 +668,7 @@ Sicherung: den Ordner `data/` kopieren.
 | `VOICE_THREADS` | Rechenkerne für die Spracherkennung (Standard `0` = alle) |
 | `WAKE_WORD`, `SAT_PORT` | Startwert Aktivierungswort der Satelliten (`hey_jarvis`, `-` = nur Taste), UDP-Port der Satelliten (10700) |
 | `ANWESENHEIT` | `1` (Standard) = Anwesenheit (wer ist zuhause), `0` = aus (keine Abfragen, Reiter weg) |
+| `RTL433` | `1` (Standard) = Funkfühler/Wetterstationen 433 MHz (rtl_433 ins Image), `0` = aus; `RTL433_BIN` = Pfad zu rtl_433 |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
 `OFFLINE_AFTER` (s ohne Lebenszeichen bis „offline“, Standard 180), `OFFLINE_ALERT_AFTER` (s offline bis zur

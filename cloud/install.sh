@@ -259,6 +259,9 @@ ensure_node() {
 
 native_deps() {
   apt_install python3 python3-venv python3-pip mosquitto mosquitto-clients curl ca-certificates
+  if [ "$(env_get RTL433)" != 0 ]; then         # Funkfuehler (Wetterstationen 433 MHz): Dekoder rtl_433
+    apt_install rtl-433 || warn "rtl-433 nicht installierbar – Funkfühler bleiben aus"
+  fi
   python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' \
     || die "Python $(python3 -V | cut -d' ' -f2) ist zu alt (mindestens 3.10, z. B. Debian 12 / Ubuntu 22.04 / Mint 21)."
   [ "$MATTER" = 1 ] && ensure_node

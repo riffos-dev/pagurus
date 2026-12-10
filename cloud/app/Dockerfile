@@ -8,6 +8,10 @@ RUN if [ "$VISION" = "1" ]; then pip install --no-cache-dir -r requirements-visi
 # Add-on Tuya (Tuya-BLE-Gateway) – nur mit  TUYA=1  in der .env
 ARG TUYA=0
 RUN if [ "$TUYA" = "1" ]; then pip install --no-cache-dir -r requirements-tuya.txt; fi
+# Funkfuehler (Wetterstationen, Thermometer 433/868 MHz): rtl_433 dekodiert die Telegramme – aus mit  RTL433=0
+ARG RTL433=1
+RUN if [ "$RTL433" = "1" ]; then apt-get update && apt-get install -y --no-install-recommends rtl-433 \
+    && rm -rf /var/lib/apt/lists/*; fi
 COPY *.py version.json ./
 COPY static ./static
 ENV DATA_DIR=/data PYTHONUNBUFFERED=1
