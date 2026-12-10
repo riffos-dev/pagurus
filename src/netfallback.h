@@ -23,6 +23,9 @@
 #endif
 #define NF_PROBE_MS 60000UL      // Abstand der DHCP-Nachfragen bei aktiver Ersatz-IP
 #define NF_BAN_MS 900000UL       // AP ohne Adresse bzw. ohne Netz so lange meiden
+#ifndef NF_DHCP_RETRY_MS
+#define NF_DHCP_RETRY_MS 1800000UL   // mit Ersatz-IP spaetestens nach 30 min einen echten DHCP-Versuch machen
+#endif
 #define NF_BAN_N 4               // so viele APs merken
 #define NF_SWITCH_MAX 2          // so viele andere APs probieren, bevor die Ersatz-IP kommt
 #ifndef NF_RECHECK_MS
@@ -45,7 +48,7 @@ struct NetFallback {
   bool active = false;           // Ersatz-IP gerade in Benutzung
   volatile bool assoc = false;   // mit dem AP verbunden (unabhaengig von der IP)
   volatile uint32_t assocMs = 0;
-  uint32_t probeMs = 0, xid = 0, activeSince = 0, uses = 0;
+  uint32_t probeMs = 0, xid = 0, activeSince = 0, uses = 0, retries = 0;
   bool udpOpen = false;
   WiFiUDP udp;
   volatile uint8_t curBssid[6] = {0}; // AP der laufenden Verbindung (aus dem Verbunden-Ereignis)
@@ -192,11 +195,11 @@ struct NetFallback {
       active = false; closeUdp();
       return true;
     }
-    if (now - probeMs > NF_PROBE_MS) {
-      probeMs = now; sendDiscover();
-      // Port 68 nicht zu bekommen (sollte nicht vorkommen): dann alle 30 min DHCP direkt versuchen
-      if (!udpOpen && now - activeSince > 1800000UL) { active = false; return true; }
-    }
+    if (now - probeMs > NF_PROBE_MS) { probeMs = now; sendDiscover(); }
+    // Sicherheitsnetz: Kommt die Antwort auf die Nachfrage nie an (so beim Display Bad: 52 h Ersatz-IP, waehrend der
+    // DHCP-Server dieselbe Adresse laengst an ein anderes Geraet vergeben hatte), spaetestens nach 30 min echt neu per
+    // DHCP verbinden. Klappt das nicht, kommt die Ersatz-IP nach 20 s wieder.
+    if (now - activeSince > NF_DHCP_RETRY_MS) { active = false; closeUdp(); retries++; return true; }
     return false;
   }
 
@@ -229,6 +232,7 @@ struct NetFallback {
     o["fallback"] = active;
     if (active) o["fallback_s"] = (millis() - activeSince) / 1000;
     o["fallback_uses"] = uses;
+    o["fallback_retries"] = retries;            // echte DHCP-Versuche aus der Ersatz-IP heraus
     o["ap_switches"] = apSwitches;
   }
 };

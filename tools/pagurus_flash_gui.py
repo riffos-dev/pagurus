@@ -63,7 +63,7 @@ class App:
         self.variant = tk.StringVar(value="automatisch")
         ttk.Combobox(opt, textvariable=self.variant, values=VARIANTS, state="readonly", width=22).grid(row=0, column=1, sticky="w", padx=6)
         self.addon = tk.BooleanVar()
-        ttk.Checkbutton(opt, text="mit Add-on-Taster", variable=self.addon).grid(row=0, column=2, sticky="w", padx=10)
+        ttk.Checkbutton(opt, text="mit Add-on (Taster/Fühler)", variable=self.addon).grid(row=0, column=2, sticky="w", padx=10)
         self.meter = tk.BooleanVar()
         ttk.Checkbutton(opt, text="Messfirmware (1PM / Plug S / Plug)", variable=self.meter).grid(row=0, column=3, sticky="w", padx=10)
 

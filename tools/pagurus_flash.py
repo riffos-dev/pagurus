@@ -207,6 +207,13 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
         v = GEN1_MODELS[info["type"]][1]
         if v == "pagurus-25" and str((jget(dev, "/settings") or {}).get("mode", "")) == "roller":
             v = "pagurus-25-cover"                # Original-Firmware im Rollladenbetrieb
+        if v in ("pagurus-1", "pagurus-1pm") and not addon:
+            # Add-on angeschlossen? Fuehler (ext_temperature/ext_humidity) oder externer Schalter eingeschaltet
+            st, se = jget(dev, "/status") or {}, jget(dev, "/settings") or {}
+            found = [k for k in ("ext_temperature", "ext_humidity") if st.get(k)] + (["ext_switch"] if se.get("ext_switch_enable") else [])
+            if found:
+                log(f"Shelly Add-on erkannt ({', '.join(found)}) – nehme die Add-on-Variante")
+                addon = True
     elif kind == "pagurus":                       # Modell z. B. PAGURUS-1PM-ADDON
         m = str(info.get("model", "")).lower()
         if m.startswith("hermit-"):              # bis 1.21 hiessen die Modelle HERMIT-…
@@ -731,7 +738,7 @@ def flash_pagurus(dev, args, variant, fw):
 def main():
     ap = argparse.ArgumentParser(description="Pagurus OS auf Shelly 1 / 1PM / Plug / Plug S / Duo / Dimmer 2 / 2.5 (Gen1) und Sonoff RF Bridge schreiben")
     ap.add_argument("ip", help="IP-Adresse des Shelly")
-    ap.add_argument("--addon", action="store_true", help="Variante mit Add-on-Taster installieren")
+    ap.add_argument("--addon", action="store_true", help="Variante mit Shelly Add-on installieren (Taster oder Fühler; bei Original-Firmware wird ein Add-on mit Fühler auch selbst erkannt)")
     ap.add_argument("--meter", action="store_true", help="Messfirmware (1PM / Plug S / Plug): nur Energiemessung, Reset nur am Taster/SW")
     ap.add_argument("--cover", action="store_true", default=None, help="Shelly 2.5: Rollladen-Firmware (pagurus-25-cover)")
     ap.add_argument("--switch", dest="cover", action="store_false", help="Shelly 2.5: Schalter-Firmware mit zwei Kanälen (pagurus-25)")

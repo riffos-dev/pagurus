@@ -535,6 +535,7 @@ return `<div class="dev ${d.online?'':'off'} ${err.length?'err':''}">
 <div><div class="v">${kwh(twh)}</div><div class="l">heute${chs?' gesamt':''} · ${eur(tco)}</div></div>`:''}
 ${s.temperature&&!chip?`<div><div class="v">${fmt(s.temperature.tC,1,'°C')}</div><div class="l">Temperatur</div></div>`:''}
 ${s.humidity?`<div><div class="v">${fmt(s.humidity.rh,0,'%')}</div><div class="l">Feuchte</div></div>`:''}
+${(d.addon||[]).map(x=>`<div><div class="v">${x.age>900||!d.online?'–':fmt(x.value,x.unit=='%'?0:1,x.unit)}</div><div class="l">${x.comp.startsWith('humidity')?'Feuchte':'Fühler'+((d.addon.filter(y=>y.comp.startsWith('temp')).length>1)?' '+(+x.comp.split(':')[1]-99):'')}</div></div>`).join('')}
 ${s.lux!=null?`<div><div class="v">${fmt(s.lux,0,'lx')}</div><div class="l">Helligkeit</div></div>`:''}
 ${s.battery!=null?`<div><div class="v">${fmt(s.battery,0,'%')}</div><div class="l">Batterie</div></div>`:''}
 ${s.contact!=null?`<div><div class="v" style="color:${s.contact?'var(--w)':'inherit'}">${s.contact?'offen':'zu'}</div><div class="l">Kontakt</div></div>`:''}
@@ -600,7 +601,8 @@ function roomCol(k){if(!k)return 'var(--m)';let h=0;for(const c of k)h=(h*31+c.c
 function roomSum(g){let on=0,sw=0,w=0,hw=false,t=null,h=null;for(const d of g){const s=d.status||{},c=d.comp||'';
  if('output' in s&&!s.meter_only){sw++;if(s.output)on++}if(typeof s.apower=='number'){w+=s.apower;hw=true}
  const chip='output' in s||'apower' in s||c.startsWith('cover:')||c.startsWith('climate:')||c.startsWith('pm1:');
- if(!chip&&s.temperature&&s.temperature.tC!=null&&t==null)t=s.temperature.tC;if(s.humidity&&s.humidity.rh!=null&&h==null)h=s.humidity.rh}
+ if(!chip&&s.temperature&&s.temperature.tC!=null&&t==null)t=s.temperature.tC;if(s.humidity&&s.humidity.rh!=null&&h==null)h=s.humidity.rh
+ for(const x of d.addon||[])if(x.age<=900&&d.online){if(x.comp.startsWith('temp')&&t==null)t=x.value;else if(x.comp.startsWith('hum')&&h==null)h=x.value}}
  return [t!=null?'🌡 '+fmt(t,1,'°C'):'',h!=null?fmt(h,0,'%'):'',sw?`${on} von ${sw} an`:'',hw&&w>0.5?'⚡ '+fmt(w,0,'W'):''].filter(Boolean).join(' · ')}
 function roomsZu(){try{return JSON.parse(localStorage.getItem('rooms_zu')||'[]')}catch(e){return []}}
 let ROOMK=[];function roomTog(el,i){const k=ROOMK[i],r=el.parentNode;r.classList.toggle('zu');let z=roomsZu().filter(x=>x!==k);if(r.classList.contains('zu'))z.push(k);try{localStorage.setItem('rooms_zu',JSON.stringify(z))}catch(e){}}

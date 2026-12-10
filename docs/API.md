@@ -24,8 +24,8 @@ POST http://<ip>/rpc                         Body: {"id":1,"src":"script","metho
 | Methode | Parameter | Ergebnis |
 |---|---|---|
 | `Shelly.GetDeviceInfo` | – | `name, id, mac, model, gen:2, fw_id, ver, app, auth_en, type` |
-| `Shelly.GetStatus` | – | `sys`, `wifi`, `switch:0` bzw. `cct:0`, `input:0`, `input:100` |
-| `Shelly.GetConfig` | – | `sys`, `wifi`, `switch:0` bzw. `cct:0`, `input:0`, `input:100` |
+| `Shelly.GetStatus` | – | `sys`, `wifi`, `switch:0` bzw. `cct:0`, `input:0`, Add-on: `input:100` bzw. `temperature:100…102`, `humidity:100` |
+| `Shelly.GetConfig` | – | wie oben, Add-on-Variante zusätzlich `sensoraddon{mode, active}` |
 | `Shelly.ListMethods` | – | `methods[]` |
 | `Shelly.Reboot` | `delay_ms` | – |
 | `Shelly.FactoryReset` | – | löscht Einstellungen, Aktionen, Energie; Kalibrierung bleibt |
@@ -163,7 +163,29 @@ Codes: `S:` + 9 Byte (Sync, Low, High je 2 Byte in µs, 3 Byte Daten), `P:` + Pr
 | `Input.GetConfig` / `Input.SetConfig` | `id:0`: `name`, `type` (`switch`/`button`), `invert`, `filter` (`ac`/`dc`) |
 | | `id:100`: zusätzlich `relay_action` (`none`/`momentary`/`flip`/`follow`), `addon_out_invert` |
 | `Input.Diag` | `id:0` – roher Pin 200 ms: `high_pct`, `edges`, `approx_hz` |
-| `SensorAddon.GetPeripherals` | nur Add-on-Variante: `{"digital_in":{"input:100":{}}}` |
+| `SensorAddon.GetPeripherals` | nur Add-on-Variante: `{"digital_in":{"input:100":{}}}` bzw. `{"ds18b20":{"temperature:100":{"addr":"40:255:…"}}}` bzw. `{"dht22":{"temperature:100":{},"humidity:100":{}}}` |
+
+## Add-on-Fühler (ab 1.32.0, Varianten `pagurus-1-addon`, `pagurus-1pm-addon`)
+
+Das Shelly-Temperatur-Add-on (Gen1) kann entweder einen Taster (`input:100`) oder Fühler bedienen: bis zu 3 × DS18B20
+(1-Wire) oder 1 × DHT22/AM2302. Gemessen wird alle 5 s.
+
+| Methode | Parameter / Ergebnis |
+|---|---|
+| `SensorAddon.GetConfig` | `{mode, active, detected?, addon_out_invert, reads, errors}` |
+| `SensorAddon.SetConfig` | `config.mode`: `auto` (beim Start erkennen: 1-Wire-Fühler, sonst DHT22, sonst Taster; das Ergebnis wird gespeichert), `input`, `ds18b20`, `dht22`; `config.addon_out_invert` |
+| `SensorAddon.OneWireScan` | → `devices[{type, addr, component}]`; im DS18B20-Betrieb werden neue Fühler auf freie Plätze gelegt |
+| `SensorAddon.AddPeripheral` | `{type:"ds18b20", attrs:{addr, cid?}}` bzw. `{type:"dht22"}` / `{type:"digital_in"}` (schaltet die Betriebsart) |
+| `SensorAddon.RemovePeripheral` | `{component:"temperature:101"}` – Platz freigeben (DS18B20) |
+| `Temperature.GetStatus` | `id:100…102` → `{id, tC, tF}`, nach 3 Fehlmessungen `tC:null, errors:["read"]` |
+| `Temperature.GetConfig` / `SetConfig` | `name`, `report_thr_C` (Meldeschwelle, Standard 0,5), `offset_C`, `addr` (nur lesen); Temperatur-Automatik wie Gen1: `over_thr_C`/`over_act`, `under_thr_C`/`under_act` (`none`/`on`/`off`, Schwelle `null` = aus) – schaltet das Relais einmal beim Über- bzw. Unterschreiten, 0,3 K Hysterese |
+| `Humidity.GetStatus` | `id:100` → `{id, rh}` |
+| `Humidity.GetConfig` / `SetConfig` | `name`, `report_thr` (Standard 2 %), `offset` |
+
+Ereignisse für Aktionen (mit `threshold`): `temperature.above`, `temperature.below` (`cid` 100–102),
+`humidity.above`, `humidity.below` (`cid` 100). Platzhalter `${tC}` (Wert des Fühlers) und `${rh}`.
+MQTT: `status/temperature:100` usw. (retained) und `NotifyStatus`, sobald sich der Wert um die Meldeschwelle ändert.
+Gen1-Kompat-API `/status`: `ext_temperature{"0":{hwID, tC, tF}}`, `ext_humidity`.
 
 ## Sys
 
@@ -179,7 +201,7 @@ Codes: `S:` + 9 Byte (Sync, Low, High je 2 Byte in µs, 3 Byte Daten), `P:` + Pr
 |---|---|
 | `WiFi.GetStatus` | → `sta_ip, status, ssid, rssi, bssid, channel, ap_active, roams` |
 | `WiFi.GetConfig` | → `sta{ssid, ipv4mode, ip, netmask, gw, nameserver, fallback{mode, ip, netmask, gw, nameserver, last{…}}}`, `ap{ssid, is_open}` |
-| `WiFi.SetConfig` | `config.sta{ssid, pass, enable, ipv4mode (dhcp/static), ip, netmask, gw, nameserver}`, `config.ap{pass}`, `config.roam{enable, rssi_thr}` (stärksten AP wählen, unter `rssi_thr` alle 5 min nach besserem suchen); `config.sta.fallback{mode (last/static/off), ip, netmask, gw, nameserver}`: Ersatz-IP, wenn DHCP 20 s nicht antwortet (`last` = zuletzt per DHCP bezogene Adresse). `WiFi.GetStatus` meldet `fallback` (aktiv), `fallback_s`, `fallback_uses`, `ap_switches` (ab 1.30.0: AP ohne Adresse bzw. mit Ersatz-IP 15 min ohne MQTT-Server wird 15 min gemieden und ein anderer AP gleichen Namens genommen), `garp` (ab 1.31.1, ESP8266: gesendete Gratuitous ARP, jede Minute und bei MQTT-Fehlversuch) |
+| `WiFi.SetConfig` | `config.sta{ssid, pass, enable, ipv4mode (dhcp/static), ip, netmask, gw, nameserver}`, `config.ap{pass}`, `config.roam{enable, rssi_thr}` (stärksten AP wählen, unter `rssi_thr` alle 5 min nach besserem suchen); `config.sta.fallback{mode (last/static/off), ip, netmask, gw, nameserver}`: Ersatz-IP, wenn DHCP 20 s nicht antwortet (`last` = zuletzt per DHCP bezogene Adresse). `WiFi.GetStatus` meldet `fallback` (aktiv), `fallback_s`, `fallback_uses`, `ap_switches` (ab 1.30.0: AP ohne Adresse bzw. mit Ersatz-IP 15 min ohne MQTT-Server wird 15 min gemieden und ein anderer AP gleichen Namens genommen), `garp` (ab 1.31.1, ESP8266: gesendete Gratuitous ARP, jede Minute und bei MQTT-Fehlversuch), `fallback_retries` (ab 1.32.0: mit Ersatz-IP spätestens nach 30 min ein echter DHCP-Versuch, damit die Adresse nicht lange mit einer neu vergebenen kollidiert) |
 | `WiFi.Scan` | → `results[{ssid, rssi, channel, auth}]` |
 
 ## Webhook (Aktionen)
@@ -236,7 +258,7 @@ Format wie Shelly Gen2/Gen3. Eingeschaltet über die Oberfläche (*System → Cl
 | `<präfix>/rpc` | → Gerät | JSON-RPC `{"id":1,"src":"client","method":"Switch.Set","params":{"id":0,"on":true}}` |
 | `<src>/rpc` | Gerät → | Antwort mit `id`, `src`, `dst`, `result` / `error` |
 | `<präfix>/events/rpc` | Gerät → | `NotifyEvent` (jedes Ereignis aus der Webhook-Liste) und `NotifyStatus` |
-| `<präfix>/status/<komponente>` | Gerät → | Status je Komponente (retained): `switch:0`/`cct:0`, `input:0`, `input:100`, `sys`, `wifi` |
+| `<präfix>/status/<komponente>` | Gerät → | Status je Komponente (retained): `switch:0`/`cct:0`, `input:0`, `input:100` bzw. `temperature:100…102`/`humidity:100`, `sys`, `wifi` |
 | `<präfix>/info` | Gerät → | `Shelly.GetDeviceInfo` + `ip` (retained, Pagurus-Erweiterung) |
 
 Präfix und Client-ID sind standardmäßig die Geräte-ID (`pagurus-1pm-a1b2c3`). Status wird bei jeder Änderung

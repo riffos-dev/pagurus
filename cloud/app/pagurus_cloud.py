@@ -386,6 +386,12 @@ def dev_row(r, latest=None):
             out["meter"] = {"id": m["id"], "name": m["name"] or m["id"], "online": bool(m["online"]),
                             "apower": ms.get("apower") if m["online"] else None, "today_wh": mwh,
                             "today_cost": round(mwh / 1000 * price_eur_kwh(), 2), "hide": bool(r["meter_hide"])}
+    if "~" not in r["id"]:                        # Fuehler am Shelly Add-on (temperature:100…, humidity:100)
+        xs = q("""SELECT comp, value, unit, ts FROM sensors WHERE dev=? AND
+                  (comp LIKE 'temperature:1__' OR comp LIKE 'humidity:1__') ORDER BY comp""", (r["id"],))
+        if xs:
+            out["addon"] = [{"comp": x["comp"], "value": x["value"], "unit": x["unit"],
+                             "age": round(time.time() - x["ts"])} for x in xs]
     if (r["comp"] or "").startswith("climate:"):
         w = winopen.view(r["id"])
         if w:
