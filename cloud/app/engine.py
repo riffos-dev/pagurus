@@ -197,8 +197,9 @@ def target_label(target):
     return f"Raum {val}" if kind == "room" else dev_name(val)
 
 
-def run_scene(sid):
-    """Szene ausfuehren: alle Aktionen gleichzeitig. Liefert Fehlerliste."""
+def run_scene(sid, ttl=None):
+    """Szene ausfuehren: alle Aktionen gleichzeitig. Liefert Fehlerliste. ttl: Gueltigkeit von Schlossbefehlen
+    (aus Regeln/Zeitplaenen kurz, siehe do_switch)."""
     r = q("SELECT * FROM scenes WHERE id=?", (int(sid),), one=True)
     if not r:
         return [f"Szene {sid} gibt es nicht"]
@@ -207,7 +208,7 @@ def run_scene(sid):
     errs, lock = [], threading.Lock()
 
     def one(a):
-        e = do_switch(a.get("target"), a.get("mode") or "on")
+        e = do_switch(a.get("target"), a.get("mode") or "on", ttl)
         with lock:
             errs.extend(e)
     th = [threading.Thread(target=one, args=(a,), daemon=True) for a in acts]
@@ -306,12 +307,13 @@ def _fade(dev, target, secs, ev):
             FADES.pop(dev, None)
 
 
-def do_switch(target, mode):
+def do_switch(target, mode, ttl=None):
     """mode: 'on' | 'off' | 'toggle' | 'pos:NN' (Rollladen) | 'dim:NN' (einschalten mit Helligkeit), bei dim/off
-    optional '~Sekunden' (sanft dimmen). Ziel scene:ID fuehrt die Szene aus. Liefert Fehlerliste."""
+    optional '~Sekunden' (sanft dimmen). Ziel scene:ID fuehrt die Szene aus. Liefert Fehlerliste.
+    ttl: so lange (s) gilt ein Schlossbefehl (Nuki), danach wird er verworfen statt nachgeholt – None = von Hand."""
     import shade
     if (target or "").startswith("scene:"):
-        return run_scene(int(target[6:] or 0))
+        return run_scene(int(target[6:] or 0), ttl)
     mode, fade = split_mode(mode)
     errs = []
     for dev in resolve(target):
@@ -321,7 +323,7 @@ def do_switch(target, mode):
                 import nuki
                 act = {"on": "unlock", "off": "lock"}.get(mode, mode)
                 if act in nuki.CMD:
-                    nuki.command(dev, act)
+                    nuki.command(dev, act, ttl)
                 continue
             if mode in ("unlatch", "unlock", "lock", "lockngo"):
                 if mode == "unlatch":                          # "Öffnen" bei Schalter (Tuerfalle): einschalten
@@ -409,7 +411,7 @@ def _schedules():
             continue
         if t <= now < t + timedelta(minutes=10):
             q("UPDATE schedules SET last_run=? WHERE id=?", (key, s["id"]))
-            errs = do_switch(s["target"], s["action"])
+            errs = do_switch(s["target"], s["action"], auto_ttl())
             if errs:
                 alert("cloud", "rule", f"Zeitplan „{s['name']}“: " + "; ".join(errs))
 
@@ -431,25 +433,37 @@ def _in_window(trig):
     return f <= cur < t if f <= t else (cur >= f or cur < t)
 
 
+def auto_ttl(trig=None):
+    """Gueltigkeit (s) eines Schlossbefehls aus Regel/Zeitplan: Regel-Einstellung „Schlossbefehl gilt“ (lock_ttl),
+    sonst nuki.AUTO_TTL."""
+    import nuki
+    try:
+        v = int(float((trig or {}).get("lock_ttl") or 0))
+    except (TypeError, ValueError):
+        v = 0
+    return max(3, min(nuki.PENDING_MAX, v)) if v else nuki.AUTO_TTL
+
+
 def fire(rule, why=""):
     trig = json.loads(rule["trig"])
     if not rule["enabled"] or not _in_window(trig):
         return False
     q("UPDATE rules SET last_fire=? WHERE id=?", (time.time(), rule["id"]))
+    ttl = auto_ttl(trig)
     for step in json.loads(rule["action"] or "[]"):
         delay = float(step.get("delay_s") or 0)
         if delay > 0:
-            threading.Timer(delay, _run_step, args=(rule["name"], step, why)).start()
+            threading.Timer(delay, _run_step, args=(rule["name"], step, why, ttl)).start()
         else:
-            threading.Thread(target=_run_step, args=(rule["name"], step, why), daemon=True).start()
+            threading.Thread(target=_run_step, args=(rule["name"], step, why, ttl), daemon=True).start()
     return True
 
 
-def _run_step(name, step, why):
+def _run_step(name, step, why, ttl=None):
     try:
         if step.get("type") == "switch":
             mode = step.get("mode", "on")
-            errs = do_switch(step.get("target"), mode)
+            errs = do_switch(step.get("target"), mode, ttl)
             if errs:
                 alert("cloud", "rule", f"Regel „{name}“: " + "; ".join(errs))
             base = split_mode(mode)[0]
@@ -514,6 +528,8 @@ def on_status(dev, comp, new, old):
 DOOR_OPEN_EVENTS = ("door_open", "unlocked", "unlatched", "lockngo")
 _recent = {}          # (dev, ereignis) -> ts
 _wait_ring = {}       # regel-id -> (ts, why)
+_spoiled = {}         # regel-id -> ts: Ereignis (z. B. Gesicht) waehrend der Sperre gesehen -> verworfen, bis es neu
+                      # gemeldet wird (die Erkennung meldet ein Gesicht erst wieder, wenn es eine Weile weg war)
 
 
 def door_blocked(t):
@@ -535,18 +551,32 @@ def door_blocked(t):
     return ""
 
 
+def _block_end(t):
+    """Ende der letzten Sperre (Zeitpunkt), 0 = keine."""
+    b = t.get("block") or {}
+    if not b.get("dev"):
+        return 0
+    secs = float(b.get("min", 3) or 0) * 60
+    return max([_recent.get((b["dev"], ev), 0) + secs for ev in DOOR_OPEN_EVENTS if _recent.get((b["dev"], ev))] or [0])
+
+
 def _ring_ok(t, since):
+    """Klingel im Zeitfenster – eine Klingel waehrend der Sperre zaehlt nicht (verworfen wie das Gesicht)."""
     n = t.get("need_ring") or {}
     key = ("bell", n.get("bell") or "*")
     ts = _recent.get(key)
-    return bool(ts and ts >= since)
+    return bool(ts and ts >= max(since, _block_end(t)))
 
 
 def _try_fire(r, t, why):
-    """Ausloeser einer Ereignis-Regel: Sperre pruefen, ggf. auf Klingel warten."""
+    """Ausloeser einer Ereignis-Regel: Sperre pruefen, ggf. auf Klingel warten. Waehrend der Sperre: verwerfen –
+    auch eine spaetere Klingel holt das nicht nach (sonst ging die Tuer auf, wenn man laengst drin war)."""
+    _spoiled.pop(r["id"], None)                    # neue Meldung = neues Ereignis
     blk = door_blocked(t)
     if blk:
-        print(f"Regel „{r['name']}“ nicht ausgeführt – Sperre: {blk}", flush=True)
+        _spoiled[r["id"]] = time.time()
+        _wait_ring.pop(r["id"], None)
+        print(f"Regel „{r['name']}“ nicht ausgeführt – Sperre: {blk} (verworfen, wird nicht nachgeholt)", flush=True)
         return False
     n = t.get("need_ring")
     if n:
@@ -565,8 +595,21 @@ def _try_fire(r, t, why):
 def seen(dev, ev):
     """Ereignis ist (wieder) sichtbar, ohne Regeln auszuloesen – z. B. ein Gesicht, das noch vor der Tuer steht.
     Die Erkennung meldet ein Gesicht nur einmal je Sperrzeit; fuer „Gesicht + Klingel“ zaehlt aber, ob es beim Klingeln
-    gerade zu sehen ist."""
-    _recent[(dev, ev)] = time.time()
+    gerade zu sehen ist. Ist es waehrend der Tuer-Sperre zu sehen, ist es fuer diese Regel verworfen – eine Klingel
+    nach Ablauf der Sperre oeffnet dann nicht mehr (erst eine neue Meldung)."""
+    now = time.time()
+    _recent[(dev, ev)] = now
+    try:
+        for r, t in _rules(dev, "event"):
+            if t.get("event") != ev or not t.get("block") or r["id"] in _spoiled:
+                continue
+            blk = door_blocked(t)
+            if blk:
+                _spoiled[r["id"]] = now
+                _wait_ring.pop(r["id"], None)
+                print(f"Regel „{r['name']}“: {ev} während der Sperre gesehen ({blk}) – verworfen", flush=True)
+    except Exception as e:
+        print("Automatik:", e, flush=True)
 
 
 def _seen_for(t, since):
@@ -590,9 +633,14 @@ def note_ring(bell_id, name=""):
         if r["last_fire"] and now - float(r["last_fire"]) < win:
             continue                                   # in diesem Fenster schon ausgefuehrt
         _wait_ring.pop(r["id"], None)
+        if r["id"] in _spoiled:
+            print(f"Regel „{r['name']}“ nicht ausgeführt – {t.get('event')} war während der Sperre zu sehen "
+                  f"(verworfen)", flush=True)
+            continue
         blk = door_blocked(t)
         if blk:
-            print(f"Regel „{r['name']}“ nicht ausgeführt – Sperre: {blk}", flush=True)
+            _spoiled[r["id"]] = now
+            print(f"Regel „{r['name']}“ nicht ausgeführt – Sperre: {blk} (verworfen)", flush=True)
             continue
         age = now - _recent[(t.get("dev"), t.get("event"))]
         print(f"Regel „{r['name']}“: Klingel {name or bell_id} + {t.get('event')} (vor {age:.0f} s gesehen) – ausführen",

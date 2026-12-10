@@ -1,5 +1,19 @@
 # Änderungen
 
+## Pagurus Cloud 1.58.0
+- **Gesichtsregel holt nichts mehr nach.** Ein Öffnen per Regel (z. B. „Daniel erkannt“ → Haustür öffnen) gilt nur
+  noch kurz: Kommt das Nuki-Schloss nicht innerhalb von 15 s dran (schläft, WLAN weg), wird der Befehl verworfen.
+  Bisher merkte die Cloud ihn bis zu 5 min und sendete ihn beim Aufwachen nach, und der Broker stellte den gemerkten
+  QoS-2-Befehl sogar ohne Zeitgrenze selbst zu. Anlass: Am 10.12. ging die Haustür auf, als Daniel schon drin war.
+- Nuki-Befehle bekommen eine MQTT-Ablaufzeit (Message Expiry): Regeln/Zeitpläne 15 s (in der Regel unter
+  „Schlossbefehl gilt“ einstellbar, 3–300 s), von Hand (App, Wandtafel, Sprachassistent) wie bisher 5 min.
+  Dafür verbindet sich die Cloud jetzt mit **MQTT 5** zum Broker (Mosquitto 2 verwirft abgelaufene Befehle auch für
+  das Schloss, das selbst MQTT 3.1.1 spricht). Fremder Broker ohne MQTT 5: `MQTT_V5=0`.
+- Wird die Tür geöffnet, während ein Öffnen-Befehl noch auf das Schloss wartet, wird er verworfen.
+- Regeln mit Sperre: Ein Gesicht (allgemein: das Ereignis), das während der Sperre zu sehen ist, ist für diese
+  Sichtung verworfen. Eine Klingel nach Ablauf der Sperre öffnet dafür nicht mehr; erst eine neue Erkennung (Gesicht
+  war eine Weile weg). Auch ein Klingeln während der Sperre zählt danach nicht mit.
+
 ## Pagurus Cloud 1.57.1
 - Matter: Deckenventilatoren am Pagurus-IR-Sender (`fan:<n>`) kommen jetzt in die Matter-Bridge, als zwei Geräte:
   Licht (z. B. „Licht Schlafzimmer“, Typ Licht) und Ventilator an/aus („Ventilator Schlafzimmer“, Typ Steckdose).

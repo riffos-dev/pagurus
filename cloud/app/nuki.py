@@ -38,8 +38,10 @@ STATE_EVENT = {1: "locked", 3: "unlocked", 5: "unlatched", 6: "lockngo", 254: "m
 DOOR_EVENT = {2: "door_closed", 3: "door_open", 240: "door_tampered"}
 
 _topics = {}                 # dev -> gesehene Topics (zum Loeschen der retained Nachrichten)
-_pending = {}                # dev -> (nid, Befehl, Zeit): Befehl, der beim naechsten Verbinden nachgesendet wird
-PENDING_MAX = 300            # so lange (s) wartet ein Befehl auf das Aufwachen des Schlosses
+_pending = {}                # dev -> {nid, action, ts, ttl, resend}: Befehl, der beim naechsten Verbinden nachgesendet wird
+PENDING_MAX = 300            # so lange (s) wartet ein Befehl von Hand (App, Wandtafel …) auf das Aufwachen des Schlosses
+AUTO_TTL = 15                # so lange (s) gilt ein Befehl aus Regel/Zeitplan (z. B. Gesicht erkannt), danach verworfen
+OPENING = ("unlock", "unlatch", "lockngo_unlatch")
 RESEND_WAIT = 8             # nach dem Aufwachen so lange auf die Bestaetigung warten, bevor nachgesendet wird
 BUSY = 69                    # K_ERROR_BUSY (0x45): Schloss fuehrt gerade schon eine Aktion aus
 _last_cmd = {}               # dev -> (Befehl, Zeit, schlief laut Cloud) fuer die Laufzeitmessung
@@ -164,6 +166,9 @@ def on_msg(topic, payload, retained):
         st["conn_ts"] = time.time()
     if live and (key == "lockActionEvent" or (key == "state" and old.get("state") != v)):
         _pending.pop(dev, None)                   # Schloss hat sich bewegt: nicht noch einmal senden
+    if live and key == "doorsensorState" and v == 3 and old.get("door") != 3 and \
+            (_pending.get(dev) or {}).get("action") in OPENING:
+        drop_pending(dev, "Tür wurde schon geöffnet")
     if key == "commandResponse" and live:
         _pending.pop(dev, None)
         lc = _last_cmd.pop(dev, None)
@@ -174,7 +179,7 @@ def on_msg(topic, payload, retained):
     bus.set_status(dev, COMP, st, merge=True, live=live)
     if not live:
         return
-    if key != "commandResponse" and dev in _pending and time.time() - _pending[dev][2] > 5:
+    if key != "commandResponse" and dev in _pending and time.time() - _pending[dev]["ts"] > 5:
         _flush_later(dev)
     name = dev_name(dev)
     if key == "state" and old.get("state") != v:
@@ -219,8 +224,11 @@ def _action_event(s):
     return out
 
 
-def command(dev, action):
-    """Schlossbefehl senden (QoS 2, ohne retain)."""
+def command(dev, action, ttl=None):
+    """Schlossbefehl senden (QoS 2, ohne retain). ttl: so viele Sekunden gilt der Befehl – kommt das Schloss
+    (schlaeft, WLAN weg) nicht in dieser Zeit dran, wird er verworfen und nicht nachgeholt. Der Broker bekommt
+    die Zeit als Ablaufzeit (MQTT 5) mit und stellt den Befehl danach auch selbst nicht mehr zu.
+    Ohne ttl (Bedienung von Hand) gilt PENDING_MAX, aus Regeln/Zeitplaenen AUTO_TTL."""
     if action not in CMD:
         raise ValueError("Unbekannter Befehl")
     r = q("SELECT info, online FROM devices WHERE id=?", (dev,), one=True)
@@ -229,16 +237,38 @@ def command(dev, action):
     nid = json.loads(r["info"] or "{}").get("nuki_id") or dev[len("nuki-"):].upper()
     if not BUS or not BUS.connected:
         raise RuntimeError("Broker nicht verbunden")
-    BUS.c.publish(f"nuki/{nid}/lockAction", str(CMD[action]), qos=2, retain=False)
+    ttl = PENDING_MAX if not ttl else max(3, min(PENDING_MAX, int(ttl)))
+    _publish(nid, action, ttl)
     st = json.loads((q("SELECT status FROM devices WHERE id=?", (dev,), one=True) or {"status": "{}"})["status"] or "{}")
     asleep = st.get("connected") is False or not r["online"]
     # Immer merken, bis das Schloss mit commandResponse bestaetigt: Schlaeft es (auch wenn der Broker die Trennung
-    # noch nicht bemerkt hat, Last Will kommt erst nach dem Keepalive), wird beim Wiederverbinden nachgesendet.
-    _pending[dev] = (nid, action, time.time())
+    # noch nicht bemerkt hat, Last Will kommt erst nach dem Keepalive), wird beim Wiederverbinden nachgesendet –
+    # aber nur innerhalb von ttl.
+    _pending[dev] = {"nid": nid, "action": action, "ts": time.time(), "ttl": ttl, "resend": False}
     _last_cmd[dev] = (action, time.time(), asleep)
-    print(f"Nuki {dev}: Befehl {action} gesendet" + (" (schläft, wird beim Aufwachen nachgesendet)" if asleep else ""),
-          flush=True)
-    return {"sent": action, "queued": True} if asleep else {"sent": action}
+    print(f"Nuki {dev}: Befehl {action} gesendet (gilt {ttl} s)"
+          + (" – schläft, wird beim Aufwachen nachgesendet" if asleep else ""), flush=True)
+    return {"sent": action, "queued": True, "ttl": ttl} if asleep else {"sent": action, "ttl": ttl}
+
+
+def _publish(nid, action, secs):
+    """Befehl an den Broker: QoS 2, mit Ablaufzeit (Message Expiry, MQTT 5), damit ein schlafendes Schloss ihn
+    nach dem Aufwachen nicht mehr ausfuehrt, wenn er zu alt ist."""
+    props = None
+    if getattr(BUS, "v5", False):
+        from paho.mqtt.packettypes import PacketTypes
+        from paho.mqtt.properties import Properties
+        props = Properties(PacketTypes.PUBLISH)
+        props.MessageExpiryInterval = max(1, int(secs))
+    BUS.c.publish(f"nuki/{nid}/lockAction", str(CMD[action]), qos=2, retain=False, properties=props)
+
+
+def drop_pending(dev, why):
+    """Offenen Befehl verwerfen (nicht nachsenden)."""
+    p = _pending.pop(dev, None)
+    if p:
+        _last_cmd.pop(dev, None)
+        print(f"Nuki {dev}: Befehl {p['action']} verworfen – {why}", flush=True)
 
 
 def _flush_later(dev):
@@ -246,23 +276,33 @@ def _flush_later(dev):
     wenn nach RESEND_WAIT noch keine Bestaetigung kam. Sonst kommt er doppelt an (Antwort 69 „beschaeftigt“,
     beim Oeffnen schlimmstenfalls zweimal)."""
     p = _pending.get(dev)
-    if not p or len(p) > 3:                     # nichts offen oder Nachsenden schon geplant
+    if not p or p["resend"]:                    # nichts offen oder Nachsenden schon geplant
         return
-    _pending[dev] = (*p[:3], True)
-    t = threading.Timer(RESEND_WAIT, _flush, args=(dev, p[2]))
+    if time.time() - p["ts"] + RESEND_WAIT > p["ttl"]:
+        _pending.pop(dev, None)                 # Nachsenden kaeme zu spaet; der Broker verwirft ihn nach ttl selbst
+        print(f"Nuki {dev}: Befehl {p['action']} wird nicht nachgesendet – gilt nur {p['ttl']} s", flush=True)
+        return
+    p["resend"] = True
+    t = threading.Timer(RESEND_WAIT, _flush, args=(dev, p["ts"]))
     t.daemon = True
     t.start()
 
 
 def _flush(dev, ts=None):
     p = _pending.get(dev)
-    if not p or (ts is not None and p[2] != ts):
+    if not p or (ts is not None and p["ts"] != ts):
         return                                    # inzwischen bestaetigt oder neuer Befehl
     _pending.pop(dev, None)
-    if time.time() - p[2] > PENDING_MAX or not BUS or not BUS.connected:
+    left = p["ttl"] - (time.time() - p["ts"])
+    if left < 1:
+        _last_cmd.pop(dev, None)
+        print(f"Nuki {dev}: Befehl {p['action']} verworfen – älter als {p['ttl']} s, wird nicht nachgeholt", flush=True)
         return
-    print(f"Nuki {dev}: Befehl {p[1]} nachgesendet ({round(time.time() - p[2], 1)} s nach dem ersten Versuch)", flush=True)
-    BUS.c.publish(f"nuki/{p[0]}/lockAction", str(CMD[p[1]]), qos=2, retain=False)
+    if not BUS or not BUS.connected:
+        return
+    print(f"Nuki {dev}: Befehl {p['action']} nachgesendet ({round(time.time() - p['ts'], 1)} s nach dem ersten Versuch,"
+          f" gilt noch {int(left)} s)", flush=True)
+    _publish(p["nid"], p["action"], left)
 
 
 def forget(dev):
