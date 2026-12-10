@@ -256,6 +256,9 @@ Tür, Schloss und Taster (Türfalle) sind von Haus aus nicht dabei.</p>
 <div data-sg="net" class="card admin-only"><div class="row sp"><h2 style="margin:0">Aktionen per Name</h2><button class="bt" onclick="ntHooks()">Aktionen prüfen</button></div>
 <p class="l">Liest die Aktionen (Webhooks) aller Pagurus- und Shelly-Geräte. URLs mit IP-Adresse lassen sich auf den Namen des Zielgeräts umstellen, Ziele, die es nicht mehr gibt, einem Gerät zuordnen. Vorher wird jedes Gerät gesichert.</p>
 <div id="nt_hooks"></div></div>
+<div data-sg="net" class="card admin-only"><div class="row sp"><h2 style="margin:0">Feste IPs an den Geräten</h2><button class="bt" onclick="ntIpm()">Geräte prüfen</button></div>
+<p class="l">Findet Pagurus- und Shelly-Geräte mit statischer IP im WLAN und stellt sie auf DHCP um. Vorher wird jedes Gerät gesichert und seine bisherige Adresse hier als feste Adresse eingetragen – es bekommt also dieselbe IP wieder. Nur bei aktivem Pagurus-DHCP.</p>
+<div id="nt_ipm"></div></div>
 
 <div data-sg="wd" class="card admin-only"><h2>Wandtafeln (Wall Display)</h2>
 <p class="l">Eigene Bedienseite für das Shelly Wall Display oder ein Tablet: große Kacheln, nach Räumen sortiert, mit Szenen.
@@ -1288,7 +1291,7 @@ function scNew(dev){const n=prompt('Name des neuen Scripts','script');if(!n)retu
 run(async()=>{await api(`scripts/${encodeURIComponent(dev)}/new`,{method:'POST',body:{name:n,start:false,enable:false}});SC=await api('scripts');scRender()},'Leeres Script angelegt')}
 
 // ---------- Einstellungen: Netz (DHCP/DNS, Add-on DHCP=1) ----------
-let NT=null,NTH=null;
+let NT=null,NTH=null,NTI=null;
 async function loadNt(){if(!ADDONS.dhcp){if($('se_net'))$('se_net').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='net')seTab('allg');return}$('se_net').style.display='';NT=await api('dhcp');ntShow()}
 function ntShow(){const v=NT;if(!v||!v.enabled)return;const c=v.cfg,st=v.state||{},mine=(document.activeElement?.id||'').startsWith('nt_');
 document.querySelectorAll('#nt_mode button').forEach(b=>{b.className='bt s '+(b.dataset.m==c.mode?'':'g')});
@@ -1342,6 +1345,19 @@ if(L.length)h+='<div class="scroll"><table><tr><th></th><th>Gerät / Aktion</th>
 if(H.errors.length)h+=`<p class="l">Nicht lesbar: ${H.errors.map(e=>esc(e.name)).join(', ')}</p>`;
 if(L.some(x=>x.kind=='ip'||x.kind=='unbekannt'))h+=`<button class="bt" style="margin-top:8px" onclick="ntHooksFix()">Ausgewählte umstellen</button>`;
 $('nt_hooks').innerHTML=h;document.querySelectorAll('.ntt').forEach(s=>s.onchange=()=>{const cb=document.querySelector(`.nth[data-i="${s.dataset.i}"]`);if(cb)cb.checked=!!s.value})}
+function ntIpm(){$('nt_ipm').innerHTML='<p class="l">Lese WLAN-Einstellungen …</p>';run(async()=>{NTI=await api('dhcp/ipmode');ntIpmShow()})}
+function ntIpmShow(log){const H=NTI;if(!H)return;const its=H.items;const act=!!(NT&&NT.state&&NT.state.active&&NT.alive);
+let h=`<p class="l">${H.scanned} Geräte gelesen, ${H.static} mit statischer IP.${act?'':' <b>Pagurus-DHCP ist nicht aktiv</b> – erst oben auf Aktiv stellen.'}</p>`;
+if(log&&log.length)h+='<div class="scroll"><table>'+log.map(x=>`<tr><td>${x.ok?'✓':'✗'}</td><td>${esc(x.name)}</td><td>${esc(x.ok?(x.msg||''):(x.err||''))}</td></tr>`).join('')+'</table></div>';
+if(its.length)h+='<div class="scroll"><table><tr><th></th><th>Gerät</th><th>WLAN</th><th>Modus</th><th>Adresse</th></tr>'+its.map((x,i)=>`<tr><td>${x.mode=='static'?`<input type="checkbox" class="nti" data-i="${i}" style="width:auto" ${x.in_net&&act?'checked':''} ${x.in_net?'':'disabled'}>`:''}</td>
+<td>${esc(x.name)}<div class="l" style="font-size:12px;white-space:nowrap">${esc(x.mac_f||'')}</div></td><td>${esc(x.ssid||'')}${x.sta=='sta1'?' (2)':''}</td>
+<td><span class="tag ${x.mode=='static'?'b':'g'}">${x.mode=='static'?'statisch':'DHCP'}</span></td><td><code>${esc(x.ip||x.cur||'')}</code>${x.mode=='static'&&!x.in_net?'<div class="l" style="font-size:12px">nicht im Netz</div>':''}</td></tr>`).join('')+'</table></div>';
+if(H.errors.length)h+=`<p class="l">Nicht lesbar: ${H.errors.map(e=>esc(e.name)).join(', ')}</p>`;
+if(its.some(x=>x.mode=='static'&&x.in_net))h+=`<button class="bt" style="margin-top:8px" onclick="ntIpmFix()">Ausgewählte auf DHCP umstellen</button>`;
+$('nt_ipm').innerHTML=h}
+function ntIpmFix(){const sel=[];document.querySelectorAll('.nti:checked').forEach(cb=>{const x=NTI.items[+cb.dataset.i];sel.push({dev:x.dev,sta:x.sta})});
+if(!sel.length)return toast('Nichts ausgewählt');if(!confirm(`${sel.length} Gerät(e) auf DHCP umstellen? Sie werden vorher gesichert und behalten ihre Adresse.`))return;
+run(async()=>{const r=await api('dhcp/ipmode',{method:'POST',body:{items:sel}});NT=r;ntShow();NTI=await api('dhcp/ipmode');ntIpmShow(r.ipmode_log)},'Umgestellt')}
 function ntSwap(url,host){const m=url.match(/^(https?:\/\/)([^\/@?#]*@)?([^\/:?#]+)(.*)$/i);return m?m[1]+(m[2]||'')+host+m[4]:null}
 function ntHooksFix(){const sel=[];document.querySelectorAll('.nth:checked').forEach(cb=>{const x=NTH.items[+cb.dataset.i];let nw=x.new;
 if(x.kind=='unbekannt'){const t=document.querySelector(`.ntt[data-i="${cb.dataset.i}"]`)?.value;if(!t)return;nw=ntSwap(x.url,t)}if(nw)sel.push({dev:x.dev,id:x.id,idx:x.idx,url:x.url,new:nw})});

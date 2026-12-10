@@ -747,3 +747,136 @@ async def api_hooks_fix(request: Request):
                     log.append({"dev": dev, "name": dev_name(dev), "ok": False, "err": str(e)[:120]})
         return log
     return {"log": await asyncio.to_thread(run)}
+
+
+# ======================= Statische IPs an den Geraeten =======================
+def _sta_modes(c):
+    """WiFi.GetConfig → {sta|sta1: {...}} der eingeschalteten WLAN-Zugaenge."""
+    out = {}
+    for k in ("sta", "sta1"):
+        s = (c or {}).get(k) or {}
+        if not s or not s.get("ipv4mode") or (k == "sta1" and not s.get("enable")):
+            continue
+        out[k] = {"mode": s.get("ipv4mode"), "ip": s.get("ip") or "", "ssid": s.get("ssid") or "",
+                  "gw": s.get("gw") or "", "dns": s.get("nameserver") or ""}
+    return out
+
+
+def _dev_row(dev):
+    r = q("SELECT mac, ip FROM devices WHERE id=?", (dev,), one=True)
+    return {"mac": norm_mac(r["mac"]), "ip": r["ip"]} if r else {"mac": "", "ip": None}
+
+
+def ipmode_scan():
+    n = _net()
+    devs = _hook_devs()
+
+    def one(dev):
+        try:
+            return dev, BUS.rpc(dev, "WiFi.GetConfig", None, 6) or {}, None
+        except Exception as e:
+            return dev, None, str(e)
+    items, errors = [], []
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
+        for dev, c, err in ex.map(one, devs):
+            if err:
+                if "not found" not in err.lower() and "-114" not in err:
+                    errors.append({"dev": dev, "name": dev_name(dev), "err": err[:120]})
+                continue
+            row = _dev_row(dev)
+            for k, s in _sta_modes(c).items():
+                ip = s["ip"] if s["mode"] == "static" else (row["ip"] or "")
+                items.append({"dev": dev, "name": dev_name(dev), "mac": row["mac"], "mac_f": mac_fmt(row["mac"]),
+                              "sta": k, **s, "cur": row["ip"], "in_net": _in(ip, n)})
+    items.sort(key=lambda x: (x["mode"] != "static", x["name"].lower()))
+    return {"items": items, "errors": errors, "scanned": len(devs),
+            "static": sum(1 for x in items if x["mode"] == "static")}
+
+
+def _reserve(mac, ip):
+    """Feste Adresse fuer mac sicherstellen (vorhandene Reservierung hat Vorrang). → Adresse oder Fehlertext."""
+    cur = q("SELECT ip FROM dhcp_res WHERE mac=?", (mac,), one=True)
+    if cur:
+        return cur["ip"], None
+    o = q("SELECT mac FROM dhcp_res WHERE ip=?", (ip,), one=True)
+    if o:
+        return None, f"{ip} ist schon fest für {mac_fmt(o['mac'])}"
+    q("INSERT INTO dhcp_res(mac, ip, name, auto, created) VALUES(?,?,'',1,?)", (mac, ip, time.time()))
+    return ip, None
+
+
+@router.get("/api/dhcp/ipmode")
+async def api_ipmode(request: Request):
+    import asyncio
+    need(request, "admin")
+    _on()
+    return await asyncio.to_thread(ipmode_scan)
+
+
+@router.post("/api/dhcp/ipmode")
+async def api_ipmode_fix(request: Request):
+    """{items: [{dev, sta}], force} – Geraete von statischer IP auf DHCP umstellen.
+    Vorher: Sicherung + feste Adresse (die bisherige statische) in Pagurus, damit sich nichts verschiebt."""
+    import asyncio
+    import engine
+    need(request, "admin")
+    _on()
+    d = await request.json()
+    st = state()
+    active = bool(st) and time.time() - st.get("ts", 0) < 90 and st.get("active")
+    if not active and not d.get("force"):
+        raise HTTPException(409, "Pagurus-DHCP ist nicht aktiv. Erst auf Aktiv stellen, sonst vergibt der bisherige "
+                                 "DHCP-Server womöglich andere Adressen.")
+    n = _net()
+    per = {}
+    for it in d.get("items") or []:
+        if it.get("dev") and it.get("sta") in ("sta", "sta1"):
+            per.setdefault(it["dev"], set()).add(it["sta"])
+
+    def run():
+        log, go = [], []
+        for dev, stas in per.items():
+            name = dev_name(dev)
+            try:
+                c = BUS.rpc(dev, "WiFi.GetConfig", None, 6) or {}
+            except Exception as e:
+                log.append({"dev": dev, "name": name, "ok": False, "err": f"Lesen: {str(e)[:100]}"})
+                continue
+            modes = _sta_modes(c)
+            todo = {k: modes[k] for k in stas if k in modes and modes[k]["mode"] == "static"}
+            if not todo:
+                log.append({"dev": dev, "name": name, "ok": True, "msg": "schon DHCP"})
+                continue
+            mac = _dev_row(dev)["mac"]
+            ip = (todo.get("sta") or next(iter(todo.values())))["ip"]
+            fixed = None
+            if not (mac and _in(ip, n)) and not d.get("force"):
+                log.append({"dev": dev, "name": name, "ok": False,
+                            "err": f"{ip or '?'} liegt nicht im Netz {n} – Gerät bekäme eine neue Adresse"})
+                continue
+            try:
+                engine.backup_device(dev)
+            except Exception as e:
+                log.append({"dev": dev, "name": name, "ok": False, "err": f"Sichern: {str(e)[:100]}"})
+                continue
+            if mac and _in(ip, n):
+                fixed, err = _reserve(mac, ip)
+                if err:
+                    log.append({"dev": dev, "name": name, "ok": False, "err": err})
+                    continue
+            go.append((dev, name, todo, fixed))
+        if go:
+            write_config()
+            time.sleep(4)                       # Dienst liest die neuen festen Adressen ein
+        for dev, name, todo, fixed in go:
+            try:
+                BUS.rpc(dev, "WiFi.SetConfig", {"config": {k: {"ipv4mode": "dhcp"} for k in todo}}, 8)
+                log.append({"dev": dev, "name": name, "ok": True, "ip": fixed,
+                            "msg": f"auf DHCP, feste Adresse {fixed}" if fixed else "auf DHCP"})
+            except Exception as e:
+                log.append({"dev": dev, "name": name, "ok": False, "err": str(e)[:120]})
+        return log
+    res = await asyncio.to_thread(run)
+    out = view()
+    out["ipmode_log"] = res
+    return out
