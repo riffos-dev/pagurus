@@ -96,31 +96,51 @@ def fetch_weather():
 
 
 # ======================= Fuehler (aus MQTT) =======================
-UNITS = {"temperature": "°C", "humidity": "%", "illuminance": "lx"}
+UNITS = {"temperature": "°C", "humidity": "%", "illuminance": "lx", "wind": "km/h", "gust": "km/h", "rain": "mm",
+         "pressure": "hPa", "uv": "UV"}
+FIELDS = {"temperature": "tC", "humidity": "rh", "illuminance": "lux", "wind": "kmh", "gust": "kmh", "rain": "mm",
+          "pressure": "hpa", "uv": "uvi"}
+LABELS = {"temperature": "Temperatur", "humidity": "Feuchte", "illuminance": "Helligkeit", "wind": "Wind",
+          "gust": "Böen", "rain": "Regen heute", "pressure": "Luftdruck", "uv": "UV-Index"}
 
 
 def sensor(dev, comp, st, live=True):
+    """Messwert eines Fuehlers (Shelly temperature:/humidity:/illuminance:, Funkfuehler auch wind:/gust:/rain:/
+    pressure:/uv:) in die Fuehlertabelle; frische Werte gehen in den Verlauf und an die Regeln (Ausloeser Messwert)."""
     kind = comp.split(":")[0]
-    v = None
-    if kind == "temperature":
-        v = st.get("tC")
-    elif kind == "humidity":
-        v = st.get("rh")
-    elif kind == "illuminance":
-        v = st.get("lux")
-    if v is None:
+    f = FIELDS.get(kind)
+    v = st.get(f) if f and isinstance(st, dict) else None
+    if v is None or isinstance(v, bool):
+        return
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
         return
     q("INSERT OR REPLACE INTO sensors(dev, comp, value, unit, ts) VALUES(?,?,?,?,?)",
-      (dev, comp, float(v), UNITS.get(kind, ""), time.time()))
+      (dev, comp, v, UNITS.get(kind, ""), time.time()))
     if live:
         history.on_sensor(dev, comp, v)          # Verlauf (nur frische Werte, nicht gespeicherte vom Broker)
+        try:
+            import engine
+            engine.on_value(dev, comp, v)        # Regel-Ausloeser „Messwert“
+        except Exception as e:
+            print("Regel Messwert:", e, flush=True)
+
+
+def comp_label(comp):
+    kind, _, idx = comp.partition(":")
+    lab = LABELS.get(kind, comp)
+    if idx.isdigit() and int(idx) >= 100:
+        return f"{lab} Fühler {int(idx) - 99}"
+    return f"{lab} {int(idx) + 1}" if idx.isdigit() and int(idx) else lab
 
 
 def sensors():
     out = []
     for r in q("SELECT * FROM sensors ORDER BY dev, comp"):
-        out.append({"src": f"dev:{r['dev']}|{r['comp']}", "label": f"{dev_name(r['dev'])} · {r['comp']}",
-                    "value": r["value"], "unit": r["unit"], "age": round(time.time() - r["ts"])})
+        out.append({"src": f"dev:{r['dev']}|{r['comp']}", "label": f"{dev_name(r['dev'])} · {comp_label(r['comp'])}",
+                    "dev": r["dev"], "comp": r["comp"], "value": r["value"], "unit": r["unit"],
+                    "age": round(time.time() - r["ts"])})
     return out
 
 
@@ -152,7 +172,7 @@ def source_label(src):
     if src in lab:
         return lab[src]
     dev, _, comp = src[4:].partition("|")
-    return f"{dev_name(dev)} · {comp}"
+    return f"{dev_name(dev)} · {comp_label(comp)}"
 
 
 # ======================= Rollläden =======================

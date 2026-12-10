@@ -164,18 +164,26 @@ Erreichbar nur in der Wachphase – Einzelheiten in [SHELLY-HT.md](SHELLY-HT.md#
 |---|---|
 | `RF.GetStatus` | `{mode, frames, acks, errors, last_rx_ago, recent:[{code, short, ago, count, id?}], entries:[{id, name, type, state, last_ago}]}` |
 | `RF.GetConfig` | `{mode, repeats, entries:[{id, name, type, code1, code2}]}` |
-| `RF.SetConfig` | `config: {mode: "standard"|"protocols"|"raw", repeats: 1–40}` |
+| `RF.SetConfig` | `config: {mode: "standard"|"protocols"|"raw", repeats: 1–40, direct: {enable, pin: 4|5, min_us: 50–2000, min_pulses: 16–600, gap_us: 3000–30000}}` |
 | `RF.Add` | `name`, `type` (`button`, `contact`, `switch`), `code1`, `code2` → `{id}` |
 | `RF.Update` | `id` + Felder wie bei `RF.Add` |
 | `RF.Delete` | `id` |
 | `RF.Send` | `code` (z. B. `S:24E001F40384A1B2C3`, `repeats` optional) oder `id` (+ `on` bei Kontakt/Schalter) |
 | `RF.Beep` | `ms` (10–2000) – Summer der Bridge |
+| `RF.Capture` | `s` (1–60) – Mitschnitt: so lange alle Pulse des Direktempfangs ungefiltert an `<prefix>/rf/raw` (nur mit Direktempfang) |
 | `Switch.Set` / `Switch.Toggle` / `Switch.GetStatus` | `id` = Nummer eines gespeicherten **Schalters** (Funksteckdose) |
 
 Codes: `S:` + 9 Byte (Sync, Low, High je 2 Byte in µs, 3 Byte Daten), `P:` + Protokoll-Index + Daten (Portisch),
 `R:` + Rohdaten wie vom EFM8 empfangen (Portisch). Ereignisse mit der Nummer des Eintrags als `cid`:
 `rf.button`, `rf.open`, `rf.closed`, `switch.on`, `switch.off`; `rf.unknown` (cid 0) für nicht gespeicherte Codes.
 Über MQTT kommen sie als `NotifyEvent` mit `component: "rf:3", event: "button"`.
+
+**Direktempfang** (ab 1.37.0, Umbau nötig: Ausgang des Empfängers über ~330 Ω an GPIO4): Pagurus OS misst die Pulse
+selbst (Interrupt, µs), filtert Störungen und schickt jedes erkannte Telegramm an `<prefix>/rf/pulses` (nicht
+gespeichert): Base64 aus 16-Bit-Wörtern (little endian), Bit 0–14 = Dauer in µs, Bit 15 = Pegel high. Die Cloud
+dekodiert sie mit rtl_433 (Wetterstationen, Funkthermometer). `RF.GetStatus` meldet dazu
+`direct: {enable, edges_s, frames, noise, dropped, overflow, capture, last_frame_ago}`. Der EFM8 empfängt weiter wie
+bisher (Codes, Tasten, Kontakte).
 
 ## Input
 

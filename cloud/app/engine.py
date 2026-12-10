@@ -558,6 +558,40 @@ def _power_rules(dev, p):
                 q("UPDATE rules SET active=0 WHERE id=?", (r["id"],))
 
 
+def on_value(dev, comp, v):
+    """Aus shade.sensor: frischer Messwert eines Fuehlers. Regel-Ausloeser type "value":
+    {dev, comp (z. B. temperature:0, wind:0), op ">"/"<", v (Schwelle), hyst (Rueckschaltabstand), for_s}.
+    Ausgeloest wird beim Ueberschreiten (bzw. Unterschreiten), danach erst wieder, wenn der Wert um hyst auf die
+    andere Seite zurueckgegangen ist – ein Wert, der um die Schwelle pendelt, loest nicht dauernd aus."""
+    now = time.time()
+    for r, t in _rules(dev, "value"):
+        if (t.get("comp") or "temperature:0") != comp:
+            continue
+        try:
+            thr, hyst = float(t["v"]), abs(float(t.get("hyst") or 0))
+        except (KeyError, TypeError, ValueError):
+            continue
+        up = t.get("op", ">") != "<"
+        cond = v > thr if up else v < thr
+        back = (v <= thr - hyst) if up else (v >= thr + hyst)
+        if cond:
+            since = _rule_since.setdefault(r["id"], now)
+            if not r["active"] and now - since >= float(t.get("for_s") or 0):
+                q("UPDATE rules SET active=1 WHERE id=?", (r["id"],))
+                unit = ""
+                try:
+                    import shade
+                    unit = shade.UNITS.get(comp.split(":")[0], "")
+                    lab = shade.comp_label(comp)
+                except Exception:
+                    lab = comp
+                fire(r, f"{dev_name(dev)}: {lab} {v:g} {unit}".replace(".", ",").strip())
+        elif back or not r["active"]:
+            _rule_since.pop(r["id"], None)
+            if r["active"] and back:
+                q("UPDATE rules SET active=0 WHERE id=?", (r["id"],))
+
+
 def new_token():
     return secrets.token_urlsafe(12)
 
@@ -748,7 +782,7 @@ def went_offline(dev):
     ueber die Luecke hoch, und beim Kuehlgeraet endet der offene Kompressorlauf hier (sonst „Dauerlauf“ bzw.
     „kein Kuehlen“ gleich nach dem Wiederkommen, gerechnet ab der Zeit vor dem Ausfall)."""
     try:
-        for r, _t in _rules(dev, "power"):
+        for r, _t in _rules(dev, "power") + _rules(dev, "value"):
             _rule_since.pop(r["id"], None)
         m = _ap_mem.get(dev)
         if m:

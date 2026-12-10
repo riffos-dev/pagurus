@@ -45,7 +45,7 @@ CATS = {
     "power": ("Leistung", True),
     "phases": ("Energiezähler: Phasen L1–L3 (Leistung, Spannung, Strom)", True),
     "electric": ("Spannung, Strom, Frequenz der Steckdosen/Schalter", False),
-    "env": ("Temperatur, Feuchte, Helligkeit (Fühler)", True),
+    "env": ("Temperatur, Feuchte, Helligkeit, Wetter (Fühler, Funkfühler)", True),
     "climate": ("Klimageräte und Thermostate (Raum-, Soll-, Ausblastemperatur)", True),
     "position": ("Rollo-Position", True),
     "battery": ("Batterie", True),
@@ -64,6 +64,7 @@ MET = {
     "devtemp": ("Temperatur Elektronik", "°C", "devtemp"),
     "position": ("Position", "%", "position"),
     "battery": ("Batterie", "%", "battery"),
+    "soil": ("Bodenfeuchte", "%", "env"),
     "cl_room": ("Raumtemperatur (Gerät)", "°C", "climate"),
     "cl_target": ("Solltemperatur", "°C", "climate"),
     "cl_outlet": ("Ausblastemperatur", "°C", "climate"),
@@ -73,7 +74,9 @@ for _i in (1, 2, 3):
     MET[f"power_l{_i}"] = (f"Leistung L{_i}", "W", "phases")
     MET[f"voltage_l{_i}"] = (f"Spannung L{_i}", "V", "phases")
     MET[f"current_l{_i}"] = (f"Strom L{_i}", "A", "phases")
-ENV = {"temperature": ("Temperatur", "°C"), "humidity": ("Feuchte", "%"), "illuminance": ("Helligkeit", "lx")}
+ENV = {"temperature": ("Temperatur", "°C"), "humidity": ("Feuchte", "%"), "illuminance": ("Helligkeit", "lx"),
+       "wind": ("Wind", "km/h"), "gust": ("Böen", "km/h"), "rain": ("Regen heute", "mm"),
+       "pressure": ("Luftdruck", "hPa"), "uv": ("UV-Index", "")}
 CLIMATE_F = (("current_C", "cl_room"), ("target_C", "cl_target"), ("outlet_C", "cl_outlet"),
              ("outdoor_C", "cl_outdoor"))
 ONOFF = {0: "aus", 1: "an"}
@@ -309,7 +312,7 @@ def on_status(dev, comp, st, new):
     if _db is None or not cfg()["on"]:
         return
     try:
-        hold = HOLD_SLEEPY if comp in SLEEPY_COMPS else None
+        hold = _hold(dev) if comp in SLEEPY_COMPS else None
         for key, v in _metrics(comp, st):
             _feed(dev, key, v, hold)
         for key, v in _states(comp, new):
@@ -319,20 +322,32 @@ def on_status(dev, comp, st, new):
 
 
 def on_sensor(dev, comp, value):
-    """Fuehler (temperature:/humidity:/illuminance:) aus shade.sensor."""
+    """Fuehler (temperature:/humidity:/illuminance:, Funkfuehler auch wind:/gust:/rain:/pressure:/uv:) aus
+    shade.sensor."""
     if _db is None or value is None:
         return
     v = _num(value)
     if v is not None:
-        _feed(dev, comp, v, HOLD_SLEEPY)
+        _feed(dev, comp, v, _hold(dev))
 
 
-def value(dev, key, v, hold=HOLD_SLEEPY):
-    """Messwert aus Modulen ohne set_status (z. B. Rauchmelder-Batterie)."""
+def _hold(dev):
+    """Funkfuehler melden alle 30–60 s: Wert nur bis „offline nach“ halten, nicht 6 h."""
+    if str(dev).startswith("rtl-"):
+        try:
+            import rtl433
+            return max(2, int(rtl433.cfg()["timeout_min"] or 20)) * 60
+        except Exception:
+            return 1200
+    return HOLD_SLEEPY
+
+
+def value(dev, key, v, hold=None):
+    """Messwert aus Modulen ohne set_status (z. B. Rauchmelder-Batterie, Bodenfeuchte eines Funkfuehlers)."""
     if _db is not None and cfg()["on"]:
         v = _num(v)
         if v is not None:
-            _feed(dev, key, v, hold)
+            _feed(dev, key, v, hold or _hold(dev))
 
 
 def on_input(dev, comp, d):

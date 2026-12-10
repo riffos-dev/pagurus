@@ -14,6 +14,7 @@ import io
 import json
 import os
 import secrets
+import re
 import threading
 import time
 import urllib.request
@@ -50,6 +51,7 @@ import elevate
 import fritz
 import victron
 import wiz
+import rtl433
 import zigbee
 import notify
 import nuki
@@ -319,6 +321,7 @@ def startup():
     victron.start(BUS)
     wiz.start(BUS)
     zigbee.start(BUS)                           # nur mit ZIGBEE=1: Zigbee-Geraete ueber Zigbee2MQTT
+    rtl433.start(BUS)                           # Funkfuehler 433/868 MHz (rtl_433), RTL433=0 schaltet ab
     elevate.start(BUS)
     heizung.start()
     cameras.start()
@@ -339,6 +342,7 @@ def startup():
 @app.on_event("shutdown")
 def shutdown():
     history.flush_now()                         # offene 5-Minuten-Werte nicht verlieren
+    rtl433.flush_now()                          # Liste „Empfangen“ sichern
 
 
 app.include_router(hacompat.router)
@@ -353,6 +357,7 @@ app.include_router(fritz.router)
 app.include_router(victron.router)
 app.include_router(wiz.router)
 app.include_router(zigbee.router)
+app.include_router(rtl433.router)
 app.include_router(elevate.router)
 app.include_router(notify.router)
 app.include_router(history.router)
@@ -1435,7 +1440,7 @@ def rules(request: Request):
 
 
 RULE_TYPES = ("power", "switch", "event", "online", "offline", "webhook", "finished", "started", "smoke",
-              "presence")
+              "presence", "value")
 
 
 @app.post("/api/rules")
@@ -1463,6 +1468,15 @@ async def rule_save(request: Request):
             trig["w"] = float(str(trig.get("w")).replace(",", "."))
         except Exception:
             raise HTTPException(400, "Leistungsschwelle fehlt")
+    if trig["type"] == "value":                  # Messwert eines Fuehlers (auch Funkfuehler/Wetterstation)
+        if not re.fullmatch(r"[a-z]+:\d+", str(trig.get("comp") or "")):
+            raise HTTPException(400, "Messwert: Fühler fehlt")
+        try:
+            trig["v"] = float(str(trig.get("v")).replace(",", "."))
+            trig["hyst"] = abs(float(str(trig.get("hyst") or 0).replace(",", ".")))
+        except Exception:
+            raise HTTPException(400, "Messwert: Schwelle fehlt")
+        trig["op"] = "<" if trig.get("op") == "<" else ">"
     if not action:
         raise HTTPException(400, "Mindestens eine Aktion")
     for a in action:
@@ -1984,7 +1998,8 @@ def info(request: Request):
             "price_ct": setting("price_ct", 30.0),
             "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED,
                        "history": history.ENABLED, "voice": voice.ENABLED,
-                       "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED},
+                       "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED,
+                       "rtl433": rtl433.ENABLED},
             "used": used_areas(), "nav_all": bool(setting("nav_all", False)),
             "covers_in_devs": bool(setting("covers_in_devs", True))}
 

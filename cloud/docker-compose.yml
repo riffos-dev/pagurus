@@ -23,6 +23,7 @@ services:
       args:
         VISION: ${VISION:-1}       # Erkennung (Gesichter/QR/Kennzeichen); 0 = ohne OpenCV/ONNX bauen
         TUYA: ${TUYA:-0}           # Add-on Tuya (Tuya-BLE-Gateway, Schlüssel per App-Login); 1 = mitbauen
+        RTL433: ${RTL433:-1}       # Funkfühler (Wetterstationen 433 MHz, rtl_433); 0 = ohne bauen
     image: pagurus-cloud:latest
     container_name: pagurus-cloud
     restart: unless-stopped
@@ -48,6 +49,7 @@ services:
       VOICE: ${VOICE:-0}           # Add-on Sprachsteuerung (Dienst voice, siehe unten); 1 = an
       VOICE_URL: ${VOICE_URL:-http://voice:10300}
       ANWESENHEIT: ${ANWESENHEIT:-1}   # Anwesenheit (wer ist zuhause: WLAN/Omada, Bluetooth, Gesicht, URL); 0 = aus
+      RTL433: ${RTL433:-1}         # Funkfühler/Wetterstationen 433 MHz (rtl_433); 0 = aus
       TZ: ${TZ:-Europe/Berlin}
     ports:
       - "${WEB_PORT:-8080}:8080"

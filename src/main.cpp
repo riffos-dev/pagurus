@@ -217,7 +217,7 @@ static const char* METHODS[] = {
   "Switch.Calibrate",
 #elif HAS_RF
   "RF.GetStatus", "RF.GetConfig", "RF.SetConfig", "RF.Send", "RF.Add", "RF.Update", "RF.Delete", "RF.Beep",
-  "RF.ClearRecent",
+  "RF.ClearRecent", "RF.Capture",
   "Switch.Set", "Switch.Toggle", "Switch.GetStatus",
 #elif HAS_DIM
   "Light.Set", "Light.Toggle", "Light.GetStatus", "Light.GetConfig", "Light.SetConfig",
@@ -1385,7 +1385,12 @@ void handleCover() {}
 //  - Schalter (zwei Codes: an/aus -> Gen2-Komponente switch:<id>, schaltbar, Fernbedienung aktualisiert den Zustand)
 #if HAS_RF
 #include "rf_bridge.h"
+#include "rf_direct.h"
+#include <base64.h>
 RfEfm<HardwareSerial> efm;
+rfd::Rx rfdx;                           // Direktempfang an GPIO4 (Umbau: Empfaenger-Ausgang -> GPIO4)
+extern PubSubClient mq;
+String mqPre();
 
 struct RfEntry {
   int id = 0;
@@ -1442,6 +1447,8 @@ String rfShort(const String& code) {
 void rfSave() {
   JsonDocument d;
   d["mode"] = rfMode; d["rep"] = rfRepeats;
+  { JsonObject x = d["dir"].to<JsonObject>(); x["on"] = rfdx.cfg.on; x["pin"] = rfdx.cfg.pin; x["min"] = rfdx.cfg.minUs;
+    x["len"] = rfdx.cfg.minPulses; x["gap"] = rfdx.cfg.gapUs; }
   JsonArray a = d["list"].to<JsonArray>();
   for (auto& e : rfList) {
     JsonObject o = a.add<JsonObject>();
@@ -1457,6 +1464,8 @@ void rfLoad() {
   if (deserializeJson(d, f)) { f.close(); return; }
   f.close();
   rfMode = d["mode"] | 0; rfRepeats = d["rep"] | 8;
+  { rfd::Cfg c; c.on = d["dir"]["on"] | false; c.pin = d["dir"]["pin"] | 4; c.minUs = d["dir"]["min"] | 100; c.minPulses = d["dir"]["len"] | 40;
+    c.gapUs = d["dir"]["gap"] | 16000; rfdx.cfg = c; }
   rfList.clear();
   for (JsonObjectConst o : d["list"].as<JsonArrayConst>()) {
     RfEntry e; e.id = o["id"] | 0; e.name = jstr(o["n"], ""); e.type = jstr(o["t"], "button");
@@ -1520,6 +1529,12 @@ void rfStatus(JsonObject o) {
   o["mode"] = rfMode == 1 ? "protocols" : rfMode == 2 ? "raw" : "standard";
   o["frames"] = efm.frames; o["acks"] = efm.acks; o["errors"] = efm.bad;
   if (efm.lastRxMs) o["last_rx_ago"] = (millis() - efm.lastRxMs) / 1000;
+  { JsonObject x = o["direct"].to<JsonObject>(); x["enable"] = rfdx.cfg.on;
+    if (rfdx.cfg.on) {
+      x["edges_s"] = rfdx.rate; x["frames"] = rfdx.frames; x["noise"] = rfdx.noise; x["dropped"] = rfdx.dropped;
+      x["overflow"] = rfd::ovf; x["capture"] = rfdx.capturing();
+      if (rfdx.lastFrameMs) x["last_frame_ago"] = (millis() - rfdx.lastFrameMs) / 1000;
+    } }
   JsonArray r = o["recent"].to<JsonArray>();
   for (auto& s : rfRecent) {
     JsonObject x = r.add<JsonObject>();
@@ -1541,7 +1556,18 @@ void rfSwitchStatus(JsonObject o, const RfEntry& e) {
   o["id"] = e.id; o["source"] = e.src; o["output"] = e.state == 1;
 }
 
-void handleRf() { efm.poll(); }
+void rfdDirectJson(JsonObject x) {
+  x["enable"] = rfdx.cfg.on; x["pin"] = rfdx.cfg.pin; x["min_us"] = rfdx.cfg.minUs; x["min_pulses"] = rfdx.cfg.minPulses; x["gap_us"] = rfdx.cfg.gapUs;
+}
+// Telegramm/Mitschnitt an die Cloud: Base64 der 16-Bit-Woerter (us, Bit 15 = high), little endian
+void rfdPublish(const char* sub, const uint16_t* p, uint16_t n) {
+  if (!mq.connected()) return;
+  String b = base64::encode((const uint8_t*)p, n * 2, false);
+  String t = mqPre() + sub;
+  mq.publish(t.c_str(), (const uint8_t*)b.c_str(), b.length(), false);
+  rfLedMs = millis() | 1;
+}
+void handleRf() { efm.poll(); rfdx.poll(); }
 #endif
 
 void handleLed() {
@@ -3170,6 +3196,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     coverConfig(o["cover:0"].to<JsonObject>());
 #elif HAS_RF
     { JsonObject r = o["rf"].to<JsonObject>(); r["mode"] = rfMode == 1 ? "protocols" : rfMode == 2 ? "raw" : "standard"; r["repeats"] = rfRepeats;
+      rfdDirectJson(r["direct"].to<JsonObject>());
       JsonArray a = r["entries"].to<JsonArray>(); for (auto& e : rfList) rfEntryJson(a.add<JsonObject>(), e);
       for (auto& e : rfList) if (e.type == "switch") { JsonObject k = o[String("switch:") + e.id].to<JsonObject>(); k["id"] = e.id; k["name"] = e.name; } }
 #elif !NO_OUTPUT
@@ -3513,10 +3540,21 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
         efm.setMode(rfMode);
       }
       if (c["repeats"].is<int>()) rfRepeats = constrain(c["repeats"].as<int>(), 1, 40);
+      JsonVariantConst x = c["direct"];         // Direktempfang an GPIO4 (Umbau)
+      if (x.is<JsonObjectConst>()) {
+        rfd::Cfg n = rfdx.cfg;
+        if (x["enable"].is<bool>()) n.on = x["enable"].as<bool>();
+        if (x["pin"].is<int>()) n.pin = x["pin"].as<int>() == 5 ? 5 : 4;
+        if (x["min_us"].is<int>()) n.minUs = constrain(x["min_us"].as<int>(), 50, 2000);
+        if (x["min_pulses"].is<int>()) n.minPulses = constrain(x["min_pulses"].as<int>(), 16, 600);
+        if (x["gap_us"].is<int>()) n.gapUs = constrain(x["gap_us"].as<int>(), 3000, 30000);
+        rfdx.apply(n);
+      }
       rfSave();
     }
     JsonObject o = out.to<JsonObject>();
     o["mode"] = rfMode == 1 ? "protocols" : rfMode == 2 ? "raw" : "standard"; o["repeats"] = rfRepeats;
+    rfdDirectJson(o["direct"].to<JsonObject>());
     JsonArray a = o["entries"].to<JsonArray>(); for (auto& e : rfList) rfEntryJson(a.add<JsonObject>(), e);
     return 0;
   }
@@ -3557,6 +3595,11 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     ERR(-103, "id unbekannt");
   }
   if (m == "rf.clearrecent") { rfRecent.clear(); out.set(nullptr); return 0; }   // Liste „Zuletzt empfangen“ leeren
+  if (m == "rf.capture") {                   // Mitschnitt: s Sekunden alle Pulse ungefiltert an <prefix>/rf/raw
+    if (!rfdx.cfg.on) ERR(-103, "Direktempfang (GPIO4) ist aus");
+    rfdx.capture(constrain((int)(p["s"] | 20), 0, 60));
+    JsonObject o = out.to<JsonObject>(); o["capture"] = rfdx.capturing(); return 0;
+  }
   if (m == "rf.beep") { efm.beep(constrain((int)(p["ms"] | 200), 10, 2000)); out.set(nullptr); return 0; }
   if (m.startsWith("switch.")) {
     RfEntry* e = rfFind(pid);
@@ -4965,6 +5008,9 @@ void setup() {
   efm.begin(&Serial, []() -> uint32_t { return millis(); }, rfOnCode);
   delay(50);
   efm.setMode(rfMode);
+  rfdx.onFrame = [](const uint16_t* p, uint16_t n) { rfdPublish("/rf/pulses", p, n); };
+  rfdx.onRaw = [](const uint16_t* p, uint16_t n) { rfdPublish("/rf/raw", p, n); };
+  rfdx.begin();
 #endif
 #if !IS_COVER && !HAS_RF && !NO_OUTPUT
   for (int c = NCH - 1; c >= 0; c--) {      // Kanal 0 zuletzt (setRelay unten)

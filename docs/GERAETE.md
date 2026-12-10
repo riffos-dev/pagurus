@@ -279,6 +279,15 @@ Am Funkchip wird nichts geflasht; Pagurus OS spricht beide Firmwares.
 Bis zu 40 Einträge, Nummer `id` 0–63. Wiederholungen derselben Taste innerhalb von 0,7 s zählen einmal.
 Unbekannte Codes lösen `rf.unknown` aus. Gesendet wird mit 8 Wiederholungen (einstellbar 1–40).
 
+**Direktempfang für Wetterstationen** (ab 1.37.0): Funkthermometer und Wetterstationen senden lange Telegramme
+(Manchester, PWM mit 40–200 Bit), die der EFM8 auch mit Portisch nur in Bruchstücken liefert. Mit einem Draht vom
+Ausgang des Empfängers (Datenpin, Pin 10 des Empfänger-ICs bzw. der Leitung zum EFM8) über 330 Ω an **GPIO4** misst
+Pagurus OS die Pulse selbst und schickt erkannte Telegramme an die Cloud, die sie mit rtl_433 dekodiert
+(Cloud → Einstellungen → Funk). Einschalten unter „Funk“ → „Direktempfang an GPIO4“ oder per
+`RF.SetConfig {"config":{"direct":{"enable":true}}}`. Auf der R2 v1.0 sind die Beschriftungen IO4 und IO5 vertauscht;
+GPIO4/5 liegen außerdem an den USB-Datenleitungen – Bridge dann nur mit reinem Ladekabel bzw. Netzteil versorgen.
+Anleitung: „RF Bridge Direktempfang – Umbau.pdf“.
+
 **Flash:** In 1 MB passt Pagurus OS nicht zweimal. Updates laufen deshalb in zwei Schritten über den
 **Pagurus Loader 1 MB** (`pagurus-loader-1m.bin.gz`): Pagurus OS installiert den Loader, startet neu, der Loader lädt
 die neue Firmware (SHA-256-geprüft) und startet sie. Einstellungen und gespeicherte Codes bleiben erhalten.
