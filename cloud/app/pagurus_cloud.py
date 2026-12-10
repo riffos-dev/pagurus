@@ -142,7 +142,8 @@ async def auth(request: Request, call_next):
     p = request.url.path
     ip = request.client.host if request.client else None
     ha = p in hacompat.PATHS and panel.by_ip(ip)                     # Wall-Display-Pruefung
-    if p.startswith("/api/") and p not in OPEN_PATHS and not ha:
+    vk = p in voice.KEY_PATHS and voice.key_ok(request.headers.get("x-pagurus-voice", ""))   # Sprachdienst
+    if p.startswith("/api/") and p not in OPEN_PATHS and not ha and not vk:
         u = current_user(request)
         if not u:
             if hacompat.watched(p):

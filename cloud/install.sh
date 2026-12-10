@@ -488,6 +488,10 @@ open_firewall() {
   ufw allow 1883/tcp comment "Pagurus MQTT" >/dev/null
   ufw allow 5540/udp comment "Pagurus Matter" >/dev/null
   ufw allow 5353/udp comment "mDNS (Matter)" >/dev/null
+  if [ "$(env_get VOICE)" = 1 ]; then
+    local sp; sp="$(env_get SAT_PORT)"
+    ufw allow "${sp:-10700}/udp" comment "Pagurus Sprach-Satelliten" >/dev/null
+  fi
 }
 
 install_cmd() {

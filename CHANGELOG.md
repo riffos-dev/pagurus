@@ -1,5 +1,18 @@
 # Änderungen
 
+## Pagurus Cloud 1.66.0
+- **Sprach-Satelliten** für das Add-on Sprache: Mikrofon und Lautsprecher im Raum (Pagurus OS auf ESP32-S3,
+  Firmware folgt als Variante `pagurus-sat-s3`). Der Satellit schickt sein Mikrofon per UDP an den Sprachdienst
+  (Port 10700), der hört auf das **Aktivierungswort** (openWakeWord-Modelle: Hey Jarvis, Hey Mycroft, Hey Rhasspy,
+  Alexa; eigene als `.onnx` in `data/voice/wakeword`), erkennt das Satzende an der Sprechpause (Silero-VAD), die
+  Cloud führt den Befehl mit dem **Raum des Satelliten** aus und die Antwort kommt als Sprache zurück. Rückfragen
+  („Welcher Rollladen?“) gehen ohne neues Aktivierungswort. Etwa 2 % eines Kerns je Satellit, Befehl bis Antwort
+  rund 1,7 s mit `small`.
+- Je Satellit: Raum, Lautstärke, Betriebsart *Aktivierungswort* oder *nur Taste*, Test, letzter Befehl
+  (*Einstellungen → Sprache → Satelliten*). Aktivierungswort, Empfindlichkeit und Satzende unter *Sprachsteuerung*.
+- **Durchsagen** auf alle Satelliten, einzelne oder die eines Raums (Oberfläche, `POST /api/voice/say`).
+- Antwort auf eine Rückfrage, deren Gerät nicht erreichbar ist, meldet jetzt das Gerät statt erneut zu fragen.
+
 ## Pagurus Cloud 1.65.0
 - **Add-on Zigbee** (Standard aus, `ZIGBEE=1`): Zigbee2MQTT 2.14.4 als eigener Container `pagurus-zigbee`
   (`docker-compose.zigbee.yml`) am Broker der Cloud, startet ohne Einrichtungs-Assistenten. Koordinator per Netz
