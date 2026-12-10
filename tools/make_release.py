@@ -39,7 +39,8 @@ version = re.search(r'FW_VERSION=\\"([0-9.]+)\\"', ini).group(1)
 
 subprocess.run(["pio", "run"], cwd=ROOT, check=True)
 
-# ESP32 (Klimaanlagen TCL und Midea, Heizungsanzeige AZ-Touch, IR-Sender, Tuya-BLE-Gateway, Gaesteanzeige 7", Tuerspion 7"): eigenes PlatformIO-Projekt in esp32/, gleiche Versionsnummer
+# ESP32 (Klimaanlagen TCL und Midea, Heizungsanzeige AZ-Touch, IR-Sender, Tuya-BLE-Gateway, Gaesteanzeige 7", Tuerspion 7",
+# Sprechstelle, Sprach-Satellit): eigenes PlatformIO-Projekt in esp32/, gleiche Versionsnummer
 e32 = ROOT / "esp32"
 e32ini = (e32 / "platformio.ini").read_text()
 e32ini = re.sub(r' -DFW_VERSION_OVR=\\"[0-9.]+\\"', '', e32ini)   # Vorab-Version einer Variante endet mit dem Release
@@ -73,6 +74,7 @@ ESP32 = {"tclac": ("pagurus-tclac-esp32", "esp32", "0x1000"),
          "gast_8048s070": ("pagurus-gast-8048s070", "esp32s3", "0x0", "16MB"),
          "tuer_8048s070": ("pagurus-tuer-8048s070", "esp32s3", "0x0", "16MB"),
          "sprech_a1s": ("pagurus-sprech-a1s", "esp32", "0x1000"),
+         "sat_s3": ("pagurus-sat-s3", "esp32s3", "0x0"),
          "ir_d1mini": ("pagurus-ir-d1mini", "esp8266", None)}   # ESP8266: firmware.bin ab 0x0 ist schon komplett
 boot_app0 = next(pathlib.Path.home().glob(".platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"))
 esptool = str(next(pathlib.Path.home().glob(".platformio/packages/tool-esptoolpy/esptool.py")))
@@ -113,7 +115,7 @@ for name, lname in ONE_MB.items():
 # Uebergang: bis 1.21 hiessen die Varianten hermit-… (AZ-Touch bis 1.19.4). Alte Firmware fragt in update.json
 # und update/<variante>.json nach ihrem alten Namen – der zeigt auf die neue Datei. Dazu bin/hermit-*.bin als
 # Kopie fuer aeltere Flash-Tools (gleicher Inhalt, kostet im Repo keinen Platz). Siehe docs/UMBENENNUNG.md.
-NEU_SEIT_PAGURUS = ("pagurus-ir-", "pagurus-tuyable-", "pagurus-bwwp-", "pagurus-gast-", "pagurus-tuer-", "pagurus-sprech-")       # gab es nie als hermit-…
+NEU_SEIT_PAGURUS = ("pagurus-ir-", "pagurus-tuyable-", "pagurus-bwwp-", "pagurus-gast-", "pagurus-tuer-", "pagurus-sprech-", "pagurus-sat-")       # gab es nie als hermit-…
 for name in [n for n in files if n.startswith("pagurus-") and not n.startswith(NEU_SEIT_PAGURUS)]:
     files["hermit-" + name[len("pagurus-"):]] = dict(files[name])
 for f in sorted(bindir.glob("pagurus-*.bin*")):
@@ -159,6 +161,7 @@ EXTRA = {"Klima-TCL-ESP32": ["pagurus-tclac-esp32.bin", "pagurus-tclac-esp32-fac
          "Gaesteanzeige-ESP32-8048S070": ["pagurus-gast-8048s070.bin", "pagurus-gast-8048s070-factory.bin"],
          "Tuerspion-ESP32-8048S070": ["pagurus-tuer-8048s070.bin", "pagurus-tuer-8048s070-factory.bin"],
          "Sprechstelle-ESP32-Audio-Kit": ["pagurus-sprech-a1s.bin", "pagurus-sprech-a1s-factory.bin"],
+         "Sprach-Satellit-ESP32-S3": ["pagurus-sat-s3.bin", "pagurus-sat-s3-factory.bin"],
          "IR-Sender-D1-mini": ["pagurus-ir-d1mini.bin"]}
 dist = ROOT / "dist"
 dist.mkdir(exist_ok=True)

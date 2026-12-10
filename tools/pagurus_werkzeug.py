@@ -79,6 +79,7 @@ USB_VARIANTS = [
     ("pagurus-tuer-8048s070", "ESP32-S3", "pagurus-tuer-8048s070-factory.bin", "Türspion 7\" (ESP32-8048S070)", 16),
     ("pagurus-gast-8048s070", "ESP32-S3", "pagurus-gast-8048s070-factory.bin", "Gästeanzeige 7\" (ESP32-8048S070)", 16),
     ("pagurus-sprech-a1s", "ESP32", "pagurus-sprech-a1s-factory.bin", "Sprechstelle Haustür (ESP32 Audio Kit A1S)", None),
+    ("pagurus-sat-s3", "ESP32-S3", "pagurus-sat-s3-factory.bin", "Sprach-Satellit (ESP32-S3 + INMP441 + MAX98357A)", None),
 ]
 NAME_OK = re.compile(r"^[A-Za-z0-9._-]+$")
 
