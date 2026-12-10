@@ -23,6 +23,13 @@ Nur Python-Standardbibliothek. Windows-Firewall: eingehend TCP 8270 erlauben (nu
 import argparse, concurrent.futures, hashlib, http.server, ipaddress, json, pathlib, re, socket, socketserver
 import subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
+# Windows-Konsole oder umgeleitete Ausgabe mit cp1252: Zeichen wie „→“ dürfen das Programm nicht abbrechen.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(errors="replace")
+    except Exception:
+        pass
+
 HERE = pathlib.Path(__file__).resolve().parent
 if getattr(sys, "frozen", False):                      # PyInstaller: Daten im Entpackordner, bin/ neben der EXE
     ROOT = pathlib.Path(sys.executable).resolve().parent
@@ -35,7 +42,7 @@ else:
 sys.path.insert(0, str(HERE))
 import pagurus_scanner as ps  # noqa: E402
 
-VERSION = "1.0.6"
+VERSION = "1.0.7"
 RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
 PORT = 8270
 UA = f"PagurusWerkzeug/{VERSION}"

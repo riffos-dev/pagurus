@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Werkzeug 1.0.7
+- Flasher und Werkzeug brechen nicht mehr ab, wenn die Windows-Konsole oder eine umgeleitete Ausgabe nur cp1252
+  kann (UnicodeEncodeError beim „→“ in der Logzeile). Nicht darstellbare Zeichen werden ersetzt.
+
 ## Pagurus OS 1.32.0
 - **Fühler am Shelly Add-on** (Varianten `pagurus-1-addon`, `pagurus-1pm-addon`): Das Gen1-Temperatur-Add-on kann
   jetzt außer einem Taster auch **bis zu 3 × DS18B20** oder **1 × DHT22/AM2302** bedienen, wie mit der
