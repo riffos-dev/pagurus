@@ -11,7 +11,10 @@ die Liste der freigegebenen Geraete samt Zustand und fuehrt ihre Befehle aus:
 Bis Cloud 1.37 hiess das Praefix hermit-cloud/matter. Der Updater baut den Matter-Container nicht neu – solange
 dort noch die alte Bridge laeuft, bedient die Cloud beide Praefixe (OLD_T).
 Standard: alle Schalter, Lichter, Rolllaeden und Temperatur-/Feuchtefuehler. Tueren, Schloesser, Taster (Tuerfalle),
-Klima, Ventilatoren und reine Messgeraete bleiben draussen; Tueren/Taster lassen sich einzeln freigeben.
+Klima und reine Messgeraete bleiben draussen; Tueren/Taster lassen sich einzeln freigeben.
+Deckenventilatoren am Pagurus-IR-Sender (fan:<n>, ab Cloud 1.57.1) kommen als zwei Geraete: Licht (Schluessel
+"<id>|light") und An/Aus ("<id>|fan"). Hat die Fernbedienung nur Umschalt-Tasten, kennt niemand den Zustand: jeder
+Befehl schaltet um, gemeldet wird der zuletzt verlangte Zustand (wie bei der Hue-Emulation im Geraet).
 """
 import json
 import re
@@ -31,6 +34,7 @@ BRIDGE = {"online": False, "ts": 0}
 SEEN = {"ts": 0, "new": False}
 BUS = None
 _last = {"payload": None, "ts": 0}
+FAN_ON = {}                                 # "<id>|light" / "<id>|fan" -> angenommener Zustand (nur Umschalt-Tasten)
 
 
 def cfg():
@@ -46,6 +50,24 @@ def _door(r):
     return bool(r["push"]) or r["id"].startswith("nuki-") or bool(DOOR_RE.search(r["name"] or ""))
 
 
+def _fan_entries(r, st, name, c):
+    """Deckenventilator am IR-Sender: Licht (falls Licht-Code) und An/Aus als eigene Matter-Geraete."""
+    base = {"room": r["room"] or "", "model": r["model"] or "", "online": bool(r["online"]), "door": False,
+            "on_default": True}
+    out = []
+    if "light" in st or st.get("light_toggle"):
+        key = f"{r['id']}|light"
+        out.append({**base, "key": key, "name": name if LIGHT_RE.search(name) else f"{name} Licht",
+                    "type": c["kind"].get(key) or "light", "selected": c["sel"].get(key, True),
+                    "on": bool(st["light"]) if "light" in st else FAN_ON.get(key, False)})
+    key = f"{r['id']}|fan"
+    fname = "Ventilator" + name[5:] if name.lower().startswith("licht ") else f"{name} Ventilator"
+    out.append({**base, "key": key, "name": fname, "type": c["kind"].get(key) or "plug",
+                "selected": c["sel"].get(key, True),
+                "on": bool(st["output"]) if "output" in st else FAN_ON.get(key, False)})
+    return out
+
+
 def candidates(c=None):
     """Alle Geraete, die als Matter-Geraet in Frage kommen, mit Typ, Zustand und Auswahl."""
     c = c or cfg()
@@ -53,7 +75,7 @@ def candidates(c=None):
     for r in q("SELECT * FROM devices WHERE hidden=0"):
         comp = r["comp"] or ""
         kind = comp.split(":")[0]
-        if kind not in ("switch", "light", "cct", "rgbw", "cover"):
+        if kind not in ("switch", "light", "cct", "rgbw", "cover", "fan"):
             continue
         st = json.loads(r["status"] or "{}")
         if st.get("meter_only"):
@@ -62,6 +84,9 @@ def candidates(c=None):
         if "~" in r["id"] and not r["name"]:
             base = q("SELECT name FROM devices WHERE id=?", (r["id"].split("~")[0],), one=True)
             name = f"{(base['name'] if base and base['name'] else r['id'].split('~')[0])} {int(r['id'].split('~')[1]) + 1}"
+        if kind == "fan":
+            out.extend(_fan_entries(r, st, name, c))
+            continue
         door = _door(r)
         d = {"key": r["id"], "name": name, "room": r["room"] or "", "model": r["model"] or "",
              "online": bool(r["online"]), "door": door}
@@ -152,15 +177,27 @@ def _cmd(d):
     key = str(d.get("key") or "")
     if not key or key.startswith("s:"):
         return
-    r = q("SELECT * FROM devices WHERE id=?", (key,), one=True)
-    if not r or not cfg()["sel"].get(key, not _door(r)):
+    dev, _, part = key.partition("|")             # "<id>|light" / "<id>|fan": Deckenventilator am IR-Sender
+    r = q("SELECT * FROM devices WHERE id=?", (dev,), one=True)
+    if not r or not cfg()["sel"].get(key, True if part else not _door(r)):
         print(f"Matter: Befehl für {key} abgelehnt (nicht freigegeben)", flush=True)
         return
     if r["locked"]:
-        print(f"Matter: {dev_name(key)} ist gesperrt (nur Anzeige)", flush=True)
+        print(f"Matter: {dev_name(dev)} ist gesperrt (nur Anzeige)", flush=True)
         return
     try:
-        if "pos" in d:
+        if part in ("light", "fan"):
+            if "on" not in d:
+                return
+            on, st = bool(d["on"]), json.loads(r["status"] or "{}")
+            if part == "light" and "light" in st:
+                BUS.fan(dev, "light_on" if on else "light_off")
+            elif part == "fan" and "output" in st:
+                BUS.fan(dev, "on" if on else "off")
+            else:                                 # nur Umschalt-Taste: jeder Befehl schaltet um
+                BUS.fan(dev, "light" if part == "light" else "toggle")
+                FAN_ON[key] = on
+        elif "pos" in d:
             BUS.switch(key, pos=d["pos"])
         elif "cover" in d:
             BUS.switch(key, cover=d["cover"] if d["cover"] in ("open", "close", "stop") else "stop")
@@ -174,7 +211,7 @@ def _cmd(d):
             BUS.switch(key, on=bool(d["on"]))
         _last["payload"] = None                     # Zustand sofort zurueckmelden
     except Exception as e:
-        print(f"Matter: {dev_name(key)}: {e}", flush=True)
+        print(f"Matter: {dev_name(dev)}: {e}", flush=True)
 
 
 def start(bus):

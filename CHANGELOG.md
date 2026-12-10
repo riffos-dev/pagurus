@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.57.1
+- Matter: Deckenventilatoren am Pagurus-IR-Sender (`fan:<n>`) kommen jetzt in die Matter-Bridge, als zwei Geräte:
+  Licht (z. B. „Licht Schlafzimmer“, Typ Licht) und Ventilator an/aus („Ventilator Schlafzimmer“, Typ Steckdose).
+  Hat die Fernbedienung nur Umschalt-Tasten, schaltet jeder Befehl um; angezeigt wird der zuletzt verlangte Zustand.
+  Anlass: Alexa schaltete den IR-Sender Schlafzimmer bisher über dessen eigene Hue-Emulation, die nach dem
+  Neu-Flashen aus war; neue Echos (Alexa+) finden Hue-Geräte ohnehin nicht mehr.
+
 ## Pagurus Werkzeug 1.0.10
 - Flasher: Eine früher geladene Firmware in `bin/` wird nicht mehr ungeprüft wiederverwendet. Ohne Repo-Stand (Werkzeug-Zip,
   EXE) wird sie gegen die aktuelle `update.json` geprüft und bei Abweichung neu geladen. Vorher konnte nach einem
