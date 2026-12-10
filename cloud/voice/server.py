@@ -11,6 +11,14 @@ POST /tts     {"text": "...", "rate": 22050, "speed": 1.0} -> WAV (16 bit, mono,
 GET  /config  Modell, Stimme, Threads; POST /config aendert sie (wird in /data/config.json gemerkt)
 GET  /voices  deutsche Piper-Stimmen
 GET  /health  Zustand und geladene Modelle
+
+Sprach-Satelliten (sats.py): UDP-Port 10700 (SAT_PORT), Aktivierungswort auf dem Server (wakeword.py),
+Befehle gehen an die Cloud (CLOUD_URL, Schluessel data/voice/cloud.key legt die Cloud an).
+GET  /sats            Satelliten mit Zustand und letztem Befehl
+POST /sats/say        {"text": "...", "sats": [id, …]} Durchsage (ohne sats: alle erreichbaren)
+POST /sats/{id}       {"vol", "mode": "wake|button", "led", "name", "room"} an den Satelliten schicken
+DELETE /sats/{id}     vergessen
+GET  /wakewords       Aktivierungswoerter (eingebaut + eigene .onnx in data/voice/wakeword)
 """
 import io
 import json
@@ -24,6 +32,9 @@ from pathlib import Path
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request, Response
 
+import sats
+import wakeword
+
 DATA = Path(os.environ.get("VOICE_DATA", "/data"))
 CFG_FILE = DATA / "config.json"
 DEFAULTS = {
@@ -32,7 +43,15 @@ DEFAULTS = {
     "piper_voice": os.environ.get("PIPER_VOICE", "de_DE-thorsten-medium"),
     "threads": int(os.environ.get("VOICE_THREADS", "0") or 0),       # 0 = alle Kerne
     "beam": 1,
+    "wake_word": os.environ.get("WAKE_WORD", "hey_jarvis"),        # "-" = aus (Satelliten nur per Taste)
+    "wake_threshold": 0.5,
+    "listen_end": 0.8,                                              # Sekunden Stille = Satzende
+    "listen_max": 10,
 }
+FLOATS = ("wake_threshold", "listen_end", "listen_max")
+SAT_PORT = int(os.environ.get("SAT_PORT", "10700") or 10700)
+CLOUD_URL = os.environ.get("CLOUD_URL") or ("http://cloud:8080" if os.path.exists("/.dockerenv") else
+                                            f"http://127.0.0.1:{os.environ.get('WEB_PORT') or 8080}")
 WHISPER_MODELS = ("tiny", "base", "small", "medium", "large-v3-turbo")
 VOICES = {   # Name -> (Beschreibung, MB)
     "de_DE-thorsten-medium": ("Thorsten (männlich, mittel)", 63),
@@ -55,7 +74,7 @@ _tts = {"voice": None, "name": ""}
 _stt_lock, _tts_lock = threading.Lock(), threading.Lock()
 _state = {"stt": "", "tts": "", "stt_err": "", "tts_err": "", "started": time.time(), "stt_n": 0, "tts_n": 0,
           "stt_ms": 0, "tts_ms": 0}
-_cache = OrderedDict()                            # (text, rate, speed, voice) -> WAV; Antworten wiederholen sich oft
+_cache = OrderedDict()                            # (text, rate, speed, volume, voice) -> int16; Antworten wiederholen sich oft
 
 
 def load_cfg():
@@ -132,9 +151,14 @@ def tts_voice():
 
 
 def resample(x, src, dst):
-    """Lineare Umrechnung der Abtastrate – fuer Sprache ausreichend."""
+    """Lineare Umrechnung der Abtastrate – fuer Sprache ausreichend. Beim Verkleinern vorher Tiefpass."""
     if src == dst or not len(x):
         return x.astype(np.float32)
+    if dst < src:
+        fc = 0.45 * dst / src                     # Grenzfrequenz relativ zur Quell-Abtastrate
+        t = np.arange(-24, 25)
+        h = 2 * fc * np.sinc(2 * fc * t) * np.hamming(len(t))
+        x = np.convolve(x.astype(np.float32), (h / h.sum()).astype(np.float32), mode="same")
     n = int(round(len(x) * dst / src))
     return np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
 
@@ -203,6 +227,44 @@ async def stt(request: Request, rate: int = 16000, prompt: str = "", lang: str =
     return {"text": text, "ms": ms, "secs": round(len(a) / 16000, 2), "model": _stt["name"]}
 
 
+def synth(text, rate=22050, speed=1.0, volume=1.0):
+    """Text -> float32 (gewuenschte Abtastrate). Zwischen Saetzen kurze Pause."""
+    p = _piper()
+    v = tts_voice()
+    cfg = p.SynthesisConfig(length_scale=1.0 / speed, volume=volume)
+    chunks = list(v.synthesize(text, syn_config=cfg))
+    if not chunks:
+        raise RuntimeError("Keine Ausgabe")
+    sr = chunks[0].sample_rate
+    gap = np.zeros(int(sr * 0.15), np.float32)
+    parts = []
+    for c in chunks:
+        parts += [c.audio_float_array.astype(np.float32), gap]
+    return resample(np.concatenate(parts), sr, rate)
+
+
+def tts_pcm(text, rate=22050, speed=1.0, volume=1.0):
+    """int16 mit Zwischenspeicher (Antworten wiederholen sich oft)"""
+    key = (text, rate, speed, volume, CFG["piper_voice"])
+    if key in _cache:
+        _cache.move_to_end(key)
+        return _cache[key]
+    t0 = time.time()
+    try:
+        a = synth(text, rate, speed, volume)
+        _state["tts_err"] = ""
+    except Exception as e:
+        _state["tts_err"] = str(e)[:300]
+        raise
+    out = (np.clip(a, -1, 1) * 32767).astype("<i2")
+    _cache[key] = out
+    while len(_cache) > 80:
+        _cache.popitem(last=False)
+    _state["tts_n"] += 1
+    _state["tts_ms"] = int((time.time() - t0) * 1000)
+    return out
+
+
 @app.post("/tts")
 async def tts(request: Request):
     d = await request.json()
@@ -211,41 +273,18 @@ async def tts(request: Request):
         raise HTTPException(400, "Text fehlt")
     rate = max(8000, min(48000, int(d.get("rate") or 22050)))
     speed = max(0.5, min(2.0, float(d.get("speed") or 1.0)))
-    key = (text, rate, speed, CFG["piper_voice"])
-    if key in _cache:
-        _cache.move_to_end(key)
-        return Response(_cache[key], media_type="audio/wav")
-    t0 = time.time()
+    vol = max(0.1, min(2.0, float(d.get("volume") or 1.0)))
     try:
-        p = _piper()
-        v = tts_voice()
-        cfg = p.SynthesisConfig(length_scale=1.0 / speed, volume=float(d.get("volume") or 1.0))
-        chunks = list(v.synthesize(text, syn_config=cfg))
-        _state["tts_err"] = ""
+        a = tts_pcm(text, rate, speed, vol)
     except Exception as e:
-        _state["tts_err"] = str(e)[:300]
         raise HTTPException(500, f"Sprachausgabe: {e}")
-    if not chunks:
-        raise HTTPException(500, "Keine Ausgabe")
-    sr = chunks[0].sample_rate
-    gap = np.zeros(int(sr * 0.15), np.float32)
-    parts = []
-    for c in chunks:
-        parts += [c.audio_float_array.astype(np.float32), gap]
-    a = resample(np.concatenate(parts), sr, rate)
-    out = wav_bytes((np.clip(a, -1, 1) * 32767).astype("<i2"), rate)
-    _cache[key] = out
-    while len(_cache) > 80:
-        _cache.popitem(last=False)
-    _state["tts_n"] += 1
-    _state["tts_ms"] = int((time.time() - t0) * 1000)
-    return Response(out, media_type="audio/wav")
+    return Response(wav_bytes(a, rate), media_type="audio/wav")
 
 
 @app.get("/config")
 def config_get():
     return {"cfg": {k: CFG[k] for k in DEFAULTS}, "threads_used": threads(), "whisper_models": WHISPER_MODELS,
-            "voices": {k: v[0] for k, v in VOICES.items()}}
+            "voices": {k: v[0] for k, v in VOICES.items()}, "wakewords": wakewords(), "sat_port": SAT_PORT}
 
 
 @app.post("/config")
@@ -254,7 +293,13 @@ async def config_set(request: Request):
     ch = {}
     for k in DEFAULTS:
         if k in d and d[k] is not None and d[k] != "":
-            v = int(d[k]) if k in ("threads", "beam") else str(d[k]).strip()
+            v = int(d[k]) if k in ("threads", "beam") else float(d[k]) if k in FLOATS else str(d[k]).strip()
+            if k == "wake_threshold":
+                v = max(0.1, min(0.95, v))
+            if k == "listen_end":
+                v = max(0.3, min(3.0, v))
+            if k == "listen_max":
+                v = max(3.0, min(30.0, v))
             if k == "beam":
                 v = max(1, min(5, v))
             if k == "threads":
@@ -263,7 +308,9 @@ async def config_set(request: Request):
                 ch[k] = v
     CFG.update(ch)
     save_cfg()
-    if ch:
+    if "wake_word" in ch and HUB:
+        HUB.reload_word()
+    if ch.keys() & {"whisper_model", "piper_voice", "whisper_compute", "threads"}:
         warm()                                    # neues Modell bzw. neue Stimme gleich im Hintergrund laden
     return config_get()
 
@@ -279,7 +326,55 @@ def health():
             "tts_voice": CFG["piper_voice"], "tts_loaded": _tts["name"] == CFG["piper_voice"], "threads": threads(),
             "stt": _state["stt"], "tts": _state["tts"], "stt_err": _state["stt_err"], "tts_err": _state["tts_err"],
             "stt_n": _state["stt_n"], "tts_n": _state["tts_n"], "stt_ms": _state["stt_ms"], "tts_ms": _state["tts_ms"],
-            "up_s": int(time.time() - _state["started"])}
+            "up_s": int(time.time() - _state["started"]),
+            "sats": sum(1 for x in HUB.list() if x["online"]) if HUB else 0, "sat_err": HUB.err if HUB else ""}
+
+
+# ======================= Satelliten =======================
+HUB = None
+
+
+def wakewords():
+    return wakeword.available(DATA / "wakeword")
+
+
+@app.get("/wakewords")
+def wakewords_get():
+    return wakewords()
+
+
+@app.get("/sats")
+def sats_get():
+    return {"sats": HUB.list() if HUB else [], "port": SAT_PORT, "err": HUB.err if HUB else "", "cloud": CLOUD_URL,
+            "key": bool(HUB and HUB.key())}
+
+
+@app.post("/sats/say")
+async def sats_say(request: Request):
+    d = await request.json()
+    text = " ".join(str(d.get("text") or "").split())[:600]
+    if not text:
+        raise HTTPException(400, "Text fehlt")
+    ids = [str(x) for x in (d.get("sats") or [])]
+    return {"n": HUB.say(text, ids, d.get("speed")) if HUB else 0}
+
+
+@app.post("/sats/{sid}")
+async def sats_set(sid: str, request: Request):
+    if not HUB or not HUB.set(sid, await request.json()):
+        raise HTTPException(404, "Satellit unbekannt")
+    return {"ok": True}
+
+
+@app.delete("/sats/{sid}")
+def sats_del(sid: str):
+    if not HUB or not HUB.forget(sid):
+        raise HTTPException(404, "Satellit unbekannt")
+    return {"ok": True}
+
+
+def sat_tts(text, speed=1.0):
+    return tts_pcm(text, 16000, max(0.5, min(2.0, float(speed or 1.0))))
 
 
 def warm():
@@ -294,5 +389,8 @@ def warm():
 
 @app.on_event("startup")
 def startup():
+    global HUB
     load_cfg()
     warm()
+    HUB = sats.Hub(DATA, SAT_PORT, sat_tts, lambda: CFG, CLOUD_URL)
+    HUB.start()

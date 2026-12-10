@@ -15,11 +15,17 @@ die Befehle versteht die Cloud selbst. Erkannt werden u. a.:
 Geraete-, Raum- und Szenennamen kommen aus der Cloud, dazu eigene Sprachnamen (Einstellungen → Sprache).
 Schreibweisen wie „Kueche_Arbeitsplatte“ und zusammengesetzte Woerter („Küchenlicht“) werden unscharf zugeordnet.
 Tueren, Schloesser und Taster (Tuerfalle) sind von Haus aus gesperrt.
+
+Sprach-Satelliten (Pagurus OS auf ESP32-S3 mit Mikrofon und Lautsprecher) sprechen per UDP mit dem Sprachdienst;
+der schickt jede Aufnahme an POST /api/voice/sat (Schluessel in data/voice/cloud.key, legt die Cloud beim Start an).
+Raum des Satelliten = Raum des Geraets in der Cloud – „Licht an“ meint dann das Licht dort.
 """
 import asyncio
+import hmac
 import json
 import os
 import re
+import secrets
 import time
 import urllib.parse
 import urllib.request
@@ -29,7 +35,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
-from core import dev_name, now_local, q, set_setting, setting, today
+from core import DATA, dev_name, now_local, q, set_setting, setting, today
 
 ENABLED = os.environ.get("VOICE", "0") == "1"
 VOICE_URL = os.environ.get("VOICE_URL") or ("http://voice:10300" if Path("/.dockerenv").exists()
@@ -37,6 +43,9 @@ VOICE_URL = os.environ.get("VOICE_URL") or ("http://voice:10300" if Path("/.dock
 BUS = None
 LOG = deque(maxlen=60)
 router = APIRouter()
+KEY_FILE = DATA / "voice" / "cloud.key"               # gemeinsamer Ordner mit dem Sprachdienst (./data/voice)
+KEY_PATHS = ("/api/voice/sat",)                       # nur mit Schluessel des Sprachdienstes, ohne Anmeldung
+_key = ""
 
 ON = ("an", "ein", "einschalten", "anschalten", "anmachen", "aktivieren", "starten", "start")
 OFF = ("aus", "ausschalten", "ausmachen", "abschalten", "deaktivieren", "stoppen")
@@ -55,7 +64,7 @@ MODES = {"heizen": "heat", "heizung": "heat", "heize": "heat", "waerme": "heat",
 FILL = {"bitte", "mal", "doch", "jetzt", "gleich", "schnell", "das", "den", "die", "der", "dem", "des", "im", "in", "am",
         "beim", "vom", "von", "zum", "zur", "mir", "mach", "mache", "macht", "machen", "schalte", "schalt", "schaltet",
         "schalten", "stelle", "stell", "setze", "setz", "fahre", "fahr", "kannst", "du", "hey", "hallo", "okay", "ok",
-        "pagurus", "und", "ist", "es", "auch", "noch", "einmal", "dann", "sofort", "gerade", "wieder", "alle", "alles",
+        "pagurus", "jarvis", "mycroft", "rhasspy", "und", "ist", "es", "auch", "noch", "einmal", "dann", "sofort", "gerade", "wieder", "alle", "alles",
         "ganze", "ganzen", "eine", "einen", "ein", "auf", "bei", "fuer", "mit", "wir", "ihr", "sie", "er", "danke",
         "lass", "lasse", "dreh", "drehe", "prozent", "%", "grad", "stufe", "bis", "uns", "unser", "unsere"}
 NUMW = {"null": 0, "eins": 1, "einen": 1, "eine": 1, "zwei": 2, "zwo": 2, "drei": 3, "vier": 4, "fuenf": 5,
@@ -814,7 +823,9 @@ def ask(text, room=None, execute=True, src="web"):
     res = None
     if prev and time.time() - prev[0] < 30 and len(norm(text).split()) <= 4:
         r2 = handle(f"{prev[1]} {text}", room, execute)
-        if r2["ok"]:
+        # zusammen verstanden, aber nicht geklappt (z. B. nicht erreichbar): trotzdem diese Antwort –
+        # ausser die Antwort allein ist ein eigener gueltiger Befehl
+        if r2["ok"] or (not r2["reply"].endswith("?") and not handle(text, room, False)["ok"]):
             res = r2
             res["text"] = text
     if res is None:
@@ -886,6 +897,31 @@ def start(bus):
     BUS = bus
     if ENABLED:
         print(f"Sprachsteuerung an ({VOICE_URL})", flush=True)
+        load_key()
+
+
+def load_key():
+    """Schluessel fuer den Sprachdienst (Satelliten). Einmal erzeugen, dann behalten."""
+    global _key
+    try:
+        _key = KEY_FILE.read_text().strip()
+    except OSError:
+        _key = ""
+    if len(_key) < 32:
+        _key = secrets.token_hex(24)
+        try:
+            KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = KEY_FILE.with_suffix(".tmp")
+            tmp.write_text(_key)
+            os.chmod(tmp, 0o600)
+            tmp.replace(KEY_FILE)
+        except OSError as e:
+            print("Sprachsteuerung: Schlüssel nicht gespeichert:", e, flush=True)
+    return _key
+
+
+def key_ok(k):
+    return bool(ENABLED and _key and k and hmac.compare_digest(str(k), _key))
 
 
 # ======================= API =======================
@@ -922,7 +958,25 @@ def voice_get(request: Request):
         out["rooms"] = [{"key": f"room:{r}", "name": r, "alias": ", ".join(_aliases(c, f"room:{r}"))}
                         for r in sorted(rooms, key=str.lower)]
         out["prompt"] = prompt_words((devs, rooms, scenes))
+        out["rooms_all"] = sorted({r["room"] for r in q("SELECT DISTINCT room FROM devices WHERE room IS NOT NULL AND room<>''")},
+                                  key=str.lower)
+    out["sats"] = sats()
     return out
+
+
+def sats():
+    """Satelliten vom Sprachdienst, Name und Raum aus der Geraeteliste der Cloud (falls dort eingebunden)."""
+    try:
+        r = _get("/sats")
+    except Exception as e:
+        return {"err": str(e)[:160], "list": []}
+    lst = []
+    for x in r.get("sats") or []:
+        d = q("SELECT name, room FROM devices WHERE id=?", (x["id"],), one=True)
+        lst.append({**x, "cloud": bool(d), "name": (d["name"] if d and d["name"] else x.get("name")) or x["id"],
+                    "room": (d["room"] if d and d["room"] else x.get("room")) or ""})
+    return {"list": lst, "port": r.get("port"), "err": r.get("err") or "", "key": r.get("key"),
+            "cloud_url": r.get("cloud")}
 
 
 @router.post("/api/voice")
@@ -949,7 +1003,8 @@ async def voice_save(request: Request):
             else:
                 c["alias"].pop(key, None)
     set_setting("voice", c)
-    svc = {k: d[k] for k in ("whisper_model", "piper_voice", "threads", "beam") if k in d}
+    svc = {k: d[k] for k in ("whisper_model", "piper_voice", "threads", "beam", "wake_word", "wake_threshold",
+                             "listen_end") if k in d}
     if svc:
         try:
             await asyncio.to_thread(_post, "/config", json.dumps(svc).encode(), "application/json", 10)
@@ -1003,3 +1058,97 @@ async def voice_tts(request: Request, text: str, rate: int = 22050):
     except Exception as e:
         raise HTTPException(502, f"Sprachdienst: {e}")
     return Response(wav, media_type="audio/wav", headers={"Cache-Control": "private, max-age=3600"})
+
+
+# ======================= Satelliten =======================
+def sat_room(sat, room=""):
+    d = q("SELECT name, room FROM devices WHERE id=?", (sat,), one=True) if sat else None
+    return ((d["room"] if d and d["room"] else room) or None), ((d["name"] if d and d["name"] else "") or sat)
+
+
+@router.post("/api/voice/sat")
+async def voice_sat(request: Request, sat: str = "", room: str = "", name: str = "", rate: int = 16000):
+    """Aufnahme eines Satelliten (vom Sprachdienst): erkennen, ausfuehren, Antworttext zurueck."""
+    _on()
+    if not key_ok(request.headers.get("x-pagurus-voice", "")):
+        raise HTTPException(403, "Schlüssel falsch")
+    body = await request.body()
+    if len(body) < 3200:
+        return {"heard": "", "reply": "", "ok": False, "follow": False}
+    r_room, r_name = sat_room(sat, room)
+    try:
+        res = await asyncio.to_thread(run_audio, body[:4_000_000], rate, r_room, True, f"sat:{name or r_name}")
+    except (RuntimeError, OSError) as e:
+        raise HTTPException(502, f"Sprachdienst: {e}")
+    c = cfg()
+    follow = not res.get("ok") and str(res.get("reply") or "").endswith("?")
+    return {"heard": res.get("heard") or "", "reply": res.get("reply") or "", "ok": bool(res.get("ok")),
+            "follow": follow, "speak": bool(c.get("reply", True)) or follow or not res.get("ok"),
+            "speed": float(c.get("speed") or 1.0), "intent": res.get("intent")}
+
+
+@router.get("/api/voice/sats")
+async def voice_sats(request: Request):
+    _on()
+    need(request, "viewer")
+    return await asyncio.to_thread(sats)
+
+
+@router.post("/api/voice/sats/{sid}")
+async def voice_sat_set(sid: str, request: Request):
+    """Lautstaerke, Betriebsart, Raum eines Satelliten"""
+    _on()
+    need(request, "admin")
+    d = await request.json()
+    if "room" in d and q("SELECT 1 FROM devices WHERE id=?", (sid,), one=True):
+        q("UPDATE devices SET room=? WHERE id=?", (str(d["room"] or "").strip(), sid))
+    body = {k: d[k] for k in ("vol", "mode", "led", "room", "name") if k in d}
+    try:
+        await asyncio.to_thread(_post, f"/sats/{urllib.parse.quote(sid, safe='')}", json.dumps(body).encode(),
+                                "application/json", 8)
+    except Exception as e:
+        raise HTTPException(502, f"Sprachdienst: {e}")
+    return {"sats": sats()}
+
+
+@router.delete("/api/voice/sats/{sid}")
+async def voice_sat_del(sid: str, request: Request):
+    _on()
+    need(request, "admin")
+    req = urllib.request.Request(VOICE_URL.rstrip("/") + f"/sats/{urllib.parse.quote(sid, safe='')}", method="DELETE")
+    try:
+        await asyncio.to_thread(lambda: urllib.request.urlopen(req, timeout=8).read())
+    except Exception as e:
+        raise HTTPException(502, f"Sprachdienst: {e}")
+    return {"sats": sats()}
+
+
+def say(text, sat_ids=None, rooms=None):
+    """Durchsage auf Satelliten (alle, bestimmte oder die in bestimmten Raeumen). Liefert die Anzahl."""
+    text = " ".join(str(text or "").split())[:600]
+    if not ENABLED or not text:
+        return 0
+    ids = list(sat_ids or [])
+    if rooms:
+        want = {norm(r) for r in rooms}
+        ids += [x["id"] for x in sats()["list"] if x.get("online") and norm(x.get("room") or "") in want]
+        if not ids:
+            return 0
+    r = _post("/sats/say", json.dumps({"text": text, "sats": ids, "speed": float(cfg().get("speed") or 1.0)}).encode(),
+              "application/json", 10)
+    return int(json.loads(r).get("n") or 0)
+
+
+@router.post("/api/voice/say")
+async def voice_say(request: Request):
+    """Durchsage: {"text": "...", "sats": [id …] oder "rooms": [Raum …]; ohne beides alle Satelliten}"""
+    _on()
+    need(request, "user")
+    d = await request.json()
+    if not str(d.get("text") or "").strip():
+        raise HTTPException(400, "Text fehlt")
+    try:
+        n = await asyncio.to_thread(say, d.get("text"), d.get("sats"), d.get("rooms"))
+    except Exception as e:
+        raise HTTPException(502, f"Sprachdienst: {e}")
+    return {"n": n}

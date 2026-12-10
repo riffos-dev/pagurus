@@ -80,6 +80,8 @@ services:
   # Dann:  docker compose up -d --build
   # Braucht je nach Modell 0,5–2 GB RAM; die Modelle (ca. 0,3–1,6 GB) laedt der Dienst beim ersten Start in data/voice.
   # Modell, Stimme und Befehle: Cloud → Einstellungen → Sprache.
+  # Sprach-Satelliten (ESP32-S3) schicken ihr Mikrofon per UDP an Port 10700 dieses Rechners; das Aktivierungswort
+  # erkennt der Dienst selbst (openWakeWord-Modelle, eigene als .onnx in data/voice/wakeword).
   voice:
     build: ./voice
     image: pagurus-voice:latest
@@ -90,7 +92,11 @@ services:
       WHISPER_MODEL: ${WHISPER_MODEL:-small}
       PIPER_VOICE: ${PIPER_VOICE:-de_DE-thorsten-medium}
       VOICE_THREADS: ${VOICE_THREADS:-0}
+      WAKE_WORD: ${WAKE_WORD:-hey_jarvis}
+      CLOUD_URL: ${CLOUD_URL:-http://cloud:8080}
       TZ: ${TZ:-Europe/Berlin}
+    ports:
+      - "${SAT_PORT:-10700}:10700/udp"
     volumes:
       - ./data/voice:/data
 
