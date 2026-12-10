@@ -62,6 +62,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px}
 <div class="grid" style="margin-top:12px"><div><div class="v" id="emw">–</div><div class="l">Leistung gesamt</div></div>
 <div><div class="v" id="emi">–</div><div class="l">Bezug gesamt</div></div><div><div class="v" id="emr">–</div><div class="l">Einspeisung gesamt</div></div></div>
 <div class="l" id="eme" style="margin-top:8px;color:var(--e)"></div>
+<button class="bt g" style="margin-top:10px" onclick="emRst()">Zähler nullen</button>
 <details style="margin-top:10px"><summary class="l" style="cursor:pointer">Kalibrierung (calib.dat der Original-Firmware)</summary>
 <textarea id="emcj" placeholder='{"rms":{"current_a":…},"angles":{…},"powers":{"totactive":{…}}}'></textarea>
 <button class="bt" onclick="emCal()">Übernehmen</button><button class="bt g" onclick="emCalGet()">Aktuelle Werte zeigen</button></details></div>
@@ -388,6 +389,7 @@ function calCh(){return(CH2||CV)?+$('y_ch').value:0}
 function showCal(c){if(!c&&CFG){const ch=calCh();if(CV){const k=CFG['cover:0'].pm_calibration[ch];c={factor:k.factor,source:k.factor==1?'default':'manual',default:1}}else c=(CFG['switch:'+ch]||CFG['switch:0']||CFG['light:0']||{}).pm_calibration}if(!c)return;const FX=DM||CH2||CV;$('y_cf').textContent=(FX?'Faktor ':'')+dez(c.factor,4)+(FX?' · ':' W/Hz · ')+(FX&&c.source=='default'?'Standard':(CSRC[c.source]||c.source))+(c.source!='default'?' (Standard '+dez(c.default,4)+')':'');$('y_fac').value=dez(c.factor,4)}
 function calVI(){const p={};if($('y_vr').value)p.voltage=+$('y_vr').value;if($('y_ir').value)p.current=+$('y_ir').value;calib(p)}
 function emCal(){run(async()=>{let j;try{j=JSON.parse($('emcj').value)}catch(e){throw new Error('Kein gültiges JSON')}await rpc('Pagurus.EmCalib',{calib:j,source:'import'});await loadCfg()},'Kalibrierung übernommen')}
+function emRst(){if(confirm('Bezug und Einspeisung aller drei Phasen auf 0 setzen?'))run(async()=>{await rpc('EMData.ResetCounters',{id:0});poll()},'Zähler genullt')}
 function emCalGet(){run(async()=>{const r=await rpc('Pagurus.EmCalib');$('emcj').value=JSON.stringify(r.calib)})}
 function calib(p){run(async()=>{p.id=calCh();const r=await rpc(CV?'Switch.Calibrate':cmp()+'.Calibrate',p);CFG=await rpc('Shelly.GetConfig');if(r.factor!=null){showCal();toast('Faktor: '+dez(r.factor,4)+(DM||CH2||CV?'':' W/Hz'))}else toast('Spannung/Strom kalibriert')})}
 function showUpd(u,ver){if(!u)return;$('u_mode').value=u.mode;$('u_hour').value=u.hour;$('u_url').value=u.url;$('u_tok').placeholder=u.token_set?'gesetzt – leer lassen = unverändert':'kein Token';
