@@ -140,6 +140,15 @@ for name, f in files.items():
     g = {k: (RAW + v if k in ("url", "loader", "gz") else v) for k, v in f.items()}
     (udir / f"{name}.json").write_text(json.dumps({"version": version, "files": {name: g}}, separators=(",", ":")) + "\n")
 
+# hermit-<variante>.json enthaelt zusaetzlich den Eintrag pagurus-<variante>: Geraete, die vor 1.22 mit dieser Adresse
+# eingerichtet wurden, heissen nach dem Update pagurus-…, fragen aber weiter hier – ohne den Eintrag meldeten sie
+# "Keine Datei für pagurus-…" und bekamen keine Updates mehr. Firmware ab dem naechsten Release stellt die Adresse um.
+for name in [n for n in files if n.startswith("hermit-")]:
+    p = udir / f"{name}.json"
+    d = json.loads(p.read_text())
+    d["files"]["pagurus-" + name[len("hermit-"):]] = d["files"][name]
+    p.write_text(json.dumps(d, separators=(",", ":")) + "\n")
+
 # Pro Modell eine Zip: Firmware (+Add-on-Variante), Loader, Flash-Tool, Anleitung
 MODELS = {
     "Shelly-1":      ["pagurus-1", "pagurus-1-addon"],

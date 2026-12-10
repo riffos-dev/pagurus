@@ -362,7 +362,7 @@ def _tick():
                 st["done_alert"] = True
                 n = sum(1 for d in devs.values() if d["st"] == "ok")
                 back = sum(1 for d in devs.values() if d["st"] in ("rb", "fail", "skip"))
-                alert("cloud", "rollout", f"Pagurus OS {target}: Rollout fertig ({n} Geräte aktualisiert"
+                alert("cloud", "rollout", f"RiffOS {target}: Rollout fertig ({n} Geräte aktualisiert"
                       + (f", {back} nicht" if back else "") + ").", push=False)
         else:
             st["phase"], st["since"] = "soak", now

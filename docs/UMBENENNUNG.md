@@ -6,6 +6,9 @@ MQTT-Verbindung oder seine Einstellungen in der Cloud verliert.
 ## Marke
 **RiffOS** ist die Dachmarke (Oberflächen, Installer, Doku). Technische Namen bleiben `pagurus-…`
 (Geräte-IDs, Varianten, Container) – Entscheidung Daniel 04.12.2026, kein weiterer Umbau auf `riffos-…`.
+Ab Pagurus OS 1.34.2 zeigen die Geräte selbst „RiffOS“ (Weboberflächen, Loader, Bildschirme). Unverändert bleiben
+`fw_id` `pagurus-os/<ver>`, `app`/Modell, RPC `Pagurus.*`, User-Agent und der Name der Alexa-Bridge; die Loader-Seite
+enthält „Pagurus Loader“ weiter als Kennung für ältere Flash-Tools.
 
 ## Grundregel
 
@@ -49,6 +52,9 @@ Erst lernen alle **Empfänger** beide Namen (Cloud, Portal, App, Flash-Tool), da
 ### 3 – Release-Dateien – erledigt (Pagurus OS 1.22.0)
 - `bin/pagurus-*.bin` ist die neue Firmware.
 - `update/hermit-*.json` bleibt bestehen und zeigt auf die neuen Dateien – alte Geräte finden so ihr Update.
+  Sie enthält beide Schlüssel (`hermit-<variante>` und `pagurus-<variante>`): Ein Gerät, das vor 1.22 mit dieser
+  Adresse eingerichtet wurde, heißt nach dem Update `pagurus-…`, fragt aber weiter hier. Firmware ab dem Release
+  nach 1.34.1 stellt die Adresse beim Start selbst auf `update/pagurus-<variante>.json` um.
 - `update.json` führt beide Schlüssel, `bin/hermit-*.bin` als gleiche Kopie für alte Flash-Tools
   (gleicher Inhalt – kostet in Git keinen Platz).
 - Flash-Tool/Werkzeug rechnen intern mit `pagurus-…`, erkennen `HERMIT-…`-Modelle weiter.

@@ -114,7 +114,7 @@ def bin_file(name):
 
 def is_loader(body):
     """Loader-Seite – neuer Name oder noch der alte (vor der Umbenennung installiert)."""
-    return b"Pagurus Loader" in body or b"Hermit Loader" in body
+    return b"RiffOS Loader" in body or b"Pagurus Loader" in body or b"Hermit Loader" in body
 
 def log(msg):
     print(time.strftime("%H:%M:%S"), msg, flush=True)

@@ -502,6 +502,9 @@ void loadCfg() {
   cfg.authPass = jstr(d["auth"], ""); cfg.tz = jstr(d["tz"], cfg.tz); cfg.sntp = jstr(d["sntp"], cfg.sntp);
   cfg.updUrl = jstr(d["uurl"], cfg.updUrl); cfg.updToken = jstr(d["utok"], "");
   cfg.updUrl.replace("/oeltensack/pagurus-os/", "/riffos-dev/pagurus/");   // Repo umgezogen (GitHub leitet nur weiter)
+  // Vor 1.22 eingerichtet: Adresse zeigt noch auf update/hermit-<variante>.json – auf die eigene Datei umstellen
+  { int u = cfg.updUrl.indexOf("/update/hermit-");
+    if (u >= 0) cfg.updUrl = cfg.updUrl.substring(0, u) + "/update/" DEV_VARIANT ".json"; }
   cfg.updMode = jstr(d["umode"], cfg.updMode); cfg.updHour = d["uhour"] | cfg.updHour;
   { JsonObjectConst q = d["mq"];
     cfg.mqEnable = q["en"] | false; cfg.mqServer = jstr(q["srv"], ""); cfg.mqUser = jstr(q["u"], ""); cfg.mqPass = jstr(q["p"], "");
@@ -4613,7 +4616,7 @@ void setup() {
 #else
   Serial.begin(115200);
 #endif
-  LOGLN(F("\nPagurus OS " FW_VERSION));
+  LOGLN(F("\nRiffOS " FW_VERSION));
   LOGF("Flash: Header %u KB, Chip %u KB, OTA frei %u KB\n",
                 ESP.getFlashChipSize() / 1024, ESP.getFlashChipRealSize() / 1024, ESP.getFreeSketchSpace() / 1024);
   if (ESP.getFlashChipRealSize() < ESP.getFlashChipSize())

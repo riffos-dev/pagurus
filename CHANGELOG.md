@@ -32,6 +32,21 @@
 - Von einer Version, von der das Gerät zurückgegangen ist, installiert das automatische Update sie nicht noch einmal
   (von Hand geht es).
 - Werkzeug: Netz-Update über den PC liefert auch die gepackten Dateien aus und prüft deren SHA-256.
+
+## Pagurus Cloud 1.66.1
+- **Türspion/Wandtafel: HTTP 500 nach Aufschließen/Öffnen behoben.** Seit 1.58.0 merkt sich die Cloud einen offenen
+  Nuki-Befehl anders (mit Gültigkeitsdauer); die Anzeige des wartenden Befehls las noch das alte Format und brach ab.
+  Dadurch lieferten `/wd/<tafel>/door` und die Tafel-Kacheln Fehler 500, bis das Schloss den Befehl bestätigt hatte.
+
+## Pagurus OS 1.34.2
+- **Geräte zeigen jetzt „RiffOS“ statt „Pagurus OS“:** Kopfzeile, Fenstertitel und Versionszeile der
+  Weboberfläche, Rollladen-Hinweis, Loader-Seite (1-MB-Geräte und Tasmota-Umstieg), ESP32-Oberflächen
+  („RiffOS Klima“, „RiffOS IR“, „RiffOS Türspion“ …), Bildschirme von Heizungsanzeige, Gästeanzeige und Türspion,
+  Startmeldung im seriellen Log. Technische Namen bleiben unverändert, damit Updates, Cloud und Flash-Tool weiter
+  funktionieren: Geräte-ID und Zugangspunkt `pagurus-…`, Varianten und Update-Adressen, `fw_id` `pagurus-os/<ver>`,
+  Modell/`app`, RPC `Pagurus.*`, MQTT-Präfix, User-Agent, Name der Alexa-Bridge. Die Loader-Seite trägt
+  „Pagurus Loader“ weiter als unsichtbare Kennung, ältere Flash-Tools erkennen sie also; `tools/pagurus_flash.py`
+  kennt zusätzlich „RiffOS Loader“.
 - **Neue Variante Sprach-Satellit `pagurus-sat-s3`:** ESP32-S3 (SuperMini, DevKitC-1, XIAO) mit I2S-Mikrofon INMP441,
   I2S-Verstärker MAX98357A, Taster und WS2812-LED für das Add-on Sprache der Cloud (ab 1.66.0). Mikrofon per UDP zum
   Sprachdienst (Aktivierungswort dort), Antwort und Durchsagen über den Lautsprecher, Töne und LED für hört zu /
@@ -39,6 +54,12 @@
   Mikrofon-Verstärkung, Betriebsart und Sprachdienst in der Weboberfläche. Teileliste und Anschlüsse:
   `esp32/README.md`. Pagurus Werkzeug kennt die Variante.
 - Sprechstelle Haustür: Weboberfläche las ihre Einstellungen unter falschem Namen (`intercom` statt `intercom:0`).
+- **Updates für Geräte aus der Hermit-Zeit:** Wer vor 1.22 mit `update/hermit-<variante>.json` eingerichtet wurde
+  (z. B. Shelly Duo), heißt seit der Umbenennung `pagurus-<variante>` und fand in dieser Datei keinen passenden
+  Eintrag mehr („Keine Datei für pagurus-duo“). Die Firmware stellt die Update-Adresse beim Start jetzt auf
+  `update/pagurus-<variante>.json` um. Für ältere Stände enthält `update/hermit-*.json` ab sofort zusätzlich den
+  Eintrag `pagurus-<variante>` (Release-Skript und aktuelle 1.34.1-Dateien) – die Geräte finden ihr Update damit
+  auch ohne neue Firmware.
 
 ## Pagurus Cloud 1.66.0
 - **Sprach-Satelliten** für das Add-on Sprache: Mikrofon und Lautsprecher im Raum (Pagurus OS auf ESP32-S3,

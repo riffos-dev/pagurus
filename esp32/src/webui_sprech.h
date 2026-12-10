@@ -5,7 +5,7 @@
 #include <Arduino.h>
 
 const char INDEX_HTML[] PROGMEM = R"HTML(<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagurus Sprechstelle</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>RiffOS Sprechstelle</title>
 <style>
 :root{--bg:#0f1419;--c:#1a2129;--fg:#e6e9ec;--m:#8a96a3;--a:#2f9be0;--on:#3fb950;--e:#f85149;--b:#2a333c}
 *{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -26,7 +26,7 @@ table{width:100%;border-collapse:collapse}td{padding:7px 4px;border-top:1px soli
 .bn{display:inline-block;min-width:46px;text-align:center;padding:6px 10px;border-radius:6px;background:var(--bg);margin-right:6px}.bn.on{background:var(--on);color:#000}
 input[type=range]{padding:0}
 </style></head><body>
-<header><h1 id="ti">Pagurus Sprechstelle</h1><nav><a data-t="h" class="a">Sprechstelle</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
+<header><h1 id="ti">RiffOS Sprechstelle</h1><nav><a data-t="h" class="a">Sprechstelle</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
 <main>
 <section class="tab a" id="h">
 <div class="card"><h2>Zustand</h2><div class="kv" id="kv"></div><div id="er" class="warn"></div>
@@ -83,7 +83,7 @@ function render(){
  const u=S.sys;$('fv').innerHTML=`Version ${C?C._ver:''} · Laufzeit ${Math.floor(u.uptime/3600)} h ${Math.floor(u.uptime%3600/60)} min · RAM frei ${Math.round(u.ram_free/1024)} KB`+(u.available_updates&&u.available_updates.stable?` · <b>neu: ${u.available_updates.stable.version}</b>`:'')+(u.upd_error?` · <span class="warn">${u.upd_error}</span>`:'');
  $('ui').style.display=u.available_updates&&u.available_updates.stable?'':'none'}
 async function load(){try{S=await rpc('Shelly.GetStatus');I=S['intercom:0'];render()}catch(e){}}
-async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'Pagurus Sprechstelle';
+async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'RiffOS Sprechstelle';
  $('u_fl').textContent=`Firmware-Datei hochladen (${i.variant}.bin)`;const v=C['intercom:0'];
  $('v_v').value=v.vol;$('v_d').value=v.ding_vol;$('v_g').innerHTML=[0,1,2,3,4,5,6,7,8].map(g=>`<option value="${g}">+${g*3} dB</option>`).join('');$('v_g').value=v.mic_gain;
  $('v_m').value=v.mic_in;$('v_a').checked=v.alc;$('v_o').checked=v.ding;$('v_i').checked=v.inv;$('v_h').value=v.hold_ms;sl();

@@ -5,7 +5,7 @@
 #include <Arduino.h>
 
 const char INDEX_HTML[] PROGMEM = R"HTML(<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagurus Tuya-BLE</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>RiffOS Tuya-BLE</title>
 <style>
 :root{--bg:#0f1419;--c:#1a2129;--fg:#e6e9ec;--m:#8a96a3;--a:#2f9be0;--on:#3fb950;--e:#f85149;--b:#2a333c}
 *{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -23,7 +23,7 @@ label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}input,select
 .warn{color:var(--e)}.ok{color:var(--on)}
 table{width:100%;border-collapse:collapse}td{padding:7px 4px;border-top:1px solid var(--b);vertical-align:middle}td.c{font:12px ui-monospace,monospace;color:var(--m);word-break:break-all}
 </style></head><body>
-<header><h1 id="ti">Pagurus Tuya-BLE</h1><nav><a data-t="h" class="a">Fühler</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
+<header><h1 id="ti">RiffOS Tuya-BLE</h1><nav><a data-t="h" class="a">Fühler</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
 <main>
 <section class="tab a" id="h">
 <div id="dv"></div>
@@ -89,7 +89,7 @@ function saveE(){const c={name:$('e_n').value.trim(),mac:$('e_m').value.trim(),u
  if($('e_k').value.trim())c.local_key=$('e_k').value.trim();if($('e_s').value.trim())c.sec_key=$('e_s').value.trim();run(async()=>{await rpc('TuyaBle.SetConfig',{id:+$('e_i').value,config:c});await cfg();load()},'Gespeichert – Abfrage läuft')}
 function delE(){if(confirm('Platz '+$('e_i').value+' leeren?'))run(async()=>{await rpc('TuyaBle.SetConfig',{id:+$('e_i').value,config:{delete:true}});await cfg();edit(+$('e_i').value);load()},'Geleert')}
 async function load(){try{S=await rpc('Shelly.GetStatus');T=await rpc('TuyaBle.GetStatus');render()}catch(e){}}
-async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'Pagurus Tuya-BLE';
+async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'RiffOS Tuya-BLE';
  $('u_fl').textContent=`Firmware-Datei hochladen (${i.variant}.bin)`;$('e_iv').value=C.tuyable.interval_s;
  $('s_n').value=C.sys.device.name||'';
  $('q_e').checked=C.mqtt.enable;$('q_s').value=C.mqtt.server||'';$('q_u').value=C.mqtt.user||'';$('q_t').value=C.mqtt.topic_prefix||'';
