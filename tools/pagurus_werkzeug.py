@@ -42,7 +42,7 @@ else:
 sys.path.insert(0, str(HERE))
 import pagurus_scanner as ps  # noqa: E402
 
-VERSION = "1.0.9"
+VERSION = "1.0.10"
 RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
 PORT = 8270
 UA = f"PagurusWerkzeug/{VERSION}"

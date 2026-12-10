@@ -81,9 +81,17 @@ def bin_file(name):
     """Pfad zu bin/<name>; fehlt die Datei, wird sie aus GitHub (riffos-dev/pagurus, main) geladen."""
     p = BIN_DIR / name
     if p.exists():
-        return p
+        # Repo-Stand (update.json daneben): bin/ gehoert zu diesem Stand. Sonst (Werkzeug-Zip, EXE) ist bin/ nur ein
+        # Zwischenspeicher frueherer Downloads – gegen die aktuelle update.json pruefen, sonst flasht man eine alte Version.
+        if (ROOT / "update.json").exists():
+            return p
+        sha = _sha_for(name)
+        if not sha or hashlib.sha256(p.read_bytes()).hexdigest() == sha:
+            return p
+        log(f"{name} in {BIN_DIR} ist veraltet – lade die aktuelle Version von GitHub …")
+    else:
+        log(f"{name} fehlt in {BIN_DIR} – lade von GitHub …")
     url = RAW + "bin/" + name
-    log(f"{name} fehlt in {BIN_DIR} – lade von GitHub …")
     try:
         with urllib.request.urlopen(url, timeout=120) as r:
             data = r.read()
