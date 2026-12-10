@@ -215,7 +215,7 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 </section>
 
 <section class="tab" id="se">
-<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
+<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
 <div class="row"><span class="l" id="me"></span><button class="bt g s" id="lo" onclick="logout()" style="display:none">Abmelden</button></div></div>
 <div data-sg="allg" class="card admin-only"><h2>Ansicht</h2><label class="ck"><input type="checkbox" id="s_navall" style="width:auto" onchange="saveNavAll()"> Alle Bereiche anzeigen, auch ungenutzte</label><p class="l" style="margin:6px 0 0">Sonst blendet die Cloud Bereiche ohne Geräte aus (z. B. Kameras, Warmwasser, Beschattung) – zum Einrichten hier einschalten.</p>
 <label class="ck" style="margin-top:10px;display:block"><input type="checkbox" id="s_cvdev" style="width:auto" onchange="saveCvDev()"> Rollos auch unter „Geräte“ zeigen</label><p class="l" style="margin:6px 0 0">Aus: Rollos stehen nur in der Rubrik „Rollos“.</p></div>
@@ -242,6 +242,33 @@ Tür, Schloss und Taster (Türfalle) sind von Haus aus nicht dabei.</p>
 <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="bt" id="zb_join" onclick="zbJoin()">Anlernen (4 min)</button><a class="bt g" id="zb_web" target="_blank" rel="noopener" style="text-decoration:none">Zigbee2MQTT öffnen</a><button class="bt g" onclick="zbRestart()">Zigbee2MQTT neu starten</button><button class="bt g s" onclick="run(loadZb)">Neu laden</button></div>
 <p class="l" id="zb_hint" style="margin-top:8px">Anlernen: Knopf drücken, dann das Gerät in den Kopplungsmodus bringen (meist Taste 5–10 s halten, Lampen 5× aus/an). Router (Steckdosen, Lampen) erweitern das Netz – über „hier anlernen“ gezielt neben einem Router.</p>
 <div class="scroll"><table id="zbtab" style="margin-top:8px"></table></div></div>
+
+<div data-sg="sp" class="card admin-only"><div class="row sp"><h2 style="margin:0">Sprachsteuerung</h2><span id="vo_st" class="l"></span></div>
+<p class="l">Sprachbefehle ohne Alexa und ohne Internet: Spracherkennung (Whisper) und Sprachausgabe (Piper) laufen im Dienst <code>pagurus-voice</code> auf diesem Rechner, die Befehle versteht die Cloud selbst. Geräte, Räume und Szenen kennt sie mit ihren Namen, dazu eigene Sprachnamen (unten).
+Beispiele: „Licht Küche an“, „Stehlampe auf 40 Prozent“, „Rollos im Wohnzimmer runter“, „Klima Flur auf 22 Grad“, „Szene Fernsehen“, „Wie warm ist es im Bad?“.</p>
+<div class="f"><label>Spracherkennung</label><select id="vo_model"><option value="tiny">tiny – sehr schnell, ungenau (~75 MB)</option><option value="base">base – schnell (~150 MB)</option><option value="small">small – empfohlen (~500 MB, ~1 GB RAM)</option><option value="medium">medium – genauer, langsam (~1,5 GB, ~2 GB RAM)</option><option value="large-v3-turbo">large-v3-turbo – am genauesten, nur mit kräftiger CPU (~1,6 GB)</option></select>
+<label>Stimme</label><select id="vo_voice"></select>
+<label>Sprechtempo</label><select id="vo_speed"><option value="0.85">langsam</option><option value="1">normal</option><option value="1.15">schnell</option><option value="1.3">sehr schnell</option></select>
+<label>Rechenkerne</label><div class="row"><input id="vo_thr" style="width:80px" inputmode="numeric"> <span class="l">0 = alle</span></div>
+<label>Optionen</label><div><label class="ck" style="display:block"><input type="checkbox" id="vo_reply" style="width:auto"> Antworten vorlesen</label>
+<label class="ck" style="display:block"><input type="checkbox" id="vo_doors" style="width:auto"> Türen, Schlösser und Taster (Türfalle) per Sprache erlauben</label>
+<div class="l" style="margin-top:2px">Vorsicht: Wer in Hörweite eines Mikrofons ist, könnte dann die Tür öffnen.</div></div></div>
+<div class="row" style="margin-top:8px"><button class="bt" onclick="voSaveCfg()">Speichern</button><button class="bt g s" onclick="run(loadVo)">Neu laden</button></div></div>
+
+<div data-sg="sp" class="card admin-only"><h2>Ausprobieren</h2>
+<div class="row" style="gap:6px;flex-wrap:wrap"><input id="vo_txt" placeholder="z. B. Licht Küche an" style="flex:1;min-width:200px" onkeydown="if(event.key=='Enter')voText()">
+<select id="vo_room" style="width:auto" title="Raum des Mikrofons: gilt, wenn im Satz kein Raum vorkommt"><option value="">ohne Raum</option></select>
+<label class="ck l"><input type="checkbox" id="vo_dry" style="width:auto"> nur prüfen</label>
+<button class="bt" onclick="voText()">Ausführen</button></div>
+<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="bt g" id="vo_mic" style="touch-action:none;user-select:none">🎤 Halten und sprechen</button>
+<label class="bt g s" style="cursor:pointer">WAV-Datei prüfen<input type="file" accept="audio/wav,.wav" style="display:none" onchange="voFile(this)"></label><span class="l" id="vo_mich"></span></div>
+<div id="vo_res" style="margin-top:10px"></div></div>
+
+<div data-sg="sp" class="card admin-only"><div class="row sp"><h2 style="margin:0">Geräte, Räume und Szenen</h2><label class="ck l" style="font-size:13px"><input type="checkbox" id="vo_all" style="width:auto" onchange="voTable()"> auch Fühler und Messgeräte</label></div>
+<p class="l">Haken weg = per Sprache gesperrt. <b>Sprachnamen</b>: weitere Namen, mit Komma getrennt (z. B. „Leselampe, Sofa“ für die Stehlampe oder „Kinderzimmer“ für den Raum Luca). Die Namen helfen auch der Spracherkennung.</p>
+<div class="scroll"><table id="vo_tab"></table></div></div>
+
+<div data-sg="sp" class="card admin-only"><div class="row sp"><h2 style="margin:0">Letzte Befehle</h2><button class="bt g s" onclick="run(loadVo)">Neu laden</button></div><div class="scroll"><table id="vo_log"></table></div></div>
 
 <div data-sg="net" class="card admin-only"><div class="row sp"><h2 style="margin:0">DHCP und DNS</h2><span id="nt_st" class="l"></span></div>
 <p class="l">Die Cloud vergibt die Adressen im Gerätenetz selbst: jedes Gerät bekommt eine feste Adresse und einen Namen (z. B. <code>licht-treppe.lan</code>), Aktionen können per Name statt IP schalten. Ein zweiter DHCP-Server im Netz wird erkannt, solange er antwortet, bleibt Pagurus stumm.</p>
@@ -1358,7 +1385,7 @@ const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.to
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
 if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadNt(),loadBn(),loadZb()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadNt(),loadBn(),loadVo(),loadZb()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -1589,6 +1616,51 @@ if(!sel.length)return toast('Nichts ausgewählt');if(!confirm(`${sel.length} URL
 run(async()=>{const r=await api('dhcp/hooks',{method:'POST',body:{items:sel}});const ok=r.log.filter(x=>x.ok).length,bad=r.log.filter(x=>!x.ok);
 toast(`${ok} Aktion(en) umgestellt`+(bad.length?`, Fehler: ${bad.map(x=>x.name+': '+x.err).join('; ')}`:''),!bad.length);NTH=await api('dhcp/hooks');ntHooksShow()})}
 
+// ---------- Einstellungen: Sprache (Add-on VOICE=1) ----------
+let VO=null;
+const VOK={light:'Licht',switch:'Schalter',cover:'Rollo',climate:'Klima',fan:'Ventilator',fanlight:'Ventilator-Licht',lock:'Schloss',door:'Taster/Tür',sensor:'Fühler',meter:'Messgerät'};
+async function loadVo(){if(!ADDONS.voice){if($('se_sp'))$('se_sp').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='sp')seTab('allg');return}$('se_sp').style.display='';VO=await api('voice');voShow()}
+function voShow(){const v=VO,h=v.health||{},c=v.cfg||{},sv=(v.service||{}).cfg||{},mine=(document.activeElement?.id||'').startsWith('vo_');
+$('vo_st').innerHTML=!h.alive?'<span class="tag r">Dienst nicht erreichbar</span>':h.stt_err||h.tts_err?`<span class="tag r">Fehler</span> ${esc(h.stt_err||h.tts_err)}`:
+h.stt_loaded&&h.tts_loaded?`<span class="tag g">bereit</span> ${esc(h.stt_model)} · ${h.threads} Kerne${h.stt_ms?' · zuletzt '+num(h.stt_ms/1000,1)+' s':''}`:`<span class="tag y">lädt</span> ${esc(h.stt||h.tts||'')}`;
+if(!mine){const vs=(v.service||{}).voices||{};$('vo_voice').innerHTML=Object.entries(vs).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('')||'<option value="">–</option>';
+if(sv.whisper_model){if(![...$('vo_model').options].some(o=>o.value==sv.whisper_model))$('vo_model').insertAdjacentHTML('beforeend',`<option value="${esc(sv.whisper_model)}">${esc(sv.whisper_model)}</option>`);$('vo_model').value=sv.whisper_model}
+if(sv.piper_voice)$('vo_voice').value=sv.piper_voice;$('vo_thr').value=sv.threads??0;
+$('vo_speed').value=String(c.speed||1);if(!$('vo_speed').value)$('vo_speed').value='1';$('vo_reply').checked=c.reply!==false;$('vo_doors').checked=!!c.doors;
+const rs=(v.rooms||[]).map(r=>r.name),cur=$('vo_room').value;$('vo_room').innerHTML='<option value="">ohne Raum</option>'+rs.map(r=>`<option>${esc(r)}</option>`).join('');$('vo_room').value=rs.includes(cur)?cur:''}
+const mic=$('vo_mic');mic.style.display=navigator.mediaDevices&&window.isSecureContext?'':'none';
+$('vo_mich').textContent=window.isSecureContext?'':'Mikrofon im Browser nur über https oder auf diesem Rechner (localhost) – hier eine WAV-Datei prüfen oder Text eintippen.';
+voTable();voLog()}
+function voTable(){const v=VO,all=$('vo_all').checked,inp=(k,a)=>`<input value="${esc(a||'')}" placeholder="–" style="min-width:140px" onchange="voRow('${esc(k)}',{alias:this.value})">`,ck=(k,on,dis)=>`<input type="checkbox" style="width:auto" ${on?'checked':''} ${dis?'disabled':''} onchange="voRow('${esc(k)}',{voice:this.checked})">`;
+const D=(v.devices||[]).filter(d=>all||!['sensor','meter'].includes(d.k));
+$('vo_tab').innerHTML='<tr><th></th><th>Gerät</th><th>Raum</th><th>Art</th><th>Sprachnamen</th></tr>'+D.map(d=>`<tr><td>${ck(d.key,d.voice&&(!d.door||v.cfg.doors),d.door&&!v.cfg.doors)}</td><td><b>${esc(d.name)}</b>${d.door?' <span class="tag y">Tür</span>':''}</td><td>${esc(d.room)}</td><td class="l">${VOK[d.k]||esc(d.k)}</td><td>${inp(d.key,d.alias)}</td></tr>`).join('')
++((v.rooms||[]).length?'<tr><th></th><th colspan="3">Raum</th><th></th></tr>'+v.rooms.map(r=>`<tr><td></td><td colspan="3"><b>${esc(r.name)}</b></td><td>${inp(r.key,r.alias)}</td></tr>`).join(''):'')
++((v.scenes||[]).length?'<tr><th></th><th colspan="3">Szene</th><th></th></tr>'+v.scenes.map(s=>`<tr><td>${ck(s.key,s.voice)}</td><td colspan="3"><b>${esc(s.name)}</b></td><td>${inp(s.key,s.alias)}</td></tr>`).join(''):'')}
+function voLog(){const L=VO.log||[];$('vo_log').innerHTML=L.length?'<tr><th>Zeit</th><th>Gesagt</th><th>Antwort</th><th></th></tr>'+L.map(x=>`<tr><td class="l">${hm(x.ts)}${x.room?'<br>'+esc(x.room):''}</td><td>${esc(x.text||'–')}${x.stt_ms?`<div class="l">${num(x.stt_ms/1000,1)} s · ${esc(String(x.src||'').replace(/^web:/,''))}</div>`:''}</td><td>${esc(x.reply||'')}</td><td>${x.ok?'<span class="tag g">ok</span>':'<span class="tag y">'+esc(x.intent||'–')+'</span>'}</td></tr>`).join(''):'<tr><td class="empty">Noch keine Befehle.</td></tr>'}
+function voRow(key,b){run(async()=>{VO=await api('voice',{method:'POST',body:{key,...b}});voTable()},'Gespeichert')}
+function voSaveCfg(){const b={reply:$('vo_reply').checked,doors:$('vo_doors').checked,speed:parseFloat($('vo_speed').value)||1,whisper_model:$('vo_model').value,threads:parseInt($('vo_thr').value)||0};if($('vo_voice').value)b.piper_voice=$('vo_voice').value;
+run(async()=>{VO=await api('voice',{method:'POST',body:b});voShow();setTimeout(()=>run(loadVo),4000)},'Gespeichert – neues Modell wird geladen')}
+function voResShow(r){const done=(r.done||[]).length;
+$('vo_res').innerHTML=`${r.heard!=null?`<div class="l">Verstanden</div><div style="font-size:17px">„${esc(r.heard||'…')}“</div>`:''}<div class="l" style="margin-top:6px">Antwort</div><div style="font-size:17px">${esc(r.reply||'–')}</div>
+<div class="l" style="margin-top:4px">${r.ok?'<span class="tag g">ok</span>':'<span class="tag y">nicht ausgeführt</span>'} ${esc(r.intent||'')}${done?' · '+done+' Ziel'+(done>1?'e':''):''}${r.stt_ms!=null?' · Erkennung '+num(r.stt_ms/1000,1)+' s':''}${r.total_ms!=null?' · gesamt '+num(r.total_ms/1000,1)+' s':r.ms!=null?' · '+r.ms+' ms':''}</div>`;
+if(r.reply&&VO&&VO.cfg&&VO.cfg.reply!==false){const a=new Audio('/api/voice/tts?text='+encodeURIComponent(r.reply));a.play().catch(()=>{})}setTimeout(()=>run(loadVo),400)}
+function voText(){const t=$('vo_txt').value.trim();if(!t)return;run(async()=>voResShow(await api('voice/text',{method:'POST',body:{text:t,room:$('vo_room').value,run:!$('vo_dry').checked}})))}
+async function voSend(blob){$('vo_res').innerHTML='<p class="l">Erkenne …</p>';const r=await fetch(`/api/voice/audio?room=${encodeURIComponent($('vo_room').value)}&run=${!$('vo_dry').checked}`,{method:'POST',headers:{'Content-Type':'audio/wav'},body:blob});
+const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||('HTTP '+r.status));voResShow(d)}
+function voFile(inp){const f=inp.files[0];inp.value='';if(f)run(()=>voSend(f))}
+function voWav(chunks,sr){let n=0;chunks.forEach(c=>n+=c.length);const all=new Float32Array(n);let o=0;chunks.forEach(c=>{all.set(c,o);o+=c.length});
+const r=sr/16000,m=Math.floor(n/r),pcm=new Int16Array(m);for(let i=0;i<m;i++){const s=Math.max(-1,Math.min(1,all[Math.floor(i*r)]));pcm[i]=s<0?s*32768:s*32767}
+const b=new ArrayBuffer(44+m*2),v=new DataView(b),w=(p,s)=>{for(let i=0;i<s.length;i++)v.setUint8(p+i,s.charCodeAt(i))};
+w(0,'RIFF');v.setUint32(4,36+m*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,m*2,true);
+new Int16Array(b,44).set(pcm);return new Blob([b],{type:'audio/wav'})}
+let VOREC=null;
+async function voMicDown(e){e.preventDefault();if(VOREC)return;try{const st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+const ctx=new (window.AudioContext||window.webkitAudioContext)(),src=ctx.createMediaStreamSource(st),pr=ctx.createScriptProcessor(4096,1,1),ch=[];
+pr.onaudioprocess=ev=>ch.push(new Float32Array(ev.inputBuffer.getChannelData(0)));src.connect(pr);pr.connect(ctx.destination);
+VOREC={st,ctx,pr,ch,t:Date.now()};$('vo_mic').classList.remove('g');$('vo_mic').textContent='● Aufnahme … loslassen'}catch(err){toast('Mikrofon: '+err.message)}}
+function voMicUp(){const R=VOREC;if(!R)return;VOREC=null;$('vo_mic').classList.add('g');$('vo_mic').textContent='🎤 Halten und sprechen';
+setTimeout(()=>{R.pr.disconnect();R.st.getTracks().forEach(t=>t.stop());const sr=R.ctx.sampleRate;R.ctx.close();if(Date.now()-R.t<500)return toast('Länger gedrückt halten');run(()=>voSend(voWav(R.ch,sr)))},250)}
+{const m=$('vo_mic');if(m){m.addEventListener('pointerdown',voMicDown);['pointerup','pointerleave','pointercancel'].forEach(t=>m.addEventListener(t,voMicUp))}}
 // ---------- Einstellungen: Unterreiter ----------
 function seTab(g){if(!isAdmin())g='dev';try{localStorage.setItem('seTab',g)}catch(e){}
 document.querySelectorAll('#se_nav a').forEach(a=>a.classList.toggle('a',a.dataset.g==g));

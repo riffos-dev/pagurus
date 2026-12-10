@@ -44,6 +44,8 @@ services:
       ZIGBEE_TOPIC: ${ZIGBEE_TOPIC:-zigbee2mqtt}
       ZIGBEE_WEB_PORT: ${ZIGBEE_WEB_PORT:-8091}
       HISTORY: ${HISTORY:-1}       # Verlauf (Messwerte und Zustaende langfristig, data/history.db); 0 = aus
+      VOICE: ${VOICE:-0}           # Add-on Sprachsteuerung (Dienst voice, siehe unten); 1 = an
+      VOICE_URL: ${VOICE_URL:-http://voice:10300}
       TZ: ${TZ:-Europe/Berlin}
     ports:
       - "${WEB_PORT:-8080}:8080"
@@ -71,6 +73,25 @@ services:
       TZ: ${TZ:-Europe/Berlin}
     volumes:
       - ./data/matter:/data
+
+  # Add-on Sprachsteuerung (Standard aus): Spracherkennung Whisper und Sprachausgabe Piper, alles lokal.
+  # Einschalten in der .env:   VOICE=1   und   COMPOSE_PROFILES=voice   (weitere Profile mit Komma, z. B. voice,ntfy)
+  # Dann:  docker compose up -d --build
+  # Braucht je nach Modell 0,5–2 GB RAM; die Modelle (ca. 0,3–1,6 GB) laedt der Dienst beim ersten Start in data/voice.
+  # Modell, Stimme und Befehle: Cloud → Einstellungen → Sprache.
+  voice:
+    build: ./voice
+    image: pagurus-voice:latest
+    container_name: pagurus-voice
+    profiles: ["voice"]
+    restart: unless-stopped
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      PIPER_VOICE: ${PIPER_VOICE:-de_DE-thorsten-medium}
+      VOICE_THREADS: ${VOICE_THREADS:-0}
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./data/voice:/data
 
   # Optional: eigener Push-Server (ntfy). Start mit:  docker compose --profile ntfy up -d
   # In der Cloud dann als ntfy-Adresse  http://<IP>:8090/<thema>  eintragen und in der ntfy-App

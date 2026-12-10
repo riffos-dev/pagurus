@@ -287,6 +287,16 @@ native_python() {
   if [ "$(env_get TUYA)" = 1 ] && [ -f "$DIR/cloud/app/requirements-tuya.txt" ]; then
     "$DIR/venv/bin/pip" install -q --disable-pip-version-check -r "$DIR/cloud/app/requirements-tuya.txt" && ok "Add-on Tuya installiert"
   fi
+  # Add-on Sprachsteuerung (Whisper + Piper) – nur mit VOICE=1 in der .env, eigene Umgebung venv-voice
+  if [ "$(env_get VOICE)" = 1 ] && [ -f "$DIR/cloud/voice/requirements.txt" ]; then
+    [ -x "$DIR/venv-voice/bin/python" ] || python3 -m venv "$DIR/venv-voice"
+    "$DIR/venv-voice/bin/pip" install -q --disable-pip-version-check --upgrade pip >/dev/null
+    if "$DIR/venv-voice/bin/pip" install -q --disable-pip-version-check -r "$DIR/cloud/voice/requirements.txt"; then
+      ok "Add-on Sprachsteuerung installiert"
+    else
+      warn "Sprachsteuerung nicht installiert (keine passenden Pakete für dieses System)"
+    fi
+  fi
 }
 
 native_matter() {
@@ -395,6 +405,31 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 EOF
+  # Add-on Sprachsteuerung: nur mit VOICE=1 in der .env (Modelle in data/voice)
+  if [ "$(env_get VOICE)" = 1 ] && [ -x "$DIR/venv-voice/bin/uvicorn" ]; then
+    mkdir -p "$data/voice" && chown "$SVC_USER:$SVC_USER" "$data/voice" 2>/dev/null || true
+    cat > /etc/systemd/system/pagurus-voice.service <<EOF
+[Unit]
+Description=Pagurus Cloud – Sprachdienst (Add-on, VOICE=1 in der .env)
+After=network-online.target
+
+[Service]
+User=$SVC_USER
+Group=$SVC_USER
+WorkingDirectory=$DIR/cloud/voice
+Environment=VOICE_DATA=$data/voice PYTHONUNBUFFERED=1 HF_HUB_DISABLE_TELEMETRY=1 HOME=$data/voice
+EnvironmentFile=$envf
+ExecStart=$DIR/venv-voice/bin/uvicorn server:app --host 127.0.0.1 --port 10300
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  elif [ -f /etc/systemd/system/pagurus-voice.service ]; then
+    systemctl disable --now pagurus-voice >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/pagurus-voice.service
+  fi
   # Updater: Knopf „Update“ in der Oberfläche legt data/update.request an
   cat > /etc/systemd/system/pagurus-cloud-updater.service <<EOF
 [Unit]
@@ -412,6 +447,7 @@ EOF
   systemctl daemon-reload
   local u=(pagurus-cloud pagurus-cloud-updater pagurus-dhcp)
   [ "$MATTER" = 1 ] && u+=(pagurus-matter)
+  [ -f /etc/systemd/system/pagurus-voice.service ] && u+=(pagurus-voice)
   systemctl enable "${u[@]}" >/dev/null 2>&1
 }
 
@@ -419,6 +455,7 @@ native_restart() {   # Updater nicht: er ruft das Update selbst auf und liest si
   local u=(pagurus-cloud)
   systemctl is-enabled pagurus-matter >/dev/null 2>&1 && u+=(pagurus-matter)
   systemctl is-enabled pagurus-dhcp >/dev/null 2>&1 && u+=(pagurus-dhcp)
+  systemctl is-enabled pagurus-voice >/dev/null 2>&1 && u+=(pagurus-voice)
   systemctl restart "${u[@]}"
 }
 
@@ -541,7 +578,7 @@ do_update() {
   say "Update ($MODE), bisher $(cloud_version)"
   pull_source
   if [ "$MODE" = docker ]; then
-    dc build cloud matter
+    dc build cloud matter $(dc config --services 2>/dev/null | grep -x voice || true)
     dc up -d
     docker image prune -f >/dev/null 2>&1 || true
   else
@@ -566,13 +603,14 @@ do_uninstall() {
   if [ "$MODE" = docker ]; then
     command -v docker >/dev/null && dc down --rmi all $( [ "$PURGE" = 1 ] && echo -v ) || true
   else
-    systemctl disable --now pagurus-cloud pagurus-matter pagurus-cloud-updater pagurus-dhcp >/dev/null 2>&1 || true
+    systemctl disable --now pagurus-cloud pagurus-matter pagurus-cloud-updater pagurus-dhcp pagurus-voice >/dev/null 2>&1 || true
     rm -f /etc/systemd/system/pagurus-cloud.service /etc/systemd/system/pagurus-matter.service \
-          /etc/systemd/system/pagurus-cloud-updater.service /etc/systemd/system/pagurus-dhcp.service
+          /etc/systemd/system/pagurus-cloud-updater.service /etc/systemd/system/pagurus-dhcp.service \
+          /etc/systemd/system/pagurus-voice.service
     systemctl daemon-reload
     rm -f /etc/mosquitto/conf.d/pagurus.conf /etc/mosquitto/pagurus.passwd /etc/mosquitto/.pagurus.sum
     systemctl restart mosquitto >/dev/null 2>&1 || true
-    rm -rf "$DIR/venv" "$DIR/cloud/matter/node_modules"
+    rm -rf "$DIR/venv" "$DIR/venv-voice" "$DIR/cloud/matter/node_modules"
     userdel "$SVC_USER" >/dev/null 2>&1 || true
     ok "Dienste entfernt (Pakete mosquitto/nodejs bleiben installiert)"
   fi
@@ -590,7 +628,7 @@ do_status() {
   detect_mode
   echo "Pagurus Cloud $(cloud_version) in $DIR ($MODE)"
   if [ "$MODE" = docker ]; then dc ps
-  else systemctl --no-pager --lines=0 status mosquitto pagurus-cloud pagurus-matter pagurus-cloud-updater 2>/dev/null | grep -E '●|Active:' || true
+  else systemctl --no-pager --lines=0 status mosquitto pagurus-cloud pagurus-matter pagurus-cloud-updater pagurus-voice 2>/dev/null | grep -E '●|Active:' || true
   fi
   local port; port="$(env_get WEB_PORT)"
   curl -fs "http://127.0.0.1:${port:-8080}/api/info/public" && echo || warn "Weboberfläche antwortet nicht"

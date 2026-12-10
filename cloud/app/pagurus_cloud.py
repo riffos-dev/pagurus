@@ -54,6 +54,7 @@ import roomctl
 import shade
 import smoke
 import vision
+import voice
 import winopen
 from bus import BUS, check_offline, seen, set_status
 from core import (DATA, dev_name, KEEP_POWER_DAYS, OFFLINE_AFTER, TZ, alert, now_local, price_eur_kwh, q, qid,
@@ -317,6 +318,7 @@ def startup():
     matter.start(BUS)
     vision.start()
     scripts.start(BUS)
+    voice.start(BUS)                            # nur mit VOICE=1: Sprachsteuerung (Whisper/Piper)
     demo.start()                                # nur mit DEMO=1: simulierte Geraete
     history.start()                             # Verlauf: Abtasten, Verdichten, bisherigen Verlauf uebernehmen
     threading.Thread(target=watchdog, daemon=True).start()
@@ -344,6 +346,7 @@ app.include_router(zigbee.router)
 app.include_router(elevate.router)
 app.include_router(notify.router)
 app.include_router(history.router)
+app.include_router(voice.router)
 
 
 @app.get("/")
@@ -1841,7 +1844,7 @@ def info(request: Request):
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
             "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED,
-                       "history": history.ENABLED, "zigbee": zigbee.ENABLED},
+                       "history": history.ENABLED, "voice": voice.ENABLED, "zigbee": zigbee.ENABLED},
             "used": used_areas(), "nav_all": bool(setting("nav_all", False)),
             "covers_in_devs": bool(setting("covers_in_devs", True))}
 
