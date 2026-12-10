@@ -45,6 +45,7 @@ import elevate
 import fritz
 import victron
 import wiz
+import zigbee
 import nuki
 import portal
 import roomctl
@@ -239,7 +240,8 @@ def watchdog():
             # erst selbst nachfragen (Sys.GetStatus). Nur wer nicht antwortet, gilt als offline.
             # Nuki meldet nur bei Aenderungen; online/offline kommt dort ueber „connected“ (Last Will des Brokers).
             # Kameras fragt cameras.py selbst ab.
-            stale = [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND last_seen<? "
+            # Zigbee: online/offline meldet Zigbee2MQTT selbst (availability) – nicht per RPC nachfragen.
+            stale = [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND last_seen<? AND id NOT LIKE 'zb-%' "
                                         "AND COALESCE(comp,'') NOT IN ('sensor:0','lock:0','camera:0')", (lim,))]
             alive = ping_devices({d.split("~")[0] for d in stale})
             for d in stale:
@@ -282,6 +284,10 @@ def startup():
     if pk is not None and "net" not in pk and not setting("mig_push_net"):
         set_setting("push_kinds", pk + ["net"])
     set_setting("mig_push_net", True)
+    pk = setting("push_kinds")
+    if pk is not None and "alarm" not in pk and not setting("mig_push_alarm"):
+        set_setting("push_kinds", pk + ["alarm"])
+    set_setting("mig_push_alarm", True)
     core.start_push()
     BUS.start()
     engine.start(BUS)
@@ -294,6 +300,7 @@ def startup():
     fritz.start(BUS)
     victron.start(BUS)
     wiz.start(BUS)
+    zigbee.start(BUS)                           # nur mit ZIGBEE=1: Zigbee-Geraete ueber Zigbee2MQTT
     elevate.start(BUS)
     heizung.start()
     cameras.start()
@@ -319,6 +326,7 @@ app.include_router(vision.router)
 app.include_router(fritz.router)
 app.include_router(victron.router)
 app.include_router(wiz.router)
+app.include_router(zigbee.router)
 app.include_router(elevate.router)
 
 
@@ -1601,7 +1609,7 @@ async def firmware_check(request: Request):
     need(request, "admin")
     await asyncio.to_thread(engine.fw_check, True)
     for r in q("SELECT * FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%'"):
-        if is_pagurus(r) or r["comp"] == "sensor:0":
+        if is_pagurus(r) or r["comp"] == "sensor:0" or zigbee.is_zb(r["id"]):
             continue
         try:                                     # Shelly Gen2+: beim Geraet nachfragen
             res = await asyncio.to_thread(BUS.rpc, r["id"], "Shelly.CheckForUpdate", None, 10)
@@ -1638,7 +1646,7 @@ def backups():
 async def backup_now(request: Request):
     need(request, "admin")
     d = await request.json() if (await request.body()) else {}
-    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%'")]
+    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' AND id NOT LIKE 'victron-%' AND id NOT LIKE 'wiz-%' AND id NOT LIKE 'zb-%'")]
     res = {}
     for dev in devs:
         try:
@@ -1796,7 +1804,7 @@ def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
-            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED},
+            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED, "zigbee": zigbee.ENABLED},
             "used": used_areas(), "nav_all": bool(setting("nav_all", False)),
             "covers_in_devs": bool(setting("covers_in_devs", True))}
 

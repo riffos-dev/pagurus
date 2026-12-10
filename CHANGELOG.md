@@ -1,5 +1,24 @@
 # Änderungen
 
+## Pagurus Cloud 1.59.0
+- **Add-on Zigbee** (Standard aus, `ZIGBEE=1`): Zigbee2MQTT 2.14.4 als eigener Container `pagurus-zigbee`
+  (`docker-compose.zigbee.yml`) am Broker der Cloud, startet ohne Einrichtungs-Assistenten. Koordinator per Netz
+  (SLZB-06…, `ZIGBEE_PORT=tcp://IP:6638`, `ZIGBEE_ADAPTER`) oder USB-Stick (`docker-compose.zigbee-usb.yml`,
+  `ZIGBEE_USB`); README „Zigbee“ beschreibt auch das Durchreichen des Sticks in einen Proxmox-LXC.
+- Jedes Zigbee-Gerät wird ein Cloud-Gerät `zb-<IEEE>`, die Art kommt aus den Fähigkeiten in Zigbee2MQTT: Rollos
+  (auf/zu/stopp/Position, Rubrik Rollos, Beschattung), Lampen (Helligkeit, Weißton, Farbe, sanftes Dimmen),
+  Steckdosen/Relais (mehrere Kanäle, Leistung und Energie), Heizkörperthermostate (Soll/Ist, an/aus, Komfort/Absenk/
+  Boost), Fühler, Kontakte, Bewegungs-, Wasser- und Rauchmelder, Funktaster. Schalten läuft wie bei Shellys –
+  Zeitpläne, Regeln, Szenen, Wandtafel und Matter-Bridge (Alexa, Google, Apple) gehen ohne Sonderweg.
+- Regel-Ereignisse: Taster-Aktionen wie in Zigbee2MQTT (`single`, `double`, `hold`, `on`, `off` …, Vorschläge in der
+  Liste), `open`/`closed`, `motion`/`no_motion`, `leak`/`dry`, `smoke`/`smoke_clear`.
+- Neue Push-Art „Wasser-/Rauchalarm“ (Wasser, Rauch, Gas, CO; höchste Priorität). Schwache Batterie, neu angelernte
+  Geräte und ein ausgefallenes Zigbee2MQTT melden sich wie gewohnt.
+- **Einstellungen → Zigbee:** Zustand (Koordinator, Kanal), Anlernen (4 min, auch gezielt neben einem Router),
+  Geräteliste mit Empfang und Batterie, Entfernen aus dem Zigbee-Netz, Wieder-Einbinden, Neustart, Link auf die
+  Oberfläche von Zigbee2MQTT (Port 8091, Kennwort = `CLOUD_PASSWORD`).
+- Updater lädt bei eingebundenem Zigbee-Add-on die in der Compose-Datei festgelegte Zigbee2MQTT-Version mit.
+
 ## Pagurus Cloud 1.58.0
 - **Gesichtsregel holt nichts mehr nach.** Ein Öffnen per Regel (z. B. „Daniel erkannt“ → Haustür öffnen) gilt nur
   noch kurz: Kommt das Nuki-Schloss nicht innerhalb von 15 s dran (schläft, WLAN weg), wird der Befehl verworfen.

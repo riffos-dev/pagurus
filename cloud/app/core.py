@@ -205,10 +205,10 @@ PUSH_KINDS = {
     "window": "Fenster offen (Heizen/Kühlen pausiert)", "heating": "Warmwasser-Störung",
     "lock": "Türschloss", "battery": "Batterie schwach", "doorbell": "Klingel",
     "camera": "Kamera: Person/Fahrzeug erkannt", "adopt": "Neues Gerät gefunden",
-    "net": "Netz (DHCP/DNS)",
+    "net": "Netz (DHCP/DNS)", "alarm": "Wasser-/Rauchalarm",
 }
 DEFAULT_PUSH = ["overpower", "overtemp", "offline", "finished", "reminder", "fridge", "rule", "window", "heating",
-                "lock", "battery", "doorbell", "camera", "adopt", "net"]
+                "lock", "battery", "doorbell", "camera", "adopt", "net", "alarm"]
 _pushq = queue.Queue()
 
 
@@ -216,7 +216,7 @@ def alert(dev, kind, text, push=True, title=None, prio=None):
     q("INSERT INTO alerts(ts, dev, kind, text) VALUES(?,?,?,?)", (time.time(), dev, kind, text))
     if push and kind in (setting("push_kinds", DEFAULT_PUSH) or []):
         notify(title or PUSH_KINDS.get(kind, "Pagurus Cloud"), text, prio or
-               (5 if kind in ("overpower", "overtemp", "fridge", "heating") else 4 if kind in ("finished", "offline") else 3))
+               (5 if kind in ("overpower", "overtemp", "fridge", "heating", "alarm") else 4 if kind in ("finished", "offline") else 3))
 
 
 def notify(title, text, prio=3):

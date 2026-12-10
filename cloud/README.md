@@ -29,6 +29,9 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   schalten, Leistung/Energie, Solltemperatur, in Regeln, Szenen, Zeitplänen und über Matter
 - **WiZ-Lampen und -Steckdosen:** lokal per WLAN (UDP 38899), ohne WiZ-Cloud – Suche im Netz (auch über VLANs),
   an/aus, Helligkeit, Farbe, Weißton, Szenen, Leistung (Stecker mit Messung), in Regeln, Szenen, Zeitplänen und über Matter
+- **Zigbee (Add-on):** Zigbee2MQTT als eigener Container am Broker der Cloud, Koordinator per USB oder Netz
+  (SLZB-06 …). Fühler, Fensterkontakte, Bewegungs-, Wasser- und Rauchmelder, Funktaster, Lampen, Steckdosen mit
+  Messung, Rollos und Heizkörperthermostate werden Cloud-Geräte – Anlernen aus der Cloud, Regeln, Szenen, Matter
 - **Victron per Bluetooth:** Instant Readout wie in VictronConnect (MPPT, SmartShunt, Orion, Phoenix, Multi …),
   Shelly Gen2+ als Empfänger, lokal ohne GX
 - **Klima-Raumregelung:** Solltemperatur am Innengerät nach externem Raumfühler (BLU, H&T, Wall Display,
@@ -348,6 +351,69 @@ Läuft der Dienst nicht, behalten die Geräte ihre Adresse bis zum Ablauf der Le
 Ohne VLAN-Karte geht auch ein DHCP-Relay im Router auf die Cloud-Adresse (Dienst dann im Host-Netz,
 `network_mode: host`, Karte unter *Netz* leer lassen).
 
+## Zigbee (Add-on, Standard aus)
+
+Zigbee-Geräte über [Zigbee2MQTT](https://www.zigbee2mqtt.io/) – lokal, ohne Hersteller-Hub. Zigbee2MQTT läuft als
+eigener Container `pagurus-zigbee` am Broker der Cloud; die Cloud liest dessen MQTT-Schnittstelle (`zigbee2mqtt/…`)
+und macht aus jedem Gerät eine Cloud-Zeile `zb-<IEEE>`:
+
+| Zigbee-Gerät | in der Cloud |
+|---|---|
+| Rollo-Aktor (Ubisys J1, Shelly 2PM Gen4 im Zigbee-Modus, Tuya …) | Rollo: auf/zu/stopp/Position, Rubrik Rollos, Beschattung, Matter |
+| Lampe (Hue, IKEA, …) | Licht mit Helligkeit, Weißton, Farbe, sanftem Dimmen, Matter |
+| Steckdose/Relais (auch mehrkanalig) | Schalter (Kanal 2 … als eigene Zeile), Leistung und Energie, Fertig-Erkennung, Matter |
+| Heizkörperthermostat | Soll/Ist, an/aus, Komfort/Absenk/Boost, wenn das Gerät es kann |
+| Fühler, Kontakt, Bewegung, Wasser, Rauch | Werte auf der Karte, Temperatur/Feuchte in Beschattung und Matter, Fenster-offen-Logik |
+| Funktaster, Fernbedienungen | Regel-Ereignis = Aktion aus Zigbee2MQTT (`single`, `double`, `hold`, `on`, `off` …) |
+
+Regel-Ereignisse (Automatik → Regel → *Ereignis*, Gerät = Zigbee-Gerät): Taster-Aktionen (Vorschläge in der Liste),
+`open`/`closed`, `motion`/`no_motion`, `leak`/`dry`, `smoke`/`smoke_clear`. Wasser, Rauch, Gas und CO melden sich
+zusätzlich als Push „Wasser-/Rauchalarm“, schwache Batterien als „Batterie schwach“, neu angelernte Geräte als
+„Neues Gerät gefunden“, ein ausgefallenes Zigbee2MQTT als „Gerät offline“.
+
+**Cloud → Einstellungen → Zigbee:** Zustand (Koordinator, Kanal), **Anlernen** (4 min, auch gezielt neben einem
+Router), Geräteliste mit Empfang und Batterie, Entfernen aus dem Zigbee-Netz, Link auf die eigene Oberfläche von
+Zigbee2MQTT (Netzkarte, Firmware der Geräte, Feineinstellungen; Port `ZIGBEE_WEB_PORT`, Kennwort = `CLOUD_PASSWORD`).
+
+### Koordinator
+
+- **Netz-Koordinator (empfohlen bei Proxmox/LXC):** z. B. SMLIGHT SLZB-06MG24 oder SLZB-06M (LAN/PoE). Frei
+  platzierbar, kein USB-Durchreichen. In dessen Weboberfläche *Zigbee → Modus Coordinator* (Port 6638), feste IP
+  geben. Die Cloud muss ihn auf TCP 6638 erreichen (Firewall zwischen den Netzen).
+  ```
+  ZIGBEE=1
+  COMPOSE_FILE=docker-compose.yml:docker-compose.zigbee.yml
+  ZIGBEE_PORT=tcp://192.168.3.50:6638
+  ZIGBEE_ADAPTER=ember        # Silabs EFR32 (SLZB-06M, -06MG24, Sonoff ZBDongle-E); TI CC2652 (SLZB-06, ZBDongle-P): zstack
+  ```
+- **USB-Stick** (Sonoff ZBDongle-E/-P, SLZB-07 …), am besten an einem USB-Verlängerungskabel weg von USB-3-Ports:
+  ```
+  ZIGBEE=1
+  COMPOSE_FILE=docker-compose.yml:docker-compose.zigbee.yml:docker-compose.zigbee-usb.yml
+  ZIGBEE_USB=/dev/serial/by-id/usb-…-if00-port0
+  ZIGBEE_ADAPTER=ember        # wie oben; leer = Zigbee2MQTT erkennt den Stick selbst
+  ```
+  **Proxmox mit LXC** (Stick am Host, Cloud im Container):
+  1. Auf dem Proxmox-Host feste Gerätedatei anlegen – Kennung mit `udevadm info -q property /dev/ttyUSB0 | grep -E 'ID_VENDOR_ID|ID_MODEL_ID'`
+     (ZBDongle-E: `1a86`/`55d4`, ZBDongle-P: `10c4`/`ea60`), dann `/etc/udev/rules.d/99-zigbee.rules`:
+     ```
+     SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d4", SYMLINK+="ttyZigbee", MODE="0666"
+     ```
+     und `udevadm control --reload && udevadm trigger`.
+  2. In den Container durchreichen: `pct set <CTID> -dev0 /dev/ttyZigbee,mode=0666` (oder *Ressourcen → Hinzufügen →
+     Device Passthrough*), Container neu starten. Im Container gibt es dann `/dev/ttyZigbee`.
+  3. In der `.env`: `ZIGBEE_USB=/dev/ttyZigbee`.
+- Mit DHCP-Add-on zusammen: `COMPOSE_FILE=docker-compose.yml:docker-compose.dhcp.yml:docker-compose.zigbee.yml`.
+- Schon ein Zigbee2MQTT am Broker (z. B. nativ installiert oder neben Home Assistant)? Dann reicht `ZIGBEE=1`
+  (ohne Compose-Datei); Grundthema anders als `zigbee2mqtt`: `ZIGBEE_TOPIC`. Für „online/offline“ in Zigbee2MQTT
+  *Availability* einschalten.
+
+Dann `docker compose up -d`. Netzschlüssel, angelernte Geräte und die Sicherung des Koordinators liegen in
+`data/zigbee/` – mitsichern. **Kanal** (`ZIGBEE_CHANNEL`, Standard 25; 15 oder 20, wenn ein WLAN-Zugangspunkt auf
+Kanal 12/13 funkt) nur **vor** dem ersten Anlernen festlegen, ein späterer Wechsel verlangt oft neues Anlernen.
+Zigbee2MQTT-Version: fest in `docker-compose.zigbee.yml` (mit Cloud-Updates neu geladen), eigene über `ZIGBEE_IMAGE`.
+Protokoll: `docker logs pagurus-zigbee`.
+
 ## Erkennung: Gesichter, QR-Codes, Kennzeichen
 
 Läuft in der Cloud selbst (`app/vision.py`), nur CPU, ohne Internet – außer einmal zum Laden der Modelle
@@ -425,6 +491,8 @@ Sicherung: den Ordner `data/` kopieren.
 | `WIZ` | `1` (Standard) = WiZ-Lampen/-Steckdosen lokal steuern, `0` = aus (keine Suche, keine Abfrage) |
 | `DHCP` | `0` (Standard) = aus, `1` = Add-on DHCP + DNS (mit `COMPOSE_FILE`, `DHCP_PARENT`, `DHCP_IP`, `DHCP_SUBNET`, `DHCP_GATEWAY`, siehe „DHCP und DNS“) |
 | `DNS_PORT` | Port des DNS-Servers im Add-on (Standard 53, `0` = kein DNS) |
+| `ZIGBEE` | `0` (Standard) = aus, `1` = Add-on Zigbee (mit `COMPOSE_FILE`, `ZIGBEE_PORT` bzw. `ZIGBEE_USB`, `ZIGBEE_ADAPTER`, siehe „Zigbee“) |
+| `ZIGBEE_CHANNEL`, `ZIGBEE_WEB_PORT`, `ZIGBEE_TOPIC` | Zigbee-Funkkanal (Standard 25, nur vor dem ersten Anlernen ändern), Port der Zigbee2MQTT-Oberfläche (8091), MQTT-Grundthema (`zigbee2mqtt`) |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
 `OFFLINE_AFTER` (s ohne Lebenszeichen bis „offline“, Standard 180), `OFFLINE_ALERT_AFTER` (s offline bis zur

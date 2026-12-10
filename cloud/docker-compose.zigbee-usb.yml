@@ -1,0 +1,9 @@
+# Add-on Zigbee mit USB-Stick (zusaetzlich zu docker-compose.zigbee.yml einbinden, siehe dort).
+#   ZIGBEE_USB=/dev/serial/by-id/usb-…-if00-port0     Stick auf dem Rechner (im LXC: durchgereichtes Geraet)
+# Im Container heisst der Stick immer /dev/ttyZigbee (ZIGBEE_PORT leer lassen).
+services:
+  zigbee:
+    devices:
+      - ${ZIGBEE_USB:-/dev/ttyUSB0}:/dev/ttyZigbee
+    volumes:
+      - /run/udev:/run/udev:ro

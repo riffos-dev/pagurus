@@ -35,6 +35,12 @@ do_update() {
   # Add-on DHCP/DNS nur, wenn docker-compose.dhcp.yml eingebunden ist (COMPOSE_FILE in der .env)
   EXTRA=""; docker compose config --services 2>/dev/null | grep -qx dhcp && EXTRA="dhcp"
   docker compose build cloud matter $EXTRA || return 1
+  # Add-on Zigbee (docker-compose.zigbee.yml): fertiges Image, Version steht in der Compose-Datei
+  if docker compose config --services 2>/dev/null | grep -qx zigbee; then
+    echo "-- docker compose pull zigbee"
+    docker compose pull zigbee || echo "Zigbee2MQTT-Image nicht geladen – bisheriges bleibt"
+    EXTRA="$EXTRA zigbee"
+  fi
   echo "-- Container neu starten"
   docker compose up -d mosquitto cloud matter $EXTRA || return 1
   docker image prune -f >/dev/null 2>&1
