@@ -46,6 +46,7 @@ services:
       HISTORY: ${HISTORY:-1}       # Verlauf (Messwerte und Zustaende langfristig, data/history.db); 0 = aus
       VOICE: ${VOICE:-0}           # Add-on Sprachsteuerung (Dienst voice, siehe unten); 1 = an
       VOICE_URL: ${VOICE_URL:-http://voice:10300}
+      ANWESENHEIT: ${ANWESENHEIT:-1}   # Anwesenheit (wer ist zuhause: WLAN/Omada, Bluetooth, Gesicht, URL); 0 = aus
       TZ: ${TZ:-Europe/Berlin}
     ports:
       - "${WEB_PORT:-8080}:8080"

@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus Cloud 1.63.0
+## Pagurus Cloud 1.64.0
 - **Add-on Zigbee** (Standard aus, `ZIGBEE=1`): Zigbee2MQTT 2.14.4 als eigener Container `pagurus-zigbee`
   (`docker-compose.zigbee.yml`) am Broker der Cloud, startet ohne Einrichtungs-Assistenten. Koordinator per Netz
   (SLZB-06…, `ZIGBEE_PORT=tcp://IP:6638`, `ZIGBEE_ADAPTER`) oder USB-Stick (`docker-compose.zigbee-usb.yml`,
@@ -20,6 +20,22 @@
   Geräteliste mit Empfang und Batterie, Entfernen aus dem Zigbee-Netz, Wieder-Einbinden, Neustart, Link auf die
   Oberfläche von Zigbee2MQTT (Port 8091, Kennwort = `CLOUD_PASSWORD`).
 - Updater lädt bei eingebundenem Zigbee-Add-on die in der Compose-Datei festgelegte Zigbee2MQTT-Version mit.
+
+## Pagurus Cloud 1.63.0
+- **Anwesenheit: wer ist zuhause?** Neuer Reiter *Automatik → Anwesenheit* (Modul `anwesenheit.py`, abschaltbar mit
+  `ANWESENHEIT=0`). Personen mit ihren Geräten; erkannt wird über
+  - **WLAN per Omada-Controller** (Open API, Client-Modus – verbundene Clients, MAC aus der Liste wählbar),
+  - **WLAN per Ping/TCP** (feste IP oder IP aus dem DHCP-Add-on; ICMP über Ping-Socket bzw. roh, iPhone-Port 62078),
+  - **Bluetooth** über Shelly Gen2+/Gen3/Gen4 (Script `pagurus-anwesenheit`): Anhänger mit fester Adresse oder
+    iBeacon, mit Suche „In der Nähe suchen“ und Mindest-Signal,
+  - **Gesicht** (Erkennung an der Kamera = kommt nach Hause),
+  - **URL je Person** (`/hook/anwesenheit/<schlüssel>/home|away`, auch OwnTracks-HTTP) und **von Hand**.
+- Gäste: Personen als *Gast* oder **Gäste-Modus** (an, 24 h, 3 Tage, 1 Woche).
+- Regeln: neuer Auslöser **Anwesenheit** (Person kommt/geht, jemand kommt nach Hause, alle weg, alle Bewohner
+  zuhause, Gäste kommen/weg) und bei jeder Regel und jedem Zeitplan **Nur wenn …** (Anwesenheit). Für Gesichtsregeln
+  an der Haustür: „Person weg oder gerade gekommen“ – öffnet beim Heimkommen, nicht beim Rausgehen.
+- Verlauf der Wechsel, MQTT `pagurus-cloud/anwesenheit/…` (retain), Meldungsart *Anwesenheit* (je Empfänger unter
+  Benachrichtigungen, Standard aus; die App klingelt dafür nicht von selbst).
 
 ## Pagurus Cloud 1.62.0
 - **Sprachsteuerung (Add-on, Standard aus):** Sprachbefehle ohne Alexa und ohne Internet. Neuer Dienst

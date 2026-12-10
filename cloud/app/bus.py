@@ -719,6 +719,10 @@ def on_event(dev, e):
     if e.get("event") == "victron" and str(e.get("component", "")).startswith("script:"):
         victron.on_adv(dev, e.get("data") or {})       # Victron-Empfaenger-Script (Bluetooth)
         return
+    if e.get("event") == "anwesenheit" and str(e.get("component", "")).startswith("script:"):
+        import anwesenheit
+        anwesenheit.on_ble(dev, e.get("data") or {})   # Anwesenheit per Bluetooth (Shelly-Script)
+        return
     if e.get("component", "").startswith("bthomesensor:"):
         blu.event(dev, e["component"], e.get("event", ""))
         return
