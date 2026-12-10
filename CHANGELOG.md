@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Werkzeug 1.0.10
+- Flasher: Eine früher geladene Firmware in `bin/` wird nicht mehr ungeprüft wiederverwendet. Ohne Repo-Stand (Werkzeug-Zip,
+  EXE) wird sie gegen die aktuelle `update.json` geprüft und bei Abweichung neu geladen. Vorher konnte nach einem
+  Release noch die alte Version aufgespielt werden (passiert beim 3EM: 1.34.0 statt 1.34.1).
+
 ## Pagurus OS 1.34.1
 - **Umstieg von der Original-Firmware: WLAN und Kalibrierung werden jetzt wirklich aus deren Dateisystem gelesen.**
   `LittleFS.begin()` formatierte das alte Dateisystem bisher selbst (autoFormat), bevor Pagurus es lesen konnte –
