@@ -130,7 +130,12 @@ def channel_rows(dev):
 
 class Bus:
     def __init__(self):
-        self.c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"{SRC}-{os.getpid()}")
+        # MQTT 5: Befehle koennen eine Ablaufzeit bekommen (Nuki: ein Oeffnen per Gesicht darf nicht Minuten
+        # spaeter nachgeliefert werden, wenn das Schloss aufwacht). Mosquitto 2 verwirft abgelaufene Nachrichten
+        # auch fuer Geraete, die selbst mit MQTT 3.1.1 verbunden sind. Alter Broker ohne MQTT 5: MQTT_V5=0.
+        self.v5 = os.environ.get("MQTT_V5", "1") != "0"
+        self.c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"{SRC}-{os.getpid()}",
+                             protocol=mqtt.MQTTv5 if self.v5 else mqtt.MQTTv311)
         if MQTT_USER:
             self.c.username_pw_set(MQTT_USER, MQTT_PASS)
         self.c.on_connect = self.on_connect
