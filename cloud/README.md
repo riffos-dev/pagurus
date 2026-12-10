@@ -270,8 +270,9 @@ Hue-Emulation (die bleibt auf den Geräten trotzdem an, wo sie eingeschaltet ist
 
 - **Geräte:** Schalter (als Steckdose oder Licht), Dimmer (auch WiZ- und FRITZ!-Lampen), Rollläden (Position, Auf/Ab/Stopp), Temperatur- und
   Feuchtefühler. Tür, Schloss und Taster (Türfalle) sind von Haus aus **nicht** dabei, lassen sich aber einzeln
-  freigeben (die Türfalle schaltet dann nur für die eingestellte Taster-Dauer). Klima, Ventilatoren und Messgeräte
-  sind nicht dabei.
+  freigeben (die Türfalle schaltet dann nur für die eingestellte Taster-Dauer). Deckenventilatoren am IR-Sender
+  kommen als zwei Geräte: Licht und Ventilator an/aus (bei reinen Umschalt-Tasten schaltet jeder Befehl um).
+  Klima und Messgeräte sind nicht dabei.
 - **Koppeln:** *Einstellungen → Matter* zeigt QR-Code und Kopplungscode. In der App „Gerät hinzufügen → Matter“.
   Für ein zweites System dort „mit anderer App teilen“ oder hier **Kopplung öffnen** (15 min).
   Die Bridge ist nicht zertifiziert (Test-Hersteller 0xFFF1/0x8000): Apple fragt nach, Google Home braucht dafür
