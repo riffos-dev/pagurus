@@ -63,10 +63,11 @@ async function api(a,body){const o=body?{method:'POST',headers:{'Content-Type':'
  if(r.status==401){$('login').style.display='flex';throw new Error('login')}
  if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
 let S=null,PEND={};
-const KIND={overpower:'Überlast',overtemp:'Übertemperatur',offline:'Offline',online:'Online',reset:'Reset',overvoltage:'Überspannung',update:'Update',finished:'Fertig',reminder:'Erinnerung',rule:'Regel',fridge:'Kühlgerät',window:'Fenster offen'};
+const KIND={overpower:'Überlast',overtemp:'Übertemperatur',offline:'Offline',online:'Online',reset:'Reset',overvoltage:'Überspannung',update:'Update',finished:'Fertig',reminder:'Erinnerung',rule:'Regel',fridge:'Kühlgerät',window:'Fenster offen',smoke:'Rauchalarm',smoke_test:'Probealarm',battery:'Batterie'};
 const QUIET=['online','reset','update','rule','finished'];
-function card(d){const ro=S.read_only,w=PEND[d.id],cov=(d.comp||'').startsWith('cover:'),sen=d.comp=='sensor:0';
+function card(d){const ro=S.read_only,w=PEND[d.id],cov=(d.comp||'').startsWith('cover:'),smk=(d.comp||'').startsWith('smoke:'),sen=d.comp=='sensor:0'||smk;
  let kv='';
+ if(d.smoke!=null)kv+=`<div><div class="v" style="color:${d.smoke?'var(--e,#e55)':'inherit'}">${d.smoke?'🔥 RAUCH'+(d.mute?' (stumm)':''):'kein Rauch'}</div><div class="l">Rauchmelder</div></div>`;
  if(d.apower!=null)kv+=`<div><div class="v">${fmt(d.apower,1,'W')}</div><div class="l">Leistung</div></div>`;
  if(d.wh!=null&&!sen)kv+=`<div><div class="v">${fmt(d.wh,0,'Wh')}</div><div class="l">heute</div></div>`;
  if(d.bri!=null)kv+=`<div><div class="v">${d.bri} %</div><div class="l">Helligkeit</div></div>`;
@@ -92,7 +93,7 @@ function card(d){const ro=S.read_only,w=PEND[d.id],cov=(d.comp||'').startsWith('
  const btn=d.chs||cov||sen||d.output==null?'':`<button class="sw ${d.output?'on':''} ${w?'wait':''}" ${can?'':'disabled'} onclick="cmd('${esc(d.id)}','toggle')">${w?'…':d.meter_only?'MESS':d.output?'AN':'AUS'}</button>`;
  const tags=[d.appliance?`<span class="tag ${d.appliance.state=='finished'?'g':''}">${esc(d.appliance.label)}</span>`:'',d.fridge_alarm?'<span class="tag r">Kühlgerät-Alarm</span>':'',d.locked?'<span class="tag">🔒 nur Anzeige</span>':''].join('');
  return `<div class="dev ${d.online||sen?'':'off'}"><div><div class="dn">${esc(d.name||d.id)}</div>
- <div class="dm"><span class="dot ${d.online?'on':''}"></span>${sen?'Fühler · zuletzt vor '+ago(d.last_seen):d.online?'online':'offline seit '+ago(d.last_seen)}${d.model?' · '+esc(d.model):''}</div></div>
+ <div class="dm"><span class="dot ${d.online?'on':''}"></span>${smk?(d.online?'Rauchmelder · zuletzt vor ':'Rauchmelder meldet sich nicht mehr · zuletzt vor ')+ago(d.last_seen):sen?'Fühler · zuletzt vor '+ago(d.last_seen):d.online?'online':'offline seit '+ago(d.last_seen)}${d.model?' · '+esc(d.model):''}</div></div>
  ${tags?`<div class="row">${tags}</div>`:''}<div class="dv">${btn}<div class="kv">${kv}</div></div>${ctl}</div>`}
 function render(){const ok=S.now-S.last_sync<30;$('stat').className=ok?'':'bad';
  $('stat').textContent=S.last_sync?(ok?'Cloud verbunden':'Cloud nicht erreichbar seit '+ago(S.last_sync))+(S.read_only?' · nur Anzeige':''):'Cloud hat sich noch nicht gemeldet';

@@ -9,7 +9,8 @@
 //   pagurus-cloud/matter/bridge   (Bridge -> Cloud, retained)  Zustand, QR-/Kopplungscode, verbundene Systeme
 //   pagurus-cloud/matter/ctl      (Cloud -> Bridge)            {action: "pair" | "reset"}
 //
-// Typen: plug (Steckdose), light (Licht an/aus), dimmer (dimmbares Licht), cover (Rollladen), temp, hum (Fuehler).
+// Typen: plug (Steckdose), light (Licht an/aus), dimmer (dimmbares Licht), cover (Rollladen), temp, hum (Fuehler),
+// smoke (Rauchmelder, Matter „Smoke CO Alarm“ nur Rauch: {alarm, mute, test, battery}, ab Bridge 1.1.0).
 import { Endpoint, Environment, ServerNode, VendorId } from "@matter/main";
 import { BridgedDeviceBasicInformationServer } from "@matter/main/behaviors/bridged-device-basic-information";
 import { OnOffServer } from "@matter/main/behaviors/on-off";
@@ -21,6 +22,10 @@ import { DimmableLightDevice } from "@matter/main/devices/dimmable-light";
 import { WindowCoveringDevice } from "@matter/main/devices/window-covering";
 import { TemperatureSensorDevice } from "@matter/main/devices/temperature-sensor";
 import { HumiditySensorDevice } from "@matter/main/devices/humidity-sensor";
+import { SmokeCoAlarmDevice } from "@matter/main/devices/smoke-co-alarm";
+import { SmokeCoAlarmServer } from "@matter/main/behaviors/smoke-co-alarm";
+import { PowerSourceServer } from "@matter/main/behaviors/power-source";
+import { PowerSourceEndpoint } from "@matter/main/endpoints/power-source";
 import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
 import mqtt from "mqtt";
 import { randomInt } from "node:crypto";
@@ -105,6 +110,27 @@ class PagurusCover extends WindowCoveringServer.with("Lift", "PositionAwareLift"
     }
 }
 
+// Rauchmelder: Zustand kommt nur von der Cloud. Bei Wechsel die Matter-Ereignisse senden (Apple/Google melden damit).
+class PagurusSmoke extends SmokeCoAlarmServer.with("SmokeAlarm") {
+    async initialize() {
+        await super.initialize?.();
+        this.reactTo(this.events.smokeState$Changed, this.smokeChanged);
+        this.reactTo(this.events.deviceMuted$Changed, this.muteChanged);
+    }
+    smokeChanged(now, before) {
+        try {
+            if (now > 0) this.events.smokeAlarm?.emit({ alarmSeverityLevel: now }, this.context);
+            else if (before > 0) this.events.allClear?.emit(undefined, this.context);
+        } catch (e) { log("Rauch-Ereignis:", e?.message || e); }
+    }
+    muteChanged(now) {
+        try {
+            if (now === 1) this.events.alarmMuted?.emit(undefined, this.context);
+            else this.events.muteEnded?.emit(undefined, this.context);
+        } catch (e) { log("Stumm-Ereignis:", e?.message || e); }
+    }
+}
+
 const TYPES = {
     plug: OnOffPlugInUnitDevice.with(BridgedDeviceBasicInformationServer, PagurusOnOff),
     light: OnOffLightDevice.with(BridgedDeviceBasicInformationServer, PagurusOnOff),
@@ -112,7 +138,20 @@ const TYPES = {
     cover: WindowCoveringDevice.with(BridgedDeviceBasicInformationServer, PagurusCover),
     temp: TemperatureSensorDevice.with(BridgedDeviceBasicInformationServer),
     hum: HumiditySensorDevice.with(BridgedDeviceBasicInformationServer),
+    smoke: SmokeCoAlarmDevice.with(BridgedDeviceBasicInformationServer, PagurusSmoke),
 };
+// Smoke CO Alarm verlangt eine Stromquelle in der Zusammensetzung: Batterie als Unter-Endpunkt (Prozent, Wechsel noetig)
+const BATTERY = PowerSourceEndpoint.with(PowerSourceServer.with("Battery", "Replaceable"));
+const BAT = new Map();                                 // Endpunkt-ID des Melders -> Batterie-Endpunkt
+function batState(d) {
+    const b = typeof d.battery === "number" ? Math.max(0, Math.min(100, d.battery)) : null;
+    const lvl = b === null ? 0 : b <= 10 ? 2 : b <= 20 ? 1 : 0;
+    return { powerSource: {
+        status: 1, order: 0, description: "Batterie", batChargeLevel: lvl, batReplacementNeeded: lvl > 0,
+        batReplaceability: 2, batPercentRemaining: b === null ? null : Math.round(b * 2),
+        batReplacementDescription: "CR123A", batQuantity: 1,
+    } };
+}
 
 const label = s => {                                   // Matter: hoechstens 32 Zeichen
     const b = Buffer.from(String(s || "Pagurus"));
@@ -142,12 +181,27 @@ function stateOf(d) {
             return { temperatureMeasurement: { measuredValue: d.value === null ? null : Math.round(d.value * 100) } };
         case "hum":
             return { relativeHumidityMeasurement: { measuredValue: d.value === null ? null : Math.round(d.value * 100) } };
+        case "smoke": {
+            // ExpressedState: 0 normal, 1 Rauch, 3 Batterie, 4 Test; AlarmState: 0 normal, 2 kritisch
+            const b = typeof d.battery === "number" ? d.battery : null;
+            const bat = b === null ? 0 : b <= 10 ? 2 : b <= 20 ? 1 : 0;
+            return { smokeCoAlarm: {
+                smokeState: d.alarm ? 2 : 0, batteryAlert: bat, deviceMuted: d.mute ? 1 : 0, testInProgress: !!d.test,
+                expressedState: d.alarm ? 1 : d.test ? 4 : bat ? 3 : 0,
+            } };
+        }
     }
     return {};
 }
 
 let server, aggregator;
 const SERIAL = cfg.serial;
+
+function battery(id, d) {
+    const b = new Endpoint(BATTERY, { id: `${id}_bat`, ...batState(d) });
+    BAT.set(id, b);
+    return b;
+}
 
 async function addEndpoint(d) {
     const id = epId(d.key, d.type);
@@ -161,6 +215,7 @@ async function addEndpoint(d) {
         },
         ...(d.type === "cover" ? { windowCovering: { type: 0 } } : {}),
         ...stateOf(d),
+        ...(d.type === "smoke" ? { parts: [battery(id, d)] } : {}),
     });
     await aggregator.add(ep);
     return ep;
@@ -175,6 +230,7 @@ async function apply(list) {
         try {
             if (cur && cur.type !== d.type) {                // Typ geaendert: neu anlegen
                 await cur.ep.delete();
+                BAT.delete(epId(d.key, cur.type));
                 EP.delete(d.key);
                 cur = undefined;
             }
@@ -192,6 +248,8 @@ async function apply(list) {
                 bridgedDeviceBasicInformation: { nodeLabel: label(d.name), reachable: d.online !== false },
                 ...stateOf(d),
             });
+            const bat = BAT.get(epId(d.key, d.type));
+            if (bat) await bat.set(batState(d));
         } catch (e) {
             log("Fehler bei", d.key, e?.message || e);
         }
@@ -199,6 +257,7 @@ async function apply(list) {
     for (const [key, cur] of EP) {
         if (seen.has(key)) continue;
         try { await cur.ep.delete(); } catch (e) { log("Entfernen", key, e?.message || e); }
+        BAT.delete(epId(key, cur.type));
         EP.delete(key);
         log("Entfernt:", key);
     }

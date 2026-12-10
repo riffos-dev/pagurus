@@ -20,6 +20,7 @@ import presence
 import roomctl
 import engine
 import shade
+import smoke
 import core
 import victron
 import wiz
@@ -212,6 +213,9 @@ class Bus:
             on = payload.decode().strip() == "true"
             if not on and not known(dev):
                 return                            # Offline-Meldung (Last Will) eines unbekannten Geraets
+            if smoke.is_smoke(dev):               # Rauchmelder: offline = schlaeft (Batterie), kein Ausfall
+                smoke.online(dev, on, retained)
+                return
             seen(dev, online=on)
             for v in channel_rows(dev):
                 seen(v, online=on)
@@ -234,6 +238,10 @@ class Bus:
                 set_ip(dev, d["sta_ip"])
             if comp.startswith(EM_COMPS) and isinstance(d, dict):
                 em_status(dev, comp, d, live=live)
+            elif comp.startswith("smoke:") or (comp.startswith("devicepower:") or comp == "sys") and smoke.is_smoke(dev):
+                smoke.status(dev, comp, d, live=live)
+                if live:
+                    seen(dev)
             elif comp.startswith(MAIN_COMPS):
                 set_status(self.chan_row(dev, comp), comp, d, live=live)
             elif comp.startswith(SENSOR_COMPS):
@@ -268,11 +276,16 @@ class Bus:
                 for e in p.get("events", []):
                     on_event(dev, e)
             elif m in ("NotifyStatus", "NotifyFullStatus"):
+                smk = any(k.startswith("smoke:") for k in p) or smoke.is_smoke(dev)
+                if smk and m == "NotifyFullStatus":
+                    smoke.full(dev)
                 for k, v in p.items():
                     if k == "wifi" and isinstance(v, dict) and v.get("sta_ip"):
                         set_ip(dev, v["sta_ip"])
                     if isinstance(v, dict) and k.startswith(EM_COMPS):
                         em_status(dev, k, v)
+                    elif isinstance(v, dict) and smk and (k.startswith(("smoke:", "devicepower:")) or k == "sys"):
+                        smoke.status(dev, k, v)
                     elif isinstance(v, dict) and k.startswith(MAIN_COMPS):
                         set_status(row_id(dev, k), k, v, merge=True)
                     elif isinstance(v, dict) and k.startswith(SENSOR_COMPS):
@@ -308,7 +321,8 @@ class Bus:
         topics |= {f"{dev}/online", f"{dev}/info", f"{dev}/status/sys", f"{dev}/status/wifi",
                    f"{dev}/status/mqtt", f"{dev}/status/switch:0", f"{dev}/status/switch:1",
                    f"{dev}/status/input:0", f"{dev}/status/input:1", f"{dev}/status/input:2", f"{dev}/status/cover:0", f"{dev}/status/light:0", f"{dev}/status/cct:0", f"{dev}/status/rgbw:0",
-                   f"{dev}/status/fan:0", f"{dev}/status/ir:0", f"{dev}/status/em:0", f"{dev}/status/emdata:0"}
+                   f"{dev}/status/fan:0", f"{dev}/status/ir:0", f"{dev}/status/em:0", f"{dev}/status/emdata:0",
+                   f"{dev}/status/smoke:0", f"{dev}/status/devicepower:0"}
         if self.connected:
             for t in topics:
                 self.c.publish(t, b"", retain=True)
@@ -327,8 +341,11 @@ class Bus:
     def fetch_status(self, dev):
         """Vollstaendigen Status per RPC holen – fuer Geraete, die keinen Status per MQTT senden."""
         st = self.rpc(dev, "Shelly.GetStatus")
+        smk = any(k.startswith("smoke:") for k in (st or {}))
         for k, v in (st or {}).items():
-            if isinstance(v, dict) and k.startswith(EM_COMPS):
+            if isinstance(v, dict) and smk and (k.startswith(("smoke:", "devicepower:")) or k == "sys"):
+                smoke.status(dev, k, v)
+            elif isinstance(v, dict) and k.startswith(EM_COMPS):
                 em_status(dev, k, v)
             elif isinstance(v, dict) and k.startswith(MAIN_COMPS):
                 set_status(self.chan_row(dev, k), k, v, merge=True)
@@ -341,7 +358,7 @@ class Bus:
         time.sleep(1)
         try:
             r = q("SELECT comp, status, gen FROM devices WHERE id=?", (dev,), one=True)
-            if not r or (r["gen"] or 2) < 2:
+            if not r or (r["gen"] or 2) < 2 or smoke.is_smoke(dev, r["comp"]):
                 return
             try:                                   # IP fuer Anzeige und Wandtafel-Bindung (GetDeviceInfo hat keine)
                 w = self.rpc(dev, "WiFi.GetStatus")
@@ -470,6 +487,8 @@ class Bus:
         if json.loads(r["status"] or "{}").get("meter_only"):
             raise RuntimeError(f"{dev_name(dev)}: Messfirmware – nicht schaltbar")
         comp = r["comp"] or "switch:0"
+        if comp.startswith("smoke:"):
+            raise RuntimeError(f"{dev_name(dev)}: Rauchmelder – nicht schaltbar")
         if comp.startswith(METER_COMPS):
             raise RuntimeError(f"{dev_name(dev)}: Messgerät – nicht schaltbar")
         kind, cid = comp.split(":")
@@ -514,6 +533,7 @@ class Bus:
 
 
 BUS = Bus()
+smoke.BUS = BUS
 NO_TRANSITION = set()     # Geraete, die Light.Set mit transition_duration abgelehnt haben
 
 
@@ -569,7 +589,7 @@ def check_offline():
     """Vom Watchdog aufgerufen: Geraete, die laenger als OFFLINE_ALERT_AFTER weg sind, melden."""
     lim = time.time() - OFFLINE_ALERT_AFTER
     for r in q("SELECT id, hidden, comp, off_since FROM devices WHERE online=0 AND off_alerted=0 "
-               "AND off_since IS NOT NULL AND off_since<?", (lim,)):
+               "AND off_since IS NOT NULL AND off_since<? AND COALESCE(comp,'') NOT LIKE 'smoke:%'", (lim,)):
         if r["comp"] == "lock:0" and r["off_since"] > time.time() - NUKI_OFFLINE_ALERT_AFTER:
             continue                               # Nuki schlaeft zwischendurch (WLAN-Energiesparen)
         q("UPDATE devices SET off_alerted=1 WHERE id=?", (r["id"],))
@@ -693,6 +713,9 @@ def on_event(dev, e):
         return
     comp = e.get("component", "")
     ev = e.get("event", "")
+    if comp.startswith("smoke:"):                 # Rauchmelder: Alarm, Ende, Probealarm, stumm
+        smoke.event(dev, comp, ev)
+        return
     if comp.startswith("input:"):
         cameras.on_input(dev, comp, ev)           # Klingel
     if comp.startswith("input:") and ev in ("single_push", "double_push", "triple_push", "long_push"):

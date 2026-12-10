@@ -19,7 +19,7 @@ Jedes Zigbee-Geraet wird eine Cloud-Zeile zb-<IEEE ohne 0x>, die Art ergibt sich
   sonst                sensor:0     Temperatur, Feuchte, Helligkeit, Kontakt, Bewegung, Wasser, Rauch, Batterie …
 Taster (action) und Fuehler-Wechsel loesen Regel-Ereignisse aus (Ausloeser „Ereignis“): die Aktion wie in
 Zigbee2MQTT (single, double, hold, on, off, brightness_move_up …), open/closed, motion/no_motion, leak/dry,
-smoke/smoke_clear. Schalten laeuft ueber Bus.switch wie bei Shellys – Oberflaeche, Zeitplaene, Regeln, Szenen,
+smoke/smoke_off. Schalten laeuft ueber Bus.switch wie bei Shellys – Oberflaeche, Zeitplaene, Regeln, Szenen,
 Wandtafel und Matter-Bridge brauchen keinen Sonderweg.
 Abschaltbar wie ein Add-on: ZIGBEE=1 in der .env schaltet es ein (Standard aus).
 """
@@ -64,10 +64,10 @@ SENSORS = {
 }
 # Ereignisse fuer Regeln beim Wechsel (aktiv, inaktiv); None = kein Ereignis
 BIN_EVENTS = {"contact": ("open", "closed"), "motion": ("motion", "no_motion"), "moisture": ("leak", "dry"),
-              "smoke": ("smoke", "smoke_clear"), "gas": ("gas", "gas_clear"), "co_alarm": ("co", "co_clear"),
+              "smoke": ("smoke", "smoke_off"), "gas": ("gas", "gas_clear"), "co_alarm": ("co", "co_clear"),
               "vibration": ("vibration", None), "tamper": ("tamper", None)}
 ALARMS = {"moisture": "Wasser erkannt", "smoke": "Rauch erkannt", "gas": "Gas erkannt", "co_alarm": "Kohlenmonoxid erkannt"}
-EVENT_HELP = ["open", "closed", "motion", "no_motion", "leak", "dry", "smoke", "smoke_clear"]
+EVENT_HELP = ["open", "closed", "motion", "no_motion", "leak", "dry", "smoke", "smoke_off"]
 BAT_LOW, BAT_OK = 10, 25
 
 
@@ -413,7 +413,8 @@ def _state(ieee, payload, live=True):
         if low and not old.get("bat_alerted"):
             alert(dev, "battery", f"{dev_name(dev)}: Batterie fast leer" + (f" ({b:.0f} %)" if isinstance(b, (int, float)) else ""))
             st["bat_alerted"] = True
-        elif old.get("bat_alerted") and not low and (not isinstance(b, (int, float)) or b >= BAT_OK):
+        elif old.get("bat_alerted") and not low and (b >= BAT_OK if isinstance(b, (int, float))
+                                                     else st.get("battery_low") is False):
             st["bat_alerted"] = False
     bus.set_status(dev, spec["comp"], st, merge=True, live=live)
     for i, cst in chans.items():
@@ -425,19 +426,32 @@ def _state(ieee, payload, live=True):
         if v is not None:
             shade.sensor(dev, kind, v if isinstance(v, dict) else {"lux": v})
     for field, (ev_on, ev_off) in BIN_EVENTS.items():
-        if field not in st or old.get(field) is None or old.get(field) == st[field]:
+        if field not in st or old.get(field) == st[field]:
+            continue
+        # Erster Wert nach dem Start ist kein Wechsel – ausser ein Alarm steht an (Rauch/Wasser/Gas/CO).
+        if old.get(field) is None and not (st[field] and field in ALARMS):
             continue
         ev = ev_on if st[field] else ev_off
         if ev:
             engine.on_event(dev, f"{field}:0", ev)
-        if st[field] and field in ALARMS:
-            alert(dev, "alarm", f"{dev_name(dev)}: {ALARMS[field]}", prio=5)
+        if field == "smoke":                    # wie Shelly-Rauchmelder: Push „Rauchalarm“ + Regel-Ausloeser
+            name = dev_name(dev)
+            alert(dev, "smoke", f"🔥 Rauchalarm: {name}{_where(dev)}" if st[field]
+                  else f"Rauchalarm vorbei: {name}{_where(dev)}", prio=5 if st[field] else 4)
+            engine.on_smoke(dev, "alarm" if st[field] else "clear",
+                            f"Rauch: {name}" if st[field] else f"Rauchalarm vorbei: {name}")
+        elif st[field] and field in ALARMS:
+            alert(dev, "alarm", f"{dev_name(dev)}: {ALARMS[field]}{_where(dev)}", prio=5)
     if act not in (None, ""):
         engine.on_event(dev, "button:0", str(act))
     e = _echo.get(ieee)
     if e:
         e.set()
 
+
+def _where(dev):
+    r = q("SELECT room FROM devices WHERE id=?", (dev,), one=True)
+    return f" ({r['room']})" if r and r["room"] else ""
 
 # ======================= MQTT =======================
 def subscriptions():

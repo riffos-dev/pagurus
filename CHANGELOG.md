@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus Cloud 1.59.0
+## Pagurus Cloud 1.60.0
 - **Add-on Zigbee** (Standard aus, `ZIGBEE=1`): Zigbee2MQTT 2.14.4 als eigener Container `pagurus-zigbee`
   (`docker-compose.zigbee.yml`) am Broker der Cloud, startet ohne Einrichtungs-Assistenten. Koordinator per Netz
   (SLZB-06…, `ZIGBEE_PORT=tcp://IP:6638`, `ZIGBEE_ADAPTER`) oder USB-Stick (`docker-compose.zigbee-usb.yml`,
@@ -11,13 +11,32 @@
   Boost), Fühler, Kontakte, Bewegungs-, Wasser- und Rauchmelder, Funktaster. Schalten läuft wie bei Shellys –
   Zeitpläne, Regeln, Szenen, Wandtafel und Matter-Bridge (Alexa, Google, Apple) gehen ohne Sonderweg.
 - Regel-Ereignisse: Taster-Aktionen wie in Zigbee2MQTT (`single`, `double`, `hold`, `on`, `off` …, Vorschläge in der
-  Liste), `open`/`closed`, `motion`/`no_motion`, `leak`/`dry`, `smoke`/`smoke_clear`.
-- Neue Push-Art „Wasser-/Rauchalarm“ (Wasser, Rauch, Gas, CO; höchste Priorität). Schwache Batterie, neu angelernte
-  Geräte und ein ausgefallenes Zigbee2MQTT melden sich wie gewohnt.
+  Liste), `open`/`closed`, `motion`/`no_motion`, `leak`/`dry`, `smoke`/`smoke_off`.
+- Zigbee-Rauchmelder laufen wie die Shelly-Rauchmelder: Push „Rauchalarm“, roter Hinweis oben, Regel-Auslöser
+  **Rauchalarm**, Matter „Smoke CO Alarm“. Neue Push-Art „Wasser-/Gas-/CO-Alarm“ (höchste Priorität). Schwache
+  Batterie, neu angelernte Geräte und ein ausgefallenes Zigbee2MQTT melden sich wie gewohnt.
 - **Einstellungen → Zigbee:** Zustand (Koordinator, Kanal), Anlernen (4 min, auch gezielt neben einem Router),
   Geräteliste mit Empfang und Batterie, Entfernen aus dem Zigbee-Netz, Wieder-Einbinden, Neustart, Link auf die
   Oberfläche von Zigbee2MQTT (Port 8091, Kennwort = `CLOUD_PASSWORD`).
 - Updater lädt bei eingebundenem Zigbee-Add-on die in der Compose-Datei festgelegte Zigbee2MQTT-Version mit.
+
+## Pagurus Cloud 1.59.0
+- **Rauchmelder (Shelly Plus Smoke) mit Original-Firmware** per MQTT: eigene Karte mit Rauch/kein Rauch, Batterie
+  (%, V), letztem Probealarm und Rhythmus („schläft · meldet sich alle 24 h · zuletzt vor …“). Bei Rauch roter Hinweis
+  oben auf der Geräteseite und Knopf **Stummschalten** (`Smoke.Mute`, nur während des Alarms möglich).
+- Schlafen ist kein Ausfall: Das Abmelden nach dem Aufwachen gilt nicht als offline, der Watchdog fragt den Melder
+  nicht ab. „Meldet sich nicht mehr“ kommt erst, wenn er seinen Rhythmus (`sys.wakeup_period`, Standard 24 h) um mehr
+  als `SMOKE_GRACE` (3 h) verpasst.
+- Push: neue Art **Rauchalarm** (höchste Priorität, wird bei bestehender Auswahl einmalig eingeschaltet) und
+  „Rauchmelder-Probealarm“ (standardmäßig nur Meldung). Batterie unter 20 % meldet einmal „Batterie schwach“.
+- Regeln: neuer Auslöser **Rauchalarm** (bestimmter oder jeder Melder; Rauch erkannt, Alarm vorbei, Probealarm),
+  Ereignisse am Gerät `smoke`, `smoke_off`, `smoke_test`, `muted`, `battery_low`. Link „Regel bei Rauch …“ in der Karte.
+- „Verbinden“ unter *Shelly Gen2+ anbinden* sichert vorher die bisherige Konfiguration des Geräts per HTTP
+  (Config, Webhooks, Zeitpläne, KVS, Status → *Einstellungen → Sicherungen*) und führt Rauchmelder sofort als solche
+  (kein Offline-Alarm beim ersten Schlafen). Rauchmelder werden einmal am Tag beim Aufwachen gesichert, die nächtliche
+  Sicherung lässt sie aus (sie schlafen).
+- Matter-Bridge 1.1.0: Rauchmelder als „Smoke CO Alarm“ (Rauchzustand, stumm, Probealarm, Batterie als Stromquelle).
+- Schnittstelle: `POST /api/devices/{id}/smoke/mute`. Anlass: Rauchmelder „Smoke Flur“ (Eingang).
 
 ## Pagurus Cloud 1.58.0
 - **Gesichtsregel holt nichts mehr nach.** Ein Öffnen per Regel (z. B. „Daniel erkannt“ → Haustür öffnen) gilt nur
