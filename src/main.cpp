@@ -2388,6 +2388,7 @@ void handleUpdate() {
 }
 
 // ======================= Probezeit + Zurueckrollen (1.35.0) =======================
+#define PROBE_LOG(...) LOGF(__VA_ARGS__)
 #include "probe.h"
 Probe probe;
 String probeRead() {
@@ -4614,7 +4615,6 @@ void setup() {
   bool firstBoot = !LittleFS.exists("/config.json") && !LittleFS.exists("/noimport");
   loadCfg();
   probe.begin(FW_VERSION, cfg.updUrl, safeMode);   // Probezeit nach Update, Zurueckrollen
-  if (probe.active || probe.want) LOGF("Probezeit: %s %s -> %s\n", probe.st.c_str(), probe.from.c_str(), probe.to.c_str());
   if (firstBoot && !cfg.ssid.length() && !safeMode) {   // nur beim allerersten Start: WLAN (und feste IP) uebernehmen
     // Kandidaten: SDK-Speicher (zuletzt vom Chip benutzt) -> Original-Firmware (beide Bereiche) -> Tasmota
     { WifiCand c; if (provWifi(c.ssid, c.pass)) { c.src = "flash-tool"; addCand(wifiCands, c); } }

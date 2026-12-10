@@ -48,9 +48,13 @@ inline int probeVerCmp(const String& a, const String& b) {
   return 0;
 }
 
-// Testbuilds: -DPROBE_MAX_MS=… (kuerzer), -DPROBE_TEST_SICK (nie gesund), -DPROBE_TEST_CRASH (Absturz in der Probezeit)
+// Testbuilds: -DPROBE_MAX_MS=… (kuerzer), -DPROBE_TEST_SICK (nie gesund), -DPROBE_TEST_HEALTHY (immer gesund),
+// -DPROBE_TEST_CRASH (Absturz in der Probezeit)
 #ifndef PROBE_MAX_MS
 #define PROBE_MAX_MS 600000
+#endif
+#ifndef PROBE_LOG                 // Ausgabe auf der seriellen Schnittstelle, falls die Firmware eine hat
+#define PROBE_LOG(...) do {} while (0)
 #endif
 
 struct Probe {
@@ -135,6 +139,7 @@ struct Probe {
       from = last; to = ver; st = "rolled_back"; block = last; last = ver; boots = 0;
       save();
     }
+    PROBE_LOG("Probezeit: %s %s -> %s %s (letzte %s)\n", st.c_str(), from.c_str(), to.c_str(), why.c_str(), last.c_str());
     if (st == "probe" && to == ver) {
       active = true;
       boots++;
@@ -153,6 +158,7 @@ struct Probe {
   void fail(const char* reason) {
     if (!active || want) return;
     why = reason; want = true;
+    PROBE_LOG("Probezeit nicht bestanden: %s – zurueckrollen\n", reason);
   }
 
   // In loop(): staUp = WLAN mit IP, mqOk = MQTT verbunden oder nicht eingerichtet
@@ -164,6 +170,9 @@ struct Probe {
     }
 #ifdef PROBE_TEST_SICK
     mqOk = false;
+#endif
+#ifdef PROBE_TEST_HEALTHY
+    staUp = mqOk = true;
 #endif
 #ifdef PROBE_TEST_CRASH
     if (active && !want && millis() > 8000) { volatile uint32_t* z = nullptr; *z = 1; }
@@ -195,6 +204,7 @@ struct Probe {
     if (block == to) block = "";
     save();
     confirm();
+    PROBE_LOG("Probezeit bestanden (%s)\n", to.c_str());
   }
 
   // Absichtlicher Neustart in der Probezeit (Einstellungen, Reboot-Befehl): mit WLAN gilt die Firmware als gut,
@@ -213,6 +223,7 @@ struct Probe {
     String src = jsonUrl;
     if (!src.length()) src = prev ? url : probeJsonUrl(updUrl, ver);
     if (!src.length() && target.length()) src = probeJsonUrl(updUrl, target);
+    PROBE_LOG("Zurueckrollen auf %s (%s)\n", target.length() ? target.c_str() : "?", src.length() ? src.c_str() : "Slot");
 #ifndef ESP8266
     if (prev && Update.canRollBack()) {
       mark(target);

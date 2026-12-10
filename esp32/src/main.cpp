@@ -72,6 +72,9 @@ inline void updPrep() {}
 
 #include "../../src/netfallback.h"   // Ersatz-IP bei DHCP-Ausfall (gemeinsam mit der ESP8266-Firmware)
 #include "../../src/garp.h"         // Gratuitous ARP jede Minute (ESP8266, gemeinsam mit der Shelly-Firmware)
+#ifndef AC_MIDEA                        // Midea: UART0 gehoert der Anlage
+#define PROBE_LOG(...) Serial.printf(__VA_ARGS__)
+#endif
 #include "../../src/probe.h"        // Probezeit nach Update, Zurueckrollen (gemeinsam mit der Shelly-Firmware)
 
 #ifdef FW_VERSION_OVR                   // einzelne Variante vorab mit eigener Version (platformio.ini)
