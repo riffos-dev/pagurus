@@ -38,6 +38,7 @@ import dhcp
 import energy_view
 import engine
 import fridge
+import fwmirror
 import gen2
 import hacompat
 import matter
@@ -277,6 +278,7 @@ def startup():
     climate.init_db()
     panel.init_db()
     blu.BUS = BUS
+    fwmirror.BUS = BUS
     ensure_admin()
     pk = setting("push_kinds")                 # neue Push-Art in bestehende Auswahl aufnehmen (einmalig)
     if pk is not None and "fridge" not in pk and not setting("mig_push_fridge"):
@@ -1706,10 +1708,12 @@ def firmware():
     for r in q("SELECT * FROM devices WHERE hidden=0 AND id NOT LIKE '%~%' ORDER BY COALESCE(NULLIF(name,''), id)"):
         d = dev_row(r, latest)
         o = {k: d.get(k) for k in ("id", "name", "model", "ver", "online", "hermit", "fw_new")}
+        o["job"] = fwmirror.job(r["id"])
         if d.get("hermit"):
             o.update(rollout.dev_info(r))         # Ring, Probezeit, Rueckweg
         out.append(o)
-    return {"hermit_latest": latest, "checked": engine.FW["checked"], "devices": out, "rollout": rollout.view()}
+    return {"hermit_latest": latest, "checked": engine.FW["checked"], "devices": out, "rollout": rollout.view(),
+            "mirror": fwmirror.base_url()}
 
 
 @app.post("/api/firmware/check")
@@ -1731,9 +1735,14 @@ async def firmware_check(request: Request):
 async def firmware_update(request: Request):
     need(request, "admin")
     d = await request.json()
+    base = fwmirror.base_url(request)
     res = {}
     for dev in d.get("devices") or []:
+        r = q("SELECT * FROM devices WHERE id=?", (dev,), one=True)
         try:
+            if base and r and is_pagurus(r):             # Pagurus OS: per HTTP ueber den Spiegel der Cloud (kein TLS)
+                res[dev] = fwmirror.start(dev, base)
+                continue
             await asyncio.to_thread(BUS.rpc, dev, "Shelly.Update", {"stage": "stable"}, 10)
             res[dev] = "gestartet"
         except Exception as e:
@@ -1776,6 +1785,26 @@ async def rollout_set(request: Request):
         return rollout.view()
     except (ValueError, TypeError) as e:
         raise HTTPException(400, str(e))
+
+
+# ======================= Firmware-Spiegel (fuer die Geraete, ohne Anmeldung) =======================
+@app.get("/fw/update.json")
+def fw_manifest():
+    try:
+        return JSONResponse(fwmirror.manifest(), headers={"Cache-Control": "no-store"})
+    except Exception as e:
+        raise HTTPException(503, f"update.json nicht ladbar: {e}")
+
+
+@app.get("/fw/bin/{name}")
+def fw_file(name: str):
+    try:
+        p = fwmirror.file_path(name)
+    except FileNotFoundError:
+        raise HTTPException(404, "Unbekannte Datei")
+    except Exception as e:
+        raise HTTPException(503, str(e))
+    return FileResponse(p, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
 
 
 # ======================= Sicherungen =======================

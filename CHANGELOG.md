@@ -14,6 +14,8 @@
 - **Prüfung vorher/nachher:** Vor dem Update merkt sich die Cloud die Komponenten und Messwerte aus `Shelly.GetStatus`
   (Schalter, Eingänge, Leistung, Fühler …). Nach der Probezeit müssen alle wieder da sein und keine neuen Fehler
   zeigen (einmal nach 3 min nachgeprüft), sonst Zurückrollen (`Pagurus.Rollback`) und Anhalten.
+- Der Rollout installiert über den Firmware-Spiegel der Cloud (HTTP, wie „Aktualisieren“ seit 1.66.2), sonst direkt
+  von GitHub; schlägt das Laden fehl, gibt es einen zweiten Versuch. Der Spiegel lädt auch die gepackte Datei vorab.
 - Firmware-Tabelle: Ring je Gerät, „auf Probe“, letzter Rückweg und Knopf **„Zurück auf <Version>“** (Pagurus OS 1.35+).
   API: `GET/POST /api/rollout`, `POST /api/firmware/rollback`.
 
@@ -32,6 +34,18 @@
 - Von einer Version, von der das Gerät zurückgegangen ist, installiert das automatische Update sie nicht noch einmal
   (von Hand geht es).
 - Werkzeug: Netz-Update über den PC liefert auch die gepackten Dateien aus und prüft deren SHA-256.
+
+## Pagurus Cloud 1.66.2
+- **Firmware-Updates per HTTP über die Cloud.** „Aktualisieren“ in der Firmware-Liste lässt Pagurus-Geräte das Update
+  jetzt von der Cloud laden statt per HTTPS von GitHub. HTTPS braucht auf dem ESP8266 rund 27 KB freien Speicher;
+  Geräte mit wenig RAM (Dimmer 2, RF Bridge, D1 mini, Shelly 1 …) lasen die update.json nur halb
+  („update.json ungültig (IncompleteInput …)“), installierten mit veralteter Prüfsumme oder starteten beim Laden per
+  Watchdog neu. Ablauf wie der lokale Spiegel im Werkzeug: Update-Adresse kurz auf `http://<cloud>/fw/update.json`,
+  prüfen, installieren, auf die neue Version warten, Adresse zurück. Die Cloud lädt Dateien von GitHub und liefert
+  nur solche aus, deren SHA-256 zur update.json passt (Zwischenspeicher `data/fw/`); das Gerät prüft selbst noch einmal.
+- Fortschritt und Fehler je Gerät in der Firmware-Liste, Fehler zusätzlich unter Meldungen (ohne Push).
+- Adresse der Cloud für die Geräte: `http://<PUBLIC_BROKER>:<WEB_PORT>` (neu: `WEB_PORT` wird in den Container
+  durchgereicht), sonst `FW_MIRROR_URL` bzw. Einstellung `fw_mirror`; `off` = wie bisher direkt von GitHub.
 
 ## Pagurus Cloud 1.66.1
 - **Türspion/Wandtafel: HTTP 500 nach Aufschließen/Öffnen behoben.** Seit 1.58.0 merkt sich die Cloud einen offenen

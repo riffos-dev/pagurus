@@ -18,6 +18,7 @@ import threading
 import time
 
 import engine
+import fwmirror
 from core import alert, dev_name, now_local, q, set_setting, setting
 
 DEFAULTS = {"enabled": False, "soak_h": [24, 24], "window": [2, 5], "parallel": 3, "auto_rb": True}
@@ -237,7 +238,20 @@ def _halt(st, dev, text):
 
 
 def _send_update(dev):
-    BUS.rpc(dev, "Shelly.Update", {"stage": "stable"}, 15)
+    """Ueber den Firmware-Spiegel der Cloud (HTTP, wenig RAM noetig), sonst direkt von GitHub."""
+    base = fwmirror.base_url()
+    if base:
+        fwmirror.start(dev, base)
+    else:
+        BUS.rpc(dev, "Shelly.Update", {"stage": "stable"}, 15)
+
+
+def _mirror_failed(dev, since):
+    """Fehlermeldung des Spiegel-Updates (seit since), sonst None."""
+    j = fwmirror.JOBS.get(dev) or {}
+    if j and not j.get("running") and j.get("ok") is False and j.get("ts", 0) > since:
+        return j.get("msg") or "Update fehlgeschlagen"
+    return None
 
 
 def _check(dev, d, row, target, c, st, now):
@@ -252,6 +266,16 @@ def _check(dev, d, row, target, c, st, now):
         elif last.get("from") == target:
             d.update(st="rb", msg=WHY.get(last.get("why"), last.get("why") or ""))
             return f"Update {target}: {name} ist auf {last.get('to') or ver} zurückgegangen ({d['msg']}). Rollout angehalten."
+        elif _mirror_failed(dev, d["t"]) and online:
+            err = _mirror_failed(dev, d["t"])
+            if d.get("tries", 0) < 1:
+                try:
+                    _send_update(dev)
+                    d.update(t=now, tries=1, msg=err + " – neuer Versuch")
+                except Exception as e:
+                    d.update(st="skip", msg=f"Update nicht gestartet: {e}")
+            else:
+                d.update(st="skip", msg=err)
         elif vt(ver) < vt(target) and now - d["t"] > 1200 and online:
             if d.get("tries", 0) < 1:
                 try:

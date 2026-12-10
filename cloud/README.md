@@ -62,7 +62,9 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
 - **Benachrichtigungen** an mehrere Empfänger über **Telegram**, **ntfy**, **E-Mail** und die **Pagurus-App** –
   je Empfänger eigene Meldungsarten und Ruhezeit, Kamerabild bei Klingel/Kamera/Regeln, feste Meldungen für
   Tür/Fenster lange offen und Wasseralarm
-- **Firmware-Übersicht** mit Update einzeln oder für alle Geräte
+- **Firmware-Übersicht** mit Update einzeln oder für alle Geräte. Pagurus-Geräte laden das Update dabei per HTTP
+  von der Cloud (Firmware-Spiegel `/fw/`, Dateien von GitHub mit SHA-256-Prüfung) – Geräte mit wenig freiem RAM
+  schaffen das HTTPS-Update direkt von GitHub oft nicht.
 - **Sicherung** der Geräte-Einstellungen (nachts automatisch) und Zurückspielen, auch auf ein Ersatzgerät
 - **Benutzer** mit Rollen (Administrator, Benutzer, Betrachter)
 - **Handy:** als App auf dem Startbildschirm (PWA)
@@ -626,6 +628,7 @@ Sicherung: den Ordner `data/` kopieren.
 | `CLOUD_PASSWORD` | Passwort des Benutzers `admin` (leer und keine Benutzer = ohne Anmeldung) |
 | `PUBLIC_BROKER` | IP des Rechners, wird in der Oberfläche unter *Info* angezeigt |
 | `WEB_PORT` | Port der Weboberfläche (Standard 8080) |
+| `FW_MIRROR_URL` | Adresse der Cloud für Firmware-Updates der Pagurus-Geräte (Standard `http://<PUBLIC_BROKER>:<WEB_PORT>`, `off` = Geräte laden direkt von GitHub). Auch als Einstellung `fw_mirror` |
 | `TZ` | Zeitzone für die Tageswerte |
 | `MATTER_INTERFACE` | Netzwerkkarte für Matter (nur bei mehreren, z. B. `eth1`) |
 | `MATTER_PORT`, `MATTER_NAME` | Matter-Port (Standard 5540) und Name der Bridge |
