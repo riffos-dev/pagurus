@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.66.3
+- **Offline-Klimaanlagen ohne alte Messwerte.** Seit 1.51.1 zeigen Offline-Geräte keinen alten Schaltzustand und keine
+  alte Leistung mehr; bei Klimaanlagen blieben aber Raum-, Ausblas- und Außentemperatur, der Fühler am Dongle
+  (DHT22, Temperatur/Feuchte) und die Lüfterzeile stehen, z. B. „Raum 26,0 °C · Fühler 21,3 °C / 41 % · Lüfter 1“
+  Stunden nach dem Abbruch. Diese Werte sind offline jetzt unbekannt (Geräte, Klima-Reiter, Wandtafel, Portal, Apps);
+  die Gerätekarte zeigt nur noch „offline“. Leistung und kWh eines gekoppelten Energiemessers bleiben, solange der
+  Messer selbst online ist – das ist der echte Verbrauch der Anlage.
+
 ## Pagurus Cloud 1.66.2
 - **Firmware-Updates per HTTP über die Cloud.** „Aktualisieren“ in der Firmware-Liste lässt Pagurus-Geräte das Update
   jetzt von der Cloud laden statt per HTTPS von GitHub. HTTPS braucht auf dem ESP8266 rund 27 KB freien Speicher;
