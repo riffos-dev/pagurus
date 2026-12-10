@@ -32,6 +32,7 @@ services:
       MQTT_PORT: 1883
       MQTT_USER: ${MQTT_USER:-}
       MQTT_PASS: ${MQTT_PASS:-}
+      MQTT_V5: ${MQTT_V5:-1}       # 0 = Broker ohne MQTT 5 (dann keine Ablaufzeit fuer Nuki-Befehle)
       CLOUD_PASSWORD: ${CLOUD_PASSWORD:-}
       PUBLIC_BROKER: ${PUBLIC_BROKER:-}
       PORTAL_URL: ${PORTAL_URL:-}

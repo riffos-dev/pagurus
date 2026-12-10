@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus Cloud 1.58.0
+## Pagurus Cloud 1.59.0
 - **Rauchmelder (Shelly Plus Smoke) mit Original-Firmware** per MQTT: eigene Karte mit Rauch/kein Rauch, Batterie
   (%, V), letztem Probealarm und Rhythmus („schläft · meldet sich alle 24 h · zuletzt vor …“). Bei Rauch roter Hinweis
   oben auf der Geräteseite und Knopf **Stummschalten** (`Smoke.Mute`, nur während des Alarms möglich).
@@ -14,6 +14,20 @@
 - „Verbinden“ unter *Shelly Gen2+ anbinden* führt Rauchmelder sofort als solche (kein Offline-Alarm beim ersten Schlafen).
 - Matter-Bridge 1.1.0: Rauchmelder als „Smoke CO Alarm“ (Rauchzustand, stumm, Probealarm, Batterie als Stromquelle).
 - Schnittstelle: `POST /api/devices/{id}/smoke/mute`. Anlass: Rauchmelder „Smoke Flur“ (Eingang).
+
+## Pagurus Cloud 1.58.0
+- **Gesichtsregel holt nichts mehr nach.** Ein Öffnen per Regel (z. B. „Daniel erkannt“ → Haustür öffnen) gilt nur
+  noch kurz: Kommt das Nuki-Schloss nicht innerhalb von 15 s dran (schläft, WLAN weg), wird der Befehl verworfen.
+  Bisher merkte die Cloud ihn bis zu 5 min und sendete ihn beim Aufwachen nach, und der Broker stellte den gemerkten
+  QoS-2-Befehl sogar ohne Zeitgrenze selbst zu. Anlass: Am 10.12. ging die Haustür auf, als Daniel schon drin war.
+- Nuki-Befehle bekommen eine MQTT-Ablaufzeit (Message Expiry): Regeln/Zeitpläne 15 s (in der Regel unter
+  „Schlossbefehl gilt“ einstellbar, 3–300 s), von Hand (App, Wandtafel, Sprachassistent) wie bisher 5 min.
+  Dafür verbindet sich die Cloud jetzt mit **MQTT 5** zum Broker (Mosquitto 2 verwirft abgelaufene Befehle auch für
+  das Schloss, das selbst MQTT 3.1.1 spricht). Fremder Broker ohne MQTT 5: `MQTT_V5=0`.
+- Wird die Tür geöffnet, während ein Öffnen-Befehl noch auf das Schloss wartet, wird er verworfen.
+- Regeln mit Sperre: Ein Gesicht (allgemein: das Ereignis), das während der Sperre zu sehen ist, ist für diese
+  Sichtung verworfen. Eine Klingel nach Ablauf der Sperre öffnet dafür nicht mehr; erst eine neue Erkennung (Gesicht
+  war eine Weile weg). Auch ein Klingeln während der Sperre zählt danach nicht mit.
 
 ## Pagurus Cloud 1.57.1
 - Matter: Deckenventilatoren am Pagurus-IR-Sender (`fan:<n>`) kommen jetzt in die Matter-Bridge, als zwei Geräte:

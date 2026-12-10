@@ -12,7 +12,7 @@ Bis Cloud 1.37 hiess das Praefix hermit-cloud/matter. Der Updater baut den Matte
 dort noch die alte Bridge laeuft, bedient die Cloud beide Praefixe (OLD_T).
 Standard: alle Schalter, Lichter, Rolllaeden und Temperatur-/Feuchtefuehler. Tueren, Schloesser, Taster (Tuerfalle),
 Klima und reine Messgeraete bleiben draussen; Tueren/Taster lassen sich einzeln freigeben.
-Rauchmelder (smoke:<n>, ab Cloud 1.58.0) kommen als „Smoke CO Alarm“ (nur Rauch, Anzeige: Alarm, stumm, Batterie).
+Rauchmelder (smoke:<n>, ab Cloud 1.59.0) kommen als „Smoke CO Alarm“ (nur Rauch, Anzeige: Alarm, stumm, Batterie).
 Deckenventilatoren am Pagurus-IR-Sender (fan:<n>, ab Cloud 1.57.1) kommen als zwei Geraete: Licht (Schluessel
 "<id>|light") und An/Aus ("<id>|fan"). Hat die Fernbedienung nur Umschalt-Tasten, kennt niemand den Zustand: jeder
 Befehl schaltet um, gemeldet wird der zuletzt verlangte Zustand (wie bei der Hue-Emulation im Geraet).

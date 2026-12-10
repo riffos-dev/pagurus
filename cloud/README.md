@@ -426,6 +426,7 @@ Sicherung: den Ordner `data/` kopieren.
 |---|---|
 | `MQTT_USER`, `MQTT_PASS` | Zugang zum Broker für Geräte und Cloud (leer = Broker ohne Anmeldung) |
 | `NUKI_MQTT_USER`, `NUKI_MQTT_PASS` | Optional: eigener Broker-Zugang für Nuki-Schlösser (je höchstens 32 Zeichen) |
+| `MQTT_V5` | Standard `1`: Die Cloud verbindet sich mit MQTT 5 (Ablaufzeit für Nuki-Befehle). `0` nur für einen fremden Broker ohne MQTT 5 |
 | `CLOUD_PASSWORD` | Passwort des Benutzers `admin` (leer und keine Benutzer = ohne Anmeldung) |
 | `PUBLIC_BROKER` | IP des Rechners, wird in der Oberfläche unter *Info* angezeigt |
 | `WEB_PORT` | Port der Weboberfläche (Standard 8080) |
@@ -511,6 +512,12 @@ verbindet sich selbst mit dem Broker der Cloud. Eine Nuki Bridge ist nicht nöti
 
 Ereignisse für Regeln (Auslöser „Ereignis“): `locked`, `unlocked`, `unlatched`, `lockngo`, `motor_blocked`,
 `door_open`, `door_closed`, `door_tampered`, `battery_low`, `ring` (Opener).
+
+Befehle an ein schlafendes Schloss merkt sich die Cloud und sendet sie beim Aufwachen nach, aber nur begrenzt:
+von Hand (App, Wandtafel, Sprachassistent) 5 Minuten, aus Regeln und Zeitplänen nur kurz (Standard 15 s, in der
+Regel unter „Schlossbefehl gilt“ einstellbar). Danach wird der Befehl verworfen; auch der Broker stellt ihn dann nicht
+mehr zu (MQTT-Ablaufzeit). Regeln mit **Sperre** (z. B. „Gesicht erkannt → öffnen“): Was während der Sperre erkannt
+wird oder klingelt, ist verworfen – nach Ablauf der Sperre öffnet erst eine neue Erkennung, nichts wird nachgeholt.
 
 ## Shelly Wall Display mit ShellyElevate
 
