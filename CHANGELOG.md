@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus Cloud 1.63.0
+## Pagurus Cloud 1.64.0
 - **Rollos fahren versetzt.** Zeitpläne, Regeln, Szenen und Beschattung fahren mehrere Rollos nacheinander: das erste
   sofort, dann je eins im Abstand von 60 s (Rubrik Rollos → *Versetzt fahren*, 0 = alle gleichzeitig). „Auch von
   Hand“ (Standard an) gilt für *Alle auf/zu*, Räume und Szenen; ein einzelnes Rollo von Hand fährt immer sofort und
@@ -16,6 +16,22 @@
   und stellt Shellys und Pagurus-Geräte auf den eigenen Zeitserver.
 - Geräte-Sicherung (Einstellungen → Geräte) enthält bei Shellys jetzt auch die Zeitpläne des Geräts.
 - Demo: einige Demo-Geräte haben eigene Zeitpläne zum Ausprobieren.
+
+## Pagurus Cloud 1.63.0
+- **Anwesenheit: wer ist zuhause?** Neuer Reiter *Automatik → Anwesenheit* (Modul `anwesenheit.py`, abschaltbar mit
+  `ANWESENHEIT=0`). Personen mit ihren Geräten; erkannt wird über
+  - **WLAN per Omada-Controller** (Open API, Client-Modus – verbundene Clients, MAC aus der Liste wählbar),
+  - **WLAN per Ping/TCP** (feste IP oder IP aus dem DHCP-Add-on; ICMP über Ping-Socket bzw. roh, iPhone-Port 62078),
+  - **Bluetooth** über Shelly Gen2+/Gen3/Gen4 (Script `pagurus-anwesenheit`): Anhänger mit fester Adresse oder
+    iBeacon, mit Suche „In der Nähe suchen“ und Mindest-Signal,
+  - **Gesicht** (Erkennung an der Kamera = kommt nach Hause),
+  - **URL je Person** (`/hook/anwesenheit/<schlüssel>/home|away`, auch OwnTracks-HTTP) und **von Hand**.
+- Gäste: Personen als *Gast* oder **Gäste-Modus** (an, 24 h, 3 Tage, 1 Woche).
+- Regeln: neuer Auslöser **Anwesenheit** (Person kommt/geht, jemand kommt nach Hause, alle weg, alle Bewohner
+  zuhause, Gäste kommen/weg) und bei jeder Regel und jedem Zeitplan **Nur wenn …** (Anwesenheit). Für Gesichtsregeln
+  an der Haustür: „Person weg oder gerade gekommen“ – öffnet beim Heimkommen, nicht beim Rausgehen.
+- Verlauf der Wechsel, MQTT `pagurus-cloud/anwesenheit/…` (retain), Meldungsart *Anwesenheit* (je Empfänger unter
+  Benachrichtigungen, Standard aus; die App klingelt dafür nicht von selbst).
 
 ## Pagurus Cloud 1.62.0
 - **Sprachsteuerung (Add-on, Standard aus):** Sprachbefehle ohne Alexa und ohne Internet. Neuer Dienst

@@ -25,6 +25,7 @@ from fastapi.responses import RedirectResponse, FileResponse, JSONResponse, Plai
 
 import addon_tuya
 import adopt
+import anwesenheit
 import blu
 import cameras
 import climate
@@ -267,6 +268,7 @@ def startup():
     core.init_db()
     history.init_db()                           # eigene Datei data/history.db (HISTORY=0: aus)
     blu.init_db()
+    anwesenheit.init_db()
     winopen.init_db()
     climate.init_db()
     panel.init_db()
@@ -319,6 +321,7 @@ def startup():
     vision.start()
     scripts.start(BUS)
     voice.start(BUS)                            # nur mit VOICE=1: Sprachsteuerung (Whisper/Piper)
+    anwesenheit.start(BUS)                      # Anwesenheit (ANWESENHEIT=0 schaltet ab)
     demo.start()                                # nur mit DEMO=1: simulierte Geraete
     history.start()                             # Verlauf: Abtasten, Verdichten, bisherigen Verlauf uebernehmen
     threading.Thread(target=watchdog, daemon=True).start()
@@ -346,6 +349,7 @@ app.include_router(elevate.router)
 app.include_router(notify.router)
 app.include_router(history.router)
 app.include_router(voice.router)
+app.include_router(anwesenheit.router)
 
 
 @app.get("/")
@@ -1281,6 +1285,7 @@ def schedules():
     for s in q("SELECT * FROM schedules ORDER BY time"):
         d = dict(s)
         d["target_label"] = engine.target_label(s["target"])
+        d["cond"] = json.loads(s["cond"]) if "cond" in s.keys() and s["cond"] else None
         try:
             t = engine.sched_time(s["time"], now_local().date())
             d["today"] = t.strftime("%H:%M") if t else None
@@ -1304,13 +1309,19 @@ async def schedule_save(request: Request):
         engine.sched_time(d.get("time"), now_local().date())
     except Exception:
         raise HTTPException(400, "Zeit als HH:MM oder sunrise±Minuten / sunset±Minuten")
+    try:
+        cond = anwesenheit.norm_cond(d.get("cond"))  # „Nur wenn …“ (Anwesenheit)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     vals = (d.get("name") or "", 1 if d.get("enabled", True) else 0, int(d.get("days", 127)), d["time"].strip(),
             d["target"], d["action"])
     if d.get("id"):
+        sid = int(d["id"])
         q("UPDATE schedules SET name=?, enabled=?, days=?, time=?, target=?, action=?, last_run=NULL WHERE id=?",
-          vals + (int(d["id"]),))
+          vals + (sid,))
     else:
-        qid("INSERT INTO schedules(name, enabled, days, time, target, action) VALUES(?,?,?,?,?,?)", vals)
+        sid = qid("INSERT INTO schedules(name, enabled, days, time, target, action) VALUES(?,?,?,?,?,?)", vals)
+    q("UPDATE schedules SET cond=? WHERE id=?", (json.dumps(cond) if cond else None, sid))
     return {"ok": True}
 
 
@@ -1372,7 +1383,8 @@ def rules(request: Request):
     return out
 
 
-RULE_TYPES = ("power", "switch", "event", "online", "offline", "webhook", "finished", "started", "smoke")
+RULE_TYPES = ("power", "switch", "event", "online", "offline", "webhook", "finished", "started", "smoke",
+              "presence")
 
 
 @app.post("/api/rules")
@@ -1382,10 +1394,19 @@ async def rule_save(request: Request):
     trig, action = d.get("trig") or {}, d.get("action") or []
     if trig.get("type") not in RULE_TYPES:
         raise HTTPException(400, "Auslöser fehlt")
-    if trig["type"] not in ("webhook", "smoke") and not trig.get("dev"):   # Rauchalarm: leer = jeder Melder
+    if trig["type"] not in ("webhook", "smoke", "presence") and not trig.get("dev"):   # Rauchalarm: leer = jeder Melder
         raise HTTPException(400, "Gerät für den Auslöser fehlt")
     if trig["type"] == "smoke" and trig.get("state", "alarm") not in ("alarm", "clear", "test"):
         raise HTTPException(400, "Rauchalarm: Zustand alarm, clear oder test")
+    try:                                        # Anwesenheit: Ausloeser „kommt/geht“ bzw. Bedingung „Nur wenn …“
+        if trig["type"] == "presence":
+            trig.pop("dev", None)
+            trig.update(anwesenheit.norm_cond({"who": trig.get("who"), "state": trig.get("state")}, trigger=True))
+        trig["presence"] = anwesenheit.norm_cond(trig.get("presence"))
+        if not trig["presence"]:
+            trig.pop("presence")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     if trig["type"] == "power":
         try:
             trig["w"] = float(str(trig.get("w")).replace(",", "."))
@@ -1874,7 +1895,8 @@ def used_areas():
             "rl": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1"),
             "sh": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1")
                   or _has("SELECT 1 FROM shades LIMIT 1"),
-            "vl": history.has_data()}
+            "vl": history.has_data(),
+            "an": anwesenheit.ENABLED}
 
 
 @app.get("/api/info")
@@ -1883,7 +1905,8 @@ def info(request: Request):
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
             "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "dhcp": dhcp.ENABLED,
-                       "history": history.ENABLED, "voice": voice.ENABLED},
+                       "history": history.ENABLED, "voice": voice.ENABLED,
+                       "anwesenheit": anwesenheit.ENABLED},
             "used": used_areas(), "nav_all": bool(setting("nav_all", False)),
             "covers_in_devs": bool(setting("covers_in_devs", True))}
 
