@@ -14,7 +14,7 @@ from tkinter import ttk, filedialog, messagebox
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import pagurus_flash as hf  # noqa: E402
 
-VARIANTS = ["automatisch", "pagurus-1", "pagurus-1-addon", "pagurus-1pm", "pagurus-1pm-addon", "pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-rgbw2", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112",
+VARIANTS = ["automatisch", "pagurus-1", "pagurus-1-addon", "pagurus-1pm", "pagurus-1pm-addon", "pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-rgbw2", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112", "pagurus-i3",
             "pagurus-1pm-meter", "pagurus-plugs-meter", "pagurus-plug-meter"]
 KIND_NAMES = {"stock": "Original-Shelly-Firmware", "tasmota": "Tasmota", "esphome": "ESPHome", "loader": "Pagurus Loader", "pagurus": "Pagurus OS"}
 

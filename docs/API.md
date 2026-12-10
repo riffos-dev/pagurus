@@ -229,7 +229,7 @@ Höchstens 20 Aktionen. Ausgeführt wird per HTTP(S)-GET, nacheinander, Zeitlimi
 | `switch.reset` | Messfirmware 1PM / Plug S / Plug | Schutzabschaltung am Gerät zurückgesetzt |
 | `switch.power_above`, `switch.power_below` | 1PM, Plug S, Plug | `threshold` in W, Hysterese 5 % |
 | `input.toggle_on`, `input.toggle_off` | Geräte mit Eingang | Typ Schalter |
-| `input.button_down`, `input.button_up`, `input.button_push`, `input.button_doublepush`, `input.button_longpush` | Geräte mit Eingang | Typ Taster; lang = ab 1 s |
+| `input.button_down`, `input.button_up`, `input.button_push`, `input.button_doublepush`, `input.button_longpush` | Geräte mit Eingang | Typ Taster; lang = ab 1 s. Shelly i3: `cid` 0–2 (SW1–SW3) |
 | `sys.boot` | alle | nach dem ersten WLAN-Verbindungsaufbau |
 
 **Platzhalter in URLs:** `${event}` `${cid}` `${output}` `${input}` `${apower}` `${aenergy}` (Wh) `${tC}`
@@ -257,8 +257,8 @@ Format wie Shelly Gen2/Gen3. Eingeschaltet über die Oberfläche (*System → Cl
 | `<präfix>/online` | Gerät → | `true` / `false` (retained, Last Will) |
 | `<präfix>/rpc` | → Gerät | JSON-RPC `{"id":1,"src":"client","method":"Switch.Set","params":{"id":0,"on":true}}` |
 | `<src>/rpc` | Gerät → | Antwort mit `id`, `src`, `dst`, `result` / `error` |
-| `<präfix>/events/rpc` | Gerät → | `NotifyEvent` (jedes Ereignis aus der Webhook-Liste) und `NotifyStatus` |
-| `<präfix>/status/<komponente>` | Gerät → | Status je Komponente (retained): `switch:0`/`cct:0`, `input:0`, `input:100` bzw. `temperature:100…102`/`humidity:100`, `sys`, `wifi` |
+| `<präfix>/events/rpc` | Gerät → | `NotifyEvent` (jedes Ereignis aus der Webhook-Liste) und `NotifyStatus`. Tasterereignisse ab 1.33.0 mit den Gen2-Namen wie beim Plus i4: `single_push`, `double_push`, `long_push`, `btn_down`, `btn_up` (Schalter weiter `toggle_on`/`toggle_off`) |
+| `<präfix>/status/<komponente>` | Gerät → | Status je Komponente (retained): `switch:0`/`cct:0`, `input:0` (Shelly i3: `input:0…2`), `input:100` bzw. `temperature:100…102`/`humidity:100`, `sys`, `wifi` |
 | `<präfix>/info` | Gerät → | `Shelly.GetDeviceInfo` + `ip` (retained, Pagurus-Erweiterung) |
 
 Präfix und Client-ID sind standardmäßig die Geräte-ID (`pagurus-1pm-a1b2c3`). Status wird bei jeder Änderung

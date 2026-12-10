@@ -50,7 +50,7 @@
 #endif
 
 // Alexa lokal (WeMo-/Hue-Emulation) – nicht bei Rollladen, Messfirmware und RF Bridge
-#define HAS_ALEXA (!IS_COVER && !IS_METER && !HAS_RF && !LITE)
+#define HAS_ALEXA (!IS_COVER && !IS_METER && !HAS_RF && !LITE && !NO_OUTPUT)
 
 // ======================= Konfiguration =======================
 struct Hook {
@@ -124,6 +124,8 @@ struct Cfg {
   // Dimmer
   String in2Name, in2Type = "button";     // SW2 (input:1)
   bool in2Invert = false;
+  String in3Name, in3Type = "button";     // SW3 (input:2, Shelly i3)
+  bool in3Invert = false;
   int dimMin = 0, dimMax = 100;           // range_map in %
   bool leadEdge = false;                  // Phasenanschnitt statt -abschnitt
   int stmFade = 3, btnFade = 3;           // STM-Glaettung 1..5, Dimmgeschwindigkeit Taster 1..5
@@ -159,10 +161,12 @@ float xhRh = NAN, xhRep = NAN; uint8_t xhFails = 0;
 #endif
 
 static const char* EVENTS[] = {
+#if !NO_OUTPUT
   EV_ON, EV_OFF,
+#endif
 #if HAS_RF
   "rf.button", "rf.open", "rf.closed", "rf.unknown",
-#elif !HAS_LIGHT
+#elif !HAS_LIGHT && !NO_OUTPUT
   EV_OVERPOWER, EV_OVERTEMP,
 #endif
 #if IS_METER
@@ -200,6 +204,8 @@ static const char* METHODS[] = {
 #elif HAS_DIM
   "Light.Set", "Light.Toggle", "Light.GetStatus", "Light.GetConfig", "Light.SetConfig",
   "Light.DimUp", "Light.DimDown", "Light.DimStop", "Light.ResetCounters", "Light.Calibrate", "Pagurus.Stm", "Pagurus.StmSend", "Light.CalibrateDimming",
+#elif NO_OUTPUT
+                                   // Shelly i3: nur Eingaenge
 #else
   "Switch.Set", "Switch.Toggle", "Switch.GetStatus", "Switch.GetConfig", "Switch.SetConfig",
 #if HAS_PM
@@ -272,6 +278,12 @@ volatile bool in2Pulse = false;
 volatile uint8_t in2ActiveLevel = HIGH;
 uint32_t in2LastActiveMs = 0, in2CandMs = 0;
 bool in2State = false, in2Cand = false;
+#endif
+#if HAS_IN3
+volatile bool in3Pulse = false;
+volatile uint8_t in3ActiveLevel = HIGH;
+uint32_t in3LastActiveMs = 0, in3CandMs = 0;
+bool in3State = false, in3Cand = false;
 #endif
 int bootEdges = 0;
 
@@ -358,6 +370,9 @@ void saveCfg() {
   }
   d["plim"] = cfg.ch[0].powerLimit; d["tlim"] = cfg.tempLimit; d["led"] = cfg.led; d["trans"] = cfg.transition; d["ctinv"] = cfg.ctInvert;
   d["in2name"] = cfg.in2Name; d["in2type"] = cfg.in2Type; d["in2inv"] = cfg.in2Invert;
+#if HAS_IN3
+  d["in3name"] = cfg.in3Name; d["in3type"] = cfg.in3Type; d["in3inv"] = cfg.in3Invert;
+#endif
 #if IS_COVER
   { JsonObject v = d["cv"].to<JsonObject>();
     v["mo"] = cfg.cvMaxOpen; v["mc"] = cfg.cvMaxClose; v["si"] = cfg.cvSwapIn; v["inv"] = cfg.cvInvert;
@@ -447,6 +462,9 @@ void loadCfg() {
   float old = d["pcal"] | 0.0f;
   if (old > 0 && fabsf(old - 12.53f) > 0.001f && !LittleFS.exists("/calib")) { cfg.pwrCal = old; cfg.calSrc = "reference"; saveCal(); }
   cfg.in2Name = jstr(d["in2name"], ""); cfg.in2Type = jstr(d["in2type"], cfg.in2Type); cfg.in2Invert = d["in2inv"] | false;
+#if HAS_IN3
+  cfg.in3Name = jstr(d["in3name"], ""); cfg.in3Type = jstr(d["in3type"], cfg.in3Type); cfg.in3Invert = d["in3inv"] | false;
+#endif
 #if IS_COVER
   { JsonObjectConst v = d["cv"];
     cfg.cvMaxOpen = v["mo"] | 60.0f; cfg.cvMaxClose = v["mc"] | 60.0f; cfg.cvSwapIn = v["si"] | false; cfg.cvInvert = v["inv"] | false;
@@ -520,7 +538,9 @@ String expandUrl(String u, const String& ev) {
   u.replace("${cid}", String(h_cid_tmp));
   int hc = (h_cid_tmp >= 0 && h_cid_tmp < NCH) ? h_cid_tmp : 0;
   u.replace("${output}", CH[hc].on ? "true" : "false");
-#if HAS_IN2
+#if HAS_IN3
+  u.replace("${input}", (h_cid_tmp == 2 ? in3State : h_cid_tmp == 1 ? in2State : inState) ? "true" : "false");
+#elif HAS_IN2
   u.replace("${input}", (h_cid_tmp == 1 ? in2State : inState) ? "true" : "false");
 #else
   u.replace("${input}", inState ? "true" : "false");
@@ -1416,6 +1436,11 @@ IRAM_ATTR void in2Isr() {
   if (((GPI >> PIN_INPUT2) & 1) == in2ActiveLevel) in2Pulse = true;
 }
 #endif
+#if HAS_IN3
+IRAM_ATTR void in3Isr() {
+  if (((GPI >> PIN_INPUT3) & 1) == in3ActiveLevel) in3Pulse = true;
+}
+#endif
 
 void resetWifiAndReboot() {
   cfg.ssid = ""; cfg.pass = ""; cfg.staticIp = false;
@@ -1425,7 +1450,7 @@ void resetWifiAndReboot() {
 }
 
 struct BtnState { uint32_t pressMs = 0, relMs = 0; uint8_t pushes = 0; };
-BtnState bs0, bs100, bs1;
+BtnState bs0, bs100, bs1, bs2;
 
 // Ereignisse eines Eingangs (Schalter: toggle_on/off, Taster: down/up/push/doublepush/longpush)
 void btnEdge(int cid, const String& type, bool st, BtnState& b) {
@@ -1518,6 +1543,8 @@ void onInputEdge(bool st) {
   dimEdge(0, st);
 #elif IS_COVER
   coverInput(0, st);
+#elif NO_OUTPUT
+                                             // nur Ereignisse (Shelly i3)
 #else
   inputAction(cfg.ch[0].inMode, st, cfg.ch[0].inMode == "momentary" ? "button" : "switch");
 #endif
@@ -1601,6 +1628,24 @@ void handleInput2() {
 }
 #else
 void handleInput2() {}
+#endif
+
+// ---- Dritter Eingang (Shelly i3: SW3, input:2) – gleicher Filter wie SW1, nur Ereignisse ----
+#if HAS_IN3
+bool sampleInput3(uint32_t now) {
+  if (cfg.inFilter == "dc") { in3Pulse = false; return ((GPI >> PIN_INPUT3) & 1) == in3ActiveLevel; }
+  if (in3Pulse || (((GPI >> PIN_INPUT3) & 1) == in3ActiveLevel)) { in3Pulse = false; in3LastActiveMs = now; }
+  return (now - in3LastActiveMs) < 35;
+}
+void handleInput3() {
+  uint32_t now = millis();
+  bool raw = sampleInput3(now);
+  if (raw != in3Cand) { in3Cand = raw; in3CandMs = now; }
+  if (in3Cand != in3State && now - in3CandMs >= 40) { in3State = in3Cand; btnEdge(2, cfg.in3Type, in3State, bs2); }
+  btnTick(2, in3State, bs2);
+}
+#else
+void handleInput3() {}
 #endif
 
 // ---- Add-on: Taster (input:100) oder Fuehler (temperature:100…102, humidity:100) ----
@@ -2524,6 +2569,14 @@ void input2Config(JsonObject o) {
   o["type"] = cfg.in2Type; o["invert"] = cfg.in2Invert; o["filter"] = cfg.inFilter;
 }
 #endif
+#if HAS_IN3
+void input3Status(JsonObject o) { o["id"] = 2; o["state"] = in3State; }
+void input3Config(JsonObject o) {
+  o["id"] = 2;
+  if (cfg.in3Name.length()) o["name"] = cfg.in3Name; else o["name"] = nullptr;
+  o["type"] = cfg.in3Type; o["invert"] = cfg.in3Invert; o["filter"] = cfg.inFilter;
+}
+#endif
 #if HAS_ADDON
 void addonStatus(JsonObject o) { o["id"] = 100; o["state"] = exState; }
 void addonConfig(JsonObject o) {
@@ -2668,8 +2721,8 @@ String applyHook(Hook& h, JsonVariantConst p) {
   }
   if (p["cid"].is<int>()) h.cid = p["cid"];
   if (h.event.startsWith("input.")) {
-    if (h.cid != 0 && !(HAS_ADDON && h.cid == 100) && !(HAS_IN2 && h.cid == 1))
-      return HAS_ADDON ? "cid: 0 (SW) oder 100 (Add-on)" : HAS_IN2 ? "cid: 0 (SW1) oder 1 (SW2)" : "cid muss 0 sein";
+    if (h.cid != 0 && !(HAS_ADDON && h.cid == 100) && !(HAS_IN2 && h.cid == 1) && !(HAS_IN3 && h.cid == 2))
+      return HAS_ADDON ? "cid: 0 (SW) oder 100 (Add-on)" : HAS_IN3 ? "cid: 0 (SW1), 1 (SW2) oder 2 (SW3)" : HAS_IN2 ? "cid: 0 (SW1) oder 1 (SW2)" : "cid muss 0 sein";
 #if HAS_ADDON
   } else if (h.event.startsWith("temperature.") || h.event.startsWith("humidity.")) {
     int mx = h.event.startsWith("humidity.") ? 100 : 100 + XS_MAX - 1;
@@ -2763,7 +2816,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 #elif HAS_RF
     rfStatus(o["rf"].to<JsonObject>());
     for (auto& e : rfList) if (e.type == "switch") rfSwitchStatus(o[String("switch:") + e.id].to<JsonObject>(), e);
-#else
+#elif !NO_OUTPUT
     for (int c = 0; c < NCH; c++) switchStatus(o[String("switch:") + c].to<JsonObject>(), c);
 #endif
 #if HAS_INPUT
@@ -2771,6 +2824,9 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 #endif
 #if HAS_IN2
     input2Status(o["input:1"].to<JsonObject>());
+#endif
+#if HAS_IN3
+    input3Status(o["input:2"].to<JsonObject>());
 #endif
 #if HAS_ADDON
     addonAll(o, false);
@@ -2829,7 +2885,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     { JsonObject r = o["rf"].to<JsonObject>(); r["mode"] = rfMode == 1 ? "protocols" : rfMode == 2 ? "raw" : "standard"; r["repeats"] = rfRepeats;
       JsonArray a = r["entries"].to<JsonArray>(); for (auto& e : rfList) rfEntryJson(a.add<JsonObject>(), e);
       for (auto& e : rfList) if (e.type == "switch") { JsonObject k = o[String("switch:") + e.id].to<JsonObject>(); k["id"] = e.id; k["name"] = e.name; } }
-#else
+#elif !NO_OUTPUT
     for (int c = 0; c < NCH; c++) switchConfig(o[String("switch:") + c].to<JsonObject>(), c);
 #endif
 #if HAS_INPUT
@@ -2837,6 +2893,9 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 #endif
 #if HAS_IN2
     input2Config(o["input:1"].to<JsonObject>());
+#endif
+#if HAS_IN3
+    input3Config(o["input:2"].to<JsonObject>());
 #endif
 #if HAS_ADDON
     addonAll(o, true);
@@ -2973,10 +3032,11 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 
   // ---- Switch / Input: nur id 0 ----
   int pid = p["id"] | 0;
+  if (NO_OUTPUT && (m.startsWith("switch.") || m.startsWith("light."))) ERR(404, "Gerät hat keinen Ausgang – nur Eingänge input:0…2");
   if (!HAS_RF && m.startsWith("switch.") && (pid < 0 || pid >= NCH)) ERR(-103, NCH > 1 ? "Ungültige id – Schalter: 0 oder 1" : "Ungültige id – Schalter hat nur id 0");
   if (!HAS_INPUT && m.startsWith("input.")) ERR(404, "Gerät hat keinen Eingang");
-  if (m.startsWith("input.") && pid != 0 && !(HAS_ADDON && pid == 100) && !(HAS_IN2 && pid == 1))
-    ERR(-103, HAS_ADDON ? "Ungültige id – Eingänge: 0 (SW), 100 (Add-on)" : HAS_IN2 ? "Ungültige id – Eingänge: 0 (SW1), 1 (SW2)" : "Ungültige id – Eingang hat nur id 0");
+  if (m.startsWith("input.") && pid != 0 && !(HAS_ADDON && pid == 100) && !(HAS_IN2 && pid == 1) && !(HAS_IN3 && pid == 2))
+    ERR(-103, HAS_ADDON ? "Ungültige id – Eingänge: 0 (SW), 100 (Add-on)" : HAS_IN3 ? "Ungültige id – Eingänge: 0 (SW1), 1 (SW2), 2 (SW3)" : HAS_IN2 ? "Ungültige id – Eingänge: 0 (SW1), 1 (SW2)" : "Ungültige id – Eingang hat nur id 0");
 #if HAS_LIGHT
 #if IS_RGBW
 #define LPFX "rgbw."
@@ -3597,6 +3657,31 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     return 0;
   }
 #endif
+#if HAS_IN3
+  if (pid == 2) {
+    if (m == "input.getstatus") { input3Status(out.to<JsonObject>()); return 0; }
+    if (m == "input.getconfig") { input3Config(out.to<JsonObject>()); return 0; }
+    if (m == "input.setconfig") {
+      JsonVariantConst c = p["config"];
+      if (!c.is<JsonObjectConst>()) ERR(-103, "config fehlt");
+      if (c["name"].is<const char*>()) cfg.in3Name = c["name"].as<const char*>();
+      if (c["type"].is<const char*>()) {
+        String v = c["type"].as<const char*>();
+        if (v != "switch" && v != "button") ERR(-103, "type: switch|button");
+        cfg.in3Type = v;
+      }
+      if (c["invert"].is<bool>()) { cfg.in3Invert = c["invert"]; in3ActiveLevel = cfg.in3Invert ? LOW : HIGH; }
+      if (c["filter"].is<const char*>()) {
+        String v = c["filter"].as<const char*>();
+        if (v != "ac" && v != "dc") ERR(-103, "filter: ac|dc");
+        cfg.inFilter = v;
+      }
+      saveCfg();
+      out["restart_required"] = false;
+      return 0;
+    }
+  }
+#endif
 #if HAS_IN2
   if (pid == 1) {
     if (m == "input.getstatus") { input2Status(out.to<JsonObject>()); return 0; }
@@ -3628,7 +3713,9 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
   if (m == "input.diag") {
     // 200 ms den rohen Pin abtasten (ca. alle 100 µs): Anteil HIGH, Flanken -> Netzfrequenz?
     uint32_t hi = 0, n = 0, edges = 0;
-#if HAS_IN2
+#if HAS_IN3
+    const int dpin = pid == 2 ? PIN_INPUT3 : pid == 1 ? PIN_INPUT2 : PIN_INPUT;
+#elif HAS_IN2
     const int dpin = pid == 1 ? PIN_INPUT2 : PIN_INPUT;
 #else
     const int dpin = PIN_INPUT;
@@ -3643,6 +3730,9 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     }
     out["samples"] = n; out["high_pct"] = r1(100.0f * hi / n);
     out["edges"] = edges; out["approx_hz"] = r1(edges / 2.0f / 0.2f);
+#if HAS_IN3
+    if (pid == 2) { out["state"] = in3State; out["filter"] = cfg.inFilter; out["invert"] = cfg.in3Invert; return 0; }
+#endif
 #if HAS_IN2
     if (pid == 1) { out["state"] = in2State; out["filter"] = cfg.inFilter; out["invert"] = cfg.in2Invert; return 0; }
 #endif
@@ -3916,7 +4006,7 @@ void gen1Status() {
   ro["last_direction"] = cvLastDir > 0 ? "open" : "close";
   ro["current_pos"] = (cvPosControl() && !isnan(cvPos)) ? (int)lroundf(cvLivePos()) : 101;
   ro["calibrating"] = cvCal != 0; ro["positioning"] = cvPosControl();
-#else
+#elif !NO_OUTPUT
   JsonArray ra = d["relays"].to<JsonArray>();
   for (int c = 0; c < NCH; c++) {
     JsonObject r = ra.add<JsonObject>();
@@ -3939,6 +4029,9 @@ void gen1Status() {
 #endif
 #if HAS_IN2
   ins.add<JsonObject>()["input"] = in2State ? 1 : 0;
+#endif
+#if HAS_IN3
+  ins.add<JsonObject>()["input"] = in3State ? 1 : 0;
 #endif
 #if HAS_ADDON
   if (exKind == 0) ins.add<JsonObject>()["input"] = exState ? 1 : 0;
@@ -3983,7 +4076,7 @@ void handleNotFound() {
     sendJson(200, d);
     return;
   }
-#else
+#elif !NO_OUTPUT
   if (uri == "/relay/0" || uri == "/relay") { gen1Relay(0); return; }
 #if NCH > 1
   if (uri == "/relay/1") { gen1Relay(1); return; }
@@ -4321,6 +4414,14 @@ void setup() {
   { uint32_t t1 = millis(); while (millis() - t1 < 80) { in2State = in2Cand = sampleInput2(millis()); delay(1); } }
   in2CandMs = millis();
 #endif
+#if HAS_IN3
+  in3ActiveLevel = cfg.in3Invert ? LOW : HIGH;
+  pinMode(PIN_INPUT3, INPUT);
+  attachInterrupt(digitalPinToInterrupt(PIN_INPUT3), in3Isr, CHANGE);
+  in3LastActiveMs = millis() - 1000;
+  { uint32_t t1 = millis(); while (millis() - t1 < 80) { in3State = in3Cand = sampleInput3(millis()); delay(1); } }
+  in3CandMs = millis();
+#endif
 #if HAS_DIM
   // STM32: nach Stromausfall neu starten; nach Neustart des ESP laeuft er weiter und behaelt die Helligkeit
   loadLight();
@@ -4360,7 +4461,7 @@ void setup() {
   delay(50);
   efm.setMode(rfMode);
 #endif
-#if !IS_COVER && !HAS_RF
+#if !IS_COVER && !HAS_RF && !NO_OUTPUT
   for (int c = NCH - 1; c >= 0; c--) {      // Kanal 0 zuletzt (setRelay unten)
   bool start = false;
   const String& ini = cfg.ch[c].initial;
@@ -4433,7 +4534,7 @@ void mqStatusComp(const String& comp) {
 #elif HAS_RF
   else if (comp == "rf") rfStatus(o);
   else if (comp.startsWith("switch:")) { RfEntry* e = rfFind(comp.substring(7).toInt()); if (e) rfSwitchStatus(o, *e); else return; }
-#else
+#elif !NO_OUTPUT
   else if (comp.startsWith("switch:") && comp.substring(7).toInt() < NCH) switchStatus(o, comp.substring(7).toInt());
 #endif
 #if HAS_INPUT
@@ -4441,6 +4542,9 @@ void mqStatusComp(const String& comp) {
 #endif
 #if HAS_IN2
   else if (comp == "input:1") input2Status(o);
+#endif
+#if HAS_IN3
+  else if (comp == "input:2") input3Status(o);
 #endif
 #if HAS_ADDON
   else if (addonComp(comp, o)) {}
@@ -4476,7 +4580,7 @@ void mqStatusAll() {
     "cover:0",
 #elif HAS_RF
     "rf",
-#else
+#elif !NO_OUTPUT
     "switch:0",
 #if NCH > 1
     "switch:1",
@@ -4487,6 +4591,9 @@ void mqStatusAll() {
 #endif
 #if HAS_IN2
     "input:1",
+#endif
+#if HAS_IN3
+    "input:2",
 #endif
     "sys", "wifi" };
   for (auto c : comps) mqStatusComp(c);
@@ -4513,6 +4620,10 @@ void mqStatusAll() {
     coverStatus(p["cover:0"].to<JsonObject>());
 #elif HAS_RF
     for (auto& e : rfList) if (e.type == "switch") rfSwitchStatus(p[String("switch:") + e.id].to<JsonObject>(), e);
+#elif NO_OUTPUT
+    inputStatus(p["input:0"].to<JsonObject>());   // Shelly i3: Eingaenge sind die Hauptkomponenten
+    input2Status(p["input:1"].to<JsonObject>());
+    input3Status(p["input:2"].to<JsonObject>());
 #else
     for (int c = 0; c < NCH; c++) switchStatus(p[String("switch:") + c].to<JsonObject>(), c);
 #endif
@@ -4535,6 +4646,13 @@ void mqttEvent(const String& ev, int cid) {
     int dot = ev.indexOf('.');
     String comp = dot > 0 ? ev.substring(0, dot) : ev;
     String evn = dot > 0 ? ev.substring(dot + 1) : ev;
+    if (comp == "input") {                  // Tasterereignisse mit den Gen2-Namen wie Shelly Plus i4
+      if (evn == "button_push") evn = "single_push";
+      else if (evn == "button_doublepush") evn = "double_push";
+      else if (evn == "button_longpush") evn = "long_push";
+      else if (evn == "button_down") evn = "btn_down";
+      else if (evn == "button_up") evn = "btn_up";
+    }
     JsonDocument d;
     d["src"] = devId; d["dst"] = mqPre() + "/events"; d["method"] = "NotifyEvent";
     double ts = validTime() ? (double)time(nullptr) : (double)(millis() / 1000);
@@ -4618,6 +4736,7 @@ void loop() {
   handleWifi();
   handleInput();
   handleInput2();
+  handleInput3();
   handleBoardBtn();
   handleLight();
 #if HAS_LIGHT

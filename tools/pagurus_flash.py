@@ -47,7 +47,8 @@ GEN1_MODELS = {"SHSW-1": ("Shelly1", "pagurus-1"), "SHSW-PM": ("Shelly1PM", "pag
                "SHBDUO-1": ("ShellyBulbDuo", "pagurus-duo"),
                "SHRGBW2": ("ShellyRGBW2", "pagurus-rgbw2"),
                "SHDM-2": ("ShellyDimmer2", "pagurus-dimmer2"),
-               "SHSW-25": ("Shelly25", "pagurus-25")}
+               "SHSW-25": ("Shelly25", "pagurus-25"),
+               "SHIX3-1": ("ShellyI3", "pagurus-i3")}
 ONE_MB = {"pagurus-rfbridge": "pagurus-loader-1m", "pagurus-plug1m": "pagurus-loader-1m-plug1m",
           "pagurus-sp112": "pagurus-loader-1m-sp112"}   # 1 MB: .bin.gz, Umweg ueber den 1-MB-Loader
 TASMOTA_MINIMAL = "http://ota.tasmota.com/tasmota/release/tasmota-minimal.bin.gz"
@@ -247,6 +248,8 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
             v = "pagurus-duo"
         elif "rgbw2" in name:
             v = "pagurus-rgbw2"
+        elif "i3" in name.split() or name.endswith(" i3"):
+            v = "pagurus-i3"
         elif "bridge" in name or "rf bridge" in str((jget(dev, "/cm?cmnd=Module") or {}).get("Module", "")).lower():
             v = "pagurus-rfbridge"
         elif "1pm" in name:
@@ -260,8 +263,8 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
         elif "bridge" in n:
             v = "pagurus-rfbridge"
     if v and addon:
-        if v in ("pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-rgbw2", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112"):
-            die("Plug / Plug S / Duo / Dimmer 2 / Shelly 2.5 / RF Bridge / 1-MB-Steckdosen haben keinen Add-on-Anschluss")
+        if v in ("pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-rgbw2", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112", "pagurus-i3"):
+            die("Plug / Plug S / Duo / Dimmer 2 / Shelly 2.5 / i3 / RF Bridge / 1-MB-Steckdosen haben keinen Add-on-Anschluss")
         v += "-addon"
     if v and cover is not None and v.startswith("pagurus-25"):
         v = "pagurus-25-cover" if cover else "pagurus-25"
