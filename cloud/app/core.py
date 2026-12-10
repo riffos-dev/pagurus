@@ -126,6 +126,8 @@ def init_db():
     _add_col("devices", "push", "REAL DEFAULT 0")          # Taster/Tueroeffner: nur fuer N Sekunden einschalten
     _add_col("devices", "push_label", "TEXT")              # Beschriftung des Tasters (Standard „Öffnen“)
     _add_col("devices", "ch_label", "TEXT")                # Name von Kanal 1 in der zusammengefassten Karte     # nur Anzeige: kein Schalten von Hand (Automatik laeuft)
+    _add_col("alerts", "app", "INTEGER DEFAULT 1")        # Pagurus-App soll klingeln (notify.app_wants)
+    _add_col("alerts", "img", "INTEGER DEFAULT 0")        # Bild unter /api/alerts/<id>/img
     DB.commit()
 
 
@@ -206,20 +208,53 @@ PUSH_KINDS = {
     "lock": "Türschloss", "battery": "Batterie schwach", "doorbell": "Klingel",
     "camera": "Kamera: Person/Fahrzeug erkannt", "adopt": "Neues Gerät gefunden",
     "net": "Netz (DHCP/DNS)", "smoke": "Rauchalarm", "smoke_test": "Rauchmelder-Probealarm",
+    "water": "Wasseralarm", "open_long": "Tür/Fenster lange offen",
 }
 DEFAULT_PUSH = ["overpower", "overtemp", "offline", "finished", "reminder", "fridge", "rule", "window", "heating",
-                "lock", "battery", "doorbell", "camera", "adopt", "net", "smoke"]
+                "lock", "battery", "doorbell", "camera", "adopt", "net", "smoke", "water", "open_long"]
 _pushq = queue.Queue()
+NOTIFY = None                 # Modul notify (Empfaenger, Ruhezeiten, Versand) – setzt notify.start()
 
 
-def alert(dev, kind, text, push=True, title=None, prio=None):
-    q("INSERT INTO alerts(ts, dev, kind, text) VALUES(?,?,?,?)", (time.time(), dev, kind, text))
-    if push and kind in (setting("push_kinds", DEFAULT_PUSH) or []):
-        notify(title or PUSH_KINDS.get(kind, "Pagurus Cloud"), text, prio or
-               (5 if kind in ("overpower", "overtemp", "fridge", "heating", "smoke") else 4 if kind in ("finished", "offline") else 3))
+def default_prio(kind):
+    return 5 if kind in ("overpower", "overtemp", "fridge", "heating", "smoke", "water") else \
+        4 if kind in ("finished", "offline", "doorbell", "open_long") else 3
+
+
+def alert(dev, kind, text, push=True, title=None, prio=None, img=None, to=None, alarm=False):
+    """Meldung speichern und (push=True) an die Empfaenger schicken, die diese Art wollen.
+    img: JPEG-Bytes (Kamerabild), to: Liste von Empfaenger-IDs (sonst nach Art), alarm: auch in Ruhezeiten."""
+    n = NOTIFY
+    app = 1 if push else 0
+    if push and n:
+        try:
+            app = 1 if n.app_wants(kind, alarm, to) else 0
+        except Exception as e:
+            print("Benachrichtigung:", e, flush=True)
+    aid = qid("INSERT INTO alerts(ts, dev, kind, text, app, img) VALUES(?,?,?,?,?,?)",
+              (time.time(), dev, kind, text, app, 1 if img else 0))
+    if img and n and not n.save_img(aid, img):
+        q("UPDATE alerts SET img=0 WHERE id=?", (aid,))
+    if push:
+        title = title or PUSH_KINDS.get(kind, "Pagurus Cloud")
+        prio = prio or default_prio(kind)
+        if n:
+            n.dispatch(aid, dev, kind, title, text, prio, img, to, alarm)
+        elif kind in (setting("push_kinds", DEFAULT_PUSH) or []):
+            notify(title, text, prio)
+    return aid
 
 
 def notify(title, text, prio=3):
+    """Nachricht ohne Eintrag in den Meldungen an alle Empfaenger (aeltere Aufrufe)."""
+    n = NOTIFY
+    if n:
+        c = n.cfg()
+        if c["enabled"]:
+            for r in c["recipients"]:
+                if r["type"] != "app" and r.get("enabled", True) and n._ready(r, c):
+                    n._put(r["id"], "rule", title, text, prio, None, False)
+        return
     _pushq.put((title, text, prio))
 
 
