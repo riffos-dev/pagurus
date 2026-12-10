@@ -201,4 +201,8 @@ def connect(ip, password="", broker="", force=False):
     q("INSERT OR IGNORE INTO devices(id, first_seen) VALUES(?, strftime('%s','now'))", (did,))
     q("UPDATE devices SET ip=?, model=COALESCE(model, ?), gen=?, name=COALESCE(NULLIF(name,''), ?) WHERE id=?",
       (ip, info.get("model"), info.get("gen"), info.get("name"), did))
+    if "smoke" in str(info.get("app") or "").lower() or str(did).startswith(("shellyplussmoke-", "shellysmoke")):
+        # Rauchmelder (Batterie): gleich als solcher fuehren – sonst gaelte sein Schlafen als Ausfall
+        q("UPDATE devices SET comp='smoke:0', app=COALESCE(app, ?) WHERE id=? AND COALESCE(comp,'') NOT LIKE 'smoke:%'",
+          (info.get("app"), did))
     return {"id": did, "model": info.get("model"), "restarted": bool(res.get("restart_required"))}

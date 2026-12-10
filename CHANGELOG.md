@@ -1,5 +1,20 @@
 # Änderungen
 
+## Pagurus Cloud 1.58.0
+- **Rauchmelder (Shelly Plus Smoke) mit Original-Firmware** per MQTT: eigene Karte mit Rauch/kein Rauch, Batterie
+  (%, V), letztem Probealarm und Rhythmus („schläft · meldet sich alle 24 h · zuletzt vor …“). Bei Rauch roter Hinweis
+  oben auf der Geräteseite und Knopf **Stummschalten** (`Smoke.Mute`, nur während des Alarms möglich).
+- Schlafen ist kein Ausfall: Das Abmelden nach dem Aufwachen gilt nicht als offline, der Watchdog fragt den Melder
+  nicht ab. „Meldet sich nicht mehr“ kommt erst, wenn er seinen Rhythmus (`sys.wakeup_period`, Standard 24 h) um mehr
+  als `SMOKE_GRACE` (3 h) verpasst.
+- Push: neue Art **Rauchalarm** (höchste Priorität, wird bei bestehender Auswahl einmalig eingeschaltet) und
+  „Rauchmelder-Probealarm“ (standardmäßig nur Meldung). Batterie unter 20 % meldet einmal „Batterie schwach“.
+- Regeln: neuer Auslöser **Rauchalarm** (bestimmter oder jeder Melder; Rauch erkannt, Alarm vorbei, Probealarm),
+  Ereignisse am Gerät `smoke`, `smoke_off`, `smoke_test`, `muted`, `battery_low`. Link „Regel bei Rauch …“ in der Karte.
+- „Verbinden“ unter *Shelly Gen2+ anbinden* führt Rauchmelder sofort als solche (kein Offline-Alarm beim ersten Schlafen).
+- Matter-Bridge 1.1.0: Rauchmelder als „Smoke CO Alarm“ (Rauchzustand, stumm, Probealarm, Batterie als Stromquelle).
+- Schnittstelle: `POST /api/devices/{id}/smoke/mute`. Anlass: Rauchmelder „Smoke Flur“ (Eingang).
+
 ## Pagurus Cloud 1.57.1
 - Matter: Deckenventilatoren am Pagurus-IR-Sender (`fan:<n>`) kommen jetzt in die Matter-Bridge, als zwei Geräte:
   Licht (z. B. „Licht Schlafzimmer“, Typ Licht) und Ventilator an/aus („Ventilator Schlafzimmer“, Typ Steckdose).

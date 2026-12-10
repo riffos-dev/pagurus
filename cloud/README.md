@@ -156,6 +156,18 @@ es eines. Übernommen werden Temperatur, Feuchte, Helligkeit (auch für die Besc
 Bewegung, Neigung, Wasser, Batterie und Tasten. Für Regeln („Ereignis am Gerät“): `open` / `closed`,
 `motion` / `no_motion`, `single_push` / `double_push` / `long_push`, bei mehreren Tasten `button:2.single_push`.
 
+**Rauchmelder (Shelly Plus Smoke, Original-Firmware)** bleiben bei Shelly-Firmware und Shelly Cloud, die Cloud
+hängt sich nur per MQTT dazu. Der Melder schläft fast immer: Taste **3× kurz** drücken (Einrichtungsmodus, 2 min wach,
+grüne LED blinkt schnell), sofort unter *Einstellungen → Shelly Gen2+ anbinden* die IP suchen und „Verbinden“.
+Danach meldet er sich alle 24 h (bzw. `sys.wakeup_period`), bei Rauch und beim Probealarm (Taste 3 s). Das Abmelden
+zum Schlafen ist kein Ausfall; erst wenn er seinen Rhythmus um mehr als 3 h verpasst (`SMOKE_GRACE`), kommt
+„Rauchmelder … meldet sich nicht mehr“. Die Karte zeigt Rauch/kein Rauch, Batterie, letzten Probealarm,
+bei Rauch einen roten Hinweis oben auf der Geräteseite und **Stummschalten** (`Smoke.Mute`, geht nur während des
+Alarms, dann ist der Melder wach). Rauchalarm geht immer als Push (Art „Rauchalarm“, höchste Priorität).
+Für Regeln: Auslöser **Rauchalarm** (ein bestimmter oder jeder Melder; Rauch erkannt, Alarm vorbei, Probealarm),
+z. B. alle Lichter an, Rollos auf, Haustür aufschließen. Am Gerät („Ereignis“): `smoke`, `smoke_off`,
+`smoke_test`, `muted`, `battery_low`. In Matter erscheint er als „Smoke CO Alarm“ (nur Rauch, mit Batterie).
+
 Mehrkanal-Geräte (Plus 2PM, Pro 4PM, Pro Dual Cover, Shelly 2.5 mit Pagurus OS) erscheinen je Kanal als
 eigenes Gerät. Temperatur-, Feuchte- und Helligkeitsfühler stehen unter *Beschattung → Fühler*.
 
@@ -272,7 +284,8 @@ Hue-Emulation (die bleibt auf den Geräten trotzdem an, wo sie eingeschaltet ist
   Feuchtefühler. Tür, Schloss und Taster (Türfalle) sind von Haus aus **nicht** dabei, lassen sich aber einzeln
   freigeben (die Türfalle schaltet dann nur für die eingestellte Taster-Dauer). Deckenventilatoren am IR-Sender
   kommen als zwei Geräte: Licht und Ventilator an/aus (bei reinen Umschalt-Tasten schaltet jeder Befehl um).
-  Klima und Messgeräte sind nicht dabei.
+  Rauchmelder kommen als „Smoke CO Alarm“ (Rauch, stumm, Batterie; ab Bridge 1.1.0). Klima und Messgeräte sind
+  nicht dabei.
 - **Koppeln:** *Einstellungen → Matter* zeigt QR-Code und Kopplungscode. In der App „Gerät hinzufügen → Matter“.
   Für ein zweites System dort „mit anderer App teilen“ oder hier **Kopplung öffnen** (15 min).
   Die Bridge ist nicht zertifiziert (Test-Hersteller 0xFFF1/0x8000): Apple fragt nach, Google Home braucht dafür
@@ -474,6 +487,7 @@ von sich aus, im Portal kann man schalten und Meldungen sehen. Einrichtung: [`po
 | GET | `/api/devices` | alle Geräte mit Status und Energie heute |
 | POST | `/api/devices/{id}/switch` | `{}` umschalten, `{"on":true}` setzen |
 | POST | `/api/devices/{id}/rpc` | `{"method":"Switch.GetStatus","params":{"id":0}}` beliebige RPC |
+| POST | `/api/devices/{id}/smoke/mute` | Rauchmelder: Alarm stummschalten (nur während des Alarms) |
 | POST | `/api/devices/{id}/name` | `{"name":"…"}` |
 | DELETE | `/api/devices/{id}` | Gerät und gespeicherte Werte entfernen |
 | GET | `/api/devices/{id}/power?hours=24` | Leistung je Minute |

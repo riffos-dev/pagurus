@@ -611,6 +611,21 @@ def on_event(dev, comp, ev):
         print("Automatik:", e, flush=True)
 
 
+def on_smoke(dev, state, why):
+    """Aus smoke.py: Rauchmelder meldet Rauch (state alarm), Ende (clear) oder Probealarm (test).
+    Regel-Ausloeser type "smoke": dev leer = jeder Rauchmelder, state wie oben (Standard alarm)."""
+    _recent[(dev, "smoke_" + state)] = time.time()
+    try:
+        for r, t in _rules(None, "smoke"):
+            if t.get("dev") and t["dev"] != dev:
+                continue
+            if (t.get("state") or "alarm") != state:
+                continue
+            fire(r, why)
+    except Exception as e:
+        print("Automatik:", e, flush=True)
+
+
 def went_offline(dev):
     """Aus bus.seen: Geraet ist gerade offline gegangen (Last Will oder Watchdog). Der letzte Stand bleibt in der
     Datenbank, aber nichts soll mit ihm weiterrechnen: Leistungsregeln mit „seit N min ueber/unter X W“ beginnen
