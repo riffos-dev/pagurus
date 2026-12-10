@@ -31,7 +31,9 @@ import cameras
 import climate
 import core
 import covers
+import coverq
 import demo
+import devsched
 import dhcp
 import energy_view
 import engine
@@ -304,6 +306,7 @@ def startup():
     engine.start(BUS)
     shade.start(BUS)
     covers.start(BUS)
+    devsched.start(BUS)
     winopen.start(BUS)
     climate.start(BUS)
     roomctl.start(BUS)
@@ -1326,6 +1329,39 @@ async def schedule_save(request: Request):
     return {"ok": True}
 
 
+@app.get("/api/schedules/devices")
+async def schedules_devices(request: Request):
+    """Zeitplaene, die direkt auf den Shellys liegen, und wie die Cloud sie uebernimmt."""
+    need(request, "admin")
+    return await asyncio.to_thread(devsched.scan)
+
+
+@app.post("/api/schedules/devices/import")
+async def schedules_devices_import(request: Request):
+    """{"devs": [...], "delete_rest": bool}: sichern, als Cloud-Zeitplaene anlegen, auf den Geraeten loeschen."""
+    need(request, "admin")
+    d = await request.json()
+    return {"devices": await asyncio.to_thread(devsched.import_devices, d.get("devs") or [], bool(d.get("delete_rest")))}
+
+
+@app.get("/api/clocks")
+async def clocks_get(request: Request):
+    """Zeitserver (sntp.server) und Uhrzeit je Geraet."""
+    need(request, "admin")
+    return {"devices": await asyncio.to_thread(devsched.clocks), "suggest": dhcp.ntp_server()}
+
+
+@app.post("/api/clocks")
+async def clocks_set(request: Request):
+    """{"server": "192.168.3.3", "devs": [...] (leer = alle)}: Geraete-Uhren auf diesen Zeitserver stellen."""
+    need(request, "admin")
+    d = await request.json()
+    try:
+        return {"devices": await asyncio.to_thread(devsched.set_clocks, d.get("server"), d.get("devs") or None)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @app.delete("/api/schedules/{sid}")
 def schedule_delete(sid: int, request: Request):
     need(request, "admin")
@@ -1504,6 +1540,13 @@ async def covers_settings(request: Request):
     d = await request.json()
     if "in_devs" in d:
         set_setting("covers_in_devs", bool(d["in_devs"]))
+    if "stagger_s" in d:                                  # Rollos versetzt fahren: Abstand in s (0 = gleichzeitig)
+        try:
+            set_setting("covers_stagger_s", max(0, min(coverq.MAX_S, int(float(d["stagger_s"])))))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Abstand in Sekunden (0–900)")
+    if "stagger_manual" in d:
+        set_setting("covers_stagger_manual", bool(d["stagger_manual"]))
     return covers.view()
 
 

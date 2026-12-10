@@ -11,6 +11,7 @@ und das jeweils fuer die Verzoegerungszeit. Dann fahren die Rollläden auf die B
 (nur nach unten – ein Rollladen, der schon weiter zu ist, bleibt). Endet die Beschattung, fahren sie
 wieder auf (oder auf die vorige Position), aber nur, wenn sie noch dort stehen, wo die Regel sie hingefahren hat.
 Wer einen Rollladen waehrend der Beschattung von Hand bewegt, hat Vorrang bis zum Ende dieser Beschattung.
+Mehrere Rollläden fahren versetzt (coverq).
 """
 import json
 import math
@@ -19,6 +20,7 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 
+import coverq
 import history
 from core import TZ, alert, dev_name, now_local, q, qid, setting
 
@@ -288,7 +290,7 @@ def _activate(r, c, s):
         if not st.get("pos_control") and st.get("state") == "closed":
             continue
         try:
-            move(dev, target)
+            coverq.submit(dev, lambda d=dev, t=target: move(d, t), f"Beschattung „{r['name']}“")
             s["moved"][dev] = {"prev": cur if cur is not None else (100 if st.get("state") == "open" else None),
                                "target": target}
         except Exception as e:
@@ -309,7 +311,7 @@ def _deactivate(r, c, s):
             continue
         back = 100 if c["end"] == "open" or m.get("prev") is None else int(m["prev"])
         try:
-            move(dev, back)
+            coverq.submit(dev, lambda d=dev, t=back: move(d, t), f"Beschattung „{r['name']}“")
         except Exception as e:
             alert(dev, "rule", f"Beschattung „{r['name']}“: {dev_name(dev)}: {e}")
     s["moved"] = {}

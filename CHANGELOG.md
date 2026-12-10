@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus Cloud 1.64.0
+## Pagurus Cloud 1.65.0
 - **Add-on Zigbee** (Standard aus, `ZIGBEE=1`): Zigbee2MQTT 2.14.4 als eigener Container `pagurus-zigbee`
   (`docker-compose.zigbee.yml`) am Broker der Cloud, startet ohne Einrichtungs-Assistenten. Koordinator per Netz
   (SLZB-06…, `ZIGBEE_PORT=tcp://IP:6638`, `ZIGBEE_ADAPTER`) oder USB-Stick (`docker-compose.zigbee-usb.yml`,
@@ -20,6 +20,23 @@
   Geräteliste mit Empfang und Batterie, Entfernen aus dem Zigbee-Netz, Wieder-Einbinden, Neustart, Link auf die
   Oberfläche von Zigbee2MQTT (Port 8091, Kennwort = `CLOUD_PASSWORD`).
 - Updater lädt bei eingebundenem Zigbee-Add-on die in der Compose-Datei festgelegte Zigbee2MQTT-Version mit.
+
+## Pagurus Cloud 1.64.0
+- **Rollos fahren versetzt.** Zeitpläne, Regeln, Szenen und Beschattung fahren mehrere Rollos nacheinander: das erste
+  sofort, dann je eins im Abstand von 60 s (Rubrik Rollos → *Versetzt fahren*, 0 = alle gleichzeitig). „Auch von
+  Hand“ (Standard an) gilt für *Alle auf/zu*, Räume und Szenen; ein einzelnes Rollo von Hand fährt immer sofort und
+  nimmt seine wartende Fahrt aus der Reihe. Wartende Rollos zeigen „⏳ folgt ca. …“.
+- **Zeitpläne von den Shellys übernehmen** (*Automatik → Zeitpläne → Von Geräten übernehmen*). Pläne, die direkt auf
+  einem Shelly liegen, brauchen dessen Uhr – die kommt aus dem Internet und fehlt nach einem Stromausfall ohne
+  Internet. Die Cloud rechnet Zeit und Sonnenauf-/untergang selbst. Übernommen werden Uhrzeit, Sonnenauf-/untergang
+  ± Versatz und Wochentage mit öffnen/schließen/Position, Schalten und Helligkeit; vorher Sicherung
+  (`data/zeitplaene-geraete/`), danach werden sie auf dem Gerät gelöscht. Anlass: Rollos sollen auch ohne Internet
+  nach Zeitplan fahren.
+- **Zeitserver im Gerätenetz** (Add-on DHCP/DNS, Dienst 1.1.0): NTP auf Port 123 mit der Uhr des Rechners, per
+  DHCP-Option 42 mitgegeben. *Einstellungen → Geräte → Uhrzeit der Geräte* zeigt Zeitserver und Uhrzeit je Gerät
+  und stellt Shellys und Pagurus-Geräte auf den eigenen Zeitserver.
+- Geräte-Sicherung (Einstellungen → Geräte) enthält bei Shellys jetzt auch die Zeitpläne des Geräts.
+- Demo: einige Demo-Geräte haben eigene Zeitpläne zum Ausprobieren.
 
 ## Pagurus Cloud 1.63.0
 - **Anwesenheit: wer ist zuhause?** Neuer Reiter *Automatik → Anwesenheit* (Modul `anwesenheit.py`, abschaltbar mit
