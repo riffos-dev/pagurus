@@ -21,6 +21,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 import coverq
+import history
 from core import TZ, alert, dev_name, now_local, q, qid, setting
 
 BUS = None
@@ -98,7 +99,7 @@ def fetch_weather():
 UNITS = {"temperature": "°C", "humidity": "%", "illuminance": "lx"}
 
 
-def sensor(dev, comp, st):
+def sensor(dev, comp, st, live=True):
     kind = comp.split(":")[0]
     v = None
     if kind == "temperature":
@@ -111,6 +112,8 @@ def sensor(dev, comp, st):
         return
     q("INSERT OR REPLACE INTO sensors(dev, comp, value, unit, ts) VALUES(?,?,?,?,?)",
       (dev, comp, float(v), UNITS.get(kind, ""), time.time()))
+    if live:
+        history.on_sensor(dev, comp, v)          # Verlauf (nur frische Werte, nicht gespeicherte vom Broker)
 
 
 def sensors():

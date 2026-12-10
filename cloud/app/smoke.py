@@ -21,6 +21,7 @@ import os
 import threading
 import time
 
+import history
 from core import alert, dev_name, q
 
 BUS = None                     # bus.BUS, wird von bus.py gesetzt
@@ -98,6 +99,7 @@ def _smoke(dev, comp, d, live):
     if not live or "alarm" not in d:
         return
     now = bool(d["alarm"])
+    history.state(dev, "smoke", 1 if now else 0)          # Verlauf: Zeitleiste Rauch
     if now and not was:
         _alarm_on(dev, comp, st)
     elif was and not now:
@@ -133,6 +135,7 @@ def _power(dev, d, live):
         st["ext_power"] = bool(d["external"].get("present"))
     p = st.get("battery")
     if live and isinstance(p, (int, float)):
+        history.value(dev, "battery", p)
         if p <= BAT_LOW and not st.get("bat_warned"):
             st["bat_warned"] = True
             alert(dev, "battery", f"{dev_name(dev)}: Batterie schwach ({p:.0f} %) – Rauchmelder-Batterie (CR123A) tauschen")

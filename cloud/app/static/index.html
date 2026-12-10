@@ -164,6 +164,18 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 <div class="card" id="bcard"><h2>Grundlast / Standby – letzte 7 Tage</h2><div class="l" style="margin-bottom:8px">Leistung, die ein Gerät fast immer zieht (10-%-Wert der Minutenwerte), hochgerechnet aufs Jahr.</div><div class="scroll"><table id="btab"></table></div></div>
 </section>
 
+<section class="tab" id="vl">
+<div class="card"><div class="row sp"><div class="row"><label class="l">Gerät</label><select id="vl_dev"></select><label class="ck l" style="font-size:12px" title="Beim Gerätewechsel die bisherigen Werte behalten"><input type="checkbox" id="vl_cmp" style="width:auto"> vergleichen</label></div>
+<a class="lk" id="vl_csv" style="display:none">Als CSV</a></div>
+<div class="row rng" id="vl_keys" style="gap:6px;margin-top:10px"></div><div class="row" id="vl_other" style="gap:6px;margin-top:8px"></div></div>
+<div class="card"><div class="row sp"><h2 style="margin:0">Verlauf</h2><div class="row rng" id="vl_rng"><a data-k="day" class="a">Tag</a><a data-k="week">Woche</a><a data-k="month">Monat</a><a data-k="year">Jahr</a><a id="vl_zr" style="display:none">⟲ zurück</a></div></div>
+<div class="row sp" style="margin:12px 0 4px"><button class="bt g s" id="vl_prev">‹</button><div style="text-align:center"><div class="v" id="vl_title">–</div><a class="lk" style="font-size:12px;visibility:hidden" id="vl_now">heute</a></div><button class="bt g s" id="vl_next">›</button></div>
+<div id="vl_charts"></div>
+<div class="l" style="margin-top:8px">Linie = Mittelwert, Fläche = Bereich zwischen kleinstem und größtem Wert. Mit der Maus einen Bereich ziehen zum Vergrößern. Verbrauch in kWh pro Tag/Monat: Reiter <a class="lk" onclick="goTab('en')">Energie</a>.</div>
+<div class="scroll" style="margin-top:12px"><table id="vl_tab"></table></div></div>
+<div class="card admin-only"><h2>Aufzeichnung</h2><div id="vl_cfgb" class="l">…</div></div>
+</section>
+
 <section class="tab" id="rl">
 <div class="card"><div class="row sp"><div><h2 style="margin:0 0 4px">Alle Rollos</h2><div id="rl_sum" class="l"></div></div>
 <div class="row user-only" style="gap:6px"><button class="bt g" onclick="rlAll('open')">▲ Alle auf</button><button class="bt g" onclick="rlAll('stop')">■ Stopp</button><button class="bt g" onclick="rlAll('close')">▼ Alle zu</button></div></div>
@@ -415,7 +427,7 @@ const dt=t=>new Date(t*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digi
 const hm=t=>new Date(t*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
 const devName=id=>{const d=DEVS.find(x=>x.id==id);return d?(d.name||d.id):id};
 // Navigation: Hauptbereiche, darunter Unterreiter; Bereiche ohne Inhalt werden ausgeblendet
-const NAV=[{t:'dv',n:'Geräte'},{g:'rol',n:'Rollos',ts:['rl','sh']},{g:'kli',n:'Klima',ts:['kl','hz']},{g:'hh',n:'Haushalt',ts:['wa','kg']},{t:'en',n:'Energie'},{t:'km',n:'Kameras'},{g:'aut',n:'Automatik',ts:['au','sc']},{t:'al',n:'Meldungen'},{t:'se',n:'Einstellungen'}];
+const NAV=[{t:'dv',n:'Geräte'},{g:'rol',n:'Rollos',ts:['rl','sh']},{g:'kli',n:'Klima',ts:['kl','hz']},{g:'hh',n:'Haushalt',ts:['wa','kg']},{t:'en',n:'Energie'},{t:'vl',n:'Verlauf'},{t:'km',n:'Kameras'},{g:'aut',n:'Automatik',ts:['au','sc']},{t:'al',n:'Meldungen'},{t:'se',n:'Einstellungen'}];
 const TN={rl:'Rollos',kl:'Heizen/Kühlen',hz:'Warmwasser',sh:'Beschattung',wa:'Wäsche',kg:'Kühlgeräte',au:'Regeln & Zeitpläne',sc:'Scripte'};
 let USED=null,NAV_ALL=false,CV_IN_DEVS=true,NAVSIG='',GLAST={};
 function tabOn(t){if(t=='sc')return isAdmin();if(NAV_ALL||!USED||!(t in USED))return true;return !!USED[t]||t==TAB}
@@ -625,7 +637,7 @@ ${!s.extras||s.extras.includes('swing_v')?`<button class="bt ${s.swing_v?'':'g'}
 ${smk?smkBlock(d,s,canSw()):''}${lk?lkBlock(d,s,canD(d)):''}${s.elevate?elvBlock(d,s,canD(d)):''}${fan?fanBlock(d,s,canD(d)):''}${fth?fthBlock(d,s,canD(d)):''}${s.wiz?wizBlock(d,s,canD(d)):''}
 ${s.brightness!=null&&d.online&&canD(d)?`<input type="range" class="bri" min="1" max="100" value="${s.brightness}" aria-label="Helligkeit" onchange="setBri('${esc(d.id)}',+this.value)">`:''}
 ${err.length?`<div class="err-l">⚠ ${err.map(e=>({overpower:'Überlast',overtemp:'Übertemperatur',stm_no_response:'Dimmer-Chip antwortet nicht',pm_no_response:'Messchip antwortet nicht',power_meter_failure:'Messchip antwortet nicht',obstruction:'Hindernis'}[e]||e)).join(', ')}</div>`:''}
-<div class="links">${d.ip&&!/^wiz-/.test(d.id)?`<a href="http://${esc(d.ip)}/" target="_blank" rel="noopener">Gerät öffnen</a>`:''}${pm&&!chs?`<a onclick="showEn('${esc(d.id)}')">Energie</a>`:''}${d.meter?`<a onclick="showEn('${esc(d.meter.id)}')">Energie</a>`:''}${d.meter_of?`<span class="l">Energiemesser für ${esc(devName(d.meter_of))}</span>`:''}${inp?`<a class="admin-only" onclick="btnDlg('${esc(d.id)}')">Taster …</a>`:''}${smk?`<a class="admin-only" onclick="smkRule('${esc(d.id)}')">Regel bei Rauch …</a>`:''}<a class="admin-only" onclick="devDlg('${esc(d.id)}')">Bearbeiten</a>${ctc!=null?`<span class="l" style="margin-left:auto;opacity:.7" title="Temperatur der Elektronik im Gerät">intern ${fmt(ctc,0,'°C')}</span>`:''}</div></div>`}
+<div class="links">${d.ip&&!/^wiz-/.test(d.id)?`<a href="http://${esc(d.ip)}/" target="_blank" rel="noopener">Gerät öffnen</a>`:''}${pm&&!chs?`<a onclick="showEn('${esc(d.id)}')">Energie</a>`:''}${d.meter?`<a onclick="showEn('${esc(d.meter.id)}')">Energie</a>`:''}${USED&&USED.vl&&ADDONS.history?`<a onclick="showVl('${esc(d.id)}')">Verlauf</a>`:''}${d.meter_of?`<span class="l">Energiemesser für ${esc(devName(d.meter_of))}</span>`:''}${inp?`<a class="admin-only" onclick="btnDlg('${esc(d.id)}')">Taster …</a>`:''}${smk?`<a class="admin-only" onclick="smkRule('${esc(d.id)}')">Regel bei Rauch …</a>`:''}<a class="admin-only" onclick="devDlg('${esc(d.id)}')">Bearbeiten</a>${ctc!=null?`<span class="l" style="margin-left:auto;opacity:.7" title="Temperatur der Elektronik im Gerät">intern ${fmt(ctc,0,'°C')}</span>`:''}</div></div>`}
 // Rauchmelder (Shelly Plus Smoke): schlaeft fast immer, meldet sich alle wakeup_period s; Stumm nur waehrend des Alarms
 const SMK_CAUSE={button:'Taste',periodic:'Rhythmus',alarm:'Alarm',status_update:'Meldung',poweron:'Batterie eingelegt'};
 function smkLine(d,s){const p=s.wakeup_period||86400,per=p>=3600?Math.round(p/3600)+' h':Math.round(p/60)+' min';
@@ -842,7 +854,7 @@ ${m?`<div><div class="v">${m.online&&m.apower!=null?fmt(m.apower,0,'W'):'–'}</
 ${(c.sched||[]).length?`<div class="csl">${c.sched.map(x=>`<div class="row sp ${x.enabled?'':'ack'}" style="padding:3px 0;border-top:1px solid var(--b)"><span><b>${esc(x.today||timeTxt(x.time))}</b> <span class="l">${daysTxt(x.days)}${x.time.startsWith('sun')&&x.today?' · '+esc(timeTxt(x.time)):''}</span></span>
 <span>${csTxt(x.action,s)}${x.enabled?'':' <span class="tag">aus</span>'} <a class="lk admin-only" style="font-size:12px" onclick="csDlg('${id}',${x.id})">Ändern</a></span></div>`).join('')}</div>`:'<div class="l" style="font-size:12px">Kein Zeitplan.</div>'}</div>
 <div class="row sp"><span class="l">Fenster offen: ${c.winopen?[c.winopen.sensors?c.winopen.sensors+' Kontakt'+(c.winopen.sensors>1?'e':''):'',c.winopen.drop?'Temperatursturz':''].filter(Boolean).join(' + '):'aus'}</span>
-<span class="row"><a class="lk admin-only" style="font-size:12px" onclick="rcDlg('${id}')">Raumregelung …</a><a class="lk admin-only" style="font-size:12px" onclick="woDlg('${id}')">Fenster offen …</a>${m?`<a class="lk" style="font-size:12px" onclick="showEn('${esc(m.id)}')">Energie</a>`:''}<a class="lk admin-only" style="font-size:12px" onclick="devDlg('${id}')">Gerät …</a></span></div></div>`}
+<span class="row"><a class="lk admin-only" style="font-size:12px" onclick="rcDlg('${id}')">Raumregelung …</a><a class="lk admin-only" style="font-size:12px" onclick="woDlg('${id}')">Fenster offen …</a>${USED&&USED.vl&&ADDONS.history?`<a class="lk" style="font-size:12px" onclick="showVl('${id}')">Verlauf</a>`:''}${m?`<a class="lk" style="font-size:12px" onclick="showEn('${esc(m.id)}')">Energie</a>`:''}<a class="lk admin-only" style="font-size:12px" onclick="devDlg('${id}')">Gerät …</a></span></div></div>`}
 function csTxt(a,s){return a.on?`<span style="color:${a.mode=='heat'?'#e8833a':a.mode=='cool'?'var(--a)':'inherit'}">${a.mode?esc(CLM[a.mode]):'Ein'}</span>${a.target_C!=null?' '+a.target_C+' °C':''}${a.fan?' · Lüfter '+esc(clFans(s||{}).find(f=>f[0]==a.fan)?.[1]||a.fan):''}`:'<span class="l">Aus</span>'}
 function csDlg(dev,sid){const c=CL.find(x=>x.dev==dev),x=sid?c.sched.find(y=>y.id==sid):{enabled:true,days:31,time:'06:30',action:{on:true,mode:(c.status||{}).mode||'heat',target_C:Math.round((c.status||{}).target_C||22)}};
 const a=x.action,sun=x.time.startsWith('sun'),kind=sun?(x.time.startsWith('sunrise')?'sunrise':'sunset'):'time',off=sun?(x.time.slice(kind.length)||'0'):'0';
@@ -1048,6 +1060,123 @@ await loadPeriod();
 const m=await api('energy/months?'+qd);$('mtab').innerHTML=m.length?'<tr><th>Monat</th><th class="n">Energie</th><th class="n">Kosten</th></tr>'+m.map(r=>`<tr><td>${new Date(r[0]+'-01').toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</td><td class="n">${kwh(r[1])}</td><td class="n">${eur(r[2])}</td></tr>`).join(''):'<tr><td class="empty">Noch keine Werte.</td></tr>';
 if(!dev){rankChart($('rchart'),await api('energy/by_device?days=30'));const b=await api('baseload');
 $('btab').innerHTML=b.devices.length?'<tr><th>Gerät</th><th class="n">Grundlast</th><th class="n">pro Jahr</th><th class="n">Kosten/Jahr</th></tr>'+b.devices.map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${fmt(x.w,1,'W')}</td><td class="n">${fmt(x.kwh_year,0,'kWh')}</td><td class="n">${eur(x.cost_year)}</td></tr>`).join('')+`<tr><th>Summe</th><th class="n">${fmt(b.total_w,1,'W')}</th><th class="n">${fmt(b.total_kwh_year,0,'kWh')}</th><th class="n">${eur(b.total_cost_year)}</th></tr>`:'<tr><td class="empty">Noch zu wenige Messwerte (mindestens eine Stunde je Gerät).</td></tr>'}}
+
+// ---------- Verlauf (history.py) ----------
+let VLS=[],VLSEL=[],VLK='day',VLD='',VLZ=null,VLR=null,VLT=0,VLPICK=null;
+try{VLSEL=JSON.parse(localStorage.vl_sel||'[]').filter(x=>typeof x=='number')}catch(e){}
+const VLC=['#2f9be0','#e8833a','#3fb950','#d29922','#a371f7','#f85149','#39c5cf','#db61a2','#79c0ff','#7ee787','#ffa657','#8a96a3'];
+const vlColor=id=>VLC[Math.max(VLSEL.indexOf(id),0)%VLC.length];
+const vlN=(v,u)=>v==null?'–':num(v,u=='A'||u=='Hz'?2:u=='°C'||u=='V'?1:Math.abs(v)<10&&v%1?1:0);
+const vlSave=()=>{localStorage.vl_sel=JSON.stringify(VLSEL)};
+function vlFmtT(t,res){const q=new Date(t*1000);if(res>=86400)return q.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+const a=q.toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});return res>=3600?a+'–'+new Date((t+res)*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):a}
+function vlDevs(){const m=new Map();for(const s of VLS)if(!m.has(s.dev))m.set(s.dev,s);
+return [...m.values()].sort((a,b)=>(a.gone-b.gone)||(a.room||'~').localeCompare(b.room||'~','de')||a.name.localeCompare(b.name,'de'))}
+function vlDefault(dev){const S=VLS.filter(s=>s.dev==dev),pick=S.filter(s=>/^(temperature|humidity):0$/.test(s.key));
+if(!pick.length){const p=S.find(s=>s.key=='power')||S.find(s=>s.kind=='metric'&&s.key!='devtemp');if(p)pick.push(p)}
+for(const k of ['on','open','smoke','lock','motion','moisture']){const x=S.find(s=>s.key==k);if(x){pick.push(x);break}}
+if(!pick.length&&S.length)pick.push(S[0]);return pick.map(s=>s.id)}
+async function loadVl(force){if(!ADDONS.history){$('vl_charts').innerHTML='<div class="empty">Verlauf ist abgeschaltet (HISTORY=0 in der .env).</div>';return}
+if(!force){if(VLK=='day'&&!VLD&&!VLZ&&Date.now()-VLT>60000)await vlData();return}
+VLS=await api('history/series');const sel=$('vl_dev'),cur=VLPICK||sel.value||localStorage.vl_dev||'',D=vlDevs();
+sel.innerHTML=D.length?D.map(s=>`<option value="${esc(s.dev)}">${esc(s.name)}${s.room?' · '+esc(s.room):''}${s.gone?' (gelöscht)':''}</option>`).join(''):'<option value="">Noch keine Werte</option>';
+if(D.some(s=>s.dev==cur))sel.value=cur;else{const e=VLS.find(s=>/^temperature:/.test(s.key)&&!s.gone);if(e)sel.value=e.dev}
+if(VLPICK&&sel.value==VLPICK){VLSEL=vlDefault(VLPICK);VLZ=null}VLPICK=null;
+VLSEL=VLSEL.filter(id=>VLS.some(s=>s.id==id));if(!VLSEL.length&&sel.value)VLSEL=vlDefault(sel.value);vlSave();
+vlKeys();await vlData();if(isAdmin())vlCfg().catch(e=>{$('vl_cfgb').textContent=e.message})}
+function showVl(id){VLPICK=id;localStorage.vl_dev=id;goTab('vl')}
+function vlKeys(){const dev=$('vl_dev').value,S=VLS.filter(s=>s.dev==dev);
+$('vl_keys').innerHTML=S.length?S.map(s=>{const on=VLSEL.includes(s.id);return `<a class="${on?'a':''}" data-id="${s.id}" style="${on?'background:'+vlColor(s.id):''}">${esc(s.label)}${s.unit?' <span style="opacity:.7">'+esc(s.unit)+'</span>':''}</a>`}).join(''):'';
+$('vl_keys').querySelectorAll('a').forEach(a=>a.onclick=()=>vlToggle(+a.dataset.id));
+const O=VLSEL.map(id=>VLS.find(s=>s.id==id)).filter(s=>s&&s.dev!=dev);
+$('vl_other').innerHTML=O.length?'<span class="l">Zum Vergleich:</span>'+O.map(s=>`<span class="tag" style="border-left:3px solid ${vlColor(s.id)}">${esc(s.name)} · ${esc(s.label)} <a class="lk" data-id="${s.id}" title="entfernen">✕</a></span>`).join(''):'';
+$('vl_other').querySelectorAll('a').forEach(a=>a.onclick=()=>vlToggle(+a.dataset.id))}
+function vlToggle(id){const i=VLSEL.indexOf(id);if(i>=0)VLSEL.splice(i,1);else{if(VLSEL.length>=12){toast('Höchstens 12 Werte gleichzeitig');return}VLSEL.push(id)}vlSave();vlKeys();vlData()}
+$('vl_dev').onchange=()=>{const d=$('vl_dev').value;localStorage.vl_dev=d;const n=vlDefault(d);VLSEL=$('vl_cmp').checked?[...VLSEL,...n.filter(x=>!VLSEL.includes(x))].slice(0,12):n;vlSave();vlKeys();vlData()};
+document.querySelectorAll('#vl_rng a[data-k]').forEach(a=>a.onclick=()=>{document.querySelectorAll('#vl_rng a[data-k]').forEach(x=>x.classList.remove('a'));a.classList.add('a');VLK=a.dataset.k;VLD='';VLZ=null;vlData()});
+$('vl_zr').onclick=()=>{VLZ=null;vlData()};
+$('vl_prev').onclick=()=>{if(VLR&&VLR.prev){VLD=VLR.prev;VLZ=null;vlData()}else if(VLZ){VLZ=null;vlData()}};
+$('vl_next').onclick=()=>{if(VLR&&VLR.next){VLD=VLR.next;VLZ=null;vlData()}};$('vl_now').onclick=()=>{VLD='';VLZ=null;vlData()};
+async function vlData(){const box=$('vl_charts');VLT=Date.now();
+if(!VLSEL.length){box.innerHTML='<div class="empty">Oben einen Messwert auswählen.</div>';$('vl_tab').innerHTML='';$('vl_csv').style.display='none';return}
+const qs=`ids=${VLSEL.join(',')}&`+(VLZ?`start=${VLZ[0]}&end=${VLZ[1]}`:`kind=${VLK}&date=${VLD}`),d=await api('history/data?'+qs);VLR=d;
+$('vl_title').textContent=d.title;$('vl_next').disabled=!d.next;$('vl_prev').disabled=!d.prev&&!VLZ;$('vl_now').style.visibility=VLD||VLZ?'visible':'hidden';$('vl_zr').style.display=VLZ?'':'none';
+$('vl_csv').style.display='';$('vl_csv').href='/api/history/export.csv?'+qs;
+const M=d.series.filter(s=>s.kind=='metric'),S=d.series.filter(s=>s.kind=='state'),U=[...new Set(M.map(s=>s.unit))];
+box.innerHTML=U.map((u,i)=>`<div class="chart" data-u="${i}" style="margin-top:${i?16:4}px"></div>`).join('')+(S.length?'<div class="chart" id="vl_st" style="margin-top:12px"></div>':'');
+U.forEach((u,i)=>vlChart(box.querySelector(`[data-u="${i}"]`),M.filter(s=>s.unit==u),u,d));if(S.length)vlStates($('vl_st'),S,d);vlTable(d)}
+function vlNice(lo,hi,zero){if(zero&&lo>0)lo=0;if(hi-lo<1e-9){hi+=1;if(!(zero&&lo==0))lo-=1}
+const raw=(hi-lo)/5,p=Math.pow(10,Math.floor(Math.log10(raw))),m=raw/p,st=(m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p;return[Math.floor(lo/st+1e-9)*st,Math.ceil(hi/st-1e-9)*st,st]}
+function vlTicks(t0,t1){const span=t1-t0,out=[],d=new Date(t0*1000),T=()=>d.getTime()/1000;t1-=span*0.03;d.setMinutes(0,0,0);
+if(span<=2.6*86400){const st=span<=1.1*86400?3:6;d.setHours(Math.ceil(d.getHours()/st)*st);if(T()<t0)d.setHours(d.getHours()+st);
+while(T()<=t1){out.push([T(),d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})]);d.setHours(d.getHours()+st)}return out}
+d.setHours(0);if(T()<t0)d.setDate(d.getDate()+1);
+if(span<=10*86400){while(T()<=t1){out.push([T(),d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})]);d.setDate(d.getDate()+1)}return out}
+if(span<=70*86400){const st=span<=35*86400?5:10;while(T()<=t1){const n=d.getDate();if(n==1||(n%st==0&&n<30))out.push([T(),d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})]);d.setDate(n+1)}return out}
+d.setDate(1);if(T()<t0)d.setMonth(d.getMonth()+1);while(T()<=t1){out.push([T(),d.toLocaleDateString('de-DE',{month:'short'})]);d.setMonth(d.getMonth()+1)}return out}
+function vlAt(pts,t,res){let a=0,b=pts.length-1;while(a<=b){const m=(a+b)>>1,p=pts[m];if(t<p[0])b=m-1;else if(t>=p[0]+res)a=m+1;else return p}return null}
+function vlHover(box,d,h,tipf){const svg=box.querySelector('svg'),ch=svg.querySelector('.ch'),sel=svg.querySelector('.sel'),w=W,t0=d.start,t1=d.end;let drag=null;
+const sx=e=>{const r=svg.getBoundingClientRect();return Math.min(Math.max((e.clientX-r.left)*w/r.width,PAD.l),w-PAD.r)},tAt=x=>t0+(x-PAD.l)/(w-PAD.l-PAD.r)*(t1-t0);
+svg.onmousedown=e=>{drag=sx(e);sel.setAttribute('x',drag);sel.setAttribute('width',0);sel.style.display=''};
+svg.onmousemove=e=>{const r=svg.getBoundingClientRect(),x=sx(e);if(drag!=null){sel.setAttribute('x',Math.min(drag,x));sel.setAttribute('width',Math.abs(x-drag))}
+ch.setAttribute('x1',x);ch.setAttribute('x2',x);ch.style.display='';const html=tipf(tAt(x));if(html)tip(box,html,x*r.width/w,Math.max(e.clientY-r.top,40));else box.querySelector('.tt').style.display='none'};
+svg.onmouseup=e=>{if(drag==null)return;const x=sx(e),a=Math.min(drag,x),b=Math.max(drag,x);drag=null;sel.style.display='none';if(b-a>8){VLZ=[Math.round(tAt(a)),Math.round(tAt(b))];vlData()}};
+svg.onmouseleave=()=>{drag=null;sel.style.display='none';ch.style.display='none';box.querySelector('.tt').style.display='none'}}
+const vlOverlay=(h,w)=>`<rect class="sel" y="${PAD.t}" height="${h-PAD.t-PAD.b}" fill="#2f9be0" fill-opacity=".15" style="display:none"/><line class="ch" y1="${PAD.t}" y2="${h-PAD.b}" stroke="#8a96a3" stroke-dasharray="3 3" style="display:none"/><rect x="${PAD.l}" y="0" width="${w-PAD.l-PAD.r}" height="${h}" fill="transparent" style="cursor:crosshair"/>`;
+function vlChart(box,G,u,d){setW(box);const w=W,h=w<1000?260:230,t0=d.start,t1=d.end;let lo=Infinity,hi=-Infinity;
+for(const s of G)for(const p of s.pts){lo=Math.min(lo,p[2]);hi=Math.max(hi,p[3])}
+if(lo==Infinity){box.innerHTML=`<div class="empty">${esc(G.map(s=>s.name+' · '+s.label).join(', '))}: keine Werte in diesem Zeitraum.</div>`;return}
+const[y0,y1,st]=vlNice(lo,hi,['W','%','lx','A','Ah','kWh','min'].includes(u));let dec=0;while(dec<3&&Math.abs(Math.round(st*10**dec)-st*10**dec)>1e-6)dec++;
+const X=t=>PAD.l+(w-PAD.l-PAD.r)*(t-t0)/(t1-t0),Y=v=>PAD.t+(h-PAD.t-PAD.b)*(1-(v-y0)/(y1-y0));let g='';
+for(let v=y0;v<=y1+st/2;v+=st){const y=Y(v);g+=`<line x1="${PAD.l}" x2="${w-PAD.r}" y1="${y}" y2="${y}" stroke="#2a333c"/><text x="${PAD.l-8}" y="${y+4}" text-anchor="end" font-size="12" fill="#8a96a3">${num(v,dec)}${v+st>y1+st/2?' '+esc(u):''}</text>`}
+for(const[t,l]of vlTicks(t0,t1))g+=`<line x1="${X(t)}" x2="${X(t)}" y1="${PAD.t}" y2="${h-PAD.b}" stroke="#1f272f"/><text x="${X(t)}" y="${h-8}" text-anchor="middle" font-size="12" fill="#8a96a3">${l}</text>`;
+if(y0<0&&y1>0)g+=`<line x1="${PAD.l}" x2="${w-PAD.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="#56606b"/>`;
+if(d.now>t0&&d.now<t1)g+=`<line x1="${X(d.now)}" x2="${X(d.now)}" y1="${PAD.t}" y2="${h-PAD.b}" stroke="#56606b" stroke-dasharray="2 4"/>`;
+for(const s of G){const c=vlColor(s.id),gap=s.res*1.5+1,cx=p=>X(p[0]+s.res/2).toFixed(1);let line='',band='',dots='',seg=[],prev=null;
+const fl=()=>{if(seg.length>1)band+='M'+seg.map(p=>cx(p)+','+Y(p[3]).toFixed(1)).join('L')+'L'+seg.slice().reverse().map(p=>cx(p)+','+Y(p[2]).toFixed(1)).join('L')+'Z';else if(seg.length==1)dots+=`<circle cx="${cx(seg[0])}" cy="${Y(seg[0][1]).toFixed(1)}" r="2.5" fill="${c}"/>`;seg=[]};
+for(const p of s.pts){const nb=prev==null||p[0]-prev>gap;if(nb)fl();seg.push(p);line+=(nb?'M':'L')+cx(p)+','+Y(p[1]).toFixed(1);prev=p[0]}fl();
+g+=`<path d="${band}" fill="${c}" fill-opacity="${G.length>1?.1:.2}"/><path d="${line}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>${dots}`}
+box.innerHTML=`<svg viewBox="0 0 ${w} ${h}">${g}${vlOverlay(h,w)}</svg><div class="tt"></div>`;
+const many=VLR.series.some(s=>s.dev!=G[0].dev);
+vlHover(box,d,h,t=>{let r='',ts=null,res=0;for(const s of G){const p=vlAt(s.pts,t,s.res);if(!p)continue;if(ts==null){ts=p[0];res=s.res}
+r+=`<div><span style="color:${vlColor(s.id)}">●</span> ${esc(many?s.name+' · '+s.label:s.label)}: <b>${vlN(p[1],u)} ${esc(u)}</b>${p[3]-p[2]>Math.abs(p[1])*0.02+0.05?` <span style="color:#8a96a3">${vlN(p[2],u)} … ${vlN(p[3],u)}</span>`:''}</div>`}
+return r?`<div style="color:#8a96a3;margin-bottom:2px">${vlFmtT(ts,res)}</div>`+r:''})}
+function vlSegs(s,t0,stop){const out=[];let a=t0,v=s.init,known=s.init!=null;for(const[ts,nv]of s.chg){if(ts>a&&a<stop&&known)out.push([a,Math.min(ts,stop),v]);a=Math.max(ts,t0);v=nv;known=true}if(a<stop&&known)out.push([a,stop,v]);return out}
+const VLLOCK={1:'#3fb950',2:'#d29922',3:'#d29922',4:'#d29922',5:'#e8833a',6:'#e8833a',7:'#e8833a',254:'#f85149'};
+function vlStCol(s,v,c){if(s.key=='online')return v?'#1d4a2a':'#f85149';if(s.key=='smoke'||s.key=='moisture')return v?'#f85149':null;if(s.key=='lock')return VLLOCK[v]||'#8a96a3';if(s.key=='door')return v==3?c:v==2?null:'#8a96a3';return v?c:null}
+const vlStTxt=(s,v)=>v==null?'unbekannt':(s.labels||{})[String(v)]||String(v);
+function vlStates(box,S,d){setW(box);const w=W,rh=30,h=S.length*rh+26,t0=d.start,t1=d.end,stop=Math.min(t1,d.now);
+const X=t=>PAD.l+(w-PAD.l-PAD.r)*(Math.min(Math.max(t,t0),t1)-t0)/(t1-t0),many=VLR.series.some(s=>s.dev!=S[0].dev);let g='';
+S.forEach((s,i)=>{const y=i*rh+16,c=vlColor(s.id);s._segs=vlSegs(s,t0,stop);
+g+=`<text x="${PAD.l}" y="${y-4}" font-size="11" fill="#b0bac5">${esc(many?s.name+' · '+s.label:s.label)}</text><rect x="${PAD.l}" y="${y}" width="${w-PAD.l-PAD.r}" height="12" rx="3" fill="#1a2129"/>`;
+for(const[a,b,v]of s._segs){const x=X(a),wd=Math.max(X(b)-x,1);if(v==null){g+=`<rect x="${x}" y="${y}" width="${wd}" height="12" fill="#56606b" fill-opacity=".35"/>`;continue}const col=vlStCol(s,v,c);if(col)g+=`<rect x="${x}" y="${y}" width="${wd}" height="12" fill="${col}"/>`}});
+for(const[t,l]of vlTicks(t0,t1))g+=`<text x="${X(t)}" y="${h-6}" text-anchor="middle" font-size="12" fill="#8a96a3">${l}</text>`;
+box.innerHTML=`<svg viewBox="0 0 ${w} ${h}">${g}${vlOverlay(h,w)}</svg><div class="tt"></div>`;
+vlHover(box,d,h,t=>{if(t>stop)return'';let r='';for(const s of S){const sg=s._segs.find(x=>t>=x[0]&&t<x[1]);if(!sg)continue;
+r+=`<div><span style="color:${vlColor(s.id)}">●</span> ${esc(many?s.name+' · '+s.label:s.label)}: <b>${esc(vlStTxt(s,sg[2]))}</b> <span style="color:#8a96a3">${hm(sg[0])}–${sg[1]>=stop&&stop<t1?'jetzt':hm(sg[1])} (${dur(sg[1]-sg[0])})</span></div>`}
+return r?`<div style="color:#8a96a3;margin-bottom:2px">${new Date(t*1000).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div>`+r:''})}
+function vlTable(d){const del=s=>isAdmin()?`<td class="n"><a class="lk" style="font-size:12px" onclick="vlDel(${s.id})" title="Verlauf dieses Werts löschen">✕</a></td>`:'';
+$('vl_tab').innerHTML='<tr><th>Wert</th><th class="n">Minimum</th><th class="n">Maximum</th><th class="n">Mittel / Summe</th>'+(isAdmin()?'<th></th>':'')+'</tr>'+d.series.map(s=>{const c=vlColor(s.id),x=s.stats||{},nm=`<td><span style="color:${c}">●</span> ${esc(s.name)} · ${esc(s.label)}</td>`;
+if(s.kind=='metric'){if(x.avg==null)return `<tr>${nm}<td class="n" colspan="3">keine Werte</td>${del(s)}</tr>`;
+return `<tr>${nm}<td class="n">${vlN(x.min,s.unit)} ${esc(s.unit)}<div class="l">${vlFmtT(x.min_ts,s.res)}</div></td><td class="n">${vlN(x.max,s.unit)} ${esc(s.unit)}<div class="l">${vlFmtT(x.max_ts,s.res)}</div></td><td class="n">Ø ${vlN(x.avg,s.unit)} ${esc(s.unit)}${x.wh!=null?`<div class="l">${kwh(x.wh)} · ${eur(costOf(x.wh))}</div>`:''}</td>${del(s)}</tr>`}
+const D=x.dur||{},K=x.count||{},keys=Object.keys(D).sort((a,b)=>D[b]-D[a]),bin=Object.keys(s.labels||{}).every(k=>k=='0'||k=='1');
+const txt=bin&&s.key!='online'?`${esc(vlStTxt(s,1))} ${dur(D['1']||0)} · ${K['1']||0}×`:keys.map(k=>`${esc(vlStTxt(s,+k))} ${dur(D[k])}${K[k]?' ('+K[k]+'×)':''}`).join(' · ')||'–';
+return `<tr>${nm}<td class="n" colspan="3">${txt}</td>${del(s)}</tr>`}).join('')}
+function vlDel(id){const s=VLS.find(x=>x.id==id);if(!confirm(`Verlauf von „${s?s.name+' · '+s.label:id}“ löschen?`))return;
+run(async()=>{await api('history/delete',{method:'POST',body:{ids:[id]}});VLSEL=VLSEL.filter(x=>x!=id);vlSave();await loadVl(true)},'Gelöscht')}
+const fmtMB=b=>b>=1048576?num(b/1048576,1)+' MB':num(b/1024,0)+' KB';
+async function vlCfg(){const c=await api('history/config');
+$('vl_cfgb').innerHTML=`<label class="ck"><input type="checkbox" id="vl_on" style="width:auto" ${c.on?'checked':''}> Aufzeichnung an</label>
+<div class="l" style="margin:10px 0 4px">Was aufgezeichnet wird</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 14px">${Object.entries(c.cat_names).map(([k,n])=>`<label class="ck"><input type="checkbox" data-c="${k}" style="width:auto" ${c.cats[k]?'checked':''}> ${esc(n)}</label>`).join('')}</div>
+<div class="f" style="margin-top:12px"><label>5-Minuten-Werte</label><div class="row"><input id="vl_k5" style="width:70px" inputmode="numeric" value="${c.keep_5m}"> Tage, danach nur Stundenwerte</div>
+<label>Stundenwerte</label><div class="row"><input id="vl_k60" style="width:70px" inputmode="numeric" value="${c.keep_1h||''}" placeholder="∞"> Tage (leer = unbegrenzt)</div>
+<label>Zustandswechsel</label><div class="row"><input id="vl_kst" style="width:70px" inputmode="numeric" value="${c.keep_state||''}" placeholder="∞"> Tage (leer = unbegrenzt)</div></div>
+<div class="row sp" style="margin-top:12px"><span class="l">history.db: ${fmtMB(c.size||0)} · ${c.rows?c.rows.series:0} Reihen · ${num(c.rows?c.rows.h5:0,0)} 5-Minuten-, ${num(c.rows?c.rows.h60:0,0)} Stunden-Werte, ${num(c.rows?c.rows.st:0,0)} Wechsel${c.since?' · seit '+new Date(c.since*1000).toLocaleDateString('de-DE'):''}</span>
+<div class="row"><button class="bt r s" onclick="vlClear()">Alles löschen</button><button class="bt" onclick="vlCfgSave()">Speichern</button></div></div>`}
+function vlCfgSave(){const cats={};document.querySelectorAll('#vl_cfgb [data-c]').forEach(x=>cats[x.dataset.c]=x.checked);
+run(async()=>{await api('history/config',{method:'POST',body:{on:$('vl_on').checked,cats,keep_5m:nIn($('vl_k5').value)||30,keep_1h:nIn($('vl_k60').value)||0,keep_state:nIn($('vl_kst').value)||0}});await vlCfg()},'Gespeichert')}
+function vlClear(){if(!confirm('Den ganzen Verlauf löschen? Energie pro Tag/Monat (Reiter Energie) bleibt erhalten.'))return;
+run(async()=>{await api('history/delete',{method:'POST',body:{all:true}});VLSEL=[];vlSave();await loadVl(true)},'Verlauf gelöscht')}
 
 // ---------- Automatik ----------
 const ACT={on:'einschalten (Rollladen: öffnen)',off:'ausschalten (Rollladen: schließen)',toggle:'umschalten',pos:'Rollladen auf Position',unlatch:'Tür öffnen (Schloss/Falle)',unlock:'Schloss aufschließen',lock:'Schloss abschließen'};
@@ -1323,7 +1452,7 @@ $('hs').textContent=(i.mqtt?'Broker verbunden':'⚠ Broker nicht verbunden')+' �
 $('bk').textContent=(i.broker||location.hostname)+':1883';{const b=i.broker||location.hostname;if(!$('g2_br').value)$('g2_br').value=b;if(!$('g2_net').value&&/^\d+\.\d+\.\d+\.\d+$/.test(b))$('g2_net').value=b.replace(/\.\d+$/,'.0/24')}$('me').textContent=ME.open?'Ohne Anmeldung (keine Benutzer angelegt)':'Angemeldet als '+ME.name;$('lo').style.display=ME.open?'none':'';renderNav()}
 let busy=false;
 async function refresh(force){if(busy&&!force)return;busy=true;try{await loadInfo();await loadDevs();await loadAl();
-if(TAB=='km')await loadCams(force);if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='au'&&force)await loadAuto();if(TAB=='sh')await loadShade();if(TAB=='rl')await loadRl(force);if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
+if(TAB=='km')await loadCams(force);if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='vl')await loadVl(force);if(TAB=='au'&&force)await loadAuto();if(TAB=='sh')await loadShade();if(TAB=='rl')await loadRl(force);if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
 refresh(true);setInterval(()=>{if(!$('dlg').open&&!document.hidden)refresh()},5000);
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 

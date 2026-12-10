@@ -14,6 +14,10 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   Stillstand und auffälligem Verbrauch
 - **Energie:** Leistungsverlauf 6 h bis 30 Tage mit Spitzenwerten und Zoom, Energie pro Tag/Monat mit Kosten,
   Verbrauch je Gerät, **Grundlast/Standby** mit Kosten pro Jahr, **CSV-Export** für Excel
+- **Verlauf:** Messwerte und Zustände langfristig – Leistung, Phasen L1–L3 (3EM), Temperatur, Feuchte, Helligkeit,
+  Klima, Rollo-Position, Batterie, Victron, dazu an/aus, Kontakte, Bewegung, Wasser, Rauch, Schloss, Eingänge und
+  online/offline. Kurven je Tag/Woche/Monat/Jahr mit Min/Max, mehrere Geräte zum Vergleich, Zoom, CSV-Export.
+  Alte Werte werden zu Stundenwerten verdichtet (siehe [Verlauf](#verlauf))
 - **Rollos:** eigene Rubrik mit allen Rollläden/Rollos nach Räumen – Auf/Stopp/Zu, Position in %, ganzer Raum
   oder alle auf einmal, Szenen mit Rollos, welche Beschattung gerade hält, nächster Zeitplan, Fehler (Hindernis,
   Überlast …), Kalibrieren
@@ -118,6 +122,34 @@ Selbst-Update. Gebaut wird das Paket von GitHub Actions (`cloud/windows/build.py
 inklusive Starttest auf Windows.
 
 Den Demo-Modus gibt es auch unter Linux: `DEMO=1` in der `.env` (bzw. `install.sh --demo`).
+
+## Verlauf
+
+Reiter **Verlauf**: Gerät wählen, Messwerte und Zustände anklicken (bis zu 12, auch von mehreren Geräten – Haken
+„vergleichen“ behält beim Gerätewechsel die bisherigen), Zeitraum Tag/Woche/Monat/Jahr, mit ‹ › blättern, mit der
+Maus einen Bereich zum Vergrößern ziehen. Linie = Mittelwert, Fläche = kleinster bis größter Wert. Zustände
+(an/aus, Kontakt offen, Bewegung, Schloss …) erscheinen als Zeitleiste, grau = Gerät war nicht erreichbar. Unter
+der Grafik stehen Minimum, Maximum und Mittel mit Zeitpunkt, bei Leistung die Energie und Kosten des Zeitraums,
+bei Schaltern die Einschaltdauer. **Als CSV** gibt den gewählten Zeitraum für Excel aus (Semikolon, Komma als
+Dezimalzeichen). Auf jeder Gerätekarte führt „Verlauf“ direkt dorthin.
+
+So wird gespeichert (eigene Datei `data/history.db`, unabhängig von `cloud.db`):
+- Jede Minute wird der aktuelle Wert jeder Reihe abgetastet – der zuletzt gemeldete gilt, bis ein neuer kommt,
+  solange das Gerät erreichbar ist (Batteriefühler höchstens 6 h). Das Mittel ist dadurch zeitgewichtet, bei
+  Leistung ergibt sich daraus die Energie. Kleinster und größter Wert kommen aus allen Meldungen.
+- **5-Minuten-Werte** (Standard 30 Tage), danach bleiben nur **Stundenwerte** (Standard unbegrenzt). Die Jahresansicht
+  fasst sie zu Tagen zusammen.
+- **Zustände** nur als Wechsel mit Zeitstempel (Standard unbegrenzt).
+- Beim ersten Start wird der vorhandene Leistungsverlauf (31 Tage) und das Klima-Protokoll übernommen.
+
+Unter *Verlauf → Aufzeichnung* (Administrator): Aufzeichnung an/aus, was aufgezeichnet wird (Leistung, Phasen,
+Spannung/Strom der Steckdosen, Fühler, Klima, Rollo, Batterie, Victron, Elektronik-Temperatur, Zustände,
+Erreichbarkeit), Aufbewahrung, Größe der Datei, einzelne Werte oder alles löschen. Grob 60 Bytes je Wert: 60 Reihen
+brauchen etwa 35 MB für 30 Tage 5-Minuten-Werte und etwa 35 MB pro Jahr Stundenwerte. `HISTORY=0` in der `.env`
+schaltet das Modul ganz ab. Verbrauch in kWh je Tag/Monat steht weiter im Reiter **Energie**.
+
+API: `GET /api/history/series`, `GET /api/history/data?ids=1,2&kind=day|week|month|year&date=JJJJ-MM-TT`
+(oder `start`/`end` als Unix-Zeit), `GET /api/history/export.csv?…` mit denselben Angaben.
 
 ## Geräte verbinden
 
