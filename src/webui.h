@@ -4,7 +4,7 @@
 #include <Arduino.h>
 
 const char INDEX_HTML[] PROGMEM = R"HTML(<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagurus OS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>RiffOS</title>
 <style>
 :root{--bg:#0f1419;--c:#1a2129;--fg:#e6e9ec;--m:#8a96a3;--a:#2f9be0;--on:#3fb950;--off:#56606b;--e:#f85149;--b:#2a333c}
 *{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -34,7 +34,7 @@ input[type=range]{padding:0;height:28px;accent-color:var(--a)}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:6px;display:none;color:#fff}
 code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px}
 </style></head><body>
-<header><h1 id="t">Pagurus OS</h1><span class="l" id="ver"></span></header>
+<header><h1 id="t">RiffOS</h1><span class="l" id="ver"></span></header>
 <main>
 <nav><a data-t="st" class="a">Status</a><a data-t="sw" id="swtab">Schalter</a><a data-t="wh">Aktionen</a><a data-t="wf">WLAN</a><a data-t="sy">System</a><a data-t="rp">RPC</a></nav>
 
@@ -160,7 +160,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px}
 <label class="ck"><input type="checkbox" id="c_ob">Hinderniserkennung</label>
 <div class="row"><div><label>Hindernis über (W)</label><input id="c_ot" type="number"></div><div><label>nach Anlauf (s)</label><input id="c_oh" type="number" step="0.1"></div>
 <div><label>Dann</label><select id="c_oa"><option value="stop">Anhalten</option><option value="reverse">Kurz zurückfahren</option></select></div></div>
-<div class="l" style="margin-top:8px">Kalibrieren: Der Rollladen fährt ganz zu, ganz auf und wieder zu und misst dabei die Fahrzeiten. Danach kann er Positionen anfahren. Die Endlagen erkennt Pagurus OS am Abschalten des Motors.</div>
+<div class="l" style="margin-top:8px">Kalibrieren: Der Rollladen fährt ganz zu, ganz auf und wieder zu und misst dabei die Fahrzeiten. Danach kann er Positionen anfahren. Die Endlagen erkennt RiffOS am Abschalten des Motors.</div>
 <div class="row"><button class="bt" onclick="saveCv()">Speichern</button><button class="bt g" onclick="if(confirm('Kalibrierfahrt starten? Der Rollladen fährt ganz zu, auf und wieder zu.'))cv('Calibrate')">Kalibrieren</button></div></div>
 <div class="card ix"><h2>Eingänge</h2>
 <div class="l">Shelly i3: drei Eingänge, kein Relais. Jeder Druck bzw. jede Flanke löst Ereignisse aus – für Aktionen (Webhooks), MQTT und die Pagurus Cloud (Taster).</div>
@@ -345,7 +345,7 @@ showCal();
 $('y_name').value=c.sys.device.name||'';$('y_tz').value=c.sys.location.tz;$('y_sntp').value=c.sys.sntp.server;$('y_led').checked=c.sys.ui.led;
 AV=!!c.sensoraddon;SH('.ax',AV);if(AV)xaFill(c);const x=c['input:100'];AO=!!x;if(x){$('x_name').value=x.name||'';$('x_type').value=x.type;$('x_rel').value=x.relay_action;$('x_inv').checked=x.invert;$('x_out').checked=x.addon_out_invert}document.querySelectorAll('.ao').forEach(e=>e.style.display=AO?'block':'none');
 const w=c.wifi.sta;$('w_ssid').value=w.ssid||'';$('w_mode').value=w.ipv4mode;$('w_ip').value=w.ip||'';$('w_nm').value=w.netmask||'';$('w_gw').value=w.gw||'';$('w_dns').value=w.nameserver||'';const f=w.fallback||{};$('w_fb').value=f.mode||'last';$('w_fip').value=f.ip||'';$('w_fnm').value=f.netmask||'';$('w_fgw').value=f.gw||'';$('w_fdns').value=f.nameserver||'';$('w_fbi').textContent=f.last?`Letzte DHCP-Adresse: ${f.last.ip} (Gateway ${f.last.gw})`:'Noch keine DHCP-Adresse gemerkt';stat();if(c.wifi.roam){$('w_roam').checked=c.wifi.roam.enable;$('w_rthr').value=c.wifi.roam.rssi_thr}
-const d=await rpc('Shelly.GetDeviceInfo');$('t').textContent=d.name||d.id;$('ver').textContent='Pagurus OS '+d.ver+' · '+d.model+' · '+d.id;document.title=d.name||d.id;
+const d=await rpc('Shelly.GetDeviceInfo');$('t').textContent=d.name||d.id;$('ver').textContent='RiffOS '+d.ver+' · '+d.model+' · '+d.id;document.title=d.name||d.id;
 showUpd(c.sys.updates,d.ver);showMq(c.mqtt);$('y_auth').placeholder=d.auth_en?'Passwort ist gesetzt':'kein Passwort gesetzt';
 const lm=await rpc('Shelly.ListMethods');if(!lm.methods.includes('Webhook.List'))document.querySelector('nav a[data-t=wh]').style.display='none';$('r_list').innerHTML=lm.methods.map(m=>`<option>${m}</option>`).join('');if(lm.methods.includes('Alexa.GetStatus')){$('ax').style.display='block';showAx(await rpc('Alexa.GetStatus'))}}
 const XAC={none:'nichts',on:'Relais an',off:'Relais aus'},xaSel=(id,v)=>`<select id="${id}">${Object.keys(XAC).map(k=>`<option value="${k}" ${k==v?'selected':''}>${XAC[k]}</option>`).join('')}</select>`;

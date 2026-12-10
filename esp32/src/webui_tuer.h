@@ -5,7 +5,7 @@
 #include <Arduino.h>
 
 const char INDEX_HTML[] PROGMEM = R"HTML(<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagurus Türspion</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>RiffOS Türspion</title>
 <style>
 :root{--bg:#0f1419;--c:#1a2129;--fg:#e6e9ec;--m:#8a96a3;--a:#2f9be0;--on:#3fb950;--e:#f85149;--w:#d29922;--b:#2a333c}
 *{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -24,7 +24,7 @@ label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}input,select
 .warn{color:var(--e)}.ok{color:var(--on)}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--m)}.dot.y{background:var(--on)}.dot.n{background:var(--e)}.dot.w{background:var(--w)}
 .src{padding:8px 0;border-top:1px solid var(--b)}.src:first-child{border-top:0}
 </style></head><body>
-<header><h1 id="ti">Pagurus Türspion</h1><nav><a data-t="h" class="a">Anzeige</a><a data-t="c">Cloud</a><a data-t="b">Bildschirm</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
+<header><h1 id="ti">RiffOS Türspion</h1><nav><a data-t="h" class="a">Anzeige</a><a data-t="c">Cloud</a><a data-t="b">Bildschirm</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
 <main>
 <section class="tab a" id="h">
 <div class="card"><h2>Tür</h2><div class="kv" id="dr"></div>
@@ -94,7 +94,7 @@ function render(){const g=S['tuer:0']||{},s=g.screen||{},m=g.motion||{},c=g.clou
  const u=S.sys;$('fv').innerHTML=`Version ${C?C._ver:''} · Laufzeit ${Math.floor(u.uptime/3600)} h ${Math.floor(u.uptime%3600/60)} min · RAM frei ${Math.round(u.ram_free/1024)} KB`+(u.available_updates&&u.available_updates.stable?` · <b>neu: ${u.available_updates.stable.version}</b>`:'')+(u.upd_error?` · <span class="warn">${esc(u.upd_error)}</span>`:'');
  $('ui').style.display=u.available_updates&&u.available_updates.stable?'':'none'}
 async function load(){try{S=await rpc('Shelly.GetStatus');render()}catch(e){}}
-async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'Pagurus Türspion';
+async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'RiffOS Türspion';
  $('u_fl').textContent=`Firmware-Datei hochladen (${i.variant}.bin)`;const g=C['tuer:0'];
  $('c_u').value=g.cloud||'';$('c_k').value=g.key||'-';$('c_r').value=g.ring_s;$('c_v').value=g.view_s;$('c_f').value=g.frame_ms;
  $('b_mo').value=g.mode;$('b_br').value=g.bright;$('b_di').value=g.dim;$('b_nb').value=g.night_bright;$('b_nf').value=g.night_from;$('b_nt').value=g.night_to;$('b_on').value=g.on_s;$('b_ds').value=g.dim_s;

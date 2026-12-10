@@ -620,7 +620,7 @@ void drawSetup() {
   if (screen == SC_SETUP && key == setupKey) return;
   setupKey = key; screen = SC_SETUP; cacheClear();
   tft.fillScreen(C_BG);
-  dtext(10, 22, "Pagurus Heizung", &FreeSansBold12pt7b, C_TEXT);
+  dtext(10, 22, "RiffOS Heizung", &FreeSansBold12pt7b, C_TEXT);
   dtext(310, 22, FW_VERSION, &FreeSans9pt7b, C_DIM, 2);
   int y = 58;
   auto line = [&](const String& s, uint16_t c, const GFXfont* f) { dtext(16, y, s, f, c); y += 25; };
@@ -743,7 +743,7 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
 
 // ======================= Start / Schleife =======================
 void dispBegin() {
-  Serial.printf("\n[disp] Pagurus OS %s %s, Reset-Grund %d, Heap %u\n", FW_VERSION, DEV_VARIANT,
+  Serial.printf("\n[disp] RiffOS %s %s, Reset-Grund %d, Heap %u\n", FW_VERSION, DEV_VARIANT,
                 (int)esp_reset_reason(), ESP.getFreeHeap());
   dispLoadCfg();
   Serial.printf("[disp] Quellen: ww %s/%d, zirk %s/%d, Drehung %d\n", dcfg.wwIp.c_str(), dcfg.wwSid,
@@ -765,7 +765,7 @@ void dispBegin() {
   ts.begin();
   ts.setRotation(dcfg.rot == 3 ? 1 : 3);
   tft.fillScreen(C_BG);
-  dtext(160, 118, "Pagurus Heizung", &FreeSansBold12pt7b, C_TEXT, 1);
+  dtext(160, 118, "RiffOS Heizung", &FreeSansBold12pt7b, C_TEXT, 1);
   Serial.println("[disp] Startbild gezeichnet");
 }
 

@@ -5,7 +5,7 @@
 #include <Arduino.h>
 
 const char INDEX_HTML[] PROGMEM = R"HTML(<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagurus Warmwasser-WP</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>RiffOS Warmwasser-WP</title>
 <style>
 :root{--bg:#0f1419;--c:#1a2129;--fg:#e6e9ec;--m:#8a96a3;--a:#2f9be0;--on:#3fb950;--e:#f85149;--w:#d29922;--b:#2a333c}
 *{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -26,7 +26,7 @@ label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}input,select
 table{width:100%;border-collapse:collapse}td{padding:6px 4px;border-top:1px solid var(--b);vertical-align:middle}td.c{font:12px ui-monospace,monospace;color:var(--m)}
 td input{width:90px;padding:6px}
 </style></head><body>
-<header><h1 id="ti">Pagurus Warmwasser-WP</h1><nav><a data-t="h" class="a">Wärmepumpe</a><a data-t="p">Parameter</a><a data-t="m">Modbus</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
+<header><h1 id="ti">RiffOS Warmwasser-WP</h1><nav><a data-t="h" class="a">Wärmepumpe</a><a data-t="p">Parameter</a><a data-t="m">Modbus</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
 <main>
 <section class="tab a" id="h">
 <div class="card"><h2 id="st_h">Speicher</h2>
@@ -118,7 +118,7 @@ function saveB(){const c={addr:+$('b_a').value,baud:+$('b_b').value,parity:+$('b
  run(async()=>{await rpc('BWWP.SetConfig',{config:c});await cfg()},'Gespeichert')}
 function scanB(){toast('Suche läuft (bis ~20 s) …',1);run(async()=>{const r=await rpc('BWWP.Scan');await cfg();toast(`Gefunden: Adresse ${r.addr}, ${r.baud} Baud, Parität ${['keine','ungerade','gerade'][r.parity]}`+(r.tC!=null?`, Speicher ${dez(r.tC,1)} °C`:''),1)})}
 async function load(){try{S=await rpc('Shelly.GetStatus');B=S['bwwp:0'];render()}catch(e){}}
-async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'Pagurus Warmwasser-WP';
+async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'RiffOS Warmwasser-WP';
  $('u_fl').textContent=`Firmware-Datei hochladen (${i.variant}.bin)`;fillB();
  $('s_n').value=C.sys.device.name||'';
  $('q_e').checked=C.mqtt.enable;$('q_s').value=C.mqtt.server||'';$('q_u').value=C.mqtt.user||'';$('q_t').value=C.mqtt.topic_prefix||'';
