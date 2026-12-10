@@ -25,6 +25,13 @@ die Windows-Firewall muss eingehende Verbindungen auf dem Port (Standard 8266) e
 import argparse, base64, concurrent.futures, gzip, hashlib, re, http.server, io, ipaddress, json, os, pathlib, socket, sys, threading, time
 import urllib.error, urllib.parse, urllib.request, uuid, zipfile
 
+# Windows-Konsole oder umgeleitete Ausgabe mit cp1252: Zeichen wie „→“ dürfen das Programm nicht abbrechen.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(errors="replace")
+    except Exception:
+        pass
+
 if getattr(sys, "frozen", False):            # als EXE (PyInstaller): bin/ liegt neben der EXE
     ROOT = pathlib.Path(sys.executable).resolve().parent
     CACHE = ROOT / ".cache"

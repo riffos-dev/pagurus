@@ -20,6 +20,15 @@
     Ziele einem Gerät zuordnen (vorher Sicherung).
   - Einstellungen → **Netz**: Betriebsart Aus / Nur mitlesen / Aktiv, Netz, Bereich, Lease-Dauer, Domain, DNS-Weiterleitung,
     Adressliste mit festen Adressen, „neu verbinden“, Protokoll. Native Installation: Dienst `pagurus-dhcp`.
+## Pagurus OS 1.32.1
+- **Heizungsdisplay (AZ-Touch): Badheizer im Hintergrund.** Auf der Seite HEIZUNG liest das Display den Heizlüfter
+  jetzt alle 20 s mit (Soll und Verbrauch alle 60 s, nach einem Fehler erst nach 60 s wieder). Die Seite BAD zeigt
+  beim Öffnen sofort aktuelle Werte und liest gleich danach frisch nach. `Display.GetStatus` meldet `bad.ok` damit
+  auch auf der Seite HEIZUNG richtig (vorher fast immer `false`, weil nur auf der Seite BAD abgefragt wurde).
+
+## Pagurus Werkzeug 1.0.7
+- Flasher und Werkzeug brechen nicht mehr ab, wenn die Windows-Konsole oder eine umgeleitete Ausgabe nur cp1252
+  kann (UnicodeEncodeError beim „→“ in der Logzeile). Nicht darstellbare Zeichen werden ersetzt.
 
 ## Pagurus OS 1.32.0
 - **Fühler am Shelly Add-on** (Varianten `pagurus-1-addon`, `pagurus-1pm-addon`): Das Gen1-Temperatur-Add-on kann
