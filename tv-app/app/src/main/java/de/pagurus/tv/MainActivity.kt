@@ -6,26 +6,26 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -40,22 +40,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-// ---------- Farben ----------
-internal val BG = Color(0xFF0F1418)
-internal val CARD = Color(0xFF1A2228)
-internal val CARD_F = Color(0xFF24313A)
+// ---------- Farben (RiffOS, wie Handy-App und Cloud) ----------
+internal val BG = Color(0xFF0F1419)
+internal val CARD = Color(0xFF1A2129)
+internal val CARD_ON = Color(0xFF1E2A33)
+internal val CARD_F = Color(0xFF283642)
 internal val TXT = Color(0xFFECEFF1)
-internal val DIM = Color(0xFF8A9AA5)
-internal val GREEN = Color(0xFF4CC38A)
+internal val DIM = Color(0xFF8A96A3)
+internal val GREEN = Color(0xFF3FB950)
+internal val ACCENT = Color(0xFF2F9BE0)
 internal val BLUE = Color(0xFF4EA8F0)
 internal val YELLOW = Color(0xFFF0B429)
-internal val RED = Color(0xFFEF5350)
+internal val LAMP = Color(0xFFF2C14E)
+internal val RED = Color(0xFFF85149)
+internal val WARN = Color(0xFFD29922)
+internal val ICON_BG = Color(0xFF26303A)
+internal val ICON_FG = Color(0xFFB8C2CC)
 
 class Prefs(ctx: Context) {
     private val p = ctx.getSharedPreferences("pagurus", Context.MODE_PRIVATE)
@@ -78,9 +85,18 @@ class Prefs(ctx: Context) {
     var selection: Set<String>?
         get() = if (p.contains("sel")) p.getStringSet("sel", emptySet())!!.toSet() else null
         set(v) = if (v == null) p.edit().remove("sel").apply() else p.edit().putStringSet("sel", v).apply()
-    var tab: Int
-        get() = p.getInt("tab", 0)
-        set(v) = p.edit().putInt("tab", v).apply()
+    /** zuletzt gewaehlter Reiter: fav, rooms, covers, overview, temps */
+    var tabKey: String
+        get() = p.getString("tabKey", "fav")!!
+        set(v) = p.edit().putString("tabKey", v).apply()
+    /** Anordnung (Favoriten, Raum-Reihenfolge) – Kopie aus der Cloud bzw. lokal, wenn die Cloud zu alt ist */
+    var layout: Layout
+        get() = try { Layout.of(org.json.JSONObject(p.getString("layout", "{}")!!), p.getBoolean("layout_local", false)) } catch (e: Exception) { Layout() }
+        set(v) = p.edit().putString("layout", v.json().toString()).putBoolean("layout_local", v.local).apply()
+    /** letzte Suche nach einer neuen Version (ms) */
+    var updChecked: Long
+        get() = p.getLong("updChecked", 0L)
+        set(v) = p.edit().putLong("updChecked", v).apply()
     /** Kameras (Reolink: Schnappschuss ueber /cgi-bin/api.cgi?cmd=Snap); Kamera 1 = Klingel-Kamera */
     var cams: List<Cam>
         get() = runCatching {
@@ -129,8 +145,8 @@ class MainActivity : ComponentActivity() {
         applyKeepOn(prefs.keepOn)
         AlertService.start(this)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(background = BG, surface = BG, onSurface = TXT, primary = GREEN)) {
-                Box(Modifier.fillMaxSize().background(BG)) { App(prefs) { applyKeepOn(it) } }
+            MaterialTheme(colorScheme = darkColorScheme(background = BG, surface = BG, onSurface = TXT, primary = ACCENT)) {
+                Box(Modifier.fillMaxSize().background(BG)) { App(prefs, { applyKeepOn(it) }) }
             }
         }
     }
@@ -147,97 +163,82 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+enum class Scr { MAIN, SETTINGS, PICKER, BELL, CAMERA, FAVS, ROOMS }
+
+/** Darf die App schalten? Licht & Rollos immer, die Anzeige-App nur mit „Schalten mit OK“. */
+fun canSwitch(prefs: Prefs) = BuildConfig.CONTROL || prefs.allowSwitch
+
 @Composable
-fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit) {
-    var settings by remember { mutableStateOf(prefs.token == null) }
-    var devices by remember { mutableStateOf<List<Device>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var updated by remember { mutableStateOf(0L) }
-    var reload by remember { mutableStateOf(0) }
+fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, startTab: String? = null, poll: Boolean = true) {
     val scope = rememberCoroutineScope()
-
-    LaunchedEffect(settings, reload) {
-        if (settings) return@LaunchedEffect
-        while (true) {
-            try {
-                devices = Api(prefs.url, prefs.token).devices()
-                error = null
-                updated = System.currentTimeMillis()
-            } catch (e: AuthException) {
-                error = "Anmeldung abgelaufen"
-                settings = true
-                return@LaunchedEffect
-            } catch (e: Exception) {
-                error = e.message ?: e.javaClass.simpleName
-            }
-            delay(if (BuildConfig.CONTROL && devices?.any { it.moving } == true) 1500 else if (BuildConfig.CONTROL) 3000 else 5000)
-        }
-    }
-
-    var picker by remember { mutableStateOf(false) }
-    val refresh: () -> Unit = {
-        scope.launch {
-            runCatching { devices = Api(prefs.url, prefs.token).devices(); updated = System.currentTimeMillis() }
-        }
-    }
-    val act: (suspend (Api) -> Unit) -> Unit = { f ->
-        scope.launch {
-            try {
-                val api = Api(prefs.url, prefs.token)
-                f(api)
-                delay(700)
-                devices = api.devices()
-                updated = System.currentTimeMillis()
-            } catch (e: Exception) {
-                error = e.message ?: e.javaClass.simpleName
-            }
-        }
-    }
-
-    var camera by remember { mutableStateOf(false) }
+    val m = model ?: remember { TvModel(prefs, scope) }
+    var scr by remember { mutableStateOf(if (prefs.token == null && model == null) Scr.SETTINGS else Scr.MAIN) }
     var camBell by remember { mutableStateOf(false) }
-    var bell by remember { mutableStateOf(false) }
+    var detail by remember { mutableStateOf<String?>(null) }
+    var settingsMsg by remember { mutableStateOf<String?>(null) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+
+    // Geraete laufend holen (Rollos in Fahrt: schneller)
+    LaunchedEffect(scr == Scr.SETTINGS, poll) {
+        if (scr == Scr.SETTINGS || !poll) return@LaunchedEffect
+        m.authLost = false
+        while (true) {
+            m.load()
+            if (m.authLost) { settingsMsg = "Anmeldung abgelaufen"; scr = Scr.SETTINGS; return@LaunchedEffect }
+            delay(if (m.devices?.any { it.moving } == true) 1500 else if (BuildConfig.CONTROL) 3000 else 5000)
+        }
+    }
+    // Neue Version? (hoechstens alle 6 Stunden nachsehen)
+    LaunchedEffect(poll) {
+        if (!poll) return@LaunchedEffect
+        delay(4000)
+        if (System.currentTimeMillis() - prefs.updChecked > 6 * 3600_000L) Updater.check(prefs)
+    }
+
     // Meldungen in der App, falls der Dienst nicht ueber anderen Apps einblenden darf
     var banner by remember { mutableStateOf<Alert?>(null) }
     LaunchedEffect(Unit) {
         AlertBus.flow.collect { a ->
             banner = a
-            if (a.isBell) { camBell = true; camera = true }
+            if (a.isBell && !BuildConfig.CONTROL) { camBell = true; scr = Scr.CAMERA }
         }
     }
     LaunchedEffect(banner) { if (banner != null) { delay(15_000); banner = null } }
 
+    val back = { scr = Scr.MAIN }
     Box(Modifier.fillMaxSize()) {
-        if (settings) {
-            BackHandler(enabled = prefs.token != null) { settings = false }
-            SettingsScreen(prefs, error, onKeepOn,
-                onPick = if (BuildConfig.CONTROL && devices != null) ({ settings = false; picker = true }) else null,
-                onBell = if (!BuildConfig.CONTROL && devices != null) ({ settings = false; bell = true }) else null,
-            ) {
-                error = null; settings = false; reload++
+        when (scr) {
+            Scr.SETTINGS -> {
+                BackHandler(enabled = prefs.token != null) { scr = Scr.MAIN }
+                SettingsScreen(prefs, settingsMsg ?: m.error.takeIf { prefs.token == null }, onKeepOn,
+                    onPick = if (BuildConfig.CONTROL) ({ scr = Scr.PICKER }) else null,
+                    onBell = if (!BuildConfig.CONTROL) ({ scr = Scr.BELL }) else null,
+                    onFavs = { scr = Scr.FAVS }, onRooms = { scr = Scr.ROOMS },
+                ) { settingsMsg = null; m.error = null; scr = Scr.MAIN }
             }
-        } else if (picker && devices != null) {
-            BackHandler { picker = false }
-            PickerScreen(prefs, devices!!) { picker = false }
-        } else if (bell && devices != null) {
-            BackHandler { bell = false }
-            BellScreen(prefs, devices!!) { bell = false }
-        } else if (camera) {
-            BackHandler { camera = false }
-            CameraScreen(prefs, camBell) { camera = false; camBell = false }
-        } else if (BuildConfig.CONTROL) {
-            ControlScreen(prefs, devices, error, updated, onSettings = { settings = true }, act = act)
-        } else {
-            MainScreen(
-                prefs, devices, error, updated,
-                onSettings = { settings = true },
-                onCamera = { camera = true },
-                onToggle = { d -> act { if (d.isPush) it.push(d.id) else it.toggle(d.id) } },
-            )
+            Scr.PICKER -> m.devices?.let { BackHandler(onBack = back); PickerScreen(prefs, it, back) } ?: run { scr = Scr.MAIN }
+            Scr.BELL -> m.devices?.let { BackHandler(onBack = back); BellScreen(prefs, it, back) } ?: run { scr = Scr.MAIN }
+            Scr.CAMERA -> { BackHandler { scr = Scr.MAIN; camBell = false }; CameraScreen(prefs, camBell) { scr = Scr.MAIN; camBell = false } }
+            Scr.FAVS -> FavEditScreen(m, back)
+            Scr.ROOMS -> RoomSortScreen(m, back)
+            Scr.MAIN -> MainScreen(prefs, m, startTab,
+                onSettings = { scr = Scr.SETTINGS }, onCamera = { scr = Scr.CAMERA },
+                onFavs = { scr = Scr.FAVS }, onRooms = { scr = Scr.ROOMS }, openDetail = { detail = it.id })
+        }
+        detail?.let { DeviceDialog(it, m, canSwitch(prefs)) { detail = null } }
+
+        // kurze Rueckmeldung unten
+        var noteVisible by remember { mutableStateOf(false) }
+        LaunchedEffect(m.noteAt) { if (m.noteAt > 0) { noteVisible = true; delay(4500); noteVisible = false } }
+        val note = m.note
+        if (noteVisible && note != null && detail == null) {
+            Text(note, color = if (note.startsWith("Fehler")) RED else TXT, fontSize = 17.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp)
+                    .background(CARD_F.copy(alpha = 0.97f), RoundedCornerShape(12.dp)).padding(horizontal = 20.dp, vertical = 10.dp))
         }
         banner?.let { a ->
             Column(Modifier.align(Alignment.TopEnd).padding(top = 90.dp, end = 48.dp).width(480.dp)
-                .background(CARD.copy(alpha = 0.96f), RoundedCornerShape(16.dp)).border(2.dp, if (a.isBell) YELLOW else GREEN, RoundedCornerShape(16.dp))
+                .background(CARD.copy(alpha = 0.97f), RoundedCornerShape(16.dp)).border(2.dp, if (a.isBell) YELLOW else GREEN, RoundedCornerShape(16.dp))
                 .padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Text(if (a.isBell) "🔔 Klingel" else a.name.ifEmpty { "Pagurus" }, color = if (a.isBell) YELLOW else GREEN, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(a.text, color = TXT, fontSize = 20.sp)
@@ -247,126 +248,97 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit) {
 }
 
 // ======================= Hauptansicht =======================
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun MainScreen(
-    prefs: Prefs, devices: List<Device>?, error: String?, updated: Long,
-    onSettings: () -> Unit, onCamera: () -> Unit, onToggle: (Device) -> Unit,
+    prefs: Prefs, m: TvModel, startTab: String?,
+    onSettings: () -> Unit, onCamera: () -> Unit, onFavs: () -> Unit, onRooms: () -> Unit, openDetail: (Device) -> Unit,
 ) {
-    var tab by remember { mutableStateOf(prefs.tab.coerceIn(0, 2)) }
+    val canSw = canSwitch(prefs)
+    val list = m.devices
+    // Licht & Rollos zeigt in „Räume“ nur die ausgewaehlten Lichter, Rollos und Taster
+    val roomDevs = list?.let { l -> if (BuildConfig.CONTROL) flat(l).filter { (it.isCover || lightCandidate(it)) && picked(prefs, it) }
+        else l.filter { !it.hiddenInList } }
+    val covers = list?.let { l -> flat(l).filter { it.isCover && (!BuildConfig.CONTROL || picked(prefs, it)) } }.orEmpty()
+    val tabs = buildList {
+        add("fav" to "Favoriten"); add("rooms" to "Räume")
+        if (covers.isNotEmpty()) add("covers" to "Rollos")
+        if (!BuildConfig.CONTROL) { add("overview" to "Übersicht"); add("temps" to "Temperaturen") }
+    }
+    var tab by remember { mutableStateOf(startTab ?: prefs.tabKey) }
+    val cur = if (tabs.any { it.first == tab }) tab else "fav"
+    val idx = tabs.indexOfFirst { it.first == cur }
+    val tabFr = remember { FocusRequester() }
+    val first = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    // Beim Oeffnen: Fokus auf die erste Kachel (sonst auf den Reiter)
+    LaunchedEffect(Unit) {
+        snapshotFlow { m.devices != null }.first { it }
+        delay(250)
+        runCatching { first.requestFocus() }.onFailure { runCatching { tabFr.requestFocus() } }
+    }
+    // Zurueck: erst zu den Favoriten, dann beendet die App
+    BackHandler(enabled = cur != "fav") {
+        tab = "fav"; prefs.tabKey = "fav"
+        scope.launch { delay(60); runCatching { tabFr.requestFocus() } }
+    }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Pagurus", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
-            Spacer(Modifier.width(32.dp))
-            TabRow(selectedTabIndex = tab) {
-                listOf("Übersicht", "Räume", "Temperaturen").forEachIndexed { i, t ->
-                    Tab(selected = tab == i, onFocus = { tab = i; prefs.tab = i }) {
-                        Text(t, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            Column {
+                Text(if (BuildConfig.CONTROL) "Licht & Rollos" else "Pagurus", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TXT, maxLines = 1)
+                Text("RiffOS", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
+            }
+            Spacer(Modifier.width(24.dp))
+            TabRow(selectedTabIndex = idx.coerceAtLeast(0), modifier = Modifier.focusRestorer { tabFr }) {
+                tabs.forEachIndexed { i, (k, label) ->
+                    Tab(selected = i == idx, onFocus = { tab = k; prefs.tabKey = k },
+                        modifier = if (i == idx) Modifier.focusRequester(tabFr) else Modifier) {
+                        Text(label, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                     }
                 }
             }
             Spacer(Modifier.weight(1f))
-            val st = when {
-                error != null -> "⚠ " + error
-                updated > 0 -> "aktualisiert " + SimpleDateFormat("HH:mm:ss", Locale.GERMANY).format(Date(updated))
-                else -> "verbinde …"
+            m.error?.let {
+                Text("⚠ $it", color = RED, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
+                Spacer(Modifier.width(12.dp))
             }
-            Text(st, color = if (error != null) RED else DIM, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 420.dp))
-            Spacer(Modifier.width(20.dp))
-            Text(SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date(now)), fontSize = 28.sp, color = TXT)
-            Spacer(Modifier.width(16.dp))
-            OutlinedButton(onClick = onCamera) { Text("📷", fontSize = 18.sp) }
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = onSettings) { Text("⚙", fontSize = 18.sp) }
-        }
-        Spacer(Modifier.height(16.dp))
-        val list = devices
-        if (list == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(error ?: "Lade Geräte …", color = DIM, fontSize = 22.sp)
-            }
-        } else if (tab == 0) {
-            Overview(list)
-        } else if (tab == 1) {
-            RoomsGrid(list.filter { !it.hiddenInList }, prefs.allowSwitch, onToggle)
-        } else {
-            TempGrid(list.filter { it.temperature != null && !it.hiddenInList })
-        }
-    }
-}
-
-@Composable
-fun RoomsGrid(list: List<Device>, allowSwitch: Boolean, onToggle: (Device) -> Unit) {
-    val groups = list.groupBy { it.room }.toSortedMap(compareBy<String> { it.isEmpty() }.thenBy { it.lowercase() })
-    LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Adaptive(400.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalItemSpacing = 16.dp,
-        contentPadding = PaddingValues(bottom = 32.dp, top = 4.dp),
-    ) {
-        groups.forEach { (room, devs) ->
-            item(key = "r:$room") { RoomPanel(room, devs, allowSwitch, onToggle) }
-        }
-    }
-}
-
-@Composable
-fun RoomPanel(room: String, devs: List<Device>, allowSwitch: Boolean, onToggle: (Device) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).padding(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 6.dp)) {
-            Text(room.ifEmpty { "Ohne Raum" }, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TXT,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            val temps = devs.mapNotNull { it.temperature }
-            if (temps.isNotEmpty()) Text(temps.joinToString(" / ") { t1(it) + " °C" }, fontSize = 20.sp, color = BLUE)
-        }
-        devs.forEach { d ->
-            DeviceRow(d, d.name, allowSwitch, onToggle)
-            d.channels.forEach { c -> DeviceRow(c, "   " + chName(c, d), allowSwitch, onToggle, sub = true) }
-        }
-    }
-}
-
-@Composable
-fun DeviceRow(d: Device, title: String, allowSwitch: Boolean, onToggle: (Device) -> Unit, sub: Boolean = false) {
-    val (state, color) = if (d.channels.isNotEmpty()) (d.chLabel + ": " + stateOf(d).first) to stateOf(d).second else stateOf(d)
-    val canToggle = allowSwitch && d.online && !d.locked && d.hasOutput && !d.status.optBoolean("meter_only")
-    Surface(
-        onClick = { if (canToggle) onToggle(d) },
-        modifier = Modifier.fillMaxWidth(),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = CARD_F,
-            contentColor = TXT, focusedContentColor = TXT),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, if (canToggle) GREEN else CARD_F))),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = if (sub) 4.dp else 7.dp)) {
-            if (!sub) Box(Modifier.size(9.dp).background(if (d.online) GREEN else RED, CircleShape)) else Spacer(Modifier.width(9.dp))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title + if (d.locked) " 🔒" else "", fontSize = if (sub) 14.sp else 16.sp, color = if (sub) DIM else TXT,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val vals = valuesOf(d)
-                if (vals.isNotEmpty()) Text(vals, fontSize = 13.sp, color = DIM, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (state.isNotEmpty()) {
+            Updater.available?.let { u ->
+                Btn("Update ${u.version}", icon = Icons.Rounded.SystemUpdate, primary = true, onClick = onSettings)
                 Spacer(Modifier.width(10.dp))
-                Text(state, fontSize = if (sub) 14.sp else 17.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1,
-                    modifier = Modifier.widthIn(max = 190.dp), overflow = TextOverflow.Ellipsis)
+            }
+            Text(SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date(now)), fontSize = 26.sp, color = TXT)
+            Spacer(Modifier.width(14.dp))
+            if (!BuildConfig.CONTROL) { Btn("", icon = Icons.Rounded.Videocam, onClick = onCamera); Spacer(Modifier.width(8.dp)) }
+            Btn("", icon = Icons.Rounded.Settings, onClick = onSettings)
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (list == null || roomDevs == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(m.error ?: "Lade Geräte …", color = DIM, fontSize = 22.sp) }
+            } else when (cur) {
+                "fav" -> FavoritesScreen(m, canSw, first, openDetail, onFavs)
+                "rooms" -> if (roomDevs.isEmpty() && BuildConfig.CONTROL)
+                    Empty("Keine Lichter oder Rollos ausgewählt", "⚙ → Geräte auswählen")
+                    else RoomsScreen(m, roomDevs, canSw, first, openDetail, onRooms, showScenes = canSw, expand = !BuildConfig.CONTROL)
+                "covers" -> CoversScreen(m, covers, canSw, first, openDetail)
+                "overview" -> Overview(list)
+                else -> TempGrid(list.filter { it.temperature != null && !it.hiddenInList }, m.layout.rooms)
             }
         }
     }
 }
 
 @Composable
-fun TempGrid(list: List<Device>) {
+fun TempGrid(list: List<Device>, roomOrder: List<String> = emptyList()) {
     if (list.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Keine Temperaturfühler gefunden", color = DIM, fontSize = 22.sp) }
         return
     }
-    val sorted = list.sortedWith(compareBy<Device> { it.room.isEmpty() }.thenBy { it.room.lowercase() }.thenBy { it.name.lowercase() })
+    val pos = sortRooms(list.map { it.room }.toSet(), roomOrder).withIndex().associate { it.value to it.index }
+    val sorted = list.sortedWith(compareBy<Device> { pos[it.room] ?: 0 }.thenBy { it.name.lowercase() })
     LazyVerticalGrid(
         columns = GridCells.Adaptive(250.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -484,11 +456,12 @@ fun valuesOf(d: Device): String {
     return out.joinToString(" · ")
 }
 
+
 // ======================= Einstellungen =======================
 @Composable
 fun SettingsScreen(
     prefs: Prefs, initialError: String?, onKeepOn: (Boolean) -> Unit, onPick: (() -> Unit)?, onBell: (() -> Unit)? = null,
-    onDone: () -> Unit,
+    onFavs: () -> Unit, onRooms: () -> Unit, onDone: () -> Unit,
 ) {
     var url by remember { mutableStateOf(prefs.url) }
     var user by remember { mutableStateOf(prefs.user) }
@@ -498,28 +471,36 @@ fun SettingsScreen(
     var msg by remember { mutableStateOf(initialError) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    val loggedIn = prefs.token != null
 
-    Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp), horizontalArrangement = Arrangement.spacedBy(48.dp, Alignment.CenterHorizontally)) {
+    Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 22.dp), horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally)) {
         Column(Modifier.width(520.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
-            Text(if (BuildConfig.CONTROL) "Pagurus Licht & Rollos" else "Pagurus Cloud verbinden", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
-            Spacer(Modifier.height(20.dp))
-            Field("Adresse", url, { url = it }, KeyboardType.Uri, Modifier.focusRequester(first))
+            Text(if (BuildConfig.CONTROL) "Licht & Rollos" else "Pagurus Cloud verbinden", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
+            Text("RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
+            Spacer(Modifier.height(16.dp))
+            if (loggedIn) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Btn("Zurück", Modifier.focusRequester(first), primary = true, icon = Icons.Rounded.ArrowBack, onClick = onDone)
+                    Btn("Favoriten …", icon = Icons.Rounded.Star, onClick = onFavs)
+                    Btn("Räume sortieren …", icon = Icons.Rounded.SwapVert, onClick = onRooms)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (onPick != null) Btn("Geräte auswählen …", icon = Icons.Rounded.Checklist, onClick = onPick)
+                    Btn("Bildschirm anlassen: " + if (keepOn) "an" else "aus") { keepOn = !keepOn; prefs.keepOn = keepOn; onKeepOn(keepOn) }
+                    if (!BuildConfig.CONTROL) Btn("Schalten mit OK: " + if (allowSw) "an" else "aus") { allowSw = !allowSw; prefs.allowSwitch = allowSw }
+                }
+                Spacer(Modifier.height(22.dp))
+            }
+            Field("Adresse der Cloud", url, { url = it }, KeyboardType.Uri, if (loggedIn) Modifier else Modifier.focusRequester(first))
             Field("Benutzer", user, { user = it })
             Field("Passwort", pw, { pw = it }, KeyboardType.Password, password = true)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { keepOn = !keepOn; prefs.keepOn = keepOn; onKeepOn(keepOn) }) {
-                    Text("Bildschirm anlassen: " + if (keepOn) "an" else "aus")
-                }
-                if (!BuildConfig.CONTROL) OutlinedButton(onClick = { allowSw = !allowSw; prefs.allowSwitch = allowSw }) {
-                    Text("Schalten mit OK: " + if (allowSw) "an" else "aus")
-                }
-                if (onPick != null) OutlinedButton(onClick = onPick) { Text("Geräte auswählen …") }
-            }
-            Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(enabled = !busy, onClick = {
+                Btn("Anmelden", primary = !loggedIn) {
+                    if (busy) return@Btn
                     busy = true; msg = "Verbinde …"
                     scope.launch {
                         try {
@@ -534,16 +515,33 @@ fun SettingsScreen(
                             busy = false
                         }
                     }
-                }) { Text("Anmelden") }
-                if (prefs.token != null) OutlinedButton(onClick = onDone) { Text("Zurück") }
+                }
             }
             msg?.let { Spacer(Modifier.height(12.dp)); Text(it, color = if (it.startsWith("Fehler") || it.contains("abgelaufen")) RED else DIM, fontSize = 16.sp) }
-            Spacer(Modifier.height(20.dp))
-            Text("Version ${BuildConfig.VERSION_NAME}", color = DIM, fontSize = 12.sp)
+            Spacer(Modifier.height(22.dp))
+            UpdateBox(prefs)
         }
         if (!BuildConfig.CONTROL) AlertSettings(prefs, onBell)
     }
 }
+
+/** Version + Aktualisieren (GitHub-Release tv-<Version> bzw. tv-schalten-<Version>). */
+@Composable
+fun UpdateBox(prefs: Prefs) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val u = Updater.available
+    Text("Version ${BuildConfig.VERSION_NAME}" + (u?.let { " · neu: ${it.version}" } ?: ""), color = if (u != null) LAMP else DIM, fontSize = 14.sp)
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (u != null) Btn("Jetzt aktualisieren", primary = true, icon = Icons.Rounded.SystemUpdate) {
+            if (!Updater.busy) scope.launch { Updater.install(ctx, u) }
+        }
+        Btn("Nach Update suchen", icon = Icons.Rounded.Refresh) { if (!Updater.busy) scope.launch { Updater.check(prefs, manual = true) } }
+    }
+    Updater.status?.let { Spacer(Modifier.height(8.dp)); Text(it, color = if (it.startsWith("Fehler")) RED else DIM, fontSize = 14.sp) }
+}
+
 
 /** Rechte Spalte der Anzeige-App: Kamera, Einblendungen, Klingel. */
 @Composable

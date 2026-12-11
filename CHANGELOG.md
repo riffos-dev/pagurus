@@ -1,5 +1,24 @@
 # Änderungen
 
+## Pagurus TV 1.3.0 / Licht & Rollos 1.3.0
+- **Übersichtlicher, wie die Handy-App 1.9.0.** Startseite sind die **Favoriten** (dieselben wie in Weboberfläche und
+  Handy-App, Cloud `/api/layout` ab 1.69.0) als Kacheln für Geräte und Szenen, darüber eine Zeile mit Strom,
+  Lichtern, offenen Fenstern und Außentemperatur. Favoriten auswählen und sortieren direkt am Fernseher
+  (Kachel *Favoriten bearbeiten*, ⚙ oder OK lang auf einer Kachel).
+- **Räume in der Reihenfolge aus der Cloud**, je Raum Kacheln statt Zeilen; *Räume sortieren* speichert die
+  Reihenfolge in der Cloud (gilt dann auch für Web und Handy). Ältere Cloud: nur auf dem Fernseher.
+- **Detailfenster** je Gerät (OK lang, bei Rollos/Klima/Fühlern schon mit OK): An/Aus, Dimmen in Stufen, Kanäle
+  einzeln, Rollo ▲ ■ ▼ und 25/50/75 %, alle Werte, Favorit an/aus.
+- **Reiter Rollos mit der Automatik je Rollo** (Cloud 1.71.0): Zeiten, Beschattung, Sturm-/Aussperrschutz, nächster
+  Schritt und Hinweise je Rollo; *Automatik an/aus*, *Heute pausieren*, *Jetzt so fahren*, *Automatik alle an/aus*.
+  *Alle auf/zu* fährt über die Cloud (versetzt, mit Aussperrschutz). „Rollos nach Sonne“ nur noch bei älterer Cloud,
+  alte TV-Sonne-Zeitpläne lassen sich löschen.
+- **RiffOS** in Kopfzeile, Startbanner und Farben.
+- **Selbst aktualisieren** über ⚙ (neueste APK aus dem GitHub-Release, der Fernseher fragt einmal nach); die App
+  meldet neue Versionen oben rechts.
+- Fernbedienung: Fokus beim Start auf der ersten Kachel, Zurück erst zu den Favoriten, Fokus bleibt beim Schalten,
+  Verschieben und Schließen von Fenstern erhalten.
+
 ## Pagurus OS 1.37.0
 - **RF Bridge: Direktempfang für Wetterstationen und Funkthermometer.** Deren Telegramme (Manchester/PWM, 40–200 Bit)
   liefert der EFM8 auch mit Portisch nur in Bruchstücken. Nach einem kleinen Umbau (Ausgang des Empfängers über
