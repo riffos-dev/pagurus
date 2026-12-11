@@ -190,9 +190,13 @@ let IMGU='';async function camLoop(){for(;;){const t0=Date.now();let ok=false;
 
 // ---- Schloss mit PIN/Rueckfrage
 const W={unlatch:['Tür öffnen','Die Tür wird entriegelt und geöffnet.','🚪 Öffnen'],unlock:['Aufschließen','Das Schloss wird aufgeschlossen.','🔓 Aufschließen']};
-function ask(v){PV=v;PIN='';$('ptitle').textContent=W[v][0];$('pin').style.display='flex';
- $('pinpad').style.display=D.pin?'':'none';$('conf').style.display=D.pin?'none':'block';$('ctext').textContent=W[v][1];$('cok').textContent=W[v][2];
- $('cok').onclick=()=>{closePin();act(v,'')};pinShow('PIN eingeben')}
+// Tür-PIN nach der ersten richtigen Eingabe merken, bis das Tablet/die App neu startet (sessionStorage lebt nur im Speicher der WebView)
+function memPin(){try{return sessionStorage.getItem('tpin')||''}catch(e){return ''}}
+function setMemPin(p){try{p?sessionStorage.setItem('tpin',p):sessionStorage.removeItem('tpin')}catch(e){}}
+function ask(v,forcePad){PV=v;PIN='';$('ptitle').textContent=W[v][0];$('pin').style.display='flex';
+ const mp=D.pin&&!forcePad?memPin():'',pad=D.pin&&!mp;
+ $('pinpad').style.display=pad?'':'none';$('conf').style.display=pad?'none':'block';$('ctext').textContent=W[v][1];$('cok').textContent=W[v][2];
+ $('cok').onclick=()=>{closePin();act(v,mp)};pinShow('PIN eingeben')}
 function pinShow(m,err){$('dots').textContent='•'.repeat(PIN.length);$('pmsg').textContent=m||'';$('pmsg').className=err?'err':''}
 function key(k){if(k=='⌫')PIN=PIN.slice(0,-1);else if(k=='✔'){if(PIN.length<4){pinShow('Mindestens 4 Ziffern',1);return}const p=PIN;PIN='';closePin();act(PV,p);return}
  else if(PIN.length<8)PIN+=k;pinShow('')}
@@ -201,9 +205,9 @@ $('keys').innerHTML=['1','2','3','4','5','6','7','8','9','⌫','0','✔'].map(k=
 async function act(v,pin){if(!D||!D.lock)return;BUSY=true;render();
  try{const r=await fetch(`/wd/${TOK}/act`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:D.lock.id,a:'lock',v:v||'lock',pin})});
   const j=await r.json().catch(()=>({}));
-  if(r.status==403){toast(j.detail||'PIN falsch',5000);if(/PIN falsch/.test(j.detail||'')){BUSY=false;ask(PV);pinShow(j.detail,1);return}}
+  if(r.status==403){if(pin&&pin==memPin())setMemPin('');toast(j.detail||'PIN falsch',5000);if(/PIN falsch/.test(j.detail||'')){BUSY=false;ask(PV,1);pinShow(j.detail,1);return}}
   else if(!r.ok)throw new Error(j.detail||'HTTP '+r.status);
-  else toast(j.queued?'Schloss schläft – Befehl wird beim Aufwachen ausgeführt':{unlatch:'Tür wird geöffnet',unlock:'Wird aufgeschlossen',lock:'Wird abgeschlossen'}[v||'lock'])}
+  else{if(pin&&D.pin)setMemPin(pin);toast(j.queued?'Schloss schläft – Befehl wird beim Aufwachen ausgeführt':{unlatch:'Tür wird geöffnet',unlock:'Wird aufgeschlossen',lock:'Wird abgeschlossen'}[v||'lock'])}}
  catch(e){toast(e.message,5000)}
  BUSY=false;H='';render()}
 

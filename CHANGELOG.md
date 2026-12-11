@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.71.2
+- **Türspion-Ansicht (Tablet): Tür-PIN nur einmal nach dem Neustart.** Nach der ersten richtigen Eingabe merkt sich
+  die Seite die PIN (nur im Arbeitsspeicher der App, `sessionStorage`). „Öffnen“/„Auf“ zeigen danach nur noch die
+  Rückfrage. Nach Neustart von Tablet oder App bzw. bei geänderter PIN wird sie wieder abgefragt.
+
 ## Pagurus Cloud 1.71.1
 - **Türspion-Ansicht (Tablet): „Öffnen“ und „Auf“ gingen ohne Tür-PIN nicht.** Ohne PIN an der Tafel blieb die
   Rückfrage leer (nur Titel und ✕, kein Bestätigen-Knopf). Jetzt erscheint „Abbrechen“ / „Öffnen“ bzw. „Aufschließen“.
