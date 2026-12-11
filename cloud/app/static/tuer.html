@@ -191,7 +191,7 @@ let IMGU='';async function camLoop(){for(;;){const t0=Date.now();let ok=false;
 // ---- Schloss mit PIN/Rueckfrage
 const W={unlatch:['Tür öffnen','Die Tür wird entriegelt und geöffnet.','🚪 Öffnen'],unlock:['Aufschließen','Das Schloss wird aufgeschlossen.','🔓 Aufschließen']};
 function ask(v){PV=v;PIN='';$('ptitle').textContent=W[v][0];$('pin').style.display='flex';
- $('pinpad').style.display=D.pin?'':'none';$('conf').style.display=D.pin?'none':'';$('ctext').textContent=W[v][1];$('cok').textContent=W[v][2];
+ $('pinpad').style.display=D.pin?'':'none';$('conf').style.display=D.pin?'none':'block';$('ctext').textContent=W[v][1];$('cok').textContent=W[v][2];
  $('cok').onclick=()=>{closePin();act(v,'')};pinShow('PIN eingeben')}
 function pinShow(m,err){$('dots').textContent='•'.repeat(PIN.length);$('pmsg').textContent=m||'';$('pmsg').className=err?'err':''}
 function key(k){if(k=='⌫')PIN=PIN.slice(0,-1);else if(k=='✔'){if(PIN.length<4){pinShow('Mindestens 4 Ziffern',1);return}const p=PIN;PIN='';closePin();act(PV,p);return}

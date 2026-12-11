@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Cloud 1.71.1
+- **Türspion-Ansicht (Tablet): „Öffnen“ und „Auf“ gingen ohne Tür-PIN nicht.** Ohne PIN an der Tafel blieb die
+  Rückfrage leer (nur Titel und ✕, kein Bestätigen-Knopf). Jetzt erscheint „Abbrechen“ / „Öffnen“ bzw. „Aufschließen“.
+
 ## Pagurus TV 1.3.1 / Licht & Rollos 1.3.1
 - **Updates von pagurus.dakonet.de:** Beide TV-Apps holen neue Versionen zuerst vom eigenen Update-Server
   (`/release/tv/tv.json` bzw. `schalten.json`, dort gespiegelt aus den GitHub-Releases) und prüfen die APK per SHA-256.
