@@ -1,5 +1,10 @@
 # Änderungen
 
+## Türspion-App 1.1.1
+- **Nach Stromausfall/Neustart blieb das Tablet auf „Webseite nicht verfügbar“ stehen.** Die App lädt beim Start
+  oft, bevor das WLAN verbunden ist. Die Fehlerseite galt als „geladen“, der Neuversuch alle 10 s lief nie an.
+  Jetzt zählt nur die echte Seite, die App lädt alle 10 s neu und zusätzlich sofort, sobald das WLAN da ist.
+
 ## Pagurus Cloud 1.71.2
 - **Türspion-Ansicht (Tablet): Tür-PIN nur einmal nach dem Neustart.** Nach der ersten richtigen Eingabe merkt sich
   die Seite die PIN (nur im Arbeitsspeicher der App, `sessionStorage`). „Öffnen“/„Auf“ zeigen danach nur noch die
