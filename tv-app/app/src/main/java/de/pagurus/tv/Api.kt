@@ -67,12 +67,47 @@ class Api(base: String, private val token: String?) {
     suspend fun cover(id: String, action: String) { call(sw(id), "POST", JSONObject().put("cover", action)) }
     suspend fun coverPos(id: String, pos: Int) { call(sw(id), "POST", JSONObject().put("pos", pos)) }
 
+    /** Wie call(), aber null, wenn die Cloud den Endpunkt nicht kennt (aeltere Version). */
+    private suspend fun callOrNull(path: String, method: String = "GET", body: JSONObject? = null): String? =
+        try { call(path, method, body) } catch (e: AuthException) { throw e } catch (e: IOException) {
+            if (e.message == "HTTP 404" || e.message == "HTTP 405" || e.message == "Not Found" || e.message == "Method Not Allowed") null else throw e
+        }
+
+    private fun enc(id: String) = java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20")
+
+    // ---------- Anordnung: Raum-Reihenfolge + Favoriten (Cloud ab 1.69.0, fuer den ganzen Haushalt) ----------
+    /** null = Cloud zu alt (dann merkt sich die App die Anordnung selbst). */
+    suspend fun layout(): Layout? = callOrNull("/api/layout")?.let { Layout.of(JSONObject(it)) }
+    /** Nur die uebergebenen Teile („rooms“ und/oder „favs“) speichern. null = Cloud zu alt. */
+    suspend fun saveLayout(part: JSONObject): Layout? = callOrNull("/api/layout", "POST", part)?.let { Layout.of(JSONObject(it)) }
+
+    // ---------- Rollos (Rubrik Rollos, Automatik je Rollo ab Cloud 1.71.0) ----------
+    /** /api/covers: je Rollo naechster Schritt, Beschattung, Fehler und Automatik; null = Cloud zu alt. */
+    suspend fun covers(): JSONObject? = callOrNull("/api/covers")?.let { JSONObject(it) }
+    /** Mehrere Rollos (versetzt, mit Aussperrschutz): action open/close/stop/pos. null = Cloud zu alt. */
+    suspend fun coversMove(ids: List<String>, action: String, pos: Int? = null): JSONObject? {
+        val b = JSONObject().put("ids", JSONArray(ids)).put("action", action)
+        if (pos != null) b.put("pos", pos)
+        return callOrNull("/api/covers/move", "POST", b)?.let { JSONObject(it) }
+    }
+    suspend fun autoOn(dev: String, on: Boolean) { call("/api/rolloauto/${enc(dev)}/on", "POST", JSONObject().put("on", on)) }
+    suspend fun autoPause(dev: String, on: Boolean) { call("/api/rolloauto/${enc(dev)}/pause", "POST", JSONObject().put("on", on)) }
+    /** „Jetzt so fahren“: Rollo auf die Soll-Position der Automatik; liefert den Text der Cloud. */
+    suspend fun autoApply(dev: String): String =
+        JSONObject(call("/api/rolloauto/${enc(dev)}/apply", "POST", JSONObject())).optString("result")
+    suspend fun autoAll(on: Boolean) { call("/api/rolloauto-all", "POST", JSONObject().put("on", on)) }
+
     // ---------- Szenen ----------
     suspend fun scenes(): List<Scene> {
         val arr = JSONArray(call("/api/scenes"))
         return (0 until arr.length()).map { Scene(arr.getJSONObject(it)) }
     }
-    suspend fun runScene(id: Int) { call("/api/scenes/$id/run", "POST", JSONObject()) }
+    /** Szene ausfuehren; liefert die Fehler der Cloud (leer = alles geschaltet). */
+    suspend fun runScene(id: Int): List<String> {
+        val r = runCatching { JSONObject(call("/api/scenes/$id/run", "POST", JSONObject())) }.getOrElse { if (it is IOException) throw it else JSONObject() }
+        val a = r.optJSONArray("errors") ?: return emptyList()
+        return (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }
+    }
     /** Szene anlegen/ueberschreiben (Rolle admin). actions: [{target:"dev:ID", mode:"on"|"off"|"pos:NN"}] */
     suspend fun saveScene(id: Int?, name: String, sort: Int, actions: JSONArray) {
         val b = JSONObject().put("name", name).put("sort", sort).put("actions", actions)
@@ -148,6 +183,17 @@ class Api(base: String, private val token: String?) {
     }
 }
 
+/** Anordnung aus /api/layout: Reihenfolge der Raeume und Favoriten („dev:<id>“ / „scene:<id>“). */
+data class Layout(val rooms: List<String> = emptyList(), val favs: List<String> = emptyList(), val local: Boolean = false) {
+    fun json(): JSONObject = JSONObject().put("rooms", JSONArray(rooms)).put("favs", JSONArray(favs))
+    companion object {
+        fun of(o: JSONObject, local: Boolean = false): Layout {
+            fun l(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() } } ?: emptyList()
+            return Layout(l("rooms"), l("favs"), local)
+        }
+    }
+}
+
 class Scene(j: JSONObject) {
     val id = j.optInt("id")
     val name: String = j.optString("name")
@@ -190,7 +236,11 @@ class Device(val j: JSONObject) {
     val todayWh = j.optDouble("today_wh", 0.0)
     val meter: JSONObject? = j.optJSONObject("meter")
 
+    val combinedInto: String = j.optString("combined_into").let { if (it == "null") "" else it }
     val isCover get() = comp.startsWith("cover:")
+    val isSmoke get() = comp.startsWith("smoke:")
+    val meterOnly get() = status.optBoolean("meter_only")
+    val coverState: String get() = status.optString("state")
     val isClimate get() = comp.startsWith("climate:")
     val isSensor get() = comp == "sensor:0"
     val isLock get() = comp == "lock:0"

@@ -1,11 +1,44 @@
-# Pagurus TV – Google-TV-Apps
+# Pagurus TV – Google-TV-Apps (RiffOS)
 
 Zwei Apps aus einem Code (Gradle-Flavors):
 
 | App | Paket | Release-Tag | Zweck |
 |---|---|---|---|
-| Pagurus | `de.pagurus.tv` | `tv-<Version>` | Anzeige: Zustände, Leistung, Temperaturen |
+| Pagurus | `de.pagurus.tv` | `tv-<Version>` | Anzeige: Zustände, Leistung, Temperaturen, Kameras, Klingel |
 | Pagurus Licht & Rollos | `de.pagurus.tv.schalten` | `tv-schalten-<Version>` | Licht und Rollos schalten |
+
+## Neu in 1.3.0 – wie die Handy-App
+
+![Favoriten](../docs/img/tv-app-favoriten.png)
+
+- **Favoriten sind die Startseite.** Es sind dieselben Favoriten wie in der Weboberfläche und der Handy-App
+  (Cloud ab 1.69.0, `/api/layout`, gilt für den ganzen Haushalt). Kacheln für Geräte und Szenen, oben eine Zeile
+  mit Strom, Lichtern, offenen Fenstern und Außentemperatur. Ändern: letzte Kachel *Favoriten bearbeiten*,
+  ⚙ → *Favoriten …* oder **OK lang** auf einer Kachel → *Als Favorit*.
+- **Räume in der Reihenfolge aus der Cloud** (wie Web und Handy), jeder Raum mit seinen Kacheln. Sortieren
+  unten in *Räume* oder unter ⚙ → *Räume sortieren …* – das speichert die Reihenfolge in der Cloud.
+  Ältere Cloud (vor 1.69.0): Favoriten und Reihenfolge bleiben nur auf dem Fernseher.
+- **Kacheln:** OK schaltet Lichter, Steckdosen und Taster direkt. Rollos, Klima, Fühler und mehrkanalige Geräte
+  öffnen mit OK ein **Detailfenster**; OK lang öffnet es bei jedem Gerät (Dimmen in Stufen, Kanäle einzeln,
+  alle Werte, Favorit). Zurück schließt es, der Fokus steht danach wieder auf der Kachel.
+- **Reiter Rollos** mit der **Automatik je Rollo** (Cloud 1.71.0): je Rollo Position, ▲ ■ ▼ 50 %, darunter
+  die Automatik (▲ Öffnen-Zeit · ▼ Schließen-Zeit · ☀ Beschattung · 🌬 Sturm · 🚪 Aussperrschutz), nächster Schritt,
+  Hinweise (Sturmschutz aktiv, Tür offen, heute pausiert, ruht nach Handbedienung) und die Knöpfe
+  *Automatik an/aus*, *Heute pausieren* und *Jetzt so fahren*. Oben *Alle auf / Stopp / Alle zu* (fahren über die
+  Cloud versetzt und mit Aussperrschutz) und *Automatik alle an/aus*. Eingerichtet wird die Automatik in der Cloud.
+  Die alten TV-Zeitpläne „Rollos nach Sonne“ lassen sich dort mit einem Knopf löschen.
+- **RiffOS** als Dachmarke in Kopfzeile und Startbanner, Farben wie Cloud und Handy-App.
+- **Selbst aktualisieren:** ⚙ → *Nach Update suchen* / *Jetzt aktualisieren* lädt die neueste APK aus dem
+  GitHub-Release (`tv-…` bzw. `tv-schalten-…`) und startet die Installation; der Fernseher fragt einmal nach.
+  Die App sucht auch selbst (höchstens alle 6 h) und zeigt dann oben *Update x.y.z*.
+  Einmalig nötig: *Unbekannte Apps installieren* für die App erlauben, oder per adb:
+  `adb shell appops set de.pagurus.tv REQUEST_INSTALL_PACKAGES allow` (bzw. `de.pagurus.tv.schalten`).
+- **Fernbedienung:** Alles ist mit dem Steuerkreuz erreichbar. Beim Start steht der Fokus auf der ersten Kachel,
+  Zurück springt erst zu *Favoriten* und beendet dann die App. Knöpfe bleiben während einer Anfrage wählbar,
+  damit der Fokus nicht verloren geht.
+
+![Rollos mit Automatik](../docs/img/tv-app-rollos.png)
+![Detailfenster](../docs/img/tv-app-details.png)
 
 ## Pagurus (Anzeige)
 
@@ -37,15 +70,15 @@ Aktualisiert alle 5 s.
 
 ![Licht & Rollos](../docs/img/tv-app-schalten.png)
 
-- Je Raum: Lichter (OK = an/aus, bei Dimmern ◀ ▶ = Helligkeit ∓10 %), Rollos mit Zustand, Position,
-  ▲ Auf / ■ Stopp / ▼ Zu / 50 %. Im Raumkopf „aus“ und „▲/▼ alle“, oben „Alle Lichter aus“.
+- Reiter *Favoriten*, *Räume* (oben die Szenen, je Raum „Licht aus“ und ▲/▼ für alle Rollos) und *Rollos*.
+- Lichter: OK = an/aus, Dimmer im Detailfenster (OK lang) in Stufen. Rollos: OK öffnet das Detailfenster.
 - Welche Geräte: automatisch Rollos, Dimmer und Schalter mit Licht/Lampe/Leuchte/LED/Spot … im Namen;
   ⚙ → *Geräte auswählen …* für die eigene Auswahl. Gesperrte Geräte (🔒) lassen sich nicht schalten.
 - **Szenen** (ab 1.1.0): Knöpfe für alle Szenen der Cloud (🎬 Film, 🌙 Abend, ⏻ Aus …). *＋ Szene speichern*
   speichert den jetzigen Zustand der angezeigten Lichter und Rollos als Film, Abend oder Aus (Rolle *admin*).
   Ohne Cloud-Szene „Aus“ schaltet ⏻ Aus alle angezeigten Lichter aus.
-- **☀ Rollos nach Sonne**: legt in der Cloud je Rollo zwei Zeitpläne an (Auf bei Sonnenaufgang, Zu bei
-  Sonnenuntergang, Name „TV-Sonne …“); nochmal drücken löscht sie. Braucht den Standort in der Cloud.
+- **☀ Rollos nach Sonne** (nur bei Cloud vor 1.71.0, danach übernimmt die Automatik je Rollo): legt in der Cloud
+  je Rollo zwei Zeitpläne an (Name „TV-Sonne …“); nochmal drücken löscht sie.
 - **Statusleiste**: welche Lichter an sind, welche Fenster offen, welche Rollos gerade fahren.
 - Interne Gerätetemperaturen werden in keiner der Apps angezeigt.
 
@@ -63,10 +96,10 @@ Neue Versionen lassen sich über die alte installieren (fester Signierschlüssel
 
 - Erster Start: Adresse der Cloud (Standard `http://192.168.4.102:8080`), Benutzer, Passwort → *Anmelden*.
   Die App holt sich über `/api/login` ein Token und benutzt danach nur noch `Authorization: Bearer …`.
-- Oben: Reiter *Räume* / *Temperaturen*, Uhr, ⚙ für die Einstellungen.
+- Oben: Reiter *Favoriten* / *Räume* / *Rollos* / *Übersicht* / *Temperaturen*, Uhr, 📷, ⚙ für die Einstellungen.
 - *Bildschirm anlassen*: TV geht nicht in den Bildschirmschoner (Standard an).
-- *Schalten mit OK*: Geräte mit Relais lassen sich mit OK umschalten (Standard aus, braucht Rolle *user*).
-  Gesperrte Geräte (🔒) bleiben unberührt.
+- *Schalten mit OK*: Geräte lassen sich mit OK umschalten, Rollos und Automatik bedienen (Standard aus, braucht
+  Rolle *user*). Ohne den Haken öffnet OK nur das Detailfenster. Gesperrte Geräte (🔒) bleiben unberührt.
 
 ## Bauen
 
