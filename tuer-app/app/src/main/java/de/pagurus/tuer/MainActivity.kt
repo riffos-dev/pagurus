@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private var kioskPause = false
     private var geladen = false
+    private var fehlgeschlagen = false   // Ladefehler der aktuellen Seite (Fehlerseite zaehlt nicht als geladen)
     private var wake: PowerManager.WakeLock? = null
     lateinit var sprech: Sprech
 
@@ -69,7 +70,8 @@ class MainActivity : Activity() {
                     if (r.isForMainFrame) fehler("Cloud nicht erreichbar (${e.description}) – neuer Versuch in 10 s")
                 }
                 override fun onPageFinished(v: WebView, url: String) {
-                    if (!url.startsWith("data:") && !url.startsWith("about:")) { geladen = true; info.visibility = View.GONE }
+                    if (fehlgeschlagen || url.startsWith("data:") || url.startsWith("about:")) return
+                    geladen = true; info.visibility = View.GONE
                 }
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !r.url.toString().startsWith(cfg.cloud)
             }
@@ -88,6 +90,20 @@ class MainActivity : Activity() {
         ui.postDelayed(object : Runnable {          // Waechter: Seite haengt oder Cloud war weg
             override fun run() { if (!geladen && cfg.eingerichtet) laden(); ui.postDelayed(this, 10_000) }
         }, 10_000)
+        netzBeobachten()
+    }
+
+    /** Sobald das WLAN (wieder) da ist und die Seite fehlt: sofort neu laden statt auf den Waechter zu warten */
+    private fun netzBeobachten() {
+        if (Build.VERSION.SDK_INT < 24) return
+        try {
+            val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(n: android.net.Network) {
+                    ui.postDelayed({ if (!geladen && cfg.eingerichtet) laden() }, 1500)
+                }
+            })
+        } catch (_: Exception) { }
     }
 
     /** Mikrofon fuers Gegensprechen: als Device Owner still erlauben, sonst einmal fragen */
@@ -102,10 +118,11 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    fun laden() { geladen = false; web.loadUrl(cfg.url()) }
+    fun laden() { geladen = false; fehlgeschlagen = false; web.loadUrl(cfg.url()) }
 
     private fun fehler(t: String) {
         geladen = false
+        fehlgeschlagen = true
         info.text = "$t\n${cfg.url()}"
         info.visibility = View.VISIBLE
         helligkeit(cfg.hell)
