@@ -28,8 +28,10 @@ Zwei Apps aus einem Code (Gradle-Flavors):
   Cloud versetzt und mit Aussperrschutz) und *Automatik alle an/aus*. Eingerichtet wird die Automatik in der Cloud.
   Die alten TV-Zeitpläne „Rollos nach Sonne“ lassen sich dort mit einem Knopf löschen.
 - **RiffOS** als Dachmarke in Kopfzeile und Startbanner, Farben wie Cloud und Handy-App.
-- **Selbst aktualisieren:** ⚙ → *Nach Update suchen* / *Jetzt aktualisieren* lädt die neueste APK aus dem
-  GitHub-Release (`tv-…` bzw. `tv-schalten-…`) und startet die Installation; der Fernseher fragt einmal nach.
+- **Selbst aktualisieren:** ⚙ → *Nach Update suchen* / *Jetzt aktualisieren* lädt die neueste APK vom
+  Update-Server `https://pagurus.dakonet.de/release/tv/` (ab 1.3.1, mit SHA-256-Prüfung; ist er nicht erreichbar,
+  direkt aus dem GitHub-Release `tv-…` bzw. `tv-schalten-…`) und startet die Installation; der Fernseher fragt
+  einmal nach. Der Update-Server spiegelt die GitHub-Releases alle 3 Stunden (Workflow im privaten App-Repo).
   Die App sucht auch selbst (höchstens alle 6 h) und zeigt dann oben *Update x.y.z*.
   Einmalig nötig: *Unbekannte Apps installieren* für die App erlauben, oder per adb:
   `adb shell appops set de.pagurus.tv REQUEST_INSTALL_PACKAGES allow` (bzw. `de.pagurus.tv.schalten`).
@@ -84,7 +86,8 @@ Aktualisiert alle 5 s.
 
 ## Installation
 
-APK aus dem GitHub-Release `tv-<Version>` (oder Drive: *Pagurus Sicherung/Releases/TV-App*) auf den
+APK aus dem GitHub-Release `tv-<Version>`, von `https://pagurus.dakonet.de/release/tv/` (oder Drive:
+*Pagurus Sicherung/Releases/TV-App*) auf den
 Fernseher bringen, z. B.:
 
 - `adb connect <tv-ip>` und `adb install -r pagurus-tv-<version>.apk` (Entwickleroptionen → USB-/Netzwerk-Debugging)
