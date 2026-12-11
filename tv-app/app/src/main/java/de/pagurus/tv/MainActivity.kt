@@ -525,7 +525,7 @@ fun SettingsScreen(
     }
 }
 
-/** Version + Aktualisieren (GitHub-Release tv-<Version> bzw. tv-schalten-<Version>). */
+/** Version + Aktualisieren (pagurus.dakonet.de/release/tv/, ersatzweise GitHub-Release tv-… bzw. tv-schalten-…). */
 @Composable
 fun UpdateBox(prefs: Prefs) {
     val ctx = androidx.compose.ui.platform.LocalContext.current

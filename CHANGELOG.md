@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus TV 1.3.1 / Licht & Rollos 1.3.1
+- **Updates von pagurus.dakonet.de:** Beide TV-Apps holen neue Versionen zuerst vom eigenen Update-Server
+  (`/release/tv/tv.json` bzw. `schalten.json`, dort gespiegelt aus den GitHub-Releases) und prüfen die APK per SHA-256.
+  Ist der Server nicht erreichbar, suchen sie wie bisher direkt bei GitHub.
+
 ## Pagurus TV 1.3.0 / Licht & Rollos 1.3.0
 - **Übersichtlicher, wie die Handy-App 1.9.0.** Startseite sind die **Favoriten** (dieselben wie in Weboberfläche und
   Handy-App, Cloud `/api/layout` ab 1.69.0) als Kacheln für Geräte und Szenen, darüber eine Zeile mit Strom,

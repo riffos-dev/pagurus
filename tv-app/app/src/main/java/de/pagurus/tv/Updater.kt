@@ -21,18 +21,22 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Selbst aktualisieren: sucht im (oeffentlichen) GitHub-Repo riffos-dev/pagurus das neueste Release
- * tv-<Version> (Anzeige) bzw. tv-schalten-<Version> (Licht & Rollos), laedt die APK und uebergibt sie dem
+ * Selbst aktualisieren: fragt zuerst den Update-Server https://pagurus.dakonet.de/release/tv/ (tv.json bzw.
+ * schalten.json, gespiegelt aus den GitHub-Releases), ist der nicht erreichbar, direkt das (oeffentliche)
+ * GitHub-Repo riffos-dev/pagurus nach dem neuesten Release tv-<Version> (Anzeige) bzw. tv-schalten-<Version>
+ * (Licht & Rollos). Laedt die APK, prueft die SHA-256 (vom Update-Server) und uebergibt sie dem
  * Paketinstaller. Der Fernseher fragt einmal „Installieren?“ – mit OK bestaetigen.
  * Beim ersten Mal muss „Unbekannte Apps installieren“ fuer diese App erlaubt sein
  * (oder per adb: appops set <paket> REQUEST_INSTALL_PACKAGES allow).
  */
 object Updater {
     private const val API = "https://api.github.com/repos/riffos-dev/pagurus"
+    private const val MIRROR = "https://pagurus.dakonet.de/release/tv/"
+    private val KEY = if (BuildConfig.CONTROL) "schalten" else "tv"
     private val TAG = if (BuildConfig.CONTROL) Regex("^refs/tags/tv-schalten-(\\d+(?:\\.\\d+)*)$") else Regex("^refs/tags/tv-(\\d+(?:\\.\\d+)*)$")
     private val PREFIX = if (BuildConfig.CONTROL) "tv-schalten-" else "tv-"
 
-    class Rel(val version: String, val url: String, val size: Long)
+    class Rel(val version: String, val url: String, val size: Long, val sha256: String = "")
 
     var available by mutableStateOf<Rel?>(null)
     var status by mutableStateOf<String?>(null)
@@ -54,7 +58,7 @@ object Updater {
             c.connectTimeout = 8000; c.readTimeout = 15000
             c.setRequestProperty("Accept", "application/vnd.github+json")
             c.setRequestProperty("User-Agent", "Pagurus-TV")
-            if (c.responseCode >= 400) throw IOException("GitHub: HTTP ${c.responseCode}")
+            if (c.responseCode >= 400) throw IOException("${URL(url).host}: HTTP ${c.responseCode}")
             return c.inputStream.bufferedReader().use { it.readText() }
         } finally { c.disconnect() }
     }
@@ -66,6 +70,13 @@ object Updater {
         if (manual) status = "Suche …"
         try {
             val rel = withContext(Dispatchers.IO) {
+                // 1. Update-Server; nur wenn der nicht antwortet: GitHub
+                val m = try { JSONObject(get(MIRROR + "$KEY.json")) } catch (e: Exception) { null }
+                if (m != null) {
+                    val v = m.getString("versionName")
+                    return@withContext if (newer(v, BuildConfig.VERSION_NAME))
+                        Rel(v, MIRROR + m.getString("apk"), m.optLong("size"), m.optString("sha256").lowercase()) else null
+                }
                 val refs = JSONArray(get("$API/git/matching-refs/tags/$PREFIX"))
                 val vers = (0 until refs.length()).mapNotNull { TAG.find(refs.getJSONObject(it).optString("ref"))?.groupValues?.get(1) }
                 val best = vers.maxWithOrNull { a, b -> if (newer(a, b)) 1 else if (newer(b, a)) -1 else 0 } ?: return@withContext null
@@ -120,6 +131,11 @@ object Updater {
                         }
                     }
                 } finally { c.disconnect() }
+                if (rel.sha256.isNotEmpty()) {
+                    val md = java.security.MessageDigest.getInstance("SHA-256")
+                    f.inputStream().use { inp -> val b = ByteArray(64 * 1024); var n: Int; while (inp.read(b).also { n = it } >= 0) md.update(b, 0, n) }
+                    if (md.digest().joinToString("") { "%02x".format(it) } != rel.sha256) { f.delete(); throw IOException("Prüfsumme stimmt nicht – Update verworfen") }
+                }
                 status = "Installiere …"
                 val pi = ctx.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
