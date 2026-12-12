@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0a0e12"><title>Außenstelle</title>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later · Copyright (C) 2026 D.Koch – Pagurus OS
+     Aussenstelle (/wd/<tafel>/tuer, wenn die Tafel als „Außenstelle“ eingerichtet ist): Tablet draussen, z. B. hinter
+     Plexiglas. Zeigt Begruessung, nach dem Klingeln „Bitte warten“ und Nachrichten, die drinnen an einer Station
+     angetippt werden. Keine Bedienung noetig; 5× auf die Uhr = Admin-Menue der Tuerspion-App. -->
+<style>
+:root{--bg:#0a0e12;--c:#161d24;--fg:#f4f6f8;--m:#9aa6b2;--a:#2f9be0;--w:#e0a526;--g:#3fb950}
+*{box-sizing:border-box}
+html{font-size:clamp(12px,2.6vmin,34px)}
+body{margin:0;height:100vh;overflow:hidden;background:var(--bg);color:var(--fg);
+ font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#top{position:fixed;top:1.2rem;right:1.6rem;text-align:right;z-index:3}
+#clock{font-size:3.2rem;font-weight:300;font-variant-numeric:tabular-nums;line-height:1}
+#date{color:var(--m);font-size:1.1rem;margin-top:.3rem}
+#st{position:fixed;left:1.6rem;top:1.4rem;color:var(--m);font-size:.95rem;max-width:60vw}#st.err{color:#e5534b}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6.5rem 3rem 3rem;
+ transition:opacity .6s;opacity:0;pointer-events:none}
+.scr.on{opacity:1;pointer-events:auto}
+#wel h1{font-size:4.6rem;margin:0;font-weight:700;letter-spacing:-.01em}
+#wel p{font-size:2rem;color:var(--m);margin:1.4rem 0 0}
+#wel .bell{font-size:6rem;margin-bottom:1.5rem;opacity:.85}
+#ring .ic{font-size:8rem;animation:sw 1.2s ease-in-out infinite}
+@keyframes sw{25%{transform:rotate(14deg)}75%{transform:rotate(-14deg)}}
+#ring h1{font-size:4.4rem;margin:1rem 0 0}
+#ring p{font-size:2.2rem;color:var(--w);margin:1.4rem 0 0}
+#ring .dots::after{content:'';animation:d 1.5s steps(4) infinite}
+@keyframes d{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+#msg .box{background:var(--c);border:.25rem solid var(--a);border-radius:2rem;padding:3rem 3.5rem;max-width:88vw}
+#msg .ic{font-size:4.5rem;margin-bottom:1rem}
+#msg .t{font-size:5rem;font-weight:700;line-height:1.15;word-break:break-word}
+#msg .bar{height:.5rem;background:#ffffff22;border-radius:.3rem;margin-top:2rem;overflow:hidden}#msg .bar i{display:block;height:100%;background:var(--a);width:100%}
+#dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.5s;z-index:9}
+#dim.on{opacity:.8;pointer-events:auto}
+</style></head><body>
+<div id="st"></div>
+<div id="top"><div id="clock" onclick="secret()">--:--</div><div id="date"></div></div>
+<div class="scr on" id="wel"><div class="bell">🔔</div><h1 id="wt">Herzlich willkommen</h1><p id="ws">Bitte klingeln</p></div>
+<div class="scr" id="ring"><div class="ic">🔔</div><h1 id="rt">Es hat geklingelt</h1><p><span id="rw">Bitte einen Moment warten</span><span class="dots"></span></p></div>
+<div class="scr" id="msg"><div class="box"><div class="ic">💬</div><div class="t" id="mt"></div><div class="bar"><i id="mb"></i></div></div></div>
+<div id="dim" onclick="wake()"></div>
+<script>
+const TOK=location.pathname.split('/').filter(Boolean)[1]||'-',$=i=>document.getElementById(i),APP=window.TuerApp||null;
+const Q=new URLSearchParams(location.search),DIM_S=+(Q.get('dim')||180),RING_S=+(Q.get('ring')||120);
+let OFF=0,D=null,H='',SEQ=-1,RING=null,LAST=Date.now(),DIMMED=false,ERR='';
+function clock(){const n=new Date();$('clock').textContent=n.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+ $('date').textContent=n.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}
+function wake(){LAST=Date.now();if(DIMMED){DIMMED=false;$('dim').classList.remove('on');try{APP&&APP.hell()}catch(e){}}}
+function idle(){const busy=RING||(D&&D.say);if(!DIMMED&&!busy&&Date.now()-LAST>DIM_S*1000){DIMMED=true;$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
+let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=5){taps=[];if(APP&&APP.admin)APP.admin()}}
+async function poll(){for(;;){
+ try{const r=await fetch(`/wd/${TOK}/door?after=${SEQ}&h=${H}&timeout=20`,{cache:'no-store'});
+  if(!r.ok)throw new Error(r.status==404?'Tafel unbekannt – in der Cloud an dieses Gerät binden':'Cloud: HTTP '+r.status);
+  const j=await r.json();ERR='';OFF=j.ts?j.ts-Date.now()/1000:0;const first=SEQ<0,said=D&&D.say?D.say.ts:0;SEQ=j.seq;H=j.h;D=j;
+  for(const e of j.events||[])if(e.kind=='ring'&&e.age<30){RING={at:Date.now(),name:e.name||''};wake()}
+  if(D.say&&D.say.ts!=said){wake();RING=null}
+  render()}catch(e){ERR=e.message||'keine Verbindung zur Cloud';render();await new Promise(r=>setTimeout(r,3000))}}}
+const now=()=>Date.now()/1000+OFF;
+function show(id){['wel','ring','msg'].forEach(x=>$(x).classList.toggle('on',x==id))}
+function render(){$('st').textContent=ERR;$('st').className=ERR?'err':'';if(!D)return;
+ const c=D.cfg||{};$('wt').textContent=c.welcome||'Herzlich willkommen';$('ws').textContent=c.sub||'Bitte klingeln';
+ if(RING&&Date.now()-RING.at>RING_S*1000)RING=null;
+ const s=D.say&&now()<D.say.until?D.say:null;
+ if(s){$('mt').textContent=s.text;show('msg')}
+ else if(RING){$('rt').textContent='Es hat geklingelt';$('rw').textContent=c.wait||'Bitte einen Moment warten';show('ring')}
+ else show('wel')}
+function bar(){const s=D&&D.say;if(s){const f=Math.max(0,(s.until-now())/(s.until-s.ts));$('mb').style.width=(f*100)+'%';
+ if(f<=0){D.say=null;render()}}}
+document.addEventListener('touchstart',wake,{passive:true});document.addEventListener('mousedown',wake);
+clock();setInterval(clock,5000);setInterval(idle,2000);setInterval(()=>{bar();if(RING&&Date.now()-RING.at>RING_S*1000)render()},500);
+render();poll();
+</script></body></html>
