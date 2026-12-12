@@ -287,8 +287,9 @@ def _talk(ids, rows):
             "online": bool(r["online"])}
 
 
-def door_events(evs, cams):
-    """Klingel/Gesicht-Ereignisse, die diese Tafel betreffen (Kameras der Tafel; Klingel ohne Kamera immer)."""
+def door_events(evs, cams, pid=None):
+    """Klingel/Gesicht-Ereignisse, die diese Tafel betreffen (Kameras der Tafel; Klingel ohne Kamera immer).
+    Klingel mit eigener Stationsliste (panels) nur an diese Stationen."""
     cids = {c["id"] for c in cams}
     now = time.time()
     out = []
@@ -298,7 +299,10 @@ def door_events(evs, cams):
         ec = set(e.get("cams") or [])
         if e["kind"] == "face" and e.get("cam") not in cids:
             continue
-        if e["kind"] == "ring" and ec and cids and not (ec & cids):
+        if e["kind"] == "ring" and e.get("panels") and pid is not None:
+            if pid not in e["panels"]:
+                continue
+        elif e["kind"] == "ring" and ec and cids and not (ec & cids):
             continue
         out.append({**e, "age": round(now - e["ts"], 1)})
     return out

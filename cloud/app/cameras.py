@@ -602,7 +602,8 @@ def ring(b, why=""):
     ids = [x for x in (b.get("cams") or []) if cam(x)]
     for x in ids:
         _state.setdefault(x, {})["ring_ts"] = now
-    _event("ring", ids[0] if ids else "", ids, name=name, what=why, faces=faces_now(ids))
+    _event("ring", ids[0] if ids else "", ids, name=name, what=why, faces=faces_now(ids), bell=b.get("id") or "",
+           panels=[int(x) for x in (b.get("panels") or [])])
     try:
         import engine
         engine.note_ring(b["id"], name)
@@ -851,7 +852,8 @@ def _clean_bell(d, old):
              events=[e for e in (d.get("events") or ["single_push"]) if e in RING_EVENTS] or ["single_push"],
              cams=[x for x in (d.get("cams") or []) if cam(x)], push=bool(d.get("push", True)),
              debounce_s=_num(d.get("debounce_s"), 5, 1, 300), relay=str(d.get("relay") or "").strip(),
-             relay_s=_num(d.get("relay_s"), 2, 0, 3600))
+             relay_s=_num(d.get("relay_s"), 2, 0, 3600),
+             panels=[int(x) for x in (d.get("panels") or []) if str(x).isdigit()])   # Stationen (Tafeln), leer = alle
     if not b.get("token"):
         b["token"] = secrets.token_urlsafe(12)
     return b
