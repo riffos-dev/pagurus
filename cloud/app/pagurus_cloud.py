@@ -42,6 +42,7 @@ import fridge
 import fwmirror
 import gen2
 import hacompat
+import intercom
 import matter
 import heizung
 import history
@@ -791,6 +792,38 @@ async def wd_door(tok: str, request: Request, after: int = -1, h: str = "", time
         if first or new or hs != h or time.time() >= end or await request.is_disconnected():
             return {**st, "h": hs, "seq": seq, "events": new, "recent": mine[-8:] if first else [], "ts": time.time()}
         await asyncio.sleep(0.4)
+
+
+@app.get("/wd/{tok}/call")
+async def wd_call_poll(tok: str, request: Request, after: int = -1, timeout: int = 20):
+    """Video-Gegensprechen (Long-Polling): Nachrichten an diese Sprechstelle. Wer hier fragt, gilt als erreichbar."""
+    p = _panel(tok, request)
+    msgs, seq = await intercom.wait(p["id"], after, timeout, request.is_disconnected)
+    return {"seq": seq, "msgs": msgs, "me": p["id"], "peers": intercom.peers(p["id"])}
+
+
+@app.post("/wd/{tok}/call")
+async def wd_call_send(tok: str, request: Request):
+    """Nachricht an eine andere Sprechstelle: {to, t: ring|accept|decline|busy|offer|answer|ice|hangup, call, d}"""
+    p = _panel(tok, request)
+    d = await request.json()
+    try:
+        to = int(d.get("to"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ziel fehlt")
+    if to == p["id"]:
+        raise HTTPException(400, "Das ist diese Sprechstelle")
+    try:
+        seq = intercom.send(p["id"], p["name"], to, d)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    if d.get("t") == "ring":
+        to_name = (q("SELECT name FROM panels WHERE id=?", (to,), one=True) or {"name": "?"})["name"]
+        q("INSERT INTO alerts(ts, dev, kind, text) VALUES(?,?,?,?)",
+          (time.time(), "", "info", f"Sprechstelle „{p['name']}“ ruft „{to_name}“"))
+    return {"ok": True, "seq": seq}
 
 
 @app.get("/api/climates")

@@ -1,5 +1,17 @@
 # Änderungen
 
+## Pagurus Cloud 1.72.0 / Türspion-App 1.2.0
+- **Video-Gegensprechen zwischen den Sprechstellen (Tablets).** Auf der Türspion-Seite erscheint die Karte
+  *Sprechstellen* mit allen anderen Tablets. Antippen ruft an: Das andere Tablet klingelt (Gong, Bildschirm hell)
+  und zeigt *Annehmen* / *Ablehnen*. Danach Bild und Ton in beide Richtungen (Frontkamera, Echounterdrückung),
+  *Stumm* und *Auflegen*. Nach 45 s ohne Antwort endet der Anruf, ein zweiter Anruf bekommt „Besetzt“.
+- Bild und Ton gehen direkt von Tablet zu Tablet (WebRTC im Heimnetz), die Cloud vermittelt nur
+  (`/wd/<tafel>/call`, neues Modul `intercom.py`). Zwischen den Netzen der Tablets muss UDP erlaubt sein.
+- Türspion-App 1.2.0: lädt die Seite über einen Weiterleiter auf `127.0.0.1` (Kamera/Mikrofon gibt Android nur
+  sicheren Seiten frei; die Cloud sieht weiter die IP des Tablets), erlaubt als Device Owner Kamera und Mikrofon
+  von selbst und schaltet während des Gesprächs auf Lautsprecher mit der Gegensprech-Lautstärke.
+  Ältere App-Versionen zeigen die Karte nicht.
+
 ## Pagurus Cloud 1.71.3
 - **Neue Pagurus-Geräte einbinden: Netz kommt automatisch.** Bisher war 192.168.3.0/24 mit Vorlage 192.168.3.240
   fest vorgegeben, in jedem anderen Netz (z. B. FRITZ!Box 192.168.178.0/24) fand die Suche nichts. Jetzt sucht die
