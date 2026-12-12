@@ -11,6 +11,7 @@ Oeffnen/Aufschliessen ueber eine Tafel verlangt die Tuer-PIN der Tafel, wenn ein
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import time
 
@@ -44,7 +45,7 @@ def bind_ip(bind):
 def all_panels():
     return [{"id": r["id"], "name": r["name"], "token": r["token"], "tiles": json.loads(r["tiles"] or "[]"),
              "control": bool(r["control"]), "bind": r["bind"] or "", "bind_ip": bind_ip(r["bind"]),
-             "pin_set": bool(r["pin"]), "kind": r["kind"] or "", "cfg": aussen_cfg(r)}
+             "pin_set": bool(r["pin"]), "kind": r["kind"] or "", "cfg": aussen_cfg(r) or haus_cfg(r)}
             for r in q("SELECT * FROM panels ORDER BY name")]
 
 
@@ -74,8 +75,12 @@ def save(d):
     pin = str(d.get("pin") or "").strip()
     if pin and not (pin.isdigit() and 4 <= len(pin) <= 8):
         raise ValueError("Tür-PIN: 4 bis 8 Ziffern")
-    kind = "aussen" if d.get("kind") == "aussen" else ""
-    cfg = _clean_cfg(d.get("cfg") or {}) if kind else None
+    old = q("SELECT kind, cfg FROM panels WHERE id=?", (int(d["id"]),), one=True) if d.get("id") else None
+    if old and "kind" not in d:                 # z. B. „an Tafel binden“: Art und Einstellungen behalten
+        kind, cfg = old["kind"] or "", json.loads(old["cfg"]) if old["cfg"] else None
+    else:
+        kind = "aussen" if d.get("kind") == "aussen" else ""
+        cfg = _clean_cfg(d.get("cfg") or {}) if kind else _clean_haus(d.get("cfg") or {})
     if d.get("id"):
         pid = int(d["id"])
         q("UPDATE panels SET name=?, tiles=?, control=?, bind=? WHERE id=?", (name, json.dumps(tiles), ctl, bind, pid))
@@ -271,6 +276,7 @@ def door_state(p, tok):
         st.update(kind="aussen", cfg=aussen_cfg(p), say=say_view(p["id"]))
     else:
         st["aussen"] = [{**a, "say": say_view(a["id"])} for a in aussen_list()]
+        st["haus"] = haus_on(p)
     return st
 
 
@@ -395,3 +401,110 @@ def say_view(pid):
     if not m or time.time() >= m["until"]:
         return None
     return {"text": m["text"], "ts": m["ts"], "until": m["until"], "from": m["from"]}
+
+
+# ======================= Haussteuerung =======================
+# Station drinnen (Tablet mit Tuerspion-App) als Haussteuerung: Seiten Uebersicht (Raeume mit Temperatur), Licht,
+# Rollos und Tuer. Gilt fuer alle Raeume – ohne Kachelauswahl. Bedienbar sind Licht (Lampen/Dimmer, Schalter mit „Licht“ o. ae. im Namen),
+# Rollos und Klima – keine Steckdosen;
+# Taster/Tueroeffner (push), Schloesser und Kameras nicht (die bleiben an den Kacheln der Tafel).
+
+HAUS_KINDS = ("light", "switch", "cover", "climate")
+LIGHT_NAME = re.compile(r"licht|lampe|leuchte|led|spot|strahler|beleuchtung|light|lamp|deckenl|stehl|nachtl|dimm|bett",
+                        re.I)
+
+
+def _clean_haus(c):
+    return {"haus": True} if c.get("haus") else None
+
+
+def haus_cfg(r):
+    if (r["kind"] or "") == "aussen" or not r["cfg"]:
+        return None
+    try:
+        c = json.loads(r["cfg"])
+    except ValueError:
+        return None
+    return {"haus": True} if isinstance(c, dict) and c.get("haus") else None
+
+
+def haus_on(p):
+    return bool(haus_cfg(p))
+
+
+def haus_dev_ok(d):
+    """Darf die Haussteuerung dieses Geraet (dev_row) schalten?"""
+    return not d.get("push") and not d.get("meter_hidden") and not (d.get("status") or {}).get("meter_only") \
+        and d.get("comp") != "thermostat:0" and kind(d) in HAUS_KINDS \
+        and (kind(d) != "switch" or bool(LIGHT_NAME.search(d.get("name") or "")))   # Steckdosen (Kuehlschrank …) nicht
+
+
+def _temps(d):
+    """Raumtemperaturen eines Geraets: Fuehler (auch FRITZ!DECT, Zigbee, H&T), Raumwert von Klimaanlage und
+    Heizkoerperregler, Add-on-Fuehler. Keine Chip-Temperaturen von Schaltern, Rollos und Messgeraeten."""
+    s = d.get("status") or {}
+    c = d.get("comp") or ""
+    nm = d.get("name") or d["id"]
+    on = bool(d.get("online"))
+    out = []
+
+    def add(i, t, rh, src):
+        if isinstance(t, (int, float)):
+            out.append({"id": i, "name": nm, "t": t, "rh": rh if isinstance(rh, (int, float)) else None,
+                        "on": on, "src": src})
+    if c.startswith("climate:"):
+        t = s.get("ext_temperature_C", s.get("current_C"))
+        try:
+            import roomctl
+            rc = roomctl.view(d["id"])
+            if rc and rc["room"] is not None:
+                t = rc["room"]
+        except Exception:
+            pass
+        add(d["id"], t, s.get("ext_humidity"), "climate")
+    elif c == "thermostat:0":
+        add(d["id"], s.get("current_C"), None, "climate")
+    elif not ("output" in s or "apower" in s or c.startswith(("cover:", "pm1:"))):
+        tc, hu = s.get("temperature"), s.get("humidity")
+        add(d["id"], tc.get("tC") if isinstance(tc, dict) else None, hu.get("rh") if isinstance(hu, dict) else None,
+            "sensor")
+    for x in d.get("addon") or []:
+        if str(x.get("comp", "")).startswith("temperature:"):
+            add(d["id"] + "/" + x["comp"], x.get("value"), None, "addon")
+    return out
+
+
+def haus_state(p, devices):
+    """Alle Raeume in der eingestellten Reihenfolge (devices ist schon danach sortiert) mit Temperaturen,
+    Licht/Schaltern, Rollos, Klima und offenen Fenstern/Tueren. Geraete ohne Raum fehlen."""
+    rooms = {}
+    for d in devices:
+        room = d.get("room") or ""
+        if not room or d.get("meter_hidden"):
+            continue
+        R = rooms.setdefault(room, {"name": room, "temps": [], "lights": [], "covers": [],
+                                    "climate": [], "open": []})
+        R["temps"] += _temps(d)
+        s = d.get("status") or {}
+        if s.get("contact") is True:
+            R["open"].append(d.get("name") or d["id"])
+        if not haus_dev_ok(d):
+            continue
+        t = _tile(d)
+        k = t["k"]
+        if k in ("light", "switch"):
+            R["lights"].append(t)
+        elif k == "cover":
+            R["covers"].append(t)
+        elif k == "climate":
+            R["climate"].append(t)
+    out = []
+    for R in rooms.values():
+        if not (R["temps"] or R["lights"] or R["covers"] or R["climate"]):
+            continue
+        main = next((x for x in R["temps"] if x["src"] == "sensor" and x["on"]), None) or \
+            next((x for x in R["temps"] if x["on"]), None)
+        R["t"] = main["t"] if main else None
+        R["rh"] = main["rh"] if main else None
+        out.append(R)
+    return {"name": p["name"], "control": bool(p["control"]), "rooms": out, "outdoor": _outdoor(), "ts": time.time()}

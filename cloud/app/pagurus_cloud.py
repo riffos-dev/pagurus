@@ -712,13 +712,36 @@ def wd_state(tok: str, request: Request):
     return panel.state(_panel(tok, request), devices())
 
 
+@app.get("/wd/{tok}/haus")
+def wd_haus(tok: str, request: Request):
+    """Haussteuerung der Tafel: alle Raeume mit Temperaturen, Licht, Rollos, Klima."""
+    p = _panel(tok, request)
+    if not panel.haus_on(p):
+        raise HTTPException(403, "Haussteuerung ist für diese Tafel nicht eingeschaltet")
+    return panel.haus_state(p, devices())
+
+
+def _haus_ok(p, tid):
+    """Tafel mit Haussteuerung darf Licht/Schalter, Rollos und Klima aller Raeume bedienen (keine Taster/Schloesser)."""
+    kind, _, ref = tid.partition(":")
+    if kind != "dev" or not panel.haus_on(p):
+        return False
+    r = q("SELECT * FROM devices WHERE id=? AND hidden=0", (ref,), one=True)
+    if not r or not (r["room"] or ""):
+        return False
+    d = dev_row(r)
+    if q("SELECT 1 FROM devices WHERE meter=? AND meter_hide=1", (ref,), one=True):
+        d["meter_hidden"] = True
+    return panel.haus_dev_ok(d)
+
+
 @app.post("/wd/{tok}/act")
 async def wd_act(tok: str, request: Request):
     """Bedienung von der Tafel: nur Kacheln dieser Tafel, nur wenn die Tafel bedienen darf."""
     p = _panel(tok, request)
     d = await request.json()
     tid, a, v = str(d.get("id") or ""), d.get("a"), d.get("v")
-    if not p["control"] or not panel.allowed(p, tid):
+    if not p["control"] or not (panel.allowed(p, tid) or _haus_ok(p, tid)):
         raise HTTPException(403, "Nicht erlaubt")
     kind, _, ref = tid.partition(":")
     try:
@@ -742,6 +765,8 @@ async def wd_act(tok: str, request: Request):
             return {"ok": True, **res}
         if a == "toggle":
             await asyncio.to_thread(BUS.switch, ref)
+        elif a == "set":                                  # gezielt an/aus (z. B. „Alle Lichter aus“)
+            await asyncio.to_thread(BUS.switch, ref, bool(v))
         elif a == "bri":
             await asyncio.to_thread(BUS.switch, ref, None, int(v))
         elif a == "cover" and v in ("open", "stop", "close"):
