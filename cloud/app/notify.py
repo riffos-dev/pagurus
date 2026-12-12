@@ -452,12 +452,6 @@ def tg_check(token):
 
 def tg_chats(token):
     """Chats, die dem Bot zuletzt geschrieben haben (Bot muss vorher eine Nachricht bekommen, z. B. /start)."""
-    try:
-        import tafelpost
-        if tafelpost.RUNNING["on"]:              # Empfang fuer die Tafeln laeuft: nur ein getUpdates-Abrufer erlaubt
-            return list(tafelpost._seen_chats.values())
-    except Exception:
-        pass
     res = _tg_api(token, "getUpdates", {"timeout": 0, "limit": 100}) or []
     out = {}
     for u in res:
@@ -483,6 +477,7 @@ def _view(c):
         x["ready"] = r["type"] == "app" or _ready(r, c)
         recs.append(x)
     return {"enabled": c["enabled"], "tg_token_set": bool(c.get("tg_token")), "tg_bot": c.get("tg_bot", ""),
+            "post_token_set": bool(c.get("post_token")), "post_bot": c.get("post_bot", ""),
             "smtp": {**s, "password_set": pw}, "recipients": recs, "doors": c.get("doors") or [],
             "water": c.get("water", True), "kinds": core.PUSH_KINDS, "quiet_kinds": all_kinds(), "types": TYPES,
             "quiet_allow": QUIET_ALLOW,
@@ -550,6 +545,18 @@ async def notify_set(request: Request):
         except Exception as e:
             raise HTTPException(400, f"Telegram-Bot-Token abgelehnt: {e}")
         c["tg_token"] = tok
+    if d.get("post_token_clear"):                    # eigener Bot fuer Telegram-Nachrichten an die Tafeln
+        c["post_token"], c["post_bot"] = "", ""
+    if d.get("post_token"):
+        tok = str(d["post_token"]).strip()
+        if tok == c.get("tg_token"):
+            raise HTTPException(400, "Bitte einen eigenen Bot nehmen – nicht den Benachrichtigungs-Bot")
+        try:
+            import asyncio
+            c["post_bot"] = await asyncio.to_thread(tg_check, tok)
+        except Exception as e:
+            raise HTTPException(400, f"Telegram-Bot-Token abgelehnt: {e}")
+        c["post_token"] = tok
     if "smtp" in d:
         s, old = d["smtp"] or {}, dict(c.get("smtp") or {})
         new = {"host": str(s.get("host") or "").strip(), "port": int(s.get("port") or 0) or None,

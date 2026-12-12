@@ -3,7 +3,10 @@
 """Tafelpost: wichtige Nachrichten per Telegram an die Wandtafeln/Tuerspion-Tablets – mit Quittung.
 
 Ablauf:
-- Man schreibt dem Telegram-Bot der Cloud (derselbe Bot wie fuer die Benachrichtigungen) eine Nachricht.
+- Man schreibt einem EIGENEN Telegram-Bot fuer die Tafeln (Einstellungen → Benachrichtigungen → „Bot fuer
+  Tafel-Nachrichten“) eine Nachricht. Nicht der Benachrichtigungs-Bot: die Cloud holt die Nachrichten per
+  getUpdates ab, und das darf pro Bot nur ein Programm – laeuft auf dem Benachrichtigungs-Bot noch etwas anderes
+  (z. B. ein Claude-Telegram-Bot), wuerden sich beide die Nachrichten wegnehmen.
 - Nur Chats, die unter Einstellungen → Benachrichtigungen als Telegram-Empfaenger eingetragen sind, duerfen das.
   Andere bekommen ihre Chat-ID als Antwort (zum Eintragen) und sonst nichts.
 - Die Nachricht erscheint gross auf allen Tafeln mit „Telegram-Nachrichten anzeigen“ (Tafel-Einstellung),
@@ -12,9 +15,8 @@ Ablauf:
   als Antwort auf seine Nachricht (dazu die Reaktion 👀 bzw. 👍). Gelesen an einer Tafel = erledigt auf allen.
 - Befehle: /start bzw. /hilfe (Erklaerung), /offen (ungelesene Nachrichten), /weg (alle ungelesenen zurueckziehen).
 
-Empfang per getUpdates (Long-Polling, kein Webhook noetig). Laeuft nur, wenn ein Bot-Token gesetzt ist und
-mindestens eine Tafel Telegram-Nachrichten anzeigt. Solange der Empfang laeuft, liefert „Chats suchen“ die Chats,
-die der Empfang gesehen hat (Telegram erlaubt nur einen getUpdates-Abrufer)."""
+Empfang per getUpdates (Long-Polling, kein Webhook noetig). Laeuft nur, wenn der Tafel-Bot eingetragen ist und
+mindestens eine Tafel Telegram-Nachrichten anzeigt."""
 import json
 import threading
 import time
@@ -62,9 +64,9 @@ def unread(pid):
 
 def _tg(method, data):
     n = _notify()
-    tok = n.cfg().get("tg_token")
+    tok = n.cfg().get("post_token")
     if not tok:
-        raise RuntimeError("Kein Telegram-Bot eingetragen")
+        raise RuntimeError("Kein Bot für Tafel-Nachrichten eingetragen")
     return n._tg_api(tok, method, data, timeout=15)
 
 
@@ -159,7 +161,7 @@ def _handle(m):
 def _loop():
     off = 0
     while True:
-        tok = _notify().cfg().get("tg_token")
+        tok = _notify().cfg().get("post_token")
         if not tok or not post_panels():
             RUNNING.update(on=False)
             time.sleep(15)
@@ -180,7 +182,7 @@ def _loop():
         except Exception as e:
             RUNNING["err"] = str(e)
             print("Tafelpost: Telegram-Empfang:", e, flush=True)
-            time.sleep(20)
+            time.sleep(60 if "Conflict" in str(e) else 20)
 
 
 def start():

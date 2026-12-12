@@ -446,6 +446,12 @@ Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → 
 <p class="l">In Telegram <b>@BotFather</b> öffnen → <code>/newbot</code> → Namen vergeben → Token hier eintragen. Danach jeder Person, die Nachrichten bekommen soll: dem Bot einmal schreiben (z. B. <code>/start</code>), Empfänger „Telegram“ anlegen und „Chats suchen“ drücken. Für eine Gruppe: Bot in die Gruppe aufnehmen und dort etwas schreiben.</p>
 <div class="row"><button class="bt" onclick="bnTg()">Speichern</button><button class="bt r s" id="bn_tlo" onclick="bnTgOff()">Bot entfernen</button></div></div>
 
+<div data-sg="bn" class="card admin-only"><h2>Bot für Tafel-Nachrichten</h2><div class="f">
+<label>Bot-Token</label><input id="bn_pt" type="password" autocomplete="new-password" placeholder="eigener Bot von @BotFather">
+<label>Bot</label><div class="l" id="bn_pb">–</div></div>
+<p class="l">Was man diesem Bot schreibt, erscheint groß auf den Tafeln mit „Telegram-Nachrichten anzeigen“ (Wandtafel-Einstellung) – mit „Gelesen“-Rückmeldung an den Absender. <b>Eigenen Bot nehmen</b> (@BotFather → <code>/newbot</code>), nicht den Benachrichtigungs-Bot und keinen, den schon ein anderes Programm abfragt (z. B. ein Claude-Telegram-Bot) – Telegram lässt pro Bot nur einen Abrufer zu. Schreiben dürfen nur die oben eingetragenen Telegram-Empfänger (ihre Chat-ID); jeder muss dem neuen Bot einmal <code>/start</code> schreiben.</p>
+<div class="row"><button class="bt" onclick="bnPt()">Speichern</button><button class="bt r s" id="bn_plo" onclick="bnSave({post_token_clear:true},'Bot entfernt')">Bot entfernen</button></div></div>
+
 <div data-sg="bn" class="card admin-only"><h2>E-Mail (SMTP)</h2><div class="f">
 <label>Server</label><div class="row"><input id="bn_sh" placeholder="z. B. smtp.gmail.com, mail.gmx.net" style="flex:1"><input id="bn_sp" type="number" placeholder="Port" style="width:90px"></div>
 <label>Verschlüsselung</label><select id="bn_ss"><option value="starttls">STARTTLS (meist Port 587)</option><option value="ssl">SSL/TLS (meist Port 465)</option><option value="none">keine (nur im eigenen Netz)</option></select>
@@ -1520,6 +1526,7 @@ function bnQuietTxt(r){const q=r.quiet||{};return q.on?`${esc(q.from)}–${esc(q
 async function loadBn(){BN=await api('notify');BNR=BN.recipients.map(r=>({id:r.id,name:r.name,type:r.type}));
 $('bn_en').checked=BN.enabled;$('bn_wa').checked=BN.water;
 $('bn_tt').placeholder=BN.tg_token_set?'gesetzt – leer = unverändert':'123456789:ABC… von @BotFather';$('bn_tb').innerHTML=BN.tg_bot?`<b>${esc(BN.tg_bot)}</b>`:BN.tg_token_set?'gesetzt':'– noch keiner –';$('bn_tlo').style.display=BN.tg_token_set?'':'none';
+$('bn_pt').placeholder=BN.post_token_set?'gesetzt – leer = unverändert':'eigener Bot von @BotFather';$('bn_pb').innerHTML=BN.post_bot?`<b>${esc(BN.post_bot)}</b>`:BN.post_token_set?'gesetzt':'– noch keiner –';$('bn_plo').style.display=BN.post_token_set?'':'none';
 const sm=BN.smtp||{};$('bn_sh').value=sm.host||'';$('bn_sp').value=sm.port||'';$('bn_ss').value=sm.sec||'starttls';$('bn_su').value=sm.user||'';$('bn_sf').value=sm.sender||'';$('bn_sw').value='';$('bn_sw').placeholder=sm.password_set?'gesetzt – leer = unverändert':'App-Passwort';$('bn_slo').style.display=sm.password_set?'':'none';
 $('bntab').innerHTML=BN.recipients.length?'<tr><th>Empfänger</th><th>Weg</th><th>Ziel</th><th>Arten</th><th>Ruhezeit</th><th></th></tr>'+BN.recipients.map(r=>`<tr class="${r.enabled?'':'ack'}"><td><b>${esc(r.name)}</b>${r.ready?'':' <span class="tag r">Zugang fehlt</span>'}${r.enabled?'':' <span class="tag">aus</span>'}</td><td>${BNT[r.type]||esc(r.type)}${r.img&&r.type!='app'?' <span class="l">+ Bild</span>':''}</td>
 <td class="l" style="word-break:break-all">${r.type=='app'?'alle Handys mit der App':esc(r.to||'–')}</td><td>${r.kinds.length}</td><td>${bnQuietTxt(r)}</td>
@@ -1529,6 +1536,7 @@ $('bn_log').innerHTML=BN.log.length?'<tr><th>Zeit</th><th>An</th><th>Nachricht</
 function bnSave(body,ok){return run(async()=>{BN=await api('notify',{method:'POST',body});await loadBn()},ok||'Gespeichert')}
 function bnTest(id){run(async()=>{await api('notify/test',{method:'POST',body:id?{id}:{}});setTimeout(()=>run(loadBn),2500)},'Testnachricht gesendet')}
 function bnTg(){const t=$('bn_tt').value.trim();if(!t){toast('Token eintragen');return}run(async()=>{await api('notify',{method:'POST',body:{tg_token:t}});$('bn_tt').value='';await loadBn()},'Bot gespeichert')}
+function bnPt(){const t=$('bn_pt').value.trim();if(!t){toast('Token eintragen');return}run(async()=>{await api('notify',{method:'POST',body:{post_token:t}});$('bn_pt').value='';await loadBn()},'Bot gespeichert')}
 function bnTgOff(){if(!confirm('Telegram-Bot entfernen? Telegram-Empfänger bekommen dann nichts mehr.'))return;bnSave({tg_token_clear:true},'Bot entfernt')}
 function bnSmtp(){const sm={host:$('bn_sh').value,port:$('bn_sp').value,sec:$('bn_ss').value,user:$('bn_su').value,sender:$('bn_sf').value};if($('bn_sw').value)sm.password=$('bn_sw').value;bnSave({smtp:sm})}
 function bnRecDlg(id){const r=id?BN.recipients.find(x=>x.id==id):{id:'',name:'',type:BN.recipients.some(x=>x.type=='app')?'telegram':'app',to:'',enabled:true,img:true,kinds:null,quiet:{on:false,from:'22:00',to:'07:00',days:127,allow:BN.quiet_allow}};
@@ -1592,7 +1600,7 @@ dlg(`<h2>${id?'Wandtafel bearbeiten':'Neue Wandtafel'}</h2><div class="f"><label
 <div id="pn_hsw" style="${p.kind=='aussen'?'display:none':''}"><label style="font-size:13px"><input type="checkbox" id="pn_hs" ${(p.cfg||{}).haus?'checked':''} style="width:auto"> Haussteuerung – Türspion-Ansicht bekommt Seiten Räume (mit Temperaturen), Licht und Rollos für alle Räume</label>
 <div class="l" style="font-size:12px;margin:2px 0 4px">Bedienbar sind dann alle Lampen (Dimmer bzw. Schalter mit „Licht/Lampe/LED …“ im Namen), Rollos und Klimageräte mit Raum – keine Steckdosen, Taster/Türöffner; Schlösser nur über die Kacheln. Braucht „Schalten erlaubt“.</div>
 <label style="font-size:13px"><input type="checkbox" id="pn_post" ${(p.cfg||{}).post?'checked':''} style="width:auto"> Telegram-Nachrichten anzeigen – was man dem Telegram-Bot der Cloud schreibt, erscheint groß mit „Gelesen“-Knopf; der Absender sieht, wann und wo es gelesen wurde</label>
-<div class="l" style="font-size:12px;margin:2px 0 4px">Nur von Chats, die unter Benachrichtigungen als Telegram-Empfänger eingetragen sind. Befehle im Chat: /offen, /weg, /hilfe.</div></div>
+<div class="l" style="font-size:12px;margin:2px 0 4px">Braucht einen eigenen Bot unter Benachrichtigungen → „Bot für Tafel-Nachrichten“. Schreiben dürfen nur dort eingetragene Telegram-Empfänger. Befehle im Chat: /offen, /weg, /hilfe.</div></div>
 <div id="pn_aus" style="${p.kind=='aussen'?'':'display:none'}"><div class="l" style="font-size:12px;margin:4px 0">Draußen (z. B. hinter Plexiglas): Begrüßung, nach dem Klingeln „Bitte warten“, dann die Nachricht, die drinnen an einer Station angetippt wird. Bekommt jede Klingel. Gleiche Türspion-App, Adresse …/tuer.</div>
 <input id="pn_aw" placeholder="Begrüßung: Herzlich willkommen" value="${esc((p.cfg||{}).welcome||'')}" style="margin-bottom:4px">
 <input id="pn_as" placeholder="Zeile darunter: Bitte klingeln" value="${esc((p.cfg||{}).sub||'')}" style="margin-bottom:4px">
