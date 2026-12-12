@@ -767,6 +767,8 @@ async def wd_act(tok: str, request: Request):
             await asyncio.to_thread(BUS.switch, ref)
         elif a == "set":                                  # gezielt an/aus (z. B. „Alle Lichter aus“)
             await asyncio.to_thread(BUS.switch, ref, bool(v))
+        elif a == "target" and r["comp"] == "thermostat:0":   # Heizkoerperregler (FRITZ!DECT): Solltemperatur
+            await asyncio.to_thread(fritz.set_target, ref, float(v))
         elif a == "bri":
             await asyncio.to_thread(BUS.switch, ref, None, int(v))
         elif a == "cover" and v in ("open", "stop", "close"):

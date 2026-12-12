@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.77.0
+- **Haussteuerung mit Seiten nach Art:** *Licht* (alle Lampen **und Schalter**), *Rollos*, *Heizung*,
+  *Temperatur* und *Tür* – jede Seite zeigt alles ihrer Art auf einmal, nach Räumen (Karte mit Raumtemperatur).
+  Lampen: tippen an/aus, halten dimmen, *Alle Lichter aus* (nur Lampen, keine Steckdosen). Rollos: ▲ ■ ▼ und %,
+  oben *Alle ▲ ■ ▼*. Heizung: Klimageräte und FRITZ!DECT-Heizkörperregler mit Soll −/+ und an/aus (neue
+  Tafel-Aktion `target` für Heizkörperregler). Temperatur: jeder Fühler groß mit Raum und Luftfeuchte.
+- Schalter (Steckdosen) sind jetzt auch auf der Tafel bedienbar; Taster/Türöffner und Schlösser weiterhin nicht,
+  gesperrte Geräte bleiben gesperrt.
+
 ## Pagurus Cloud 1.76.1
 - **Haussteuerung auf einer Seite.** Statt Räume/Licht/Rollos gibt es nur noch *Haus* und *Tür*: jeder Raum ist
   eine Karte mit Temperatur, Luftfeuchte, offenen Fenstern, allen Lampen (tippen = an/aus, halten = dimmen), Rollos
