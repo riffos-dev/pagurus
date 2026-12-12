@@ -9,6 +9,11 @@
   nichts Eigenes eingetragen war. Was schon eingetragen ist, bleibt unverändert.
 - DHCP-Add-on und WiZ-Suche nehmen bei leerem Netz ebenfalls dieses Netz.
 
+## Türspion-App 1.1.2
+- **Noch nicht gebundenes Tablet blieb auf „Unbekannte Wandtafel“ (schwarze Schrift auf schwarz) stehen.** Eine
+  HTTP-Fehlerantwort der Cloud (z. B. 404) galt als geladene Seite. Jetzt zeigt die App den roten Hinweis und lädt
+  alle 10 s neu, sodass die Tür-Seite nach dem Binden in der Cloud von selbst erscheint.
+
 ## Türspion-App 1.1.1
 - **Nach Stromausfall/Neustart blieb das Tablet auf „Webseite nicht verfügbar“ stehen.** Die App lädt beim Start
   oft, bevor das WLAN verbunden ist. Die Fehlerseite galt als „geladen“, der Neuversuch alle 10 s lief nie an.

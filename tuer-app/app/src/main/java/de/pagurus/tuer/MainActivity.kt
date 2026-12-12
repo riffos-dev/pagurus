@@ -24,6 +24,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
@@ -68,6 +69,11 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
                     if (r.isForMainFrame) fehler("Cloud nicht erreichbar (${e.description}) – neuer Versuch in 10 s")
+                }
+                override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, res: WebResourceResponse) {
+                    if (!r.isForMainFrame) return          // z. B. 404 "Unbekannte Wandtafel" (noch nicht gebunden): nicht als geladen werten
+                    fehler(if (res.statusCode == 404) "Wandtafel unbekannt – in der Cloud eine Tafel an dieses Gerät (feste IP) binden. Neuer Versuch in 10 s"
+                           else "Cloud antwortet mit HTTP ${res.statusCode} – neuer Versuch in 10 s")
                 }
                 override fun onPageFinished(v: WebView, url: String) {
                     if (fehlgeschlagen || url.startsWith("data:") || url.startsWith("about:")) return
