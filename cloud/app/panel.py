@@ -27,6 +27,10 @@ def init_db():
         q("ALTER TABLE panels ADD COLUMN bind TEXT")
     if "pin" not in cols:                                      # Tuer-PIN (salt$sha256) fuer Oeffnen/Aufschliessen
         q("ALTER TABLE panels ADD COLUMN pin TEXT")
+    if "kind" not in cols:                                     # '' = Tafel/Tuerspion, 'aussen' = Aussenstelle
+        q("ALTER TABLE panels ADD COLUMN kind TEXT DEFAULT ''")
+    if "cfg" not in cols:                                      # JSON: Aussenstelle (Begruessung, Vorlagen …)
+        q("ALTER TABLE panels ADD COLUMN cfg TEXT")
 
 
 def bind_ip(bind):
@@ -40,7 +44,7 @@ def bind_ip(bind):
 def all_panels():
     return [{"id": r["id"], "name": r["name"], "token": r["token"], "tiles": json.loads(r["tiles"] or "[]"),
              "control": bool(r["control"]), "bind": r["bind"] or "", "bind_ip": bind_ip(r["bind"]),
-             "pin_set": bool(r["pin"])}
+             "pin_set": bool(r["pin"]), "kind": r["kind"] or "", "cfg": aussen_cfg(r)}
             for r in q("SELECT * FROM panels ORDER BY name")]
 
 
@@ -70,12 +74,15 @@ def save(d):
     pin = str(d.get("pin") or "").strip()
     if pin and not (pin.isdigit() and 4 <= len(pin) <= 8):
         raise ValueError("Tür-PIN: 4 bis 8 Ziffern")
+    kind = "aussen" if d.get("kind") == "aussen" else ""
+    cfg = _clean_cfg(d.get("cfg") or {}) if kind else None
     if d.get("id"):
         pid = int(d["id"])
         q("UPDATE panels SET name=?, tiles=?, control=?, bind=? WHERE id=?", (name, json.dumps(tiles), ctl, bind, pid))
     else:
         pid = qid("INSERT INTO panels(name, token, tiles, control, created, bind) VALUES(?,?,?,?,?,?)",
                   (name, secrets.token_urlsafe(18), json.dumps(tiles), ctl, time.time(), bind))
+    q("UPDATE panels SET kind=?, cfg=? WHERE id=?", (kind, json.dumps(cfg, ensure_ascii=False) if cfg else None, pid))
     if pin:
         q("UPDATE panels SET pin=? WHERE id=?", (_pin_hash(pin), pid))
         _fails.pop(pid, None)
@@ -258,8 +265,13 @@ def door_state(p, tok):
                 faces[c["id"]] = f
     except Exception:
         pass
-    return {"name": p["name"], "control": bool(p["control"]), "pin": bool(p["pin"]), "lock": lock, "cams": cams,
-            "faces": faces, "talk": _talk(ids, rows), "peers": _peers(p["id"])}
+    st = {"name": p["name"], "control": bool(p["control"]), "pin": bool(p["pin"]), "lock": lock, "cams": cams,
+          "faces": faces, "talk": _talk(ids, rows), "peers": _peers(p["id"])}
+    if (p["kind"] or "") == "aussen":
+        st.update(kind="aussen", cfg=aussen_cfg(p), say=say_view(p["id"]))
+    else:
+        st["aussen"] = [{**a, "say": say_view(a["id"])} for a in aussen_list()]
+    return st
 
 
 def _peers(pid):
@@ -287,7 +299,7 @@ def _talk(ids, rows):
             "online": bool(r["online"])}
 
 
-def door_events(evs, cams, pid=None):
+def door_events(evs, cams, pid=None, all_rings=False):
     """Klingel/Gesicht-Ereignisse, die diese Tafel betreffen (Kameras der Tafel; Klingel ohne Kamera immer).
     Klingel mit eigener Stationsliste (panels) nur an diese Stationen."""
     cids = {c["id"] for c in cams}
@@ -299,7 +311,9 @@ def door_events(evs, cams, pid=None):
         ec = set(e.get("cams") or [])
         if e["kind"] == "face" and e.get("cam") not in cids:
             continue
-        if e["kind"] == "ring" and e.get("panels") and pid is not None:
+        if e["kind"] == "ring" and all_rings:                # Aussenstelle: jede Klingel an dieser Tuer
+            pass
+        elif e["kind"] == "ring" and e.get("panels") and pid is not None:
             if pid not in e["panels"]:
                 continue
         elif e["kind"] == "ring" and ec and cids and not (ec & cids):
@@ -310,3 +324,62 @@ def door_events(evs, cams, pid=None):
 
 def door_hash(st):
     return hashlib.md5(json.dumps(st, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+
+
+# ======================= Aussenstelle =======================
+# Tablet draussen (z. B. hinter Plexiglas): zeigt Begruessung, nach dem Klingeln „Bitte warten“ und Nachrichten,
+# die man an einer Station drinnen antippt („Wir kommen gleich“, „Paket bitte vor die Tuer“ …).
+DEFAULT_MSGS = ["Wir kommen gleich!", "Bitte einen Moment Geduld.", "Bitte das Paket vor die Tür legen.",
+                "Bitte das Paket beim Nachbarn abgeben.", "Wir sind gerade nicht zu Hause.",
+                "Bitte später noch einmal klingeln."]
+_say = {}                   # Tafel-ID der Aussenstelle -> {"text", "ts", "until", "from"}
+
+
+def _clean_cfg(c):
+    msgs = c.get("msgs")
+    if isinstance(msgs, str):
+        msgs = msgs.splitlines()
+    msgs = [str(m).strip()[:120] for m in (msgs or []) if str(m).strip()][:12]
+    try:
+        show = max(10, min(600, int(c.get("show_s") or 60)))
+    except (TypeError, ValueError):
+        show = 60
+    return {"welcome": str(c.get("welcome") or "").strip()[:80], "sub": str(c.get("sub") or "").strip()[:120],
+            "wait": str(c.get("wait") or "").strip()[:120], "msgs": msgs or list(DEFAULT_MSGS), "show_s": show}
+
+
+def aussen_cfg(r):
+    if (r["kind"] or "") != "aussen":
+        return None
+    try:
+        c = json.loads(r["cfg"] or "{}")
+    except ValueError:
+        c = {}
+    return _clean_cfg(c)
+
+
+def aussen_list():
+    return [{"id": r["id"], "name": r["name"], "msgs": aussen_cfg(r)["msgs"]}
+            for r in q("SELECT * FROM panels WHERE kind='aussen' ORDER BY name")]
+
+
+def say(frm, text, to=None):
+    """Nachricht einer Station an die Aussenstelle(n). Leerer Text loescht die Anzeige."""
+    text = str(text or "").strip()[:200]
+    rows = [r for r in q("SELECT * FROM panels WHERE kind='aussen'") if to in (None, r["id"])]
+    if not rows:
+        raise LookupError("Keine Außenstelle eingerichtet")
+    now = time.time()
+    for r in rows:
+        if text:
+            _say[r["id"]] = {"text": text, "ts": now, "until": now + aussen_cfg(r)["show_s"], "from": frm["name"]}
+        else:
+            _say.pop(r["id"], None)
+    return [r["id"] for r in rows]
+
+
+def say_view(pid):
+    m = _say.get(pid)
+    if not m or time.time() >= m["until"]:
+        return None
+    return {"text": m["text"], "ts": m["ts"], "until": m["until"], "from": m["from"]}

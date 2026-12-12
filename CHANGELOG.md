@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.74.0
+- **Außenstelle: Tablet draußen zeigt Nachrichten nach dem Klingeln.** Neue Art einer Wandtafel (Einstellungen →
+  Wandtafeln → Art „Außenstelle“). Das Tablet draußen (z. B. hinter Plexiglas, gleiche Türspion-App) zeigt groß
+  Begrüßung und Uhr, nach jedem Klingeln „Es hat geklingelt – bitte einen Moment warten“ und die Nachricht, die man
+  drinnen antippt. Begrüßung, Wartetext, Vorlagen (eine je Zeile) und Anzeigedauer sind einstellbar.
+- Stationen drinnen haben dafür die Karte *An die Außenstelle* mit den Vorlagen („Wir kommen gleich!“,
+  „Bitte das Paket vor die Tür legen.“ …), *Eigener Text* und *Ausblenden*; nach dem Klingeln ist sie hervorgehoben.
+
 ## Pagurus Cloud 1.73.1
 - **Video-Sprechen mit Tablets ohne funktionierende Kamera.** Fällt die Kamera eines Tablets aus (Galaxy Note 10.1
   mit LineageOS 16: Kameradienst stürzt beim Öffnen ab), läuft das Gespräch mit Ton weiter, das Tablet sieht das

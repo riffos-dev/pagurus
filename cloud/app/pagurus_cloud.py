@@ -702,8 +702,9 @@ def wd_page(tok: str, request: Request):
 @app.get("/wd/{tok}/tuer")
 def wd_tuer_page(tok: str, request: Request):
     """Tuerspion fuer Tablets/Tuerspion-App: Kamera gross, Nuki mit PIN-Block, Klingel."""
-    _panel(tok, request)
-    return FileResponse(STATIC / "tuer.html", headers={"Cache-Control": "no-store"})
+    p = _panel(tok, request)
+    page = "aussen.html" if (p["kind"] or "") == "aussen" else "tuer.html"     # Aussenstelle: eigene Anzeige
+    return FileResponse(STATIC / page, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/wd/{tok}/state")
@@ -787,11 +788,28 @@ async def wd_door(tok: str, request: Request, after: int = -1, h: str = "", time
         st = await asyncio.to_thread(panel.door_state, p, tok)
         hs = panel.door_hash(st)
         evs, seq = cameras.events_after(max(after, 0))
-        mine = panel.door_events(evs, st["cams"], p["id"])
+        mine = panel.door_events(evs, st["cams"], p["id"], all_rings=st.get("kind") == "aussen")
         new = [] if first else mine
         if first or new or hs != h or time.time() >= end or await request.is_disconnected():
             return {**st, "h": hs, "seq": seq, "events": new, "recent": mine[-8:] if first else [], "ts": time.time()}
         await asyncio.sleep(0.4)
+
+
+@app.post("/wd/{tok}/say")
+async def wd_say(tok: str, request: Request):
+    """Station drinnen -> Aussenstelle: {text, to?}. Leerer Text loescht die Anzeige."""
+    p = _panel(tok, request)
+    if (p["kind"] or "") == "aussen":
+        raise HTTPException(403, "Die Außenstelle schickt keine Nachrichten")
+    d = await request.json()
+    try:
+        ids = panel.say(p, d.get("text"), int(d["to"]) if str(d.get("to") or "").isdigit() else None)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    if d.get("text"):
+        q("INSERT INTO alerts(ts, dev, kind, text) VALUES(?,?,?,?)",
+          (time.time(), "", "info", f"Außenstelle zeigt: „{str(d.get('text'))[:80]}“ (von „{p['name']}“)"))
+    return {"ok": True, "to": ids}
 
 
 @app.get("/wd/{tok}/call")

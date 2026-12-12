@@ -59,6 +59,11 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
 #conf{display:none}#conf p{color:var(--m);font-size:1.1rem;margin:.4rem 0 1.2rem}
 #dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s;z-index:9}
 #dim.on{opacity:.93;pointer-events:auto}
+#aus{display:none}#aus h3{margin:0 0 .5rem;font-size:.8rem;letter-spacing:.08em;color:var(--m);font-weight:600;display:flex;justify-content:space-between}
+#aus h3 span{color:#6fd99a;letter-spacing:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%}
+#aus .ml{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;max-height:9.6rem;overflow-y:auto}
+#aus .b{padding:.6rem .4rem;font-size:.95rem;line-height:1.2}#aus.hot{outline:.18rem solid var(--w)}
+#txt input{width:100%;font-size:1.4rem;padding:.7rem;border-radius:.6rem;border:0;background:var(--c2);color:var(--fg);margin-bottom:1rem}
 #calls{display:none}#calls h3{margin:0 0 .5rem;font-size:.8rem;letter-spacing:.08em;color:var(--m);font-weight:600}
 #calls .cl{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}#calls .b{padding:.8rem .4rem;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #call{position:fixed;inset:0;background:#000;display:none;z-index:7}
@@ -84,6 +89,7 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
    <div class="b" id="bUnl" onclick="ask('unlock')">🔓 Auf</div><div class="b" id="bLck" onclick="act('lock','')">🔒 Zu</div></div>
   <div class="card" id="talk"><div class="tl"><span id="tst">Sprechstelle</span><div class="b" id="bHear" onclick="hear()">🔊 Hören</div></div>
    <div class="b" id="bTalk" oncontextmenu="return false">🎤 Halten zum Sprechen</div><div id="lvl"><i id="lvi"></i></div></div>
+  <div class="card" id="aus"><h3>AN DIE AUSSENSTELLE <span id="ausst"></span></h3><div class="ml" id="ausl"></div></div>
   <div class="card" id="calls"><h3>SPRECHSTELLEN</h3><div class="cl" id="cll"></div></div>
   <div class="card" id="rec"><h3>ZULETZT</h3><div id="recl"></div></div>
  </div>
@@ -94,6 +100,8 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
   <div id="keys"></div></div>
  <div id="conf"><p id="ctext"></p><div class="btns"><div class="b" onclick="closePin()">Abbrechen</div><div class="b red" id="cok">Öffnen</div></div></div>
 </div></div>
+<div class="ov" id="txt"><div class="dlg"><h2><b>Eigene Nachricht</b><span onclick="txtClose()">✕</span></h2>
+ <input id="txti" maxlength="200" placeholder="Text für draußen"><div class="btns"><div class="b" onclick="txtClose()">Abbrechen</div><div class="b red" onclick="txtSend()">Anzeigen</div></div></div></div>
 <div id="call"><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video><div id="cnov">🔊 Nur Ton – kein Bild von dort</div>
  <div id="cbar"><div id="cname"></div><div id="cst"></div></div><div id="cbtn"></div></div>
 <div id="dim" onclick="wake()"></div><div id="toast"></div>
@@ -111,7 +119,7 @@ const hm=ts=>new Date(ts*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute
 
 // ---- Bildschirm: gedimmt nach DIM_S ohne Beruehrung, hell bei Klingel/Beruehrung
 function wake(){LAST=Date.now();if(DIMMED){DIMMED=false;$('dim').classList.remove('on');try{APP&&APP.hell()}catch(e){}}}
-function idle(){if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&Date.now()-LAST>DIM_S*1000){
+function idle(){if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&Date.now()-LAST>DIM_S*1000){
  DIMMED=true;$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
 ['touchstart','mousedown','keydown'].forEach(e=>document.addEventListener(e,()=>{if(!DIMMED)LAST=Date.now()},{passive:true,capture:true}));
 let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=5){taps=[];
@@ -167,7 +175,7 @@ function render(){if(!D){$('st').textContent=ERR||'Verbinde mit der Cloud …';$
   const x=e.kind=='ring'?'🔔 '+(fn.length?esc(fn.join(', ')):fs.length?'Unbekannt':esc(e.name||'Klingel')):(e.known?'👤 '+esc(e.person):'👤 Unbekannt');
   return `<div class="r ${e.kind=='face'&&e.known?'ok':''}"><span class="tm">${hm(e.ts)}</span><span class="x">${x}</span></div>`}).join('')
   :'<div class="r" style="color:var(--m)">Noch nicht geklingelt.</div>';
- renderTalk();renderCalls()}
+ renderTalk();renderCalls();renderAus()}
 // ---- Gegensprechen mit der Sprechstelle (nur in der Tuerspion-App: Audio laeuft nativ per UDP)
 const talkOk=()=>!!(D&&D.talk&&APP&&APP.talk);
 function talkOn(sec){if(!talkOk())return;TALK_UNTIL=Math.max(TALK_UNTIL,Date.now()+sec*1000);
@@ -193,6 +201,19 @@ function renderTalk(){const ok=talkOk();$('talk').style.display=ok?'block':'none
 let talkRenderIp='';
 setInterval(()=>{if(TALK&&!PTT&&Date.now()>TALK_UNTIL)talkOff();else if(TALK||talkOk())renderTalk()},400);
 function selCam(id){CAM=id;LIVE=false;render()}
+
+// ---- Nachrichten an die Aussenstelle (Tablet draussen): Vorlage antippen -> wird dort gross angezeigt
+function renderAus(){const A=(D&&D.aussen)||[];$('aus').style.display=A.length?'block':'none';if(!A.length)return;
+ const a=A[0],sv=a.say;$('aus').classList.toggle('hot',!!RING&&!sv);
+ $('ausst').textContent=sv?'✔ „'+sv.text+'“':'';
+ $('ausl').innerHTML=a.msgs.map((m,i)=>`<div class="b" onclick="say(${i})">${esc(m)}</div>`).join('')
+  +`<div class="b" onclick="txtOpen()">✎ Eigener Text</div>`+(sv?`<div class="b" onclick="sayText('')">✖ Ausblenden</div>`:'')}
+function say(i){const a=((D&&D.aussen)||[])[0];if(a)sayText(a.msgs[i])}
+async function sayText(t){wake();try{const r=await fetch(`/wd/${TOK}/say`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||'HTTP '+r.status);toast(t?'Wird draußen angezeigt':'Ausgeblendet')}catch(e){toast(e.message,5000)}}
+function txtOpen(){wake();$('txti').value='';$('txt').style.display='flex';setTimeout(()=>$('txti').focus(),50)}
+function txtClose(){$('txt').style.display='none';LAST=Date.now()}
+function txtSend(){const t=$('txti').value.trim();txtClose();if(t)sayText(t)}
 
 // ---- Video-Gegensprechen zwischen Sprechstellen (WebRTC direkt Tablet zu Tablet, die Cloud vermittelt nur).
 // Braucht einen sicheren Kontext (Tuerspion-App ab 1.2.0 laedt die Seite ueber 127.0.0.1) fuer Kamera/Mikrofon.

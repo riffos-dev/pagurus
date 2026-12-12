@@ -1579,7 +1579,7 @@ let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
 $('pntab').innerHTML=PN.length?'<tr><th>Tafel</th><th>Kacheln</th><th>Adresse</th><th></th></tr>'+PN.map(p=>{const u=PUB+'/wd/'+p.token;
-return `<tr><td><b>${esc(p.name)}</b>${p.control?'':' <span class="tag">nur Anzeige</span>'}${p.pin_set?' <span class="tag">PIN</span>':''}</td><td>${p.tiles.length}</td>
+return `<tr><td><b>${esc(p.name)}</b>${p.kind=='aussen'?' <span class="tag">Außenstelle</span>':''}${p.control||p.kind=='aussen'?'':' <span class="tag">nur Anzeige</span>'}${p.pin_set?' <span class="tag">PIN</span>':''}</td><td>${p.tiles.length}</td>
 <td>${p.bind?`<b>${esc(PUB)}</b> <span class="l">– kurz, nur vom ${p.bind_ip?esc(devName(p.bind)!==p.bind?devName(p.bind)+' ('+p.bind_ip+')':p.bind_ip):'gebundenen Gerät (IP noch unbekannt)'}</span><br>`:''}
 <a class="lk" href="${esc(u)}" target="_blank" rel="noopener" style="word-break:break-all;font-size:12px">${esc(u)}</a>
 <br><a class="lk" href="${esc(u)}/tuer" target="_blank" rel="noopener" style="font-size:12px">Türspion-Ansicht (Tablet, Türspion-App)</a></td>
@@ -1588,6 +1588,13 @@ function pnDlg(id){const p=id?PN.find(x=>x.id==id):{name:'Wall Display',tiles:[]
 const rooms=[...new Set(DEVS.map(d=>d.room||''))].sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'de'));
 const box=(v,l)=>`<label style="display:block"><input type="checkbox" class="pn_t" value="${esc(v)}" ${sel.has(v)?'checked':''} style="width:auto"> ${l}</label>`;
 dlg(`<h2>${id?'Wandtafel bearbeiten':'Neue Wandtafel'}</h2><div class="f"><label>Name</label><input id="pn_n" value="${esc(p.name)}">
+<label>Art</label><div><select id="pn_kind" onchange="$('pn_aus').style.display=this.value=='aussen'?'':'none'"><option value="">Wandtafel / Türspion (Station drinnen)</option><option value="aussen" ${p.kind=='aussen'?'selected':''}>Außenstelle (Tablet draußen, zeigt Nachrichten)</option></select>
+<div id="pn_aus" style="${p.kind=='aussen'?'':'display:none'}"><div class="l" style="font-size:12px;margin:4px 0">Draußen (z. B. hinter Plexiglas): Begrüßung, nach dem Klingeln „Bitte warten“, dann die Nachricht, die drinnen an einer Station angetippt wird. Bekommt jede Klingel. Gleiche Türspion-App, Adresse …/tuer.</div>
+<input id="pn_aw" placeholder="Begrüßung: Herzlich willkommen" value="${esc((p.cfg||{}).welcome||'')}" style="margin-bottom:4px">
+<input id="pn_as" placeholder="Zeile darunter: Bitte klingeln" value="${esc((p.cfg||{}).sub||'')}" style="margin-bottom:4px">
+<input id="pn_at" placeholder="Nach dem Klingeln: Bitte einen Moment warten" value="${esc((p.cfg||{}).wait||'')}" style="margin-bottom:4px">
+<textarea id="pn_am" rows="6" placeholder="Nachrichten-Vorlagen, eine je Zeile">${esc(((p.cfg||{}).msgs||[]).join('\n'))}</textarea>
+<div class="row">Nachricht <input id="pn_ad" style="width:64px" value="${(p.cfg||{}).show_s||60}"> s anzeigen</div></div></div>
 <label>Bedienung</label><label><input type="checkbox" id="pn_c" ${p.control?'checked':''} style="width:auto"> Schalten erlaubt (sonst nur Anzeige)</label>
 <label>Gerät</label><div><select id="pn_b" onchange="$('pn_ip').style.display=this.value=='ip'?'':'none'"><option value="">– keins (nur lange Adresse) –</option>
 ${DEVS.filter(d=>/SAWD|WALLDISPLAY|WALL ?DISPLAY|DOORVIEWER|PAGURUS-TUER/i.test((d.model||'')+' '+(d.app||'')+' '+(d.name||''))&&!d.id.includes('~')).map(d=>`<option value="${esc(d.id)}" ${p.bind==d.id?'selected':''}>${esc(d.name||d.id)}${d.ip?' ('+esc(d.ip)+')':''}</option>`).join('')}
@@ -1606,7 +1613,8 @@ ${rooms.map(r=>`<div style="break-inside:avoid;margin-bottom:8px"><b>${r?esc(r):
 <div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="pnSave(${id||0})">Speichern</button></div></div>`)}
 function pnSave(id){const tiles=[...document.querySelectorAll('.pn_t:checked')].map(c=>c.value);
 const b=$('pn_b').value=='ip'?$('pn_ip').value.trim():$('pn_b').value;
-run(async()=>{await api('panels',{method:'POST',body:{id:id||undefined,name:$('pn_n').value,control:$('pn_c').checked,tiles,bind:b,new_token:$('pn_k')?$('pn_k').checked:false,pin:$('pn_pin').value.trim(),pin_clear:$('pn_pc')?$('pn_pc').checked:false}});closeDlg();await loadPanels()},'Gespeichert')}
+run(async()=>{await api('panels',{method:'POST',body:{id:id||undefined,name:$('pn_n').value,control:$('pn_c').checked,tiles,bind:b,new_token:$('pn_k')?$('pn_k').checked:false,pin:$('pn_pin').value.trim(),pin_clear:$('pn_pc')?$('pn_pc').checked:false,
+ kind:$('pn_kind').value,cfg:{welcome:$('pn_aw').value,sub:$('pn_as').value,wait:$('pn_at').value,msgs:$('pn_am').value,show_s:$('pn_ad').value}}});closeDlg();await loadPanels()},'Gespeichert')}
 function pnBind(id,ip){const p=PN.find(x=>x.id==id);if(!p)return;
 run(async()=>{await api('panels',{method:'POST',body:{id,name:p.name,control:p.control,tiles:p.tiles,bind:ip}});await loadPanels()},`${ip} an „${p.name}“ gebunden – am Display die Adresse noch einmal eintragen`)}
 function pnDel(id){if(!confirm('Wandtafel löschen? Die Adresse funktioniert danach nicht mehr.'))return;run(async()=>{await api('panels/'+id,{method:'DELETE'});closeDlg();await loadPanels()})}

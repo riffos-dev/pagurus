@@ -37,9 +37,9 @@ def online(pid):
 def peers(me):
     """Andere Sprechstellen: alle Tafeln, die schon einmal per Video erreichbar waren (seit Start der Cloud)."""
     out = []
-    for r in q("SELECT id, name FROM panels ORDER BY name"):
+    for r in q("SELECT id, name, kind FROM panels ORDER BY name"):
         s = _seen.get(r["id"])
-        if r["id"] == me or not s or not s.get("video"):
+        if r["id"] == me or not s or not s.get("video") or (r["kind"] or "") == "aussen":
             continue
         out.append({"id": r["id"], "name": r["name"], "online": online(r["id"])})
     return out
