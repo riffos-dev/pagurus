@@ -390,8 +390,8 @@ sieht und bedient genau die ausgewählten Kacheln, ohne Anmeldung.<br>
 
 <div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Neue Pagurus-Geräte einbinden</h2><button class="bt" onclick="adScan()">Jetzt suchen</button></div>
 <p class="l">Frisch geflashte Pagurus-Geräte (z. B. mit dem RiffOS Flasher, WLAN schon eingetragen) werden alle 10 Minuten im Netz gesucht. „Einbinden“ stellt MQTT auf diese Cloud (Benutzer und Passwort aus der <code>.env</code>, Topic = Geräte-ID), setzt Name, Raum und Alexa (bei Tür/Schloss aus) und übernimmt Zeitzone, LED und Auto-Update von der Vorlage.</p>
-<div class="f"><label>Netze</label><input id="ad_net" placeholder="192.168.3.0/24, 192.168.5.10-80">
-<label>Vorlage (IP)</label><input id="ad_tpl" placeholder="z. B. 192.168.3.240 – leer = keine">
+<div class="f"><label>Netze</label><input id="ad_net" placeholder="leer = Netz der Cloud">
+<label>Vorlage (IP)</label><input id="ad_tpl" placeholder="IP eines fertig eingestellten Geräts – leer = keine">
 <label>Broker für die Geräte</label><input id="ad_br" placeholder="IP:1883">
 <label>Automatisch suchen</label><label class="ck"><input type="checkbox" id="ad_auto" style="width:auto"> alle 10 Minuten, neue Geräte melden</label></div>
 <div class="row" style="margin-top:8px"><button class="bt g" onclick="adCfg()">Speichern</button><span class="l" id="ad_st"></span></div>
@@ -2365,7 +2365,7 @@ function wizSet(id,b){if(typeof b.rgb=='string'){const h=b.rgb;b.rgb=[1,3,5].map
 let WZ=null;async function loadWz(){if(ADDONS.wiz===false){if($('wz_card'))$('wz_card').style.display='none';return}WZ=await api('wiz');wzShow()}
 function wzShow(){const w=WZ;if(!w||!$('wztab'))return;if(!w.enabled){$('wz_card').style.display='none';return}
 if(!(document.activeElement?.id||'').startsWith('wz_')){$('wz_net').value=w.nets||'';$('wz_i').value=w.poll||5;$('wz_auto').checked=!!w.auto}
-$('wz_net').placeholder='leer = '+(w.nets_eff||'192.168.3.0/24');$('wz_kd').style.display=w.keys?'':'none';$('wz_k').placeholder=w.keys?`${w.keys} Schlüssel gesetzt – leer = unverändert`:'nur für neuere Firmware: udp_signing_key oder ganzer Export';
+$('wz_net').placeholder='leer = '+(w.nets_eff||'Netze von „Neue Pagurus-Geräte einbinden“');$('wz_kd').style.display=w.keys?'':'none';$('wz_k').placeholder=w.keys?`${w.keys} Schlüssel gesetzt – leer = unverändert`:'nur für neuere Firmware: udp_signing_key oder ganzer Export';
 $('wz_sc').disabled=!!w.scanning;$('wz_sc').textContent=w.scanning?'Suche läuft …':'Jetzt suchen';
 $('wz_st').innerHTML=w.err?`<span style="color:var(--e)">${esc(w.err)}</span>`:w.scan?`${w.devices.filter(x=>!x.ignored).length} Gerät(e) · gesucht vor ${ago(w.scan.ts)}`:'noch nicht gesucht';
 $('wztab').innerHTML=w.devices.length?'<tr><th>Name</th><th>Art</th><th>IP</th><th>MAC</th><th></th></tr>'+w.devices.map(x=>`<tr><td>${esc(x.name||'–')}</td><td>${esc(x.kind)}<div class="l">${esc(x.module||'')}${x.fw?' · '+esc(x.fw):''}${x.pro?' · signiert':''}</div></td><td><code>${esc(x.ip||'')}</code></td><td><code>${esc(x.mac)}</code></td><td>${x.ignored?`<button class="bt g s" onclick="wzRestore('${esc(x.mac)}')">wieder einbinden</button>`:x.known?(x.online?'<span style="color:var(--on)">online</span>':'<span class="l">offline</span>'):''}</td></tr>`).join(''):'<tr><td class="l">Noch keine WiZ-Geräte. „Lokal zulassen“ in der WiZ-App einschalten, dann „Jetzt suchen“.</td></tr>'}
@@ -2476,7 +2476,7 @@ async function adBar(){if(!isAdmin())return;try{const c=await api('adopt/count')
 $('adbar').innerHTML=ADN?`<div class="card row sp" style="margin:6px 0;border-left:3px solid var(--on)"><span>🦀 ${ADN==1?'Ein neues Pagurus-Gerät':ADN+' neue Pagurus-Geräte'} im Netz gefunden</span><button class="bt s" onclick="adList()">Einbinden …</button></div>`:''}
 function adRows(L,src){return L.length?'<tr><th>Gerät</th><th>IP</th><th>Status</th><th></th></tr>'+L.map((d,i)=>`<tr><td><b>${esc(d.name||d.model||d.id)}</b><div class="l">${esc(d.id)} · ${esc(d.app||d.model)} ${esc(d.ver||'')}${d.auth?' · Passwort':''}${d.mqtt&&d.mqtt.server&&d.state!='verbunden'?' · MQTT '+esc(d.mqtt.server):''}</div></td><td><a class="lk" href="http://${esc(d.ip)}/" target="_blank">${esc(d.ip)}</a></td><td>${ADST[d.state]||esc(d.state)}</td>
 <td class="n">${d.state=='verbunden'||d.state=='wartet'?`<a class="lk" onclick="adDlg(${i},${src})">erneut</a>`:`<button class="bt s" onclick="adDlg(${i},${src})">Einbinden</button>`}</td></tr>`).join(''):'<tr><td class="empty">Keine Pagurus-Geräte gefunden.</td></tr>'}
-function adShow(){const c=AD.cfg||{};$('ad_net').value=c.nets||'';$('ad_tpl').value=c.template||'';$('ad_br').value=c.broker||'';$('ad_br').placeholder=c.broker_env?c.broker_env+' (aus .env)':(location.hostname+':1883');$('ad_br').disabled=!!c.broker_env;$('ad_auto').checked=c.auto!==false;
+function adShow(){const c=AD.cfg||{};$('ad_net').value=c.nets_set??c.nets??'';$('ad_net').placeholder='leer = automatisch '+(c.nets_auto||'Netz der Cloud');$('ad_tpl').value=c.template||'';$('ad_br').value=c.broker||'';$('ad_br').placeholder=c.broker_env?c.broker_env+' (aus .env)':(location.hostname+':1883');$('ad_br').disabled=!!c.broker_env;$('ad_auto').checked=c.auto!==false;
 $('ad_st').textContent=AD.running?'Suche läuft …':AD.err?'Fehler: '+AD.err:AD.ts?'Zuletzt gesucht '+ago(AD.ts):'';$('adtab').innerHTML=adRows(AD.found,'AD.found')}
 async function loadAd(){AD=await api('adopt');adShow()}
 function adCfg(){run(async()=>{AD=await api('adopt/config',{method:'POST',body:{nets:$('ad_net').value,template:$('ad_tpl').value,broker:$('ad_br').value,auto:$('ad_auto').checked}});adShow()},'Gespeichert')}

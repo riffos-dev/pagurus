@@ -2,7 +2,7 @@
 # Copyright (C) 2026 D.Koch – Pagurus OS
 """Frisch geflashte Pagurus-Geraete finden und mit einem Klick einbinden („Adopt“).
 
-Suche: /shelly auf allen Adressen der eingestellten Netze (Standard 192.168.3.0/24), im Hintergrund alle
+Suche: /shelly auf allen Adressen der eingestellten Netze (Standard: Netz der Cloud als /24), im Hintergrund alle
 10 Minuten und auf Knopfdruck. Pagurus erkennt man an der ID pagurus-/hermit-<variante>-<mac> bzw. an fw_id.
 Einbinden: MQTT auf den Broker der Cloud (Benutzer/Passwort aus der .env, Prefix = Geraete-ID), Name,
 Raum, Alexa (bei Tuer/Schloss aus), optional Taster-Modus, Grundeinstellungen von einer Vorlage
@@ -15,6 +15,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import threading
 import time
 import urllib.error
@@ -36,10 +37,62 @@ def need(request, role):
         raise HTTPException(403, "Keine Berechtigung")
 
 
+_OWN = {"ts": 0, "net": ""}
+_HOME = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+
+
+def _lan_ip(v):
+    """IPv4 aus „1.2.3.4“ oder „1.2.3.4:1883“, nur Heimnetz-Adressen (10.x, 172.16–31.x, 192.168.x)."""
+    v = str(v or "").strip()
+    if v.count(":") == 1:
+        v = v.split(":")[0]
+    try:
+        ip = ipaddress.ip_address(v)
+    except ValueError:
+        return None
+    return ip if ip.version == 4 and any(ip in n for n in _HOME) else None
+
+
+def own_net():
+    """Netz der Cloud als /24: aus PUBLIC_BROKER bzw. der hier eingetragenen Broker-Adresse, sonst aus der
+    eigenen Adresse (Weg ins Internet, nicht im Docker-Container), sonst FRITZ!Box-Standard 192.168.178.0/24."""
+    if time.time() - _OWN["ts"] < 600 and _OWN["net"]:
+        return _OWN["net"]
+    ip = _lan_ip(os.environ.get("PUBLIC_BROKER", "")) or _lan_ip((setting("adopt") or {}).get("broker"))
+    if not ip and not os.path.exists("/.dockerenv"):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect(("192.0.2.1", 9))     # sendet nichts, waehlt nur die ausgehende Adresse
+                ip = _lan_ip(s.getsockname()[0])
+        except OSError:
+            ip = None
+    net = str(ipaddress.ip_network(f"{ip}/24", strict=False)) if ip else "192.168.178.0/24"
+    _OWN.update(ts=time.time(), net=net)
+    return net
+
+
 def cfg():
     c = setting("adopt") or {}
-    return {"nets": c.get("nets") or "192.168.3.0/24", "template": c.get("template", "192.168.3.240"),
+    return {"nets": (c.get("nets") or "").strip() or own_net(), "template": c.get("template", ""),
             "broker": c.get("broker") or "", "auto": c.get("auto", True)}
+
+
+def _keep_old_defaults():
+    """Bis Cloud 1.71.2 waren 192.168.3.0/24 und Vorlage 192.168.3.240 fest vorgegeben. Eine bestehende Anlage
+    mit Geraeten in diesem Netz behaelt beides, soweit nichts Eigenes eingetragen ist; neue Anlagen nehmen
+    das eigene Netz. Laeuft einmal."""
+    c = setting("adopt") or {}
+    if c.get("defaults") == 2:
+        return
+    ips = {str(r["ip"]).split(":")[0] for r in q("SELECT ip FROM devices WHERE ip IS NOT NULL AND ip != ''")}
+    old = ipaddress.ip_network("192.168.3.0/24")
+    in_old = any((a := _lan_ip(i)) is not None and a in old for i in ips)
+    if not (c.get("nets") or "").strip() and in_old:
+        c["nets"] = "192.168.3.0/24"
+    if "template" not in c and in_old:
+        c["template"] = "192.168.3.240"
+    c["defaults"] = 2
+    set_setting("adopt", c)
 
 
 def broker():
@@ -212,6 +265,10 @@ def loop():
 
 
 def start():
+    try:
+        _keep_old_defaults()
+    except Exception as e:
+        print("Adopt-Vorgaben:", e, flush=True)
     for r in q("SELECT id FROM devices WHERE id LIKE 'hermit-%' OR id LIKE 'pagurus-%'"):
         STATE["notified"].add(r["id"])           # bekannte Geraete nie als neu melden
     threading.Thread(target=loop, daemon=True).start()
@@ -307,6 +364,8 @@ def adopt(ip, name="", room="", alexa="keep", door=False, push=0.0, push_label="
 def adopt_get(request: Request):
     need(request, "admin")
     c = cfg()
+    c["nets_set"] = ((setting("adopt") or {}).get("nets") or "").strip()   # leer = automatisch
+    c["nets_auto"] = own_net()
     c["broker_env"] = os.environ.get("PUBLIC_BROKER", "")
     c["mqtt_user"] = os.environ.get("MQTT_USER", "")
     return {"cfg": c, "ts": STATE["ts"], "running": STATE["running"], "err": STATE["err"], "found": STATE["found"]}
@@ -334,6 +393,7 @@ async def adopt_config(request: Request):
     if "auto" in d:
         c["auto"] = bool(d["auto"])
     set_setting("adopt", c)
+    _OWN["ts"] = 0
     return adopt_get(request)
 
 
