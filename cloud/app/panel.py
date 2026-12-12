@@ -404,10 +404,10 @@ def say_view(pid):
 
 
 # ======================= Haussteuerung =======================
-# Station drinnen (Tablet mit Tuerspion-App) als Haussteuerung: Seiten Uebersicht (Raeume mit Temperatur), Licht,
-# Rollos und Tuer. Gilt fuer alle Raeume – ohne Kachelauswahl. Bedienbar sind Licht (Lampen/Dimmer, Schalter mit „Licht“ o. ae. im Namen),
-# Rollos und Klima – keine Steckdosen;
-# Taster/Tueroeffner (push), Schloesser und Kameras nicht (die bleiben an den Kacheln der Tafel).
+# Station drinnen (Tablet mit Tuerspion-App) als Haussteuerung: Seiten Licht & Schalter, Rollos, Heizung,
+# Temperaturen und Tuer, jeweils nach Raeumen. Gilt fuer alle Geraete mit Raum – ohne Kachelauswahl. Bedienbar:
+# Lampen und Schalter, Rollos, Klimageraete, FRITZ!DECT-Heizkoerperregler. Nicht: Taster/Tueroeffner (push),
+# Schloesser, Kameras (die bleiben an den Kacheln der Tafel), gesperrte Geraete (not_locked).
 
 HAUS_KINDS = ("light", "switch", "cover", "climate")
 LIGHT_NAME = re.compile(r"licht|lampe|leuchte|led|spot|strahler|beleuchtung|light|lamp|deckenl|stehl|nachtl|dimm|bett",
@@ -435,8 +435,7 @@ def haus_on(p):
 def haus_dev_ok(d):
     """Darf die Haussteuerung dieses Geraet (dev_row) schalten?"""
     return not d.get("push") and not d.get("meter_hidden") and not (d.get("status") or {}).get("meter_only") \
-        and d.get("comp") != "thermostat:0" and kind(d) in HAUS_KINDS \
-        and (kind(d) != "switch" or bool(LIGHT_NAME.search(d.get("name") or "")))   # Steckdosen (Kuehlschrank …) nicht
+        and (d.get("comp") == "thermostat:0" or kind(d) in HAUS_KINDS)
 
 
 def _temps(d):
@@ -490,9 +489,17 @@ def haus_state(p, devices):
             R["open"].append(d.get("name") or d["id"])
         if not haus_dev_ok(d):
             continue
+        if d.get("comp") == "thermostat:0":           # FRITZ!DECT-Heizkoerperregler: Soll/Ist, an (Komfort)/aus
+            R["climate"].append({"id": "dev:" + d["id"], "k": "thermo", "name": d.get("name") or d["id"],
+                                 "online": bool(d.get("online")), "on": bool(s.get("output")),
+                                 "target": s.get("target_C"), "room_C": s.get("current_C"),
+                                 "win": bool(s.get("window_open")), "boost": bool(s.get("boost")),
+                                 "bat_low": bool(s.get("battery_low")), "min": 8, "max": 28, "step": 0.5})
+            continue
         t = _tile(d)
         k = t["k"]
         if k in ("light", "switch"):
+            t["lamp"] = k == "light" or bool(LIGHT_NAME.search(t["name"]))
             R["lights"].append(t)
         elif k == "cover":
             R["covers"].append(t)
