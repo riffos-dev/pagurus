@@ -1,0 +1,13 @@
+[Unit]
+Description=Pagurus Aussenstelle: Tuersprechstelle (UDP 7070, wie ESP32 Audio Kit)
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/pagurus-aussen/sprech.py
+Restart=always
+RestartSec=3
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

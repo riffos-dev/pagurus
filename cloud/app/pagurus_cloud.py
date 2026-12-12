@@ -782,6 +782,8 @@ async def wd_door(tok: str, request: Request, after: int = -1, h: str = "", time
     Kommt sofort zurueck, wenn es Ereignisse mit seq > after gibt oder sich der Zustand (Hash h) geaendert hat.
     after=-1: nur aktuelle seq (keine alten Ereignisse); recent = letzte 8 Ereignisse fuer die Verlaufsliste."""
     p = _panel(tok, request)
+    if (p["kind"] or "") == "aussen":
+        intercom.seen(p["id"])                  # Aussenstelle erreichbar (fuer „Sprechstelle bereit/offline“)
     end = time.time() + max(0, min(timeout, 30))
     first = after < 0
     while True:

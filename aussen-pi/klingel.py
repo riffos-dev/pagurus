@@ -13,12 +13,14 @@ Einstellungen: /etc/pagurus-aussen.json
 Test ohne Taster:  python3 klingel.py --test 0   (loest Taster 0 einmal aus)
 """
 import json
+import socket
+import os
 import sys
 import threading
 import time
 import urllib.request
 
-CONF = "/etc/pagurus-aussen.json"
+CONF = os.environ.get("PAGURUS_AUSSEN_CONF", "/etc/pagurus-aussen.json")
 
 
 def log(*a):
@@ -62,6 +64,10 @@ def main():
                 if not btn.is_pressed:
                     return
             threading.Thread(target=melden, args=(b,), daemon=True).start()
+            try:                                       # Gong am Lautsprecher draussen (sprech.py)
+                socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"PGT", ("127.0.0.1", 7070))
+            except OSError:
+                pass
 
         btn.when_pressed = pressed
         keep.append(btn)

@@ -3,7 +3,9 @@
 Draußen hinter Plexiglas: ein helles 10,1″-Display (1280 × 800, hochkant) am Raspberry Pi zeigt die
 Außenstellen-Seite der Pagurus Cloud (ab 1.74.0): Begrüßung und Uhr, nach dem Klingeln „Bitte warten“ und
 die Nachricht, die man drinnen an einer Station antippt. Die Klingeltaster hängen direkt am Pi.
-Ton (Gegensprechen) macht weiter die Türstelle (ESP32 Audio Kit).
+Der Pi ist auch die Türsprechstelle: Lautsprecher und Mikrofon an einer USB-Soundkarte, gleiches Protokoll wie
+das ESP32 Audio Kit (UDP 7070, Wechselsprechen), die Tablets sprechen ihn ohne Update an. Beim Klingeln spielt
+er draußen einen Gong.
 
 ## Teile
 
@@ -17,6 +19,10 @@ Ton (Gegensprechen) macht weiter die Türstelle (ESP32 Audio Kit).
 | Netzteil 12 V, 3–4 A + Step-down 12 → 5 V, 3 A (USB-C) für den Pi | ein Netzteil für beides; oder getrennt: 12 V fürs Display, original Pi-Netzteil 5 V/3 A |
 | Netzwerkkabel (besser als WLAN) | optional PoE-Splitter 12 V, wenn am Einbauort nur LAN liegt |
 | Klingeltaster (Schließer), bis 4 Stück | je Taster ein GPIO gegen GND |
+| USB-Soundkarte mit Mikrofoneingang (z. B. Ugreen/Sabrent USB-Audio, C-Media-Chip) | Ton rein und raus |
+| Verstärker-Platine 5 V, z. B. PAM8403 (2 × 3 W) | Eingang an den Kopfhörerausgang der USB-Karte, 5 V vom Step-down |
+| Außenlautsprecher 4–8 Ω, 3 W, wetterfest (IP65), ca. 50–70 mm | hinter Gitter/Löcher, nicht hinter das Plexiglas |
+| Elektret-Mikrofon mit Kabel (Klinke 3,5 mm) oder Mikrofon-Modul | hinter eine kleine Öffnung, mit Schaumstoff gegen Wind |
 
 ## Verkabelung Taster
 
@@ -49,11 +55,22 @@ LED getrennt versorgen, nie an die 3,3-V-GPIOs. Keine Fremdspannung an die GPIOs
 Test eines Tasters ohne Drücken: `python3 /opt/pagurus-aussen/klingel.py --test 0`
 Log der Taster: `journalctl -u pagurus-klingel -f`
 
+## Ton
+
+- `arecord -l` und `aplay -l` zeigen den Namen der USB-Karte (meist `Device`), in `/etc/pagurus-aussen.json`
+  unter `audio` als `plughw:CARD=<Name>,DEV=0` für `in` und `out` eintragen.
+- Pegel: `alsamixer` → F6 USB-Karte, Mikrofon hoch, AGC aus; Lautstärke am PAM8403 bzw. in alsamixer.
+- Cloud: bei der Außenstelle *ist auch Türsprechstelle* anhaken. Die Tablets zeigen dann „Hören“ /
+  „Halten zum Sprechen“ für den Pi. Hängt an einer Tafel ein ESP32 Audio Kit als Kachel, hat das Vorrang.
+- Log: `journalctl -u pagurus-sprech -f` (Gesprächsende mit Paketzahlen, Verlusten, Aussetzern).
+
 ## Einstellungen `/etc/pagurus-aussen.json`
 
 - `rotate`: Drehung des Bildes, 90 (Standard, hochkant), 270 andersherum, 0 quer.
 - `buttons`: Liste aus `gpio`, `name`, `url` (Klingel-Adresse der Cloud).
 - `bounce_ms` (Entprellen), `hold_ms` (so lange muss gedrückt sein, gegen Störimpulse).
+- `audio`: `out`/`in` (ALSA-Gerät), `mic_gain` (Faktor), `hold_ms` (Pause nach dem Tablet-Ton, bevor der Pi
+  wieder sendet), `ding`/`ding_vol` (Gong draußen beim Klingeln).
 
 ## Gut zu wissen
 

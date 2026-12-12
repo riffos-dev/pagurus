@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.75.0 / Außenstelle Raspberry Pi: Ton
+- **Der Pi der Außenstelle kann auch die Türsprechstelle sein** (`aussen-pi/sprech.py`, Dienst `pagurus-sprech`):
+  USB-Soundkarte mit Lautsprecher und Mikrofon, gleiches Protokoll wie das ESP32 Audio Kit (UDP 7070,
+  Wechselsprechen), die Tablets brauchen kein Update. Gong draußen beim Klingeln.
+- Cloud: bei einer Außenstelle *ist auch Türsprechstelle* anhaken – dann sprechen die Stationen mit dem Pi
+  (ein ESP32 Audio Kit als Kachel einer Tafel hat weiter Vorrang), „bereit/offline“ nach der Außenstellen-Seite.
+
 ## Außenstelle mit Raspberry Pi (aussen-pi/)
 - Vorbereitet für später: Raspberry Pi mit hellem 10,1″-Display (hochkant, hinter Plexiglas) zeigt die
   Außenstellen-Seite der Cloud (ab 1.74.0) im Kiosk (cage + Chromium, Startseite wartet auf die Cloud), die
