@@ -1,5 +1,16 @@
 # Änderungen
 
+## Pagurus Cloud 1.78.0
+- **Telegram-Nachrichten aufs Display, mit Gelesen-Bestätigung** (`tafelpost.py`). Tafel-Einstellung
+  *Telegram-Nachrichten anzeigen*: was man dem Telegram-Bot der Cloud schreibt, erscheint groß auf dem Tablet
+  (wird hell, gongt, Erinnerung alle 2 Minuten) mit dem Knopf *✔ Gelesen*. Der Absender bekommt sofort
+  „📨 Angezeigt auf …“ (Reaktion 👀) und nach dem Antippen „✔ Gelesen – <Tafel>, <Uhrzeit>“ (Reaktion 👍).
+  Gelesen an einer Tafel gilt für alle. Mehrere Nachrichten nacheinander („1 von 2“).
+- Nur Chats, die unter Benachrichtigungen als Telegram-Empfänger eingetragen sind, dürfen schreiben; andere
+  bekommen ihre Chat-ID zum Eintragen. Befehle: /hilfe, /offen (ungelesene), /weg (ungelesene zurückziehen).
+- Empfang per getUpdates ohne Webhook, nur wenn ein Bot-Token gesetzt ist und eine Tafel Nachrichten anzeigt.
+  Solange er läuft, zeigt „Chats suchen“ die zuletzt gesehenen Chats.
+
 ## Pagurus Cloud 1.77.0
 - **Haussteuerung mit Seiten nach Art:** *Licht* (alle Lampen **und Schalter**), *Rollos*, *Heizung*,
   *Temperatur* und *Tür* – jede Seite zeigt alles ihrer Art auf einmal, nach Räumen (Karte mit Raumtemperatur).

@@ -50,6 +50,7 @@ import scripts
 import panel
 import elevate
 import fritz
+import tafelpost
 import victron
 import wiz
 import rtl433
@@ -311,6 +312,7 @@ def startup():
     set_setting("mig_push_smoke", True)
     core.start_push()
     notify.start()                              # Empfaenger, Ruhezeiten, Tuer lange offen, Wasser
+    tafelpost.start()                           # Telegram-Nachrichten an die Tafeln, mit „Gelesen“
     BUS.start()
     engine.start(BUS)
     shade.start(BUS)
@@ -822,6 +824,16 @@ async def wd_door(tok: str, request: Request, after: int = -1, h: str = "", time
         if first or new or hs != h or time.time() >= end or await request.is_disconnected():
             return {**st, "h": hs, "seq": seq, "events": new, "recent": mine[-8:] if first else [], "ts": time.time()}
         await asyncio.sleep(0.4)
+
+
+@app.post("/wd/{tok}/post/{mid}/ok")
+def wd_post_ok(tok: str, mid: int, request: Request):
+    """„Gelesen“ fuer eine Telegram-Nachricht an der Tafel – Absender bekommt Bescheid."""
+    p = _panel(tok, request)
+    try:
+        return tafelpost.ack(p["id"], mid)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
 
 
 @app.post("/wd/{tok}/say")

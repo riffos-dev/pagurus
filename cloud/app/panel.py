@@ -277,6 +277,12 @@ def door_state(p, tok):
     else:
         st["aussen"] = [{**a, "say": say_view(a["id"])} for a in aussen_list()]
         st["haus"] = haus_on(p)
+        if (inner_cfg(p) or {}).get("post"):            # Telegram-Nachrichten mit Quittung (tafelpost.py)
+            try:
+                import tafelpost
+                st["post"] = tafelpost.unread(p["id"])
+            except Exception:
+                st["post"] = []
     return st
 
 
@@ -415,21 +421,26 @@ LIGHT_NAME = re.compile(r"licht|lampe|leuchte|led|spot|strahler|beleuchtung|ligh
 
 
 def _clean_haus(c):
-    return {"haus": True} if c.get("haus") else None
+    """Einstellungen einer Station drinnen: haus = Haussteuerung, post = Telegram-Nachrichten anzeigen (tafelpost)."""
+    out = {k: True for k in ("haus", "post") if c.get(k)}
+    return out or None
 
 
-def haus_cfg(r):
+def inner_cfg(r):
     if (r["kind"] or "") == "aussen" or not r["cfg"]:
         return None
     try:
         c = json.loads(r["cfg"])
     except ValueError:
         return None
-    return {"haus": True} if isinstance(c, dict) and c.get("haus") else None
+    return _clean_haus(c) if isinstance(c, dict) else None
+
+
+haus_cfg = inner_cfg
 
 
 def haus_on(p):
-    return bool(haus_cfg(p))
+    return bool((inner_cfg(p) or {}).get("haus"))
 
 
 def haus_dev_ok(d):

@@ -23,6 +23,7 @@ Gerät offline, Rauch, fremder DHCP usw. melden die jeweiligen Module ueber core
 Abschaltbar: Einstellungen → Benachrichtigungen → „Benachrichtigungen senden“ (Meldungen werden weiter gelistet).
 """
 import json
+import os
 import secrets
 import smtplib
 import ssl
@@ -43,6 +44,7 @@ import core
 from core import DATA, alert, dev_name, fmt_dur, now_local, q, set_setting, setting
 
 router = APIRouter()
+TG_API = os.environ.get("TELEGRAM_API", "https://api.telegram.org").rstrip("/")   # anders nur zum Testen
 IMG_DIR = DATA / "notify"
 TYPES = {"telegram": "Telegram", "ntfy": "ntfy", "email": "E-Mail", "app": "Pagurus-App"}
 ALARM_KINDS = ("smoke", "water")
@@ -217,7 +219,7 @@ def _multipart(fields, file_field=None, jpeg=None, fname="bild.jpg"):
 
 
 def _tg_api(token, method, data=None, timeout=15, raw=None, ctype=None):
-    url = f"https://api.telegram.org/bot{token}/{method}"
+    url = f"{TG_API}/bot{token}/{method}"
     if raw is not None:
         req = urllib.request.Request(url, data=raw, headers={"Content-Type": ctype})
     elif data is not None:
@@ -450,6 +452,12 @@ def tg_check(token):
 
 def tg_chats(token):
     """Chats, die dem Bot zuletzt geschrieben haben (Bot muss vorher eine Nachricht bekommen, z. B. /start)."""
+    try:
+        import tafelpost
+        if tafelpost.RUNNING["on"]:              # Empfang fuer die Tafeln laeuft: nur ein getUpdates-Abrufer erlaubt
+            return list(tafelpost._seen_chats.values())
+    except Exception:
+        pass
     res = _tg_api(token, "getUpdates", {"timeout": 0, "limit": 100}) or []
     out = {}
     for u in res:
