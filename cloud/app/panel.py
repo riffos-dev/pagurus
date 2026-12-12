@@ -259,7 +259,15 @@ def door_state(p, tok):
     except Exception:
         pass
     return {"name": p["name"], "control": bool(p["control"]), "pin": bool(p["pin"]), "lock": lock, "cams": cams,
-            "faces": faces, "talk": _talk(ids, rows)}
+            "faces": faces, "talk": _talk(ids, rows), "peers": _peers(p["id"])}
+
+
+def _peers(pid):
+    try:
+        import intercom
+        return intercom.peers(pid)
+    except Exception:
+        return []
 
 
 TALK_PORT = 7070

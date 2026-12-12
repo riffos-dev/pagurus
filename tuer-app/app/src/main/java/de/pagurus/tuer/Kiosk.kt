@@ -51,6 +51,15 @@ object Kiosk {
         } catch (_: Exception) { false }
     }
 
+    /** Kamera fuers Video-Gegensprechen zwischen den Tablets: als Device Owner ohne Rueckfrage erlauben. */
+    fun kameraErlauben(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 23 || !istOwner(ctx)) return false
+        return try {
+            dpm(ctx).setPermissionGrantState(admin(ctx), ctx.packageName, android.Manifest.permission.CAMERA,
+                DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+        } catch (_: Exception) { false }
+    }
+
     /** Kiosk verlassen (Admin-Menue): Lock Task aus, Startbildschirm wieder frei waehlbar. */
     fun aus(a: Activity) {
         try { a.stopLockTask() } catch (_: Exception) { }

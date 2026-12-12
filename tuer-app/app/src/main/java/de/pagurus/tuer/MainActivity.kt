@@ -21,6 +21,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -48,6 +49,7 @@ class MainActivity : Activity() {
     private var fehlgeschlagen = false   // Ladefehler der aktuellen Seite (Fehlerseite zaehlt nicht als geladen)
     private var wake: PowerManager.WakeLock? = null
     lateinit var sprech: Sprech
+    private var proxy: LokalProxy? = null      // 127.0.0.1 -> Cloud, damit Kamera/Mikrofon (Video-Sprechen) erlaubt sind
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,7 +67,19 @@ class MainActivity : Activity() {
             settings.mediaPlaybackRequiresUserGesture = false
             settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
             addJavascriptInterface(JsBridge(this@MainActivity), "TuerApp")
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                /** Kamera/Mikrofon fuer das Video-Gegensprechen: nur fuer die eigene Seite (Weiterleiter oder Cloud) */
+                override fun onPermissionRequest(req: PermissionRequest) {
+                    val h = req.origin?.host ?: ""
+                    val ok = h == "127.0.0.1" || h == try { java.net.URL(cfg.cloud).host } catch (_: Exception) { "" }
+                    runOnUiThread {
+                        if (!ok) { req.deny(); return@runOnUiThread }
+                        mikro()
+                        val r = req.resources.filter { it == PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+                        if (r.isEmpty()) req.deny() else req.grant(r.toTypedArray())
+                    }
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
                     if (r.isForMainFrame) fehler("Cloud nicht erreichbar (${e.description}) – neuer Versuch in 10 s")
@@ -79,7 +93,7 @@ class MainActivity : Activity() {
                     if (fehlgeschlagen || url.startsWith("data:") || url.startsWith("about:")) return
                     geladen = true; info.visibility = View.GONE
                 }
-                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !r.url.toString().startsWith(cfg.cloud)
+                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !eigeneSeite(r.url.toString())
             }
         }
         info = TextView(this).apply {
@@ -114,17 +128,52 @@ class MainActivity : Activity() {
 
     /** Mikrofon fuers Gegensprechen: als Device Owner still erlauben, sonst einmal fragen */
     fun mikro() {
-        if (sprech.mikroErlaubt()) return
-        if (Kiosk.mikroErlauben(this)) return
-        try { requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7) } catch (_: Exception) { }
+        if (sprech.mikroErlaubt() && kameraErlaubt()) return
+        if (Kiosk.mikroErlauben(this) && Kiosk.kameraErlauben(this)) return
+        try { requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.CAMERA), 7) } catch (_: Exception) { }
     }
+
+    fun kameraErlaubt() = Build.VERSION.SDK_INT < 23 ||
+        checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     override fun onDestroy() {
         sprech.stop()
+        proxy?.stop()
+        anruf(false)
         super.onDestroy()
     }
 
-    fun laden() { geladen = false; fehlgeschlagen = false; web.loadUrl(cfg.url()) }
+    fun laden() { geladen = false; fehlgeschlagen = false; web.loadUrl(seite()) }
+
+    /** Adresse der Tuer-Seite: ueber den lokalen Weiterleiter (sicherer Kontext), sonst direkt */
+    private fun seite(): String {
+        val p = proxy
+        if (p == null || p.ziel != cfg.cloud) {
+            p?.stop()
+            proxy = try { LokalProxy(cfg.cloud).takeIf { it.start() } } catch (_: Exception) { null }
+        }
+        return proxy?.let { cfg.url().replaceFirst(cfg.cloud, it.basis()) } ?: cfg.url()
+    }
+
+    private fun eigeneSeite(u: String) = u.startsWith(cfg.cloud) || (proxy?.let { u.startsWith(it.basis()) } ?: false)
+
+    // ---- Video-Gegensprechen: Lautsprecher, Kommunikationsmodus, Lautstaerke
+    private var altModus = -1
+    fun anruf(an: Boolean) {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (an) {
+                if (altModus < 0) altModus = am.mode
+                am.mode = AudioManager.MODE_IN_COMMUNICATION
+                @Suppress("DEPRECATION") am.isSpeakerphoneOn = true
+                val max = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
+                am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, (max * cfg.sprechLaut / 100f).roundToInt().coerceIn(1, max), 0)
+                helligkeit(cfg.hell)
+            } else if (altModus >= 0) {
+                am.mode = altModus; altModus = -1
+            }
+        } catch (_: Exception) { }
+    }
 
     private fun fehler(t: String) {
         geladen = false
@@ -289,7 +338,9 @@ class MainActivity : Activity() {
                     5 -> { cfg.kiosk = false; kioskPause = true; Kiosk.ownerEntfernen(this) }
                     6 -> AlertDialog.Builder(this).setTitle("Info").setMessage(
                         "Version ${BuildConfig.VERSION_NAME}\nSeite: ${cfg.url()}\nDevice Owner: ${if (owner) "ja" else "nein"}\n" +
-                        "Mikrofon (Gegensprechen): ${if (sprech.mikroErlaubt()) "erlaubt" else "nicht erlaubt"}\n\n" +
+                        "Mikrofon (Gegensprechen): ${if (sprech.mikroErlaubt()) "erlaubt" else "nicht erlaubt"}\n" +
+                        "Kamera (Video-Sprechen): ${if (kameraErlaubt()) "erlaubt" else "nicht erlaubt"}\n" +
+                        "Weiterleiter: ${proxy?.basis() ?: "aus"}\n\n" +
                         "Kiosk einrichten (einmalig, ohne Google-Konto auf dem Tablet):\n" +
                         "adb shell dpm set-device-owner de.pagurus.tuer/.AdminReceiver").setPositiveButton("OK", null).show()
                 }
@@ -315,4 +366,6 @@ class JsBridge(private val a: MainActivity) {
         a.sprech.ptt = down
     }
     @JavascriptInterface fun talkState(): String = a.sprech.zustand()
+    /** Video-Gegensprechen laeuft (true) / beendet (false) */
+    @JavascriptInterface fun anruf(on: Boolean) = a.runOnUiThread { a.anruf(on) }
 }

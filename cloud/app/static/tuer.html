@@ -59,6 +59,16 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
 #conf{display:none}#conf p{color:var(--m);font-size:1.1rem;margin:.4rem 0 1.2rem}
 #dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s;z-index:9}
 #dim.on{opacity:.93;pointer-events:auto}
+#calls{display:none}#calls h3{margin:0 0 .5rem;font-size:.8rem;letter-spacing:.08em;color:var(--m);font-weight:600}
+#calls .cl{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}#calls .b{padding:.8rem .4rem;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#call{position:fixed;inset:0;background:#000;display:none;z-index:7}
+#rv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#lv{position:absolute;right:1rem;bottom:6.5rem;width:24vmin;max-height:32vmin;object-fit:cover;border-radius:.8rem;border:2px solid #fff4;background:#111;transform:scaleX(-1)}
+#cbar{position:absolute;left:0;right:0;top:0;padding:1rem 1.2rem;background:linear-gradient(#000c,#0000);display:flex;align-items:center;gap:1rem}
+#cname{font-size:1.8rem;font-weight:700}#cst{color:var(--m);font-size:1.1rem;flex:1}
+#cbtn{position:absolute;left:0;right:0;bottom:1rem;display:flex;justify-content:center;gap:1.2rem}
+#cbtn .b{min-width:11rem;padding:1.1rem 1.4rem;font-size:1.4rem}#cbtn .go{background:#2a8a4a;color:#fff}
+#call.ring #cname{animation:p 1s ease-in-out infinite}
 #toast{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);background:#000;border:1px solid var(--a);padding:.6rem 1rem;border-radius:.6rem;display:none;z-index:8;max-width:90vw;font-size:1.05rem}
 @media (orientation:portrait){#app{grid-template-columns:1fr;grid-template-rows:auto 42vh 1fr}header{grid-column:1}}
 </style></head><body>
@@ -73,6 +83,7 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
    <div class="b" id="bUnl" onclick="ask('unlock')">🔓 Auf</div><div class="b" id="bLck" onclick="act('lock','')">🔒 Zu</div></div>
   <div class="card" id="talk"><div class="tl"><span id="tst">Sprechstelle</span><div class="b" id="bHear" onclick="hear()">🔊 Hören</div></div>
    <div class="b" id="bTalk" oncontextmenu="return false">🎤 Halten zum Sprechen</div><div id="lvl"><i id="lvi"></i></div></div>
+  <div class="card" id="calls"><h3>SPRECHSTELLEN</h3><div class="cl" id="cll"></div></div>
   <div class="card" id="rec"><h3>ZULETZT</h3><div id="recl"></div></div>
  </div>
 </div>
@@ -82,13 +93,15 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
   <div id="keys"></div></div>
  <div id="conf"><p id="ctext"></p><div class="btns"><div class="b" onclick="closePin()">Abbrechen</div><div class="b red" id="cok">Öffnen</div></div></div>
 </div></div>
+<div id="call"><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>
+ <div id="cbar"><div id="cname"></div><div id="cst"></div></div><div id="cbtn"></div></div>
 <div id="dim" onclick="wake()"></div><div id="toast"></div>
 <script>
 const TOK=location.pathname.split('/').filter(Boolean)[1]||'-',$=i=>document.getElementById(i);
 const Q=new URLSearchParams(location.search),APP=window.TuerApp||null;
 const DIM_S=+(Q.get('dim')||90),RING_S=+(Q.get('ring')||90),FRAME_MS=+(Q.get('frame')||600);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let TALK=false,TALK_UNTIL=0,PTT=false;
+let TALK=false,TALK_UNTIL=0,PTT=false,CALL=null;
 let D=null,H='',SEQ=-1,REC=[],CAM='',RING=null,LAST=Date.now(),DIMMED=false,PIN='',PV='',BUSY=false,LIVE=false,ERR='';
 
 function clock(){$('clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}
@@ -97,7 +110,7 @@ const hm=ts=>new Date(ts*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute
 
 // ---- Bildschirm: gedimmt nach DIM_S ohne Beruehrung, hell bei Klingel/Beruehrung
 function wake(){LAST=Date.now();if(DIMMED){DIMMED=false;$('dim').classList.remove('on');try{APP&&APP.hell()}catch(e){}}}
-function idle(){if(!DIMMED&&!RING&&!TALK&&!$('pin').style.display.includes('flex')&&Date.now()-LAST>DIM_S*1000){
+function idle(){if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&Date.now()-LAST>DIM_S*1000){
  DIMMED=true;$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
 ['touchstart','mousedown','keydown'].forEach(e=>document.addEventListener(e,()=>{if(!DIMMED)LAST=Date.now()},{passive:true,capture:true}));
 let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=5){taps=[];
@@ -153,7 +166,7 @@ function render(){if(!D){$('st').textContent=ERR||'Verbinde mit der Cloud …';$
   const x=e.kind=='ring'?'🔔 '+(fn.length?esc(fn.join(', ')):fs.length?'Unbekannt':esc(e.name||'Klingel')):(e.known?'👤 '+esc(e.person):'👤 Unbekannt');
   return `<div class="r ${e.kind=='face'&&e.known?'ok':''}"><span class="tm">${hm(e.ts)}</span><span class="x">${x}</span></div>`}).join('')
   :'<div class="r" style="color:var(--m)">Noch nicht geklingelt.</div>';
- renderTalk()}
+ renderTalk();renderCalls()}
 // ---- Gegensprechen mit der Sprechstelle (nur in der Tuerspion-App: Audio laeuft nativ per UDP)
 const talkOk=()=>!!(D&&D.talk&&APP&&APP.talk);
 function talkOn(sec){if(!talkOk())return;TALK_UNTIL=Math.max(TALK_UNTIL,Date.now()+sec*1000);
@@ -180,9 +193,75 @@ let talkRenderIp='';
 setInterval(()=>{if(TALK&&!PTT&&Date.now()>TALK_UNTIL)talkOff();else if(TALK||talkOk())renderTalk()},400);
 function selCam(id){CAM=id;LIVE=false;render()}
 
+// ---- Video-Gegensprechen zwischen Sprechstellen (WebRTC direkt Tablet zu Tablet, die Cloud vermittelt nur).
+// Braucht einen sicheren Kontext (Tuerspion-App ab 1.2.0 laedt die Seite ueber 127.0.0.1) fuer Kamera/Mikrofon.
+const VID=!!(window.isSecureContext&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.RTCPeerConnection);
+const CALL_RING_S=45,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let CSEQ=-1,CPEERS=[];
+const peers=()=>(D&&D.peers)||CPEERS;
+function renderCalls(){const ps=VID?peers():[];$('calls').style.display=ps.length?'block':'none';
+ $('cll').innerHTML=ps.map(p=>`<div class="b ${p.online&&!CALL?'':'dis'}" onclick="dial(${+p.id})">📹 ${esc(p.name)}</div>`).join('')}
+async function sendMsg(to,t,d,cid){const r=await fetch(`/wd/${TOK}/call`,{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({to,t,call:cid||(CALL?CALL.id:''),d:d||null})});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.detail||'HTTP '+r.status)}}
+async function callLoop(){if(!VID)return;for(;;){
+ try{const r=await fetch(`/wd/${TOK}/call?after=${CSEQ}&timeout=20`,{cache:'no-store'});if(!r.ok)throw new Error();
+  const j=await r.json(),first=CSEQ<0;CSEQ=j.seq;CPEERS=j.peers||[];
+  if(!first)for(const m of j.msgs||[])try{await onMsg(m)}catch(e){console.log('call',e)}
+  renderCalls()}catch(e){await sleep(3000)}}}
+function cshow(st,ring){const c=$('call');c.style.display='block';c.className=ring?'ring':'';$('cname').textContent=CALL?CALL.name:'';$('cst').textContent=st||'';
+ const B=(t,cls,f)=>`<div class="b ${cls}" onclick="${f}">${t}</div>`;
+ $('cbtn').innerHTML=!CALL?'':CALL.dir=='in'&&CALL.st=='ring'?B('📞 Annehmen','go','acceptCall()')+B('✖ Ablehnen','red','declineCall()')
+  :B(CALL.mute?'🎤 Mikro an':'🔇 Stumm','','muteCall()')+B('✖ Auflegen','red','hangup()')}
+async function media(){const ls=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
+ video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:15,max:20}}});
+ if(!CALL){ls.getTracks().forEach(t=>t.stop());throw new Error('beendet')}CALL.ls=ls;$('lv').srcObject=ls}
+function appCall(on){try{APP&&APP.anruf&&APP.anruf(!!on)}catch(e){}}
+async function dial(pid){if(CALL||!VID)return;wake();talkOff();const p=peers().find(x=>x.id==pid)||{name:'?'};
+ CALL={id:Math.random().toString(36).slice(2,10),peer:pid,name:p.name,dir:'out',st:'ring',iceQ:[]};cshow('Kamera wird eingeschaltet …');appCall(1);
+ try{await media()}catch(e){return endCall('Kamera/Mikrofon nicht verfügbar: '+e.message)}
+ cshow('Ruft an …');
+ try{await sendMsg(pid,'ring',{})}catch(e){return endCall(e.message)}
+ const id=CALL.id;CALL.timer=setTimeout(()=>{if(CALL&&CALL.id==id&&CALL.st=='ring'){sendMsg(CALL.peer,'hangup').catch(()=>{});endCall('Keine Antwort')}},CALL_RING_S*1000)}
+async function onMsg(m){
+ if(m.t=='ring'){if(CALL){sendMsg(m.from,'busy',null,m.call).catch(()=>{});return}
+  wake();talkOff();CALL={id:m.call,peer:m.from,name:m.from_name||'Sprechstelle',dir:'in',st:'ring',iceQ:[]};cshow('ruft an',1);appCall(1);ringTone();
+  const id=m.call;CALL.timer=setTimeout(()=>{if(CALL&&CALL.id==id&&CALL.st=='ring')endCall('Verpasster Anruf')},CALL_RING_S*1000);return}
+ if(!CALL||m.call!=CALL.id||m.from!=CALL.peer)return;
+ if(m.t=='accept'&&CALL.dir=='out'){CALL.st='conn';clearTimeout(CALL.timer);cshow('Verbinde …');await startPC(true)}
+ else if(m.t=='decline')endCall('Abgelehnt');
+ else if(m.t=='busy')endCall('Besetzt');
+ else if(m.t=='hangup')endCall(CALL.st=='ring'&&CALL.dir=='in'?'Verpasster Anruf':'Aufgelegt');
+ else if(m.t=='offer'&&CALL.pc){await CALL.pc.setRemoteDescription(m.d);const a=await CALL.pc.createAnswer();await CALL.pc.setLocalDescription(a);
+  await sendMsg(CALL.peer,'answer',{type:a.type,sdp:a.sdp});flushIce()}
+ else if(m.t=='answer'&&CALL.pc){await CALL.pc.setRemoteDescription(m.d);flushIce()}
+ else if(m.t=='ice'&&m.d){if(CALL.pc&&CALL.pc.remoteDescription)await CALL.pc.addIceCandidate(m.d).catch(()=>{});else CALL.iceQ.push(m.d)}}
+function flushIce(){const q=CALL.iceQ||[];CALL.iceQ=[];q.forEach(c=>CALL.pc.addIceCandidate(c).catch(()=>{}))}
+function ringTone(){const id=CALL&&CALL.id;(async()=>{while(CALL&&CALL.id==id&&CALL.st=='ring'){try{APP&&APP.klingel?APP.klingel('Anruf'):gong()}catch(e){}await sleep(6000)}})()}
+async function acceptCall(){if(!CALL||CALL.st!='ring')return;CALL.st='conn';clearTimeout(CALL.timer);cshow('Kamera wird eingeschaltet …');
+ try{await media()}catch(e){sendMsg(CALL.peer,'decline').catch(()=>{});return endCall('Kamera/Mikrofon nicht verfügbar: '+e.message)}
+ await startPC(false);cshow('Verbinde …');try{await sendMsg(CALL.peer,'accept')}catch(e){endCall(e.message)}}
+function declineCall(){if(!CALL)return;sendMsg(CALL.peer,'decline').catch(()=>{});endCall('Abgelehnt')}
+function hangup(){if(!CALL)return;sendMsg(CALL.peer,'hangup').catch(()=>{});endCall('Aufgelegt')}
+function muteCall(){if(!CALL||!CALL.ls)return;CALL.mute=!CALL.mute;CALL.ls.getAudioTracks().forEach(t=>t.enabled=!CALL.mute);cshow($('cst').textContent)}
+async function startPC(caller){const c=CALL,pc=new RTCPeerConnection({iceServers:[]});c.pc=pc;
+ c.ls.getTracks().forEach(t=>pc.addTrack(t,c.ls));
+ pc.onicecandidate=e=>{if(e.candidate&&CALL===c)sendMsg(c.peer,'ice',e.candidate.toJSON?e.candidate.toJSON():e.candidate).catch(()=>{})};
+ pc.ontrack=e=>{$('rv').srcObject=e.streams[0]||new MediaStream([e.track])};
+ pc.oniceconnectionstatechange=()=>{if(CALL!==c)return;const s=pc.iceConnectionState;
+  if(s=='connected'||s=='completed'){c.st='live';clearTimeout(c.dt);cshow('')}
+  else if(s=='failed'){sendMsg(c.peer,'hangup').catch(()=>{});endCall('Keine Verbindung zwischen den Tablets (Netz/Firewall?)')}
+  else if(s=='disconnected'){clearTimeout(c.dt);c.dt=setTimeout(()=>{if(CALL===c&&pc.iceConnectionState=='disconnected'){sendMsg(c.peer,'hangup').catch(()=>{});endCall('Verbindung abgebrochen')}},8000)}};
+ c.ct=setTimeout(()=>{if(CALL===c&&c.st!='live'){sendMsg(c.peer,'hangup').catch(()=>{});endCall('Keine Verbindung zwischen den Tablets (Netz/Firewall?)')}},20000);
+ if(caller){const o=await pc.createOffer();await pc.setLocalDescription(o);await sendMsg(c.peer,'offer',{type:o.type,sdp:o.sdp})}}
+function endCall(msg){const c=CALL;if(!c)return;CALL=null;clearTimeout(c.timer);clearTimeout(c.ct);clearTimeout(c.dt);
+ try{c.pc&&c.pc.close()}catch(e){}try{c.ls&&c.ls.getTracks().forEach(t=>t.stop())}catch(e){}
+ $('rv').srcObject=null;$('lv').srcObject=null;appCall(0);LAST=Date.now();
+ $('cst').textContent=msg||'';$('cbtn').innerHTML='';$('call').className='';
+ setTimeout(()=>{if(!CALL)$('call').style.display='none'},msg?2500:0);if(msg)toast(msg);renderCalls()}
+
 // ---- Kamerabild: als Blob laden, flackerfrei tauschen; gedimmt nur alle 10 s
 let IMGU='';async function camLoop(){for(;;){const t0=Date.now();let ok=false;
- if(CAM&&!document.hidden&&(!DIMMED||t0-(camLoop.l||0)>10000)){camLoop.l=t0;
+ if(CAM&&!CALL&&!document.hidden&&(!DIMMED||t0-(camLoop.l||0)>10000)){camLoop.l=t0;
   try{const w=Math.min(1280,Math.round($('view').clientWidth*(devicePixelRatio||1))),hh=Math.round(w*9/16);
    const r=await fetch(`/wd/${TOK}/snap/${encodeURIComponent(CAM)}.jpg?w=${w}&h=${hh}`,{cache:'no-store'});
    if(r.ok){const u=URL.createObjectURL(await r.blob());$('img').src=u;if(IMGU)URL.revokeObjectURL(IMGU);IMGU=u;ok=true;if(!LIVE){LIVE=true;render()}}}catch(e){}}
@@ -211,6 +290,6 @@ async function act(v,pin){if(!D||!D.lock)return;BUSY=true;render();
  catch(e){toast(e.message,5000)}
  BUSY=false;H='';render()}
 
-clock();setInterval(clock,5000);setInterval(idle,2000);render();poll();camLoop();
+clock();setInterval(clock,5000);setInterval(idle,2000);render();poll();camLoop();callLoop();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
 </script></body></html>
