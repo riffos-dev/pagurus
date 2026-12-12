@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.73.1
+- **Video-Sprechen mit Tablets ohne funktionierende Kamera.** Fällt die Kamera eines Tablets aus (Galaxy Note 10.1
+  mit LineageOS 16: Kameradienst stürzt beim Öffnen ab), läuft das Gespräch mit Ton weiter, das Tablet sieht das
+  Bild der Gegenseite trotzdem und sendet ab dann nur noch Ton. Die Gegenseite zeigt „Nur Ton – kein Bild von dort“.
+  Zurücksetzen: Tür-Seite einmal mit `?kamera=1` laden.
+
 ## Pagurus Cloud 1.73.0
 - **Mehrere Klingelknöpfe, je Knopf eigene Stationen.** Unter Kameras → Klingel → Bearbeiten gibt es jetzt
   *Stationen*: Dort hakt man an, auf welchen Türspion-Tablets/Wandtafeln diese Klingel ankommt (z. B. Knopf 1 →

@@ -64,6 +64,7 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
 #call{position:fixed;inset:0;background:#000;display:none;z-index:7}
 #rv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 #lv{position:absolute;right:1rem;bottom:6.5rem;width:24vmin;max-height:32vmin;object-fit:cover;border-radius:.8rem;border:2px solid #fff4;background:#111;transform:scaleX(-1)}
+#cnov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:var(--m);font-size:1.4rem;text-align:center;padding:2rem}
 #cbar{position:absolute;left:0;right:0;top:0;padding:1rem 1.2rem;background:linear-gradient(#000c,#0000);display:flex;align-items:center;gap:1rem}
 #cname{font-size:1.8rem;font-weight:700}#cst{color:var(--m);font-size:1.1rem;flex:1}
 #cbtn{position:absolute;left:0;right:0;bottom:1rem;display:flex;justify-content:center;gap:1.2rem}
@@ -93,7 +94,7 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
   <div id="keys"></div></div>
  <div id="conf"><p id="ctext"></p><div class="btns"><div class="b" onclick="closePin()">Abbrechen</div><div class="b red" id="cok">Öffnen</div></div></div>
 </div></div>
-<div id="call"><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>
+<div id="call"><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video><div id="cnov">🔊 Nur Ton – kein Bild von dort</div>
  <div id="cbar"><div id="cname"></div><div id="cst"></div></div><div id="cbtn"></div></div>
 <div id="dim" onclick="wake()"></div><div id="toast"></div>
 <script>
@@ -212,9 +213,21 @@ function cshow(st,ring){const c=$('call');c.style.display='block';c.className=ri
  const B=(t,cls,f)=>`<div class="b ${cls}" onclick="${f}">${t}</div>`;
  $('cbtn').innerHTML=!CALL?'':CALL.dir=='in'&&CALL.st=='ring'?B('📞 Annehmen','go','acceptCall()')+B('✖ Ablehnen','red','declineCall()')
   :B(CALL.mute?'🎤 Mikro an':'🔇 Stumm','','muteCall()')+B('✖ Auflegen','red','hangup()')}
-async function media(){const ls=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
- video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:15,max:20}}});
- if(!CALL){ls.getTracks().forEach(t=>t.stop());throw new Error('beendet')}CALL.ls=ls;$('lv').srcObject=ls}
+// Kamera dieses Tablets: faellt sie aus (z. B. Galaxy Note 10.1 mit WebView 96: Kameradienst stuerzt ab), merkt sich
+// das Tablet das und sendet kuenftig nur Ton. Zuruecksetzen: Seite mit ?kamera=1 laden.
+const AUD={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+const camOff=()=>{try{return localStorage.getItem('vcam')=='0'}catch(e){return false}};
+function setCamOff(v){try{v?localStorage.setItem('vcam','0'):localStorage.removeItem('vcam')}catch(e){}}
+if(Q.get('kamera')=='1')setCamOff(false);
+async function media(){let ls=null;
+ if(!camOff())try{ls=await navigator.mediaDevices.getUserMedia({audio:AUD,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:15,max:20}}})}
+  catch(e){console.log('Kamera',e.name,e.message);setCamOff(true)}
+ if(!ls)ls=await navigator.mediaDevices.getUserMedia({audio:AUD,video:false});
+ if(!CALL){ls.getTracks().forEach(t=>t.stop());throw new Error('beendet')}CALL.ls=ls;$('lv').srcObject=ls;$('lv').style.display=ls.getVideoTracks().length?'':'none';
+ const vt=ls.getVideoTracks()[0],c=CALL;
+ if(vt){const bad=()=>{if(CALL!==c||c.camBad)return;c.camBad=true;setCamOff(true);try{vt.stop()}catch(e){}$('lv').style.display='none';
+   toast('Kamera dieses Tablets liefert kein Bild – ab jetzt nur Ton',6000)};
+  vt.addEventListener('ended',bad);setTimeout(()=>{if(CALL===c&&!$('lv').videoWidth)bad()},5000)}}
 function appCall(on){try{APP&&APP.anruf&&APP.anruf(!!on)}catch(e){}}
 async function dial(pid){if(CALL||!VID)return;wake();talkOff();const p=peers().find(x=>x.id==pid)||{name:'?'};
  CALL={id:Math.random().toString(36).slice(2,10),peer:pid,name:p.name,dir:'out',st:'ring',iceQ:[]};cshow('Kamera wird eingeschaltet …');appCall(1);
@@ -245,17 +258,19 @@ function hangup(){if(!CALL)return;sendMsg(CALL.peer,'hangup').catch(()=>{});endC
 function muteCall(){if(!CALL||!CALL.ls)return;CALL.mute=!CALL.mute;CALL.ls.getAudioTracks().forEach(t=>t.enabled=!CALL.mute);cshow($('cst').textContent)}
 async function startPC(caller){const c=CALL,pc=new RTCPeerConnection({iceServers:[]});c.pc=pc;
  c.ls.getTracks().forEach(t=>pc.addTrack(t,c.ls));
+ if(!c.ls.getVideoTracks().length)try{pc.addTransceiver('video',{direction:'recvonly'})}catch(e){}   // selbst ohne Kamera: Bild der Gegenseite empfangen
  pc.onicecandidate=e=>{if(e.candidate&&CALL===c)sendMsg(c.peer,'ice',e.candidate.toJSON?e.candidate.toJSON():e.candidate).catch(()=>{})};
- pc.ontrack=e=>{$('rv').srcObject=e.streams[0]||new MediaStream([e.track])};
+ pc.ontrack=e=>{$('rv').srcObject=e.streams[0]||new MediaStream([e.track]);if(e.track.kind=='video')e.track.onunmute=()=>{$('cnov').style.display='none'}};
  pc.oniceconnectionstatechange=()=>{if(CALL!==c)return;const s=pc.iceConnectionState;
-  if(s=='connected'||s=='completed'){c.st='live';clearTimeout(c.dt);cshow('')}
+  if(s=='connected'||s=='completed'){c.st='live';clearTimeout(c.dt);cshow('');
+   setTimeout(()=>{if(CALL===c)$('cnov').style.display=$('rv').videoWidth?'none':'flex'},5000)}
   else if(s=='failed'){sendMsg(c.peer,'hangup').catch(()=>{});endCall('Keine Verbindung zwischen den Tablets (Netz/Firewall?)')}
   else if(s=='disconnected'){clearTimeout(c.dt);c.dt=setTimeout(()=>{if(CALL===c&&pc.iceConnectionState=='disconnected'){sendMsg(c.peer,'hangup').catch(()=>{});endCall('Verbindung abgebrochen')}},8000)}};
  c.ct=setTimeout(()=>{if(CALL===c&&c.st!='live'){sendMsg(c.peer,'hangup').catch(()=>{});endCall('Keine Verbindung zwischen den Tablets (Netz/Firewall?)')}},20000);
  if(caller){const o=await pc.createOffer();await pc.setLocalDescription(o);await sendMsg(c.peer,'offer',{type:o.type,sdp:o.sdp})}}
 function endCall(msg){const c=CALL;if(!c)return;CALL=null;clearTimeout(c.timer);clearTimeout(c.ct);clearTimeout(c.dt);
  try{c.pc&&c.pc.close()}catch(e){}try{c.ls&&c.ls.getTracks().forEach(t=>t.stop())}catch(e){}
- $('rv').srcObject=null;$('lv').srcObject=null;appCall(0);LAST=Date.now();
+ $('rv').srcObject=null;$('lv').srcObject=null;$('cnov').style.display='none';appCall(0);LAST=Date.now();
  $('cst').textContent=msg||'';$('cbtn').innerHTML='';$('call').className='';
  setTimeout(()=>{if(!CALL)$('call').style.display='none'},msg?2500:0);if(msg)toast(msg);renderCalls()}
 
