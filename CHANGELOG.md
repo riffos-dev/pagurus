@@ -1,5 +1,18 @@
 # Änderungen
 
+## Pagurus Cloud 1.76.0
+- **Haussteuerung auf dem Türspion-Tablet.** Neue Einstellung bei einer Wandtafel (*Haussteuerung*): die
+  Türspion-Ansicht bekommt unten eine Leiste mit **Räume**, **Licht**, **Rollos** und **Tür**.
+  *Räume* zeigt jeden Raum mit Temperatur und Luftfeuchte (Fühler, sonst Klimagerät/Heizkörperregler), Lichtern an,
+  Rollostand, laufender Klimaanlage und offenen Fenstern; Antippen öffnet die Raumseite mit allen Temperaturen,
+  Klima (Soll ±, an/aus), Licht (*Alle aus*) und Rollos (*Alle ▲/▼*). *Licht* und *Rollos* zeigen alles nach Räumen,
+  mit *Alle aus* bzw. *Alle ▲ ■ ▼*. Dimmer: halten → Helligkeit, Rollos mit Positionierung: % → Position.
+- Gilt für alle Geräte mit Raum, ohne Kachelauswahl. Bedienbar sind Lampen (Dimmer bzw. Schalter mit Licht/Lampe/LED …
+  im Namen), Rollos und Klimageräte – keine Steckdosen, Taster/Türöffner; das Schloss bleibt auf der Tür-Seite mit PIN.
+- Klingel oder Anruf springen sofort zur Tür-Seite, beim Dimmen geht es zurück zu *Räume*; das Kamerabild läuft nur
+  auf der Tür-Seite.
+- Fix: „an Tafel binden“ in der Anfrage-Liste setzte die Art einer Tafel (Außenstelle) zurück.
+
 ## Pagurus Cloud 1.75.0 / Außenstelle Raspberry Pi: Ton
 - **Der Pi der Außenstelle kann auch die Türsprechstelle sein** (`aussen-pi/sprech.py`, Dienst `pagurus-sprech`):
   USB-Soundkarte mit Lautsprecher und Mikrofon, gleiches Protokoll wie das ESP32 Audio Kit (UDP 7070,

@@ -76,6 +76,41 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
 #cbtn .b{min-width:11rem;padding:1.1rem 1.4rem;font-size:1.4rem}#cbtn .go{background:#2a8a4a;color:#fff}
 #call.ring #cname{animation:p 1s ease-in-out infinite}
 #toast{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);background:#000;border:1px solid var(--a);padding:.6rem 1rem;border-radius:.6rem;display:none;z-index:8;max-width:90vw;font-size:1.05rem}
+/* Haussteuerung (Tafel-Einstellung): Leiste unten, Seiten Räume/Licht/Rollos über dem Türspion */
+#nav{display:none;position:fixed;left:0;right:0;bottom:0;height:4.4rem;padding:.45rem .8rem;gap:.6rem;background:#0d1318;border-top:1px solid #1e2730;z-index:4}
+body.hm #nav{display:flex}body.hm #app{height:calc(100vh - 4.4rem)}
+#nav .n{flex:1;display:flex;align-items:center;justify-content:center;gap:.5rem;border-radius:.8rem;font-size:1.2rem;font-weight:600;color:var(--m)}
+#nav .n span{font-size:1.5rem}#nav .n.a{background:var(--c2);color:var(--fg)}
+#nav .n.ring{background:var(--e);color:#fff;animation:p 1s ease-in-out infinite}
+#hs{position:fixed;left:0;right:0;top:0;bottom:4.4rem;display:none;flex-direction:column;padding:.8rem .8rem 0;z-index:3;background:var(--bg)}
+#hh{display:flex;align-items:center;gap:.8rem;margin-bottom:.7rem;flex:none}
+#hback{display:none;padding:.55rem 1rem;font-size:1.1rem}#htitle{font-size:1.6rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hacts{display:flex;gap:.5rem;margin-left:auto}#hacts .b{padding:.6rem 1rem;font-size:1.05rem;white-space:nowrap}
+#hout{font-size:1.4rem;font-weight:600;white-space:nowrap}#hout small{color:var(--m);font-size:.85rem;font-weight:400;margin-right:.3rem}
+#hclock{font-size:2rem;font-weight:300;font-variant-numeric:tabular-nums}
+#hb{flex:1;overflow-y:auto;padding-bottom:1rem;scrollbar-width:none}#hb::-webkit-scrollbar{display:none}
+.he{color:var(--m);text-align:center;padding:3rem 1rem;font-size:1.2rem}
+.rg{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.7rem}
+.rc{background:var(--c);border-radius:1rem;padding:.9rem 1rem;min-height:8.5rem;display:flex;flex-direction:column;gap:.25rem}
+.rc:active,.ht:active{filter:brightness(1.3)}
+.rc .rn{font-size:1.15rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc .rt{font-size:2.4rem;font-weight:700;line-height:1.1;white-space:nowrap}.rc .rt small{font-size:1.1rem;color:var(--m);font-weight:400;margin-left:.4rem}
+.rc .ri{margin-top:auto;display:flex;gap:.7rem;flex-wrap:wrap;color:var(--m);font-size:.95rem}.rc .ri .on{color:#f2c94c}.rc .ri .w{color:var(--w)}
+.sec{margin:1rem 0 .5rem;font-size:.85rem;letter-spacing:.08em;color:var(--m);font-weight:600;display:flex;align-items:center;gap:.8rem}
+.sec:first-child{margin-top:0}.sec .b{padding:.35rem .8rem;font-size:.9rem;letter-spacing:0;font-weight:500}
+.tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(12.5rem,1fr));gap:.6rem}
+.ht{background:var(--c);border-radius:.9rem;padding:.8rem .9rem;min-height:6.4rem;display:flex;flex-direction:column;gap:.3rem;position:relative;overflow:hidden}
+.ht .n{font-weight:600;font-size:1.05rem;line-height:1.2;padding-right:1.3rem}.ht .v{font-size:1.5rem;font-weight:700;margin-top:auto}
+.ht .s{color:var(--m);font-size:.9rem}.ht .i{position:absolute;right:.7rem;top:.6rem;font-size:1.2rem}
+.ht.on{background:#46391a}.ht.sw.on{background:#1f3b29}.ht.off{opacity:.45}.ht.w2{grid-column:span 2}
+.ht .bri{position:absolute;left:0;bottom:0;height:.35rem;background:#f2c94c}
+.ht .bb{display:flex;gap:.4rem;margin-top:auto}.ht .bb .b{flex:1;padding:.65rem 0;font-size:1.2rem}
+.ht.heat{background:#47301d}.ht.cool{background:#1b3247}
+.ht.busy::after{content:"";position:absolute;top:.7rem;right:.7rem;width:.9rem;height:.9rem;border-radius:50%;border:2px solid var(--fg);border-top-color:transparent;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.tc{display:flex;gap:.6rem;flex-wrap:wrap}.tc div{background:var(--c);border-radius:.8rem;padding:.6rem .9rem}.tc b{font-size:1.4rem}.tc span{color:var(--m);font-size:.9rem;display:block}
+#bov{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;flex-direction:column;gap:1.2rem;z-index:6}
+#bov .n{font-size:1.4rem;font-weight:600}#bov .v{font-size:3rem;font-weight:700}#bov input{width:70vw;height:3rem;accent-color:#f2c94c}
 @media (orientation:portrait){#app{grid-template-columns:1fr;grid-template-rows:auto 42vh 1fr}header{grid-column:1}}
 </style></head><body>
 <div id="app">
@@ -104,6 +139,11 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
  <input id="txti" maxlength="200" placeholder="Text für draußen"><div class="btns"><div class="b" onclick="txtClose()">Abbrechen</div><div class="b red" onclick="txtSend()">Anzeigen</div></div></div></div>
 <div id="call"><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video><div id="cnov">🔊 Nur Ton – kein Bild von dort</div>
  <div id="cbar"><div id="cname"></div><div id="cst"></div></div><div id="cbtn"></div></div>
+<div id="hs"><div id="hh"><div class="b" id="hback" onclick="go('home')">‹ Räume</div><div id="htitle"></div><div id="hacts"></div>
+ <div id="hout"></div><div id="hclock" onclick="secret()">--:--</div></div><div id="hb"></div></div>
+<div id="nav"></div>
+<div id="bov" onclick="if(event.target===this)bovClose()"><div class="n" id="bovn"></div><div class="v" id="bovv"></div>
+ <input type="range" id="bovr" min="1" max="100"><div class="b" style="padding:.8rem 2.4rem" onclick="bovClose()">Fertig</div></div>
 <div id="dim" onclick="wake()"></div><div id="toast"></div>
 <script>
 const TOK=location.pathname.split('/').filter(Boolean)[1]||'-',$=i=>document.getElementById(i);
@@ -113,14 +153,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let TALK=false,TALK_UNTIL=0,PTT=false,CALL=null;
 let D=null,H='',SEQ=-1,REC=[],CAM='',RING=null,LAST=Date.now(),DIMMED=false,PIN='',PV='',BUSY=false,LIVE=false,ERR='';
 
-function clock(){$('clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}
+function clock(){const t=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});$('clock').textContent=t;$('hclock').textContent=t}
 function toast(t,ms){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').style.display='none',ms||4000)}
 const hm=ts=>new Date(ts*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
 
 // ---- Bildschirm: gedimmt nach DIM_S ohne Beruehrung, hell bei Klingel/Beruehrung
 function wake(){LAST=Date.now();if(DIMMED){DIMMED=false;$('dim').classList.remove('on');try{APP&&APP.hell()}catch(e){}}}
-function idle(){if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&Date.now()-LAST>DIM_S*1000){
- DIMMED=true;$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
+function idle(){if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&!$('bov').style.display.includes('flex')&&Date.now()-LAST>DIM_S*1000){
+ DIMMED=true;if(HAUS&&PAGE!='home'){go('home');DIMMED=true}$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
 ['touchstart','mousedown','keydown'].forEach(e=>document.addEventListener(e,()=>{if(!DIMMED)LAST=Date.now()},{passive:true,capture:true}));
 let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=5){taps=[];
  if(APP&&APP.admin)APP.admin();else toast(`Tafel „${D?D.name:''}“ · ${location.host}`)}}
@@ -129,7 +169,7 @@ let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);t
 async function poll(){for(;;){
  try{const r=await fetch(`/wd/${TOK}/door?after=${SEQ}&h=${H}&timeout=20`,{cache:'no-store'});
   if(!r.ok)throw new Error(r.status==404?'Tafel unbekannt – in der Cloud eine Wandtafel anlegen und an dieses Gerät binden':'Cloud: HTTP '+r.status);
-  const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;
+  const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;hausSet(!!j.haus);
   if(first)REC=j.recent||[];
   for(const e of j.events||[]){REC.push(e);if(e.kind=='ring'&&e.age<30)ring(e)}
   REC=REC.slice(-8);
@@ -137,7 +177,7 @@ async function poll(){for(;;){
   render()}catch(e){ERR=e.message||'keine Verbindung zur Cloud';render();await new Promise(r=>setTimeout(r,3000))}}}
 
 function ring(e){const cs=e.cams||[];if(cs.length&&D.cams.some(c=>c.id==cs[0]))CAM=cs[0];
- RING={at:Date.now(),name:e.name||'Klingel',ts:e.ts};wake();LAST=Date.now();
+ RING={at:Date.now(),name:e.name||'Klingel',ts:e.ts};wake();LAST=Date.now();if(HAUS)go('tuer');
  try{APP&&APP.klingel?APP.klingel(e.name||''):gong()}catch(x){}
  talkOn(RING_S);
  render();setTimeout(()=>{if(RING&&Date.now()-RING.at>=RING_S*1000-100){RING=null;render()}},RING_S*1000)}
@@ -175,6 +215,7 @@ function render(){if(!D){$('st').textContent=ERR||'Verbinde mit der Cloud …';$
   const x=e.kind=='ring'?'🔔 '+(fn.length?esc(fn.join(', ')):fs.length?'Unbekannt':esc(e.name||'Klingel')):(e.known?'👤 '+esc(e.person):'👤 Unbekannt');
   return `<div class="r ${e.kind=='face'&&e.known?'ok':''}"><span class="tm">${hm(e.ts)}</span><span class="x">${x}</span></div>`}).join('')
   :'<div class="r" style="color:var(--m)">Noch nicht geklingelt.</div>';
+ const nt=$('nv_tuer');if(nt)nt.classList.toggle('ring',!!RING);
  renderTalk();renderCalls();renderAus()}
 // ---- Gegensprechen mit der Sprechstelle (nur in der Tuerspion-App: Audio laeuft nativ per UDP)
 const talkOk=()=>!!(D&&D.talk&&APP&&APP.talk);
@@ -297,7 +338,7 @@ function endCall(msg){const c=CALL;if(!c)return;CALL=null;clearTimeout(c.timer);
 
 // ---- Kamerabild: als Blob laden, flackerfrei tauschen; gedimmt nur alle 10 s
 let IMGU='';async function camLoop(){for(;;){const t0=Date.now();let ok=false;
- if(CAM&&!CALL&&!document.hidden&&(!DIMMED||t0-(camLoop.l||0)>10000)){camLoop.l=t0;
+ if(CAM&&!CALL&&!document.hidden&&(!HAUS||PAGE=='tuer')&&(!DIMMED||t0-(camLoop.l||0)>10000)){camLoop.l=t0;
   try{const w=Math.min(1280,Math.round($('view').clientWidth*(devicePixelRatio||1))),hh=Math.round(w*9/16);
    const r=await fetch(`/wd/${TOK}/snap/${encodeURIComponent(CAM)}.jpg?w=${w}&h=${hh}`,{cache:'no-store'});
    if(r.ok){const u=URL.createObjectURL(await r.blob());$('img').src=u;if(IMGU)URL.revokeObjectURL(IMGU);IMGU=u;ok=true;if(!LIVE){LIVE=true;render()}}}catch(e){}}
@@ -325,6 +366,101 @@ async function act(v,pin){if(!D||!D.lock)return;BUSY=true;render();
   else{if(pin&&D.pin)setMemPin(pin);toast(j.queued?'Schloss schläft – Befehl wird beim Aufwachen ausgeführt':{unlatch:'Tür wird geöffnet',unlock:'Wird aufgeschlossen',lock:'Wird abgeschlossen'}[v||'lock'])}}
  catch(e){toast(e.message,5000)}
  BUSY=false;H='';render()}
+
+
+// ---- Haussteuerung (in der Cloud bei der Tafel eingeschaltet): Seiten Räume (Unterseite je Raum), Licht, Rollos, Tür.
+// Klingel/Anruf springt zur Tür, beim Dimmen geht es zurück zur Übersicht.
+let HAUS=false,PAGE='tuer',ROOM='',HS=null,HERR='',HBUSY={},HHOLD=0,HKEY='';
+const n1=(v,d)=>v==null||isNaN(v)?'–':(+v).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const tcol=t=>t==null?'var(--m)':t<16?'#4ea8ff':t<19?'#7fc8f8':t<=23.5?'#6fd99a':t<=26?'#e0c040':'#e5534b';
+const LN=/licht|lampe|leuchte|led|spot|strahler|beleuchtung|light|lamp|deckenl|stehl|nachtl|dimm|bett/i;
+const CST={open:'offen',closed:'zu',opening:'öffnet …',closing:'schließt …',stopped:'gestoppt'};
+const MODE={cool:'Kühlen',heat:'Heizen',dry:'Entfeuchten',fan:'Lüften',auto:'Auto'};
+function hausSet(on){if(on==HAUS)return;HAUS=on;document.body.classList.toggle('hm',on);
+ $('nav').innerHTML=on?[['home','🏠','Räume'],['licht','💡','Licht'],['rollos','▤','Rollos'],['tuer','🚪','Tür']]
+  .map(([k,i,l])=>`<div class="n" id="nv_${k}" onclick="go('${k}')"><span>${i}</span>${l}</div>`).join(''):'';
+ go(on?'home':'tuer')}
+function go(p,i){if(!DIMMED)LAST=Date.now();PAGE=p;if(p=='room'&&HS&&HS.rooms[i])ROOM=HS.rooms[i].name;
+ $('hs').style.display=HAUS&&p!='tuer'?'flex':'none';
+ document.querySelectorAll('#nav .n').forEach(n=>n.classList.toggle('a',n.id=='nv_'+(p=='room'?'home':p)));
+ $('hb').scrollTop=0;HKEY='';hRender();if(p!='tuer')hLoad()}
+async function hLoad(){if(!HAUS||Date.now()<HHOLD)return;hLoad.l=Date.now();
+ try{const r=await fetch(`/wd/${TOK}/haus`,{cache:'no-store'});const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.detail||'Cloud: HTTP '+r.status);delete j.ts;HS=j;HERR=''}catch(e){HERR=e.message||'keine Verbindung zur Cloud'}
+ hRender()}
+setInterval(()=>{if(HAUS&&((PAGE!='tuer'&&!DIMMED)||Date.now()-(hLoad.l||0)>30000))hLoad()},3000);
+function hPost(id,a,v){return fetch(`/wd/${TOK}/act`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,a,v})})
+ .then(async r=>{if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.detail||'HTTP '+r.status)}})}
+async function hAct(ids,a,v){if(!DIMMED)LAST=Date.now();
+ if(!HS||!HS.control){toast('Nur Anzeige – in der Cloud bei der Tafel „Schalten erlaubt“ einschalten',5000);return}
+ ids=[].concat(ids);ids.forEach(i=>HBUSY[i]=1);hRender();
+ const res=await Promise.allSettled(ids.map(i=>hPost(i,a,v)));const bad=res.filter(x=>x.status=='rejected');
+ if(bad.length)toast((ids.length>1?bad.length+' von '+ids.length+': ':'')+bad[0].reason.message,5000);
+ ids.forEach(i=>delete HBUSY[i]);HHOLD=0;await hLoad();setTimeout(hLoad,1500)}
+const all=(k,R)=>(R||(HS?HS.rooms:[])).flatMap(r=>r[k]||[]);
+const tile=id=>all('lights').concat(all('covers'),all('climate')).find(t=>t.id==id);
+function allLightsOff(R){const L=all('lights',R).filter(t=>t.on&&t.online);if(L.length)hAct(L.map(t=>t.id),'set',false)}
+function allCovers(v,R){const C=all('covers',R).filter(t=>t.online);if(C.length)hAct(C.map(t=>t.id),'cover',v)}
+const B=(t,f,cls)=>`<div class="b ${cls||''}" onclick="${f}">${t}</div>`;
+
+function roomCard(r,i){const L=r.lights.filter(t=>t.on).length,C=r.covers,cz=C.filter(t=>t.state=='closed'||(t.pos!=null&&t.pos<=5)).length;
+ const info=[L?`<span class="on">💡 ${L} an</span>`:r.lights.length?'💡 aus':'',
+  C.length?`▤ ${cz==C.length?'zu':cz?cz+' von '+C.length+' zu':'offen'}`:'',
+  r.climate.filter(t=>t.on).map(t=>`❄ ${esc(MODE[t.mode]||t.mode||'an')}`).join(' '),
+  r.open.length?`<span class="w">🪟 ${r.open.length==1?esc(r.open[0])+' offen':r.open.length+' offen'}</span>`:''].filter(Boolean);
+ return `<div class="rc" onclick="go('room',${i})"><div class="rn">${esc(r.name)}</div>
+ <div class="rt" style="color:${tcol(r.t)}">${r.t!=null?n1(r.t,1)+' °C':'&nbsp;'}${r.rh!=null?`<small>${n1(r.rh,0)} %</small>`:''}</div>
+ <div class="ri">${info.map(x=>`<span>${x}</span>`).join('')}</div></div>`}
+function hTile(t){const id=esc(t.id),c=['ht',HBUSY[t.id]?'busy':'',t.online?'':'off'];
+ if(t.k=='light'||t.k=='switch'){const lt=t.k=='light'||LN.test(t.name);if(t.on)c.push('on');if(!lt)c.push('sw');
+  return `<div class="${c.join(' ')}" data-id="${id}" ${t.bri!=null?'data-bri="1"':''} onclick="hTap('${id}')"><div class="n">${esc(t.name)}</div><div class="i">${lt?'💡':'⏻'}</div>
+  <div class="v">${!t.online?'–':t.on?'An':'Aus'}</div><div class="s">${!t.online?'offline':t.on&&t.bri!=null?t.bri+' %':''}</div>
+  ${t.on&&t.bri!=null?`<div class="bri" style="width:${t.bri}%"></div>`:''}</div>`}
+ if(t.k=='cover'){const st=t.online?(CST[t.state]||t.state||''):'offline';
+  return `<div class="${c.join(' ')}"><div class="n">${esc(t.name)}</div><div class="s">${esc(st)}${t.pos!=null?' · '+t.pos+' %':''}</div>
+  <div class="bb">${B('▲',`hAct('${id}','cover','open')`)}${B('■',`hAct('${id}','cover','stop')`)}${B('▼',`hAct('${id}','cover','close')`)}${t.posc?B('%',`posOpen('${id}')`):''}</div></div>`}
+ if(t.k=='climate'){c.push('w2');if(t.on&&t.mode=='heat')c.push('heat');else if(t.on)c.push('cool');const tg=t.target??22,st=t.step||1;
+  const sub=!t.online?'offline':!t.link?'Klimagerät antwortet nicht':t.paused?'Pausiert – '+esc(t.paused):
+   (t.on?esc(MODE[t.mode]||t.mode):'aus')+(t.room_C!=null?' · Raum '+n1(t.room_C,1)+' °C':'');
+  return `<div class="${c.join(' ')}"><div class="n">${esc(t.name)}</div><div class="i">${t.mode=='heat'?'☀':'❄'}</div><div class="s">${sub}</div>
+  <div class="bb">${B('−',`hAct('${id}','climate',{target_C:${Math.max(t.min,tg-st)}})`)}<div class="b" style="background:none;font-size:1.6rem;font-weight:700">${n1(tg,st<1?1:0)} °C</div>
+  ${B('+',`hAct('${id}','climate',{target_C:${Math.min(t.max,tg+st)}})`)}${B('⏻',`hAct('${id}','climate',{on:${!t.on}})`,t.on?'red':'')}</div></div>`}
+ return ''}
+const grid=L=>`<div class="tg">${L.map(hTile).join('')}</div>`;
+function hRender(){if(!HAUS||PAGE=='tuer')return;
+ const key=JSON.stringify([PAGE,ROOM,HS,HERR,HBUSY]);if(key==HKEY)return;HKEY=key;
+ $('hout').innerHTML=HS&&HS.outdoor!=null?`<small>außen</small>${n1(HS.outdoor,1)} °C`:'';
+ const R=HS?HS.rooms:[];let title={home:'Räume',licht:'Licht',rollos:'Rollos'}[PAGE]||'',acts='',body='';
+ if(!HS)body=`<div class="he">${esc(HERR||'Lade …')}</div>`;
+ else if(PAGE=='home'){const on=all('lights').filter(t=>t.on).length;
+  acts=(on?B(`💡 Alle aus (${on})`,'allLightsOff()'):'');
+  body=R.length?`<div class="rg">${R.map(roomCard).join('')}</div>`:'<div class="he">Keine Räume – in der Cloud den Geräten Räume zuweisen.</div>'}
+ else if(PAGE=='room'){const i=R.findIndex(x=>x.name==ROOM),r=R[i];
+  if(!r){PAGE='home';HKEY='';return hRender()}
+  title=r.name;const sel=`HS.rooms.filter(x=>x.name==ROOM)`,on=r.lights.filter(t=>t.on).length;
+  body=(r.temps.length?`<div class="sec">TEMPERATUR</div><div class="tc">${r.temps.map(x=>`<div><b style="color:${tcol(x.t)}">${n1(x.t,1)} °C</b>${x.rh!=null?' '+n1(x.rh,0)+' %':''}<span>${esc(x.name)}${x.on?'':' · offline'}</span></div>`).join('')}</div>`:'')
+   +(r.open.length?`<div class="sec" style="color:var(--w)">OFFEN: ${esc(r.open.join(', '))}</div>`:'')
+   +(r.climate.length?`<div class="sec">KLIMA</div>${grid(r.climate)}`:'')
+   +(r.lights.length?`<div class="sec">LICHT ${on?B('Alle aus',`allLightsOff(${sel})`):''}</div>${grid(r.lights)}`:'')
+   +(r.covers.length?`<div class="sec">ROLLOS ${r.covers.length>1?B('Alle ▲',`allCovers('open',${sel})`)+B('Alle ▼',`allCovers('close',${sel})`):''}</div>${grid(r.covers)}`:'')}
+ else if(PAGE=='licht'){const on=all('lights').filter(t=>t.on).length;acts=on?B(`Alle aus (${on})`,'allLightsOff()'):'';
+  const L=R.filter(r=>r.lights.length);body=L.length?L.map(r=>`<div class="sec">${esc(r.name.toUpperCase())}</div>${grid(r.lights)}`).join(''):'<div class="he">Keine Lampen gefunden.</div>'}
+ else if(PAGE=='rollos'){const C=R.filter(r=>r.covers.length);acts=C.length?B('Alle ▲',"allCovers('open')")+B('Alle ■',"allCovers('stop')")+B('Alle ▼',"allCovers('close')"):'';
+  body=C.length?C.map(r=>`<div class="sec">${esc(r.name.toUpperCase())}</div>${grid(r.covers)}`).join(''):'<div class="he">Keine Rollos gefunden.</div>'}
+ $('htitle').textContent=title;$('hback').style.display=PAGE=='room'?'block':'none';$('hacts').innerHTML=acts;
+ const sc=$('hb').scrollTop;$('hb').innerHTML=body+(HERR&&HS?`<div class="he" style="color:var(--e)">${esc(HERR)}</div>`:'');$('hb').scrollTop=sc;hBindHold()}
+// Tippen schaltet, Halten (Dimmer) öffnet den Helligkeitsregler
+let hHoldT=null,hHeld=false;
+function hTap(id){if(hHeld){hHeld=false;return}hAct(id,'toggle')}
+function hBindHold(){document.querySelectorAll('.ht[data-bri]').forEach(el=>{
+ const start=()=>{hHeld=false;clearTimeout(hHoldT);hHoldT=setTimeout(()=>{hHeld=true;bovOpen(el.dataset.id,'bri')},550)},stop=()=>clearTimeout(hHoldT);
+ el.addEventListener('touchstart',start,{passive:true});el.addEventListener('mousedown',start);
+ ['touchend','touchmove','mouseup','mouseleave'].forEach(e=>el.addEventListener(e,stop,{passive:true}))})}
+function bovOpen(id,a){const t=tile(id);if(!t)return;const v=a=='bri'?(t.bri||50):(t.pos??50);
+ $('bovn').textContent=t.name+(a=='pos'?' – Position':'');$('bovr').min=a=='bri'?1:0;$('bovr').value=v;$('bovv').textContent=v+' %';$('bov').style.display='flex';
+ $('bovr').oninput=()=>{$('bovv').textContent=$('bovr').value+' %';LAST=Date.now()};$('bovr').onchange=()=>hAct(id,a,+$('bovr').value)}
+function posOpen(id){bovOpen(id,'pos')}
+function bovClose(){$('bov').style.display='none';LAST=Date.now();hLoad()}
 
 clock();setInterval(clock,5000);setInterval(idle,2000);render();poll();camLoop();callLoop();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
