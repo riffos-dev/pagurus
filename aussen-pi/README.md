@@ -1,0 +1,63 @@
+# Außenstelle mit Raspberry Pi
+
+Draußen hinter Plexiglas: ein helles 10,1″-Display (1280 × 800, hochkant) am Raspberry Pi zeigt die
+Außenstellen-Seite der Pagurus Cloud (ab 1.74.0): Begrüßung und Uhr, nach dem Klingeln „Bitte warten“ und
+die Nachricht, die man drinnen an einer Station antippt. Die Klingeltaster hängen direkt am Pi.
+Ton (Gegensprechen) macht weiter die Türstelle (ESP32 Audio Kit).
+
+## Teile
+
+| Teil | Hinweis |
+|---|---|
+| Raspberry Pi 4 Model B, 2 GB | reicht für Chromium im Kiosk; Pi 5 geht auch, braucht aber ein 5-V/5-A-Netzteil |
+| Kühlkörper/Gehäuse mit Lüfter | hinter Plexiglas wird es warm, Display mit 1200 nits heizt mit |
+| microSD 32 GB, „High Endurance“ | läuft rund um die Uhr |
+| Micro-HDMI → HDMI-Kabel, kurz | der Pi hat Micro-HDMI |
+| Display 10,1″ 1280 × 800, 1200 nits, mit HDMI-Treiberplatine | Versorgung laut Platine, meist **12 V**, mit voller Helligkeit ca. 1,5–2 A |
+| Netzteil 12 V, 3–4 A + Step-down 12 → 5 V, 3 A (USB-C) für den Pi | ein Netzteil für beides; oder getrennt: 12 V fürs Display, original Pi-Netzteil 5 V/3 A |
+| Netzwerkkabel (besser als WLAN) | optional PoE-Splitter 12 V, wenn am Einbauort nur LAN liegt |
+| Klingeltaster (Schließer), bis 4 Stück | je Taster ein GPIO gegen GND |
+
+## Verkabelung Taster
+
+Jeder Taster zwischen GPIO und GND, der interne Pull-up ist an. Voreinstellung:
+
+| Taster | GPIO | Pin | GND |
+|---|---|---|---|
+| 1 | 17 | 11 | Pin 9 |
+| 2 | 27 | 13 | Pin 14 |
+| 3 | 22 | 15 | Pin 20 |
+| 4 | 23 | 16 | Pin 25 |
+
+Leitung länger als etwa 3 m: am Pi je Taster 1 kΩ in Reihe und 100 nF vom GPIO nach GND. Beleuchtete Taster:
+LED getrennt versorgen, nie an die 3,3-V-GPIOs. Keine Fremdspannung an die GPIOs, sonst Optokoppler.
+
+## Einrichten
+
+1. Raspberry Pi OS **Lite** (64 bit) mit dem Raspberry Pi Imager auf die Karte: Benutzer, WLAN/SSH dort eintragen.
+2. Auf dem Pi:
+   ```
+   curl -fsSL https://raw.githubusercontent.com/riffos-dev/pagurus/main/aussen-pi/install.sh | sudo bash -s http://192.168.4.102:8080
+   ```
+3. In der Cloud je Taster eine Klingel anlegen: Kameras → Klingel → *Klingel hinzufügen*, Gerät „nur URL-Aufruf“,
+   Stationen anhaken. Die angezeigte Adresse `…/hook/ring/<schlüssel>` in `/etc/pagurus-aussen.json` beim
+   passenden GPIO eintragen.
+4. Cloud: Einstellungen → Wandtafeln → neue Tafel, Art **Außenstelle**, Gerät „feste IP …“ = IP des Pi
+   (im Router fest vergeben).
+5. `sudo reboot` – der Pi startet direkt in die Außenstellen-Seite (hochkant).
+
+Test eines Tasters ohne Drücken: `python3 /opt/pagurus-aussen/klingel.py --test 0`
+Log der Taster: `journalctl -u pagurus-klingel -f`
+
+## Einstellungen `/etc/pagurus-aussen.json`
+
+- `rotate`: Drehung des Bildes, 90 (Standard, hochkant), 270 andersherum, 0 quer.
+- `buttons`: Liste aus `gpio`, `name`, `url` (Klingel-Adresse der Cloud).
+- `bounce_ms` (Entprellen), `hold_ms` (so lange muss gedrückt sein, gegen Störimpulse).
+
+## Gut zu wissen
+
+- Die Seite dunkelt nach 3 Minuten ohne Ereignis ab (schwarzes Bild). Die Hintergrundbeleuchtung des Displays
+  bleibt dabei an; nachts dimmen ginge nur über die Helligkeitstasten bzw. den PWM-Eingang der Treiberplatine.
+- Ist die Cloud beim Start nicht erreichbar, wartet die Startseite und versucht es alle 5 s neu.
+- Mit SSH bleibt der Pi normal bedienbar; der Kiosk läuft nur auf dem Bildschirm (tty1).

@@ -1,5 +1,11 @@
 # Änderungen
 
+## Außenstelle mit Raspberry Pi (aussen-pi/)
+- Vorbereitet für später: Raspberry Pi mit hellem 10,1″-Display (hochkant, hinter Plexiglas) zeigt die
+  Außenstellen-Seite der Cloud (ab 1.74.0) im Kiosk (cage + Chromium, Startseite wartet auf die Cloud), die
+  Klingeltaster hängen an GPIO 17/27/22/23 und rufen die Klingel-Adressen der Cloud auf (`klingel.py`,
+  Dienst `pagurus-klingel`). Einrichtung mit `install.sh`, Teileliste und Verkabelung in `aussen-pi/README.md`.
+
 ## Pagurus Cloud 1.74.0
 - **Außenstelle: Tablet draußen zeigt Nachrichten nach dem Klingeln.** Neue Art einer Wandtafel (Einstellungen →
   Wandtafeln → Art „Außenstelle“). Das Tablet draußen (z. B. hinter Plexiglas, gleiche Türspion-App) zeigt groß
