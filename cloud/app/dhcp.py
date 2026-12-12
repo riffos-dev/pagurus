@@ -78,7 +78,8 @@ def cfg():
     c = dict(DEFAULTS)
     c.update(setting("dhcp") or {})
     if not c["net"]:
-        ad = (setting("adopt") or {}).get("nets") or "192.168.3.0/24"
+        import adopt
+        ad = adopt.cfg()["nets"]
         m = re.search(r"\d+\.\d+\.\d+\.\d+/\d+", ad)
         c["net"] = m.group(0) if m else ""
     return c

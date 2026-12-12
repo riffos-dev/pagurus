@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.71.3
+- **Neue Pagurus-Geräte einbinden: Netz kommt automatisch.** Bisher war 192.168.3.0/24 mit Vorlage 192.168.3.240
+  fest vorgegeben, in jedem anderen Netz (z. B. FRITZ!Box 192.168.178.0/24) fand die Suche nichts. Jetzt sucht die
+  Cloud im eigenen Netz (/24 aus `PUBLIC_BROKER` bzw. der eingetragenen Broker-Adresse, sonst aus der eigenen
+  Adresse). Feld „Netze“ leer = automatisch (das Feld zeigt an, welches Netz gilt). Vorlage ist jetzt standardmäßig leer.
+- Bestehende Anlagen mit Geräten in 192.168.3.x behalten beim Update 192.168.3.0/24 und Vorlage .240, sofern dort
+  nichts Eigenes eingetragen war. Was schon eingetragen ist, bleibt unverändert.
+- DHCP-Add-on und WiZ-Suche nehmen bei leerem Netz ebenfalls dieses Netz.
+
 ## Türspion-App 1.1.2
 - **Noch nicht gebundenes Tablet blieb auf „Unbekannte Wandtafel“ (schwarze Schrift auf schwarz) stehen.** Eine
   HTTP-Fehlerantwort der Cloud (z. B. 404) galt als geladene Seite. Jetzt zeigt die App den roten Hinweis und lädt

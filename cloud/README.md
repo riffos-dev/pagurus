@@ -305,7 +305,7 @@ Cloud steuert sie direkt, ohne WiZ-Cloud und ohne zusätzliche Software.
 1. WiZ-App → **Einstellungen → Sicherheit**: **Lokal zulassen** (ältere App: *Lokale Kommunikation zulassen*) und
    **Alle Steuerungen zulassen** einschalten.
 2. Cloud → **Einstellungen → Geräte → WiZ-Lampen und -Steckdosen** → **Jetzt suchen**. Gesucht wird in den
-   eingetragenen Netzen (leer = Netze von „Neue Pagurus-Geräte einbinden“, z. B. `192.168.3.0/24`). Die Cloud fragt
+   eingetragenen Netzen (leer = Netze von „Neue Pagurus-Geräte einbinden“, dort leer = Netz der Cloud als /24). Die Cloud fragt
    jede Adresse einzeln (Unicast) – das geht auch über VLAN-Grenzen und aus dem Docker-Netz. Einzelnes Gerät:
    IP eintragen → **Hinzufügen**.
 3. Gefundene Geräte erscheinen sofort unter **Geräte** als `wiz-<MAC>`. Danach sucht die Cloud alle 10 Minuten nach
