@@ -11,12 +11,12 @@ er draußen einen Gong.
 
 | Teil | Hinweis |
 |---|---|
-| Raspberry Pi 4 Model B, 2 GB | reicht für Chromium im Kiosk; Pi 5 geht auch, braucht aber ein 5-V/5-A-Netzteil |
+| Raspberry Pi 3 Model B+ (1 GB) | reicht für die Außenstellen-Seite im Kiosk, hat LAN, normales HDMI und 4 × USB; Pi 4/5 gehen auch |
 | Kühlkörper/Gehäuse mit Lüfter | hinter Plexiglas wird es warm, Display mit 1200 nits heizt mit |
 | microSD 32 GB, „High Endurance“ | läuft rund um die Uhr |
-| Micro-HDMI → HDMI-Kabel, kurz | der Pi hat Micro-HDMI |
+| HDMI-Kabel, kurz (beim Pi 4/5: Micro-HDMI → HDMI) | |
 | Display 10,1″ 1280 × 800, 1200 nits, mit HDMI-Treiberplatine | Versorgung laut Platine, meist **12 V**, mit voller Helligkeit ca. 1,5–2 A |
-| Netzteil 12 V, 3–4 A + Step-down 12 → 5 V, 3 A (USB-C) für den Pi | ein Netzteil für beides; oder getrennt: 12 V fürs Display, original Pi-Netzteil 5 V/3 A |
+| Netzteil 12 V, 3–4 A + Step-down 12 → 5 V, 3 A mit **Micro-USB**-Kabel für den Pi 3B+ | ein Netzteil für beides; oder getrennt: 12 V fürs Display, Pi-Netzteil 5,1 V/2,5 A Micro-USB |
 | Netzwerkkabel (besser als WLAN) | optional PoE-Splitter 12 V, wenn am Einbauort nur LAN liegt |
 | Klingeltaster (Schließer), bis 4 Stück | je Taster ein GPIO gegen GND |
 | USB-Soundkarte mit Mikrofoneingang (z. B. Ugreen/Sabrent USB-Audio, C-Media-Chip) | Ton rein und raus |
@@ -40,7 +40,7 @@ LED getrennt versorgen, nie an die 3,3-V-GPIOs. Keine Fremdspannung an die GPIOs
 
 ## Einrichten
 
-1. Raspberry Pi OS **Lite** (64 bit) mit dem Raspberry Pi Imager auf die Karte: Benutzer, WLAN/SSH dort eintragen.
+1. Raspberry Pi OS **Lite** (64 bit, Bookworm) mit dem Raspberry Pi Imager auf die Karte: Benutzer, SSH dort eintragen (Pi 3B+ am LAN-Kabel).
 2. Auf dem Pi:
    ```
    curl -fsSL https://raw.githubusercontent.com/riffos-dev/pagurus/main/aussen-pi/install.sh | sudo bash -s http://192.168.4.102:8080

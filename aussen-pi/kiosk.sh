@@ -10,6 +10,8 @@ while true; do
     --disable-translate --disable-features=Translate,TouchpadOverscrollHistoryNavigation \
     --autoplay-policy=no-user-gesture-required --check-for-update-interval=31536000 \
     --password-store=basic --ozone-platform=wayland \
+    --renderer-process-limit=1 --disable-extensions --disable-sync --disable-background-networking \
+    --disk-cache-size=1 --js-flags=--max-old-space-size=128 \
     file:///opt/pagurus-aussen/start.html 2>/dev/null || chromium --kiosk --incognito --ozone-platform=wayland \
     file:///opt/pagurus-aussen/start.html
   sleep 3

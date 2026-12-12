@@ -38,6 +38,8 @@ grep -q pagurus-aussen "$H/.bash_profile" 2>/dev/null || cat >> "$H/.bash_profil
 if [ "$(tty)" = /dev/tty1 ]; then exec cage -s -- /opt/pagurus-aussen/kiosk.sh; fi   # pagurus-aussen
 P
 chown "$USR": "$H/.bash_profile"
+# Pi 3B+ (1 GB): etwas mehr Auslagerung gegen Speicherspitzen von Chromium
+if [ -f /etc/dphys-swapfile ]; then sed -i 's/^CONF_SWAPSIZE=.*/CONF_SWAPSIZE=512/' /etc/dphys-swapfile; systemctl restart dphys-swapfile 2>/dev/null || true; fi
 # Konsole nicht schwarz schalten
 grep -q consoleblank=0 /boot/firmware/cmdline.txt 2>/dev/null || sed -i '1 s/$/ consoleblank=0/' /boot/firmware/cmdline.txt 2>/dev/null || true
 echo
