@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Außenstelle</title>
+<!-- Startseite der Pi-Aussenstelle: wartet, bis die Cloud erreichbar ist, dann weiter zur Aussenstellen-Seite.
+     Ziel steht in ziel.js (vom Installer geschrieben). -->
+<style>html,body{margin:0;height:100%;background:#0a0e12;color:#9aa6b2;font:3vmin system-ui,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center}</style>
+<script src="ziel.js"></script></head><body><div id="t">Verbinde mit der Pagurus Cloud …</div>
+<script>
+const U=window.ZIEL||'http://192.168.4.102:8080/wd/-/tuer';let n=0;
+async function v(){n++;try{await fetch(U.replace(/\/wd\/.*$/,'/'),{mode:'no-cors',cache:'no-store'});location.replace(U)}
+ catch(e){document.getElementById('t').textContent='Cloud nicht erreichbar – neuer Versuch … ('+n+')';setTimeout(v,5000)}}
+v();
+</script></body></html>
