@@ -115,6 +115,12 @@ body.hm #nav{display:flex}body.hm #app{height:calc(100vh - 4.4rem)}
 .tt span{font-weight:600;font-size:1.05rem}.tt b{font-size:2.3rem;line-height:1.2}.tt em{font-style:normal;color:var(--m);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #nav .n b{font-weight:600;white-space:nowrap}
 @media (max-width:900px){#nav .n b{display:none}#nav .n span{font-size:1.9rem}}
+/* Telegram-Nachricht mit Quittung (tafelpost) */
+#post{position:fixed;inset:0;background:#000e;display:none;align-items:center;justify-content:center;z-index:6;padding:1.2rem}
+#post .pbox{background:var(--c);border:.2rem solid var(--w);border-radius:1.4rem;padding:1.4rem 1.8rem;width:min(62rem,94vw);max-height:92vh;display:flex;flex-direction:column;gap:1.1rem}
+#post .ph{display:flex;align-items:baseline;gap:.8rem;color:var(--m);font-size:1.1rem}#post .ph b{color:var(--w);font-size:1.4rem}#post .ph span:last-child{margin-left:auto}
+#ptext{font-size:2.4rem;font-weight:700;line-height:1.25;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
+#pok{background:#2a8a4a;color:#fff;font-size:1.8rem;padding:1.1rem}#pok.dis{opacity:.5;pointer-events:none}
 #bov{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;flex-direction:column;gap:1.2rem;z-index:6}
 #bov .n{font-size:1.4rem;font-weight:600}#bov .v{font-size:3rem;font-weight:700}#bov input{width:70vw;height:3rem;accent-color:#f2c94c}
 @media (orientation:portrait){#app{grid-template-columns:1fr;grid-template-rows:auto 42vh 1fr}header{grid-column:1}}
@@ -150,6 +156,8 @@ body.hm #nav{display:flex}body.hm #app{height:calc(100vh - 4.4rem)}
 <div id="nav"></div>
 <div id="bov" onclick="if(event.target===this)bovClose()"><div class="n" id="bovn"></div><div class="v" id="bovv"></div>
  <input type="range" id="bovr" min="1" max="100"><div class="b" style="padding:.8rem 2.4rem" onclick="bovClose()">Fertig</div></div>
+<div id="post"><div class="pbox"><div class="ph">✉ <b id="pfrom"></b><span id="ptime"></span><span id="pcnt"></span></div>
+ <div id="ptext"></div><div class="b" id="pok" onclick="postOk()">✔ Gelesen</div></div></div>
 <div id="dim" onclick="wake()"></div><div id="toast"></div>
 <script>
 const TOK=location.pathname.split('/').filter(Boolean)[1]||'-',$=i=>document.getElementById(i);
@@ -165,7 +173,7 @@ const hm=ts=>new Date(ts*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute
 
 // ---- Bildschirm: gedimmt nach DIM_S ohne Beruehrung, hell bei Klingel/Beruehrung
 function wake(){LAST=Date.now();if(DIMMED){DIMMED=false;$('dim').classList.remove('on');try{APP&&APP.hell()}catch(e){}}}
-function idle(){if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&!$('bov').style.display.includes('flex')&&Date.now()-LAST>DIM_S*1000){
+function idle(){if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&!$('bov').style.display.includes('flex')&&!POST.length&&Date.now()-LAST>DIM_S*1000){
  DIMMED=true;if(HAUS&&PAGE!=HP[0][0]){go(HP[0][0]);DIMMED=true}$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
 ['touchstart','mousedown','keydown'].forEach(e=>document.addEventListener(e,()=>{if(!DIMMED)LAST=Date.now()},{passive:true,capture:true}));
 let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=5){taps=[];
@@ -222,7 +230,7 @@ function render(){if(!D){$('st').textContent=ERR||'Verbinde mit der Cloud …';$
   return `<div class="r ${e.kind=='face'&&e.known?'ok':''}"><span class="tm">${hm(e.ts)}</span><span class="x">${x}</span></div>`}).join('')
   :'<div class="r" style="color:var(--m)">Noch nicht geklingelt.</div>';
  const nt=$('nv_tuer');if(nt)nt.classList.toggle('ring',!!RING);
- renderTalk();renderCalls();renderAus()}
+ renderTalk();renderCalls();renderAus();postShow()}
 // ---- Gegensprechen mit der Sprechstelle (nur in der Tuerspion-App: Audio laeuft nativ per UDP)
 const talkOk=()=>!!(D&&D.talk&&APP&&APP.talk);
 function talkOn(sec){if(!talkOk())return;TALK_UNTIL=Math.max(TALK_UNTIL,Date.now()+sec*1000);
@@ -450,6 +458,23 @@ function bovOpen(id,a){const t=tile(id);if(!t)return;const v=a=='bri'?(t.bri||50
  $('bovr').oninput=()=>{$('bovv').textContent=$('bovr').value+' %';LAST=Date.now()};$('bovr').onchange=()=>hAct(id,a,+$('bovr').value)}
 function posOpen(id){bovOpen(id,'pos')}
 function bovClose(){$('bov').style.display='none';LAST=Date.now();hLoad()}
+
+
+// ---- Telegram-Nachrichten (Tafel-Einstellung „Telegram-Nachrichten anzeigen“): groß anzeigen, hell + Gong,
+// Erinnerung alle 2 min, „Gelesen“ meldet es dem Absender in Telegram.
+let POST=[],POSTSEEN=new Set(),POSTBUSY=0;
+function postGong(){try{APP&&APP.klingel?APP.klingel('Nachricht'):gong()}catch(e){}}
+function postShow(){POST=(D&&D.post)||[];const box=$('post');
+ if(!POST.length||RING){box.style.display='none';return}
+ const m=POST[0],neu=POST.some(x=>!POSTSEEN.has(x.id));POST.forEach(x=>POSTSEEN.add(x.id));
+ if(neu){wake();LAST=Date.now();postGong()}
+ $('pfrom').textContent=m.from||'Telegram';$('ptime').textContent=hm(m.ts);$('pcnt').textContent=POST.length>1?`1 von ${POST.length}`:'';
+ $('ptext').textContent=m.text;$('pok').dataset.id=m.id;$('pok').classList.toggle('dis',POSTBUSY==m.id);box.style.display='flex'}
+async function postOk(){const id=+$('pok').dataset.id;if(!id||POSTBUSY)return;POSTBUSY=id;wake();postShow();
+ try{const r=await fetch(`/wd/${TOK}/post/${id}/ok`,{method:'POST'});if(!r.ok&&r.status!=404){const j=await r.json().catch(()=>({}));throw new Error(j.detail||'HTTP '+r.status)}
+  if(D)D.post=(D.post||[]).filter(x=>x.id!=id);toast('Absender bekommt Bescheid: gelesen')}catch(e){toast(e.message,5000)}
+ POSTBUSY=0;postShow()}
+setInterval(()=>{if(POST.length&&!CALL&&!RING){wake();postGong()}},120000);
 
 clock();setInterval(clock,5000);setInterval(idle,2000);render();poll();camLoop();callLoop();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
