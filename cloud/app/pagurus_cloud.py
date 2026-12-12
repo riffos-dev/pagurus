@@ -787,7 +787,7 @@ async def wd_door(tok: str, request: Request, after: int = -1, h: str = "", time
         st = await asyncio.to_thread(panel.door_state, p, tok)
         hs = panel.door_hash(st)
         evs, seq = cameras.events_after(max(after, 0))
-        mine = panel.door_events(evs, st["cams"])
+        mine = panel.door_events(evs, st["cams"], p["id"])
         new = [] if first else mine
         if first or new or hs != h or time.time() >= end or await request.is_disconnected():
             return {**st, "h": hs, "seq": seq, "events": new, "recent": mine[-8:] if first else [], "ts": time.time()}

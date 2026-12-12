@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.73.0
+- **Mehrere Klingelknöpfe, je Knopf eigene Stationen.** Unter Kameras → Klingel → Bearbeiten gibt es jetzt
+  *Stationen*: Dort hakt man an, auf welchen Türspion-Tablets/Wandtafeln diese Klingel ankommt (z. B. Knopf 1 →
+  Wohnung oben, Knopf 2 → Wohnung unten). Nichts angehakt = wie bisher alle Stationen mit einer der Kameras.
+  Die vier Taster der Sprechstelle (ESP32 Audio Kit) richtet man je als eigene Klingel ein (Eingang 1–4).
+
 ## Pagurus Cloud 1.72.0 / Türspion-App 1.2.0
 - **Video-Gegensprechen zwischen den Sprechstellen (Tablets).** Auf der Türspion-Seite erscheint die Karte
   *Sprechstellen* mit allen anderen Tablets. Antippen ruft an: Das andere Tablet klingelt (Gong, Bildschirm hell)
