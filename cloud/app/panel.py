@@ -289,6 +289,17 @@ def _talk(ids, rows):
     """Sprechstelle (Pagurus OS Intercom, ESP32 Audio Kit): als Kachel auf der Tafel, sonst die einzige/erste im Netz.
     Das Tablet spricht sie direkt per UDP an (Adresse + Port)."""
     r = next((rows[i] for i in ids if i in rows and rows[i]["app"] == "Intercom"), None)
+    if not r:                                   # Aussenstelle mit Raspberry Pi, die selbst spricht (aussen-pi/sprech.py)
+        for a in q("SELECT * FROM panels WHERE kind='aussen' ORDER BY id"):
+            c = aussen_cfg(a)
+            ip = bind_ip(a["bind"])
+            if c and c.get("talk") and ip:
+                try:
+                    import intercom
+                    on = intercom.online(a["id"])
+                except Exception:
+                    on = True
+                return {"id": f"aussen-{a['id']}", "name": a["name"], "ip": ip, "port": TALK_PORT, "online": on}
     if not r:
         r = q("SELECT id, name, online, status, ip FROM devices WHERE app='Intercom' AND hidden=0 "
               "ORDER BY online DESC, id LIMIT 1", one=True)
@@ -345,7 +356,8 @@ def _clean_cfg(c):
     except (TypeError, ValueError):
         show = 60
     return {"welcome": str(c.get("welcome") or "").strip()[:80], "sub": str(c.get("sub") or "").strip()[:120],
-            "wait": str(c.get("wait") or "").strip()[:120], "msgs": msgs or list(DEFAULT_MSGS), "show_s": show}
+            "wait": str(c.get("wait") or "").strip()[:120], "msgs": msgs or list(DEFAULT_MSGS), "show_s": show,
+            "talk": bool(c.get("talk"))}     # Raspberry-Pi-Aussenstelle ist auch Tuersprechstelle (UDP 7070)
 
 
 def aussen_cfg(r):

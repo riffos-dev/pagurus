@@ -1594,7 +1594,8 @@ dlg(`<h2>${id?'Wandtafel bearbeiten':'Neue Wandtafel'}</h2><div class="f"><label
 <input id="pn_as" placeholder="Zeile darunter: Bitte klingeln" value="${esc((p.cfg||{}).sub||'')}" style="margin-bottom:4px">
 <input id="pn_at" placeholder="Nach dem Klingeln: Bitte einen Moment warten" value="${esc((p.cfg||{}).wait||'')}" style="margin-bottom:4px">
 <textarea id="pn_am" rows="6" placeholder="Nachrichten-Vorlagen, eine je Zeile">${esc(((p.cfg||{}).msgs||[]).join('\n'))}</textarea>
-<div class="row">Nachricht <input id="pn_ad" style="width:64px" value="${(p.cfg||{}).show_s||60}"> s anzeigen</div></div></div>
+<div class="row">Nachricht <input id="pn_ad" style="width:64px" value="${(p.cfg||{}).show_s||60}"> s anzeigen</div>
+<label style="font-size:13px"><input type="checkbox" id="pn_atk" ${(p.cfg||{}).talk?'checked':''} style="width:auto"> ist auch Türsprechstelle (Raspberry Pi mit Lautsprecher/Mikrofon, aussen-pi/sprech.py)</label></div></div>
 <label>Bedienung</label><label><input type="checkbox" id="pn_c" ${p.control?'checked':''} style="width:auto"> Schalten erlaubt (sonst nur Anzeige)</label>
 <label>Gerät</label><div><select id="pn_b" onchange="$('pn_ip').style.display=this.value=='ip'?'':'none'"><option value="">– keins (nur lange Adresse) –</option>
 ${DEVS.filter(d=>/SAWD|WALLDISPLAY|WALL ?DISPLAY|DOORVIEWER|PAGURUS-TUER/i.test((d.model||'')+' '+(d.app||'')+' '+(d.name||''))&&!d.id.includes('~')).map(d=>`<option value="${esc(d.id)}" ${p.bind==d.id?'selected':''}>${esc(d.name||d.id)}${d.ip?' ('+esc(d.ip)+')':''}</option>`).join('')}
@@ -1614,7 +1615,7 @@ ${rooms.map(r=>`<div style="break-inside:avoid;margin-bottom:8px"><b>${r?esc(r):
 function pnSave(id){const tiles=[...document.querySelectorAll('.pn_t:checked')].map(c=>c.value);
 const b=$('pn_b').value=='ip'?$('pn_ip').value.trim():$('pn_b').value;
 run(async()=>{await api('panels',{method:'POST',body:{id:id||undefined,name:$('pn_n').value,control:$('pn_c').checked,tiles,bind:b,new_token:$('pn_k')?$('pn_k').checked:false,pin:$('pn_pin').value.trim(),pin_clear:$('pn_pc')?$('pn_pc').checked:false,
- kind:$('pn_kind').value,cfg:{welcome:$('pn_aw').value,sub:$('pn_as').value,wait:$('pn_at').value,msgs:$('pn_am').value,show_s:$('pn_ad').value}}});closeDlg();await loadPanels()},'Gespeichert')}
+ kind:$('pn_kind').value,cfg:{welcome:$('pn_aw').value,sub:$('pn_as').value,wait:$('pn_at').value,msgs:$('pn_am').value,show_s:$('pn_ad').value,talk:$('pn_atk').checked}}});closeDlg();await loadPanels()},'Gespeichert')}
 function pnBind(id,ip){const p=PN.find(x=>x.id==id);if(!p)return;
 run(async()=>{await api('panels',{method:'POST',body:{id,name:p.name,control:p.control,tiles:p.tiles,bind:ip}});await loadPanels()},`${ip} an „${p.name}“ gebunden – am Display die Adresse noch einmal eintragen`)}
 function pnDel(id){if(!confirm('Wandtafel löschen? Die Adresse funktioniert danach nicht mehr.'))return;run(async()=>{await api('panels/'+id,{method:'DELETE'});closeDlg();await loadPanels()})}

@@ -2,11 +2,35 @@
   "cloud": "http://192.168.4.102:8080",
   "rotate": 90,
   "buttons": [
-    {"gpio": 17, "name": "Klingel 1", "url": "http://192.168.4.102:8080/hook/ring/SCHLUESSEL-1"},
-    {"gpio": 27, "name": "Klingel 2", "url": "http://192.168.4.102:8080/hook/ring/SCHLUESSEL-2"},
-    {"gpio": 22, "name": "Klingel 3", "url": "http://192.168.4.102:8080/hook/ring/SCHLUESSEL-3"},
-    {"gpio": 23, "name": "Klingel 4", "url": "http://192.168.4.102:8080/hook/ring/SCHLUESSEL-4"}
+    {
+      "gpio": 17,
+      "name": "Klingel 1",
+      "url": "http://192.168.4.102:8080/hook/ring/SCHLUESSEL-1"
+    },
+    {
+      "gpio": 27,
+      "name": "Klingel 2",
+      "url": "http://192.168.4.102:8080/hook/ring/SCHLUESSEL-2"
+    },
+    {
+      "gpio": 22,
+      "name": "Klingel 3",
+      "url": "http://192.168.4.102:8080/hook/ring/SCHLUESSEL-3"
+    },
+    {
+      "gpio": 23,
+      "name": "Klingel 4",
+      "url": "http://192.168.4.102:8080/hook/ring/SCHLUESSEL-4"
+    }
   ],
   "bounce_ms": 60,
-  "hold_ms": 40
+  "hold_ms": 40,
+  "audio": {
+    "out": "plughw:CARD=Device,DEV=0",
+    "in": "plughw:CARD=Device,DEV=0",
+    "mic_gain": 1.0,
+    "hold_ms": 250,
+    "ding": true,
+    "ding_vol": 60
+  }
 }
