@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.76.1
+- **Haussteuerung auf einer Seite.** Statt Räume/Licht/Rollos gibt es nur noch *Haus* und *Tür*: jeder Raum ist
+  eine Karte mit Temperatur, Luftfeuchte, offenen Fenstern, allen Lampen (tippen = an/aus, halten = dimmen), Rollos
+  (▲ ■ ▼) und Klima (Soll −/+, an/aus). Oben *Alle aus*, *Rollos ▲* und *Rollos ▼*. Der Raumname öffnet weiter die
+  Raumseite mit allen Fühlern und der Rollo-Position.
+
 ## Pagurus Cloud 1.76.0
 - **Haussteuerung auf dem Türspion-Tablet.** Neue Einstellung bei einer Wandtafel (*Haussteuerung*): die
   Türspion-Ansicht bekommt unten eine Leiste mit **Räume**, **Licht**, **Rollos** und **Tür**.

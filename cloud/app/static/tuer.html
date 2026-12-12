@@ -90,12 +90,7 @@ body.hm #nav{display:flex}body.hm #app{height:calc(100vh - 4.4rem)}
 #hclock{font-size:2rem;font-weight:300;font-variant-numeric:tabular-nums}
 #hb{flex:1;overflow-y:auto;padding-bottom:1rem;scrollbar-width:none}#hb::-webkit-scrollbar{display:none}
 .he{color:var(--m);text-align:center;padding:3rem 1rem;font-size:1.2rem}
-.rg{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.7rem}
-.rc{background:var(--c);border-radius:1rem;padding:.9rem 1rem;min-height:8.5rem;display:flex;flex-direction:column;gap:.25rem}
-.rc:active,.ht:active{filter:brightness(1.3)}
-.rc .rn{font-size:1.15rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rc .rt{font-size:2.4rem;font-weight:700;line-height:1.1;white-space:nowrap}.rc .rt small{font-size:1.1rem;color:var(--m);font-weight:400;margin-left:.4rem}
-.rc .ri{margin-top:auto;display:flex;gap:.7rem;flex-wrap:wrap;color:var(--m);font-size:.95rem}.rc .ri .on{color:#f2c94c}.rc .ri .w{color:var(--w)}
+.ht:active{filter:brightness(1.3)}
 .sec{margin:1rem 0 .5rem;font-size:.85rem;letter-spacing:.08em;color:var(--m);font-weight:600;display:flex;align-items:center;gap:.8rem}
 .sec:first-child{margin-top:0}.sec .b{padding:.35rem .8rem;font-size:.9rem;letter-spacing:0;font-weight:500}
 .tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(12.5rem,1fr));gap:.6rem}
@@ -109,6 +104,19 @@ body.hm #nav{display:flex}body.hm #app{height:calc(100vh - 4.4rem)}
 .ht.busy::after{content:"";position:absolute;top:.7rem;right:.7rem;width:.9rem;height:.9rem;border-radius:50%;border:2px solid var(--fg);border-top-color:transparent;animation:r .8s linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}
 .tc{display:flex;gap:.6rem;flex-wrap:wrap}.tc div{background:var(--c);border-radius:.8rem;padding:.6rem .9rem}.tc b{font-size:1.4rem}.tc span{color:var(--m);font-size:.9rem;display:block}
+.cols{columns:18rem;column-gap:.7rem}
+.rk{break-inside:avoid;-webkit-column-break-inside:avoid;display:inline-block;width:100%;background:var(--c);border-radius:1rem;padding:.75rem .85rem;margin-bottom:.7rem}
+.rk .rh{display:flex;align-items:baseline;gap:0 .6rem;flex-wrap:wrap}.rk .rh:active{filter:brightness(1.3)}
+.rk .rn{flex:1 1 auto;min-width:0;font-size:1.15rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk .rn span{color:var(--m);font-weight:400}
+.rk .rt{font-size:1.6rem;font-weight:700;white-space:nowrap}.rk .rf{color:var(--m);font-size:.95rem;white-space:nowrap}
+.rk .ro{color:var(--w);font-size:.9rem;margin-top:.2rem}
+.lc{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.55rem}
+.lb{position:relative;overflow:hidden;background:var(--c2);border-radius:.6rem;padding:.65rem .6rem;font-size:.95rem;white-space:nowrap;text-overflow:ellipsis}
+.lb small{color:#f2d27a}.lb.on{background:#5a4718}.lb i{position:absolute;left:0;bottom:0;height:.22rem;background:#f2c94c}
+.lb:active,.cv .b:active{filter:brightness(1.35)}.lb.off,.cv.off{opacity:.45}.lb.busy,.cv.busy{animation:p .8s ease-in-out infinite}
+.cv{display:flex;align-items:center;gap:.35rem;margin-top:.45rem}
+.cv .cn{flex:1;min-width:0;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cv .cn small{color:var(--m);margin-left:.45rem;font-size:.85rem}
+.cv .b{padding:.55rem .65rem;font-size:1rem;flex:none}.cv .ct{font-weight:700;font-size:1.1rem;min-width:2.4rem;text-align:center}
 #bov{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;flex-direction:column;gap:1.2rem;z-index:6}
 #bov .n{font-size:1.4rem;font-weight:600}#bov .v{font-size:3rem;font-weight:700}#bov input{width:70vw;height:3rem;accent-color:#f2c94c}
 @media (orientation:portrait){#app{grid-template-columns:1fr;grid-template-rows:auto 42vh 1fr}header{grid-column:1}}
@@ -139,7 +147,7 @@ body.hm #nav{display:flex}body.hm #app{height:calc(100vh - 4.4rem)}
  <input id="txti" maxlength="200" placeholder="Text für draußen"><div class="btns"><div class="b" onclick="txtClose()">Abbrechen</div><div class="b red" onclick="txtSend()">Anzeigen</div></div></div></div>
 <div id="call"><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video><div id="cnov">🔊 Nur Ton – kein Bild von dort</div>
  <div id="cbar"><div id="cname"></div><div id="cst"></div></div><div id="cbtn"></div></div>
-<div id="hs"><div id="hh"><div class="b" id="hback" onclick="go('home')">‹ Räume</div><div id="htitle"></div><div id="hacts"></div>
+<div id="hs"><div id="hh"><div class="b" id="hback" onclick="go('home')">‹ Haus</div><div id="htitle"></div><div id="hacts"></div>
  <div id="hout"></div><div id="hclock" onclick="secret()">--:--</div></div><div id="hb"></div></div>
 <div id="nav"></div>
 <div id="bov" onclick="if(event.target===this)bovClose()"><div class="n" id="bovn"></div><div class="v" id="bovv"></div>
@@ -377,7 +385,7 @@ const LN=/licht|lampe|leuchte|led|spot|strahler|beleuchtung|light|lamp|deckenl|s
 const CST={open:'offen',closed:'zu',opening:'öffnet …',closing:'schließt …',stopped:'gestoppt'};
 const MODE={cool:'Kühlen',heat:'Heizen',dry:'Entfeuchten',fan:'Lüften',auto:'Auto'};
 function hausSet(on){if(on==HAUS)return;HAUS=on;document.body.classList.toggle('hm',on);
- $('nav').innerHTML=on?[['home','🏠','Räume'],['licht','💡','Licht'],['rollos','▤','Rollos'],['tuer','🚪','Tür']]
+ $('nav').innerHTML=on?[['home','🏠','Haus'],['tuer','🚪','Tür']]
   .map(([k,i,l])=>`<div class="n" id="nv_${k}" onclick="go('${k}')"><span>${i}</span>${l}</div>`).join(''):'';
  go(on?'home':'tuer')}
 function go(p,i){if(!DIMMED)LAST=Date.now();PAGE=p;if(p=='room'&&HS&&HS.rooms[i])ROOM=HS.rooms[i].name;
@@ -403,14 +411,21 @@ function allLightsOff(R){const L=all('lights',R).filter(t=>t.on&&t.online);if(L.
 function allCovers(v,R){const C=all('covers',R).filter(t=>t.online);if(C.length)hAct(C.map(t=>t.id),'cover',v)}
 const B=(t,f,cls)=>`<div class="b ${cls||''}" onclick="${f}">${t}</div>`;
 
-function roomCard(r,i){const L=r.lights.filter(t=>t.on).length,C=r.covers,cz=C.filter(t=>t.state=='closed'||(t.pos!=null&&t.pos<=5)).length;
- const info=[L?`<span class="on">💡 ${L} an</span>`:r.lights.length?'💡 aus':'',
-  C.length?`▤ ${cz==C.length?'zu':cz?cz+' von '+C.length+' zu':'offen'}`:'',
-  r.climate.filter(t=>t.on).map(t=>`❄ ${esc(MODE[t.mode]||t.mode||'an')}`).join(' '),
-  r.open.length?`<span class="w">🪟 ${r.open.length==1?esc(r.open[0])+' offen':r.open.length+' offen'}</span>`:''].filter(Boolean);
- return `<div class="rc" onclick="go('room',${i})"><div class="rn">${esc(r.name)}</div>
- <div class="rt" style="color:${tcol(r.t)}">${r.t!=null?n1(r.t,1)+' °C':'&nbsp;'}${r.rh!=null?`<small>${n1(r.rh,0)} %</small>`:''}</div>
- <div class="ri">${info.map(x=>`<span>${x}</span>`).join('')}</div></div>`}
+// Ein Raum als Karte mit allem: Temperatur, Lampen (tippen = an/aus, halten = dimmen), Rollos ▲■▼, Klima.
+// Raumname antippen -> Raumseite mit allen Fühlern, Klima-Details, Rollo-Position.
+function roomCard(r,i){
+ const lamp=t=>{const id=esc(t.id),c=['lb',t.on?'on':'',t.online?'':'off',HBUSY[t.id]?'busy':''];
+  return `<div class="${c.join(' ')}" data-id="${id}" ${t.bri!=null?'data-bri="1"':''} onclick="hTap('${id}')">${LN.test(t.name)||t.k=='light'?'💡':'⏻'} ${esc(t.name)}${t.on&&t.bri!=null?` <small>${t.bri} %</small>`:''}${t.on&&t.bri!=null?`<i style="width:${t.bri}%"></i>`:''}</div>`};
+ const cover=t=>{const id=esc(t.id),st=!t.online?'offline':t.pos!=null?t.pos+' %':(CST[t.state]||t.state||'');
+  return `<div class="cv ${HBUSY[t.id]?'busy':''} ${t.online?'':'off'}"><div class="cn">${esc(t.name)}<small>${esc(st)}</small></div>${B('▲',`hAct('${id}','cover','open')`)}${B('■',`hAct('${id}','cover','stop')`)}${B('▼',`hAct('${id}','cover','close')`)}</div>`};
+ const clim=t=>{const id=esc(t.id),tg=t.target??22,st=t.step||1;
+  const sub=!t.online?'offline':!t.link?'antwortet nicht':t.on?esc(MODE[t.mode]||t.mode):'aus';
+  return `<div class="cv ${HBUSY[t.id]?'busy':''} ${t.online?'':'off'}"><div class="cn">${t.mode=='heat'?'☀':'❄'} ${esc(t.name)}<small>${sub}</small></div>${B('−',`hAct('${id}','climate',{target_C:${Math.max(t.min,tg-st)}})`)}<div class="ct">${n1(tg,st<1?1:0)}°</div>${B('+',`hAct('${id}','climate',{target_C:${Math.min(t.max,tg+st)}})`)}${B('⏻',`hAct('${id}','climate',{on:${!t.on}})`,t.on?'red':'')}</div>`};
+ return `<div class="rk"><div class="rh" onclick="go('room',${i})"><div class="rn">${esc(r.name)} <span>›</span></div>
+ ${r.t!=null?`<div class="rt" style="color:${tcol(r.t)}">${n1(r.t,1)} °C</div>`:''}${r.rh!=null?`<div class="rf">${n1(r.rh,0)} %</div>`:''}</div>
+ ${r.open.length?`<div class="ro">🪟 ${esc(r.open.join(', '))} offen</div>`:''}
+ ${r.lights.length?`<div class="lc">${r.lights.map(lamp).join('')}</div>`:''}
+ ${r.covers.map(cover).join('')}${r.climate.map(clim).join('')}</div>`}
 function hTile(t){const id=esc(t.id),c=['ht',HBUSY[t.id]?'busy':'',t.online?'':'off'];
  if(t.k=='light'||t.k=='switch'){const lt=t.k=='light'||LN.test(t.name);if(t.on)c.push('on');if(!lt)c.push('sw');
   return `<div class="${c.join(' ')}" data-id="${id}" ${t.bri!=null?'data-bri="1"':''} onclick="hTap('${id}')"><div class="n">${esc(t.name)}</div><div class="i">${lt?'💡':'⏻'}</div>
@@ -430,11 +445,11 @@ const grid=L=>`<div class="tg">${L.map(hTile).join('')}</div>`;
 function hRender(){if(!HAUS||PAGE=='tuer')return;
  const key=JSON.stringify([PAGE,ROOM,HS,HERR,HBUSY]);if(key==HKEY)return;HKEY=key;
  $('hout').innerHTML=HS&&HS.outdoor!=null?`<small>außen</small>${n1(HS.outdoor,1)} °C`:'';
- const R=HS?HS.rooms:[];let title={home:'Räume',licht:'Licht',rollos:'Rollos'}[PAGE]||'',acts='',body='';
+ const R=HS?HS.rooms:[];let title=PAGE=='home'?'Haus':'',acts='',body='';
  if(!HS)body=`<div class="he">${esc(HERR||'Lade …')}</div>`;
  else if(PAGE=='home'){const on=all('lights').filter(t=>t.on).length;
-  acts=(on?B(`💡 Alle aus (${on})`,'allLightsOff()'):'');
-  body=R.length?`<div class="rg">${R.map(roomCard).join('')}</div>`:'<div class="he">Keine Räume – in der Cloud den Geräten Räume zuweisen.</div>'}
+  acts=(on?B(`💡 Alle aus (${on})`,'allLightsOff()'):'')+(all('covers').length?B('Rollos ▲',"allCovers('open')")+B('Rollos ▼',"allCovers('close')"):'');
+  body=R.length?`<div class="cols">${R.map(roomCard).join('')}</div>`:'<div class="he">Keine Räume – in der Cloud den Geräten Räume zuweisen.</div>'}
  else if(PAGE=='room'){const i=R.findIndex(x=>x.name==ROOM),r=R[i];
   if(!r){PAGE='home';HKEY='';return hRender()}
   title=r.name;const sel=`HS.rooms.filter(x=>x.name==ROOM)`,on=r.lights.filter(t=>t.on).length;
@@ -443,16 +458,12 @@ function hRender(){if(!HAUS||PAGE=='tuer')return;
    +(r.climate.length?`<div class="sec">KLIMA</div>${grid(r.climate)}`:'')
    +(r.lights.length?`<div class="sec">LICHT ${on?B('Alle aus',`allLightsOff(${sel})`):''}</div>${grid(r.lights)}`:'')
    +(r.covers.length?`<div class="sec">ROLLOS ${r.covers.length>1?B('Alle ▲',`allCovers('open',${sel})`)+B('Alle ▼',`allCovers('close',${sel})`):''}</div>${grid(r.covers)}`:'')}
- else if(PAGE=='licht'){const on=all('lights').filter(t=>t.on).length;acts=on?B(`Alle aus (${on})`,'allLightsOff()'):'';
-  const L=R.filter(r=>r.lights.length);body=L.length?L.map(r=>`<div class="sec">${esc(r.name.toUpperCase())}</div>${grid(r.lights)}`).join(''):'<div class="he">Keine Lampen gefunden.</div>'}
- else if(PAGE=='rollos'){const C=R.filter(r=>r.covers.length);acts=C.length?B('Alle ▲',"allCovers('open')")+B('Alle ■',"allCovers('stop')")+B('Alle ▼',"allCovers('close')"):'';
-  body=C.length?C.map(r=>`<div class="sec">${esc(r.name.toUpperCase())}</div>${grid(r.covers)}`).join(''):'<div class="he">Keine Rollos gefunden.</div>'}
  $('htitle').textContent=title;$('hback').style.display=PAGE=='room'?'block':'none';$('hacts').innerHTML=acts;
  const sc=$('hb').scrollTop;$('hb').innerHTML=body+(HERR&&HS?`<div class="he" style="color:var(--e)">${esc(HERR)}</div>`:'');$('hb').scrollTop=sc;hBindHold()}
 // Tippen schaltet, Halten (Dimmer) öffnet den Helligkeitsregler
 let hHoldT=null,hHeld=false;
 function hTap(id){if(hHeld){hHeld=false;return}hAct(id,'toggle')}
-function hBindHold(){document.querySelectorAll('.ht[data-bri]').forEach(el=>{
+function hBindHold(){document.querySelectorAll('[data-bri]').forEach(el=>{
  const start=()=>{hHeld=false;clearTimeout(hHoldT);hHoldT=setTimeout(()=>{hHeld=true;bovOpen(el.dataset.id,'bri')},550)},stop=()=>clearTimeout(hHoldT);
  el.addEventListener('touchstart',start,{passive:true});el.addEventListener('mousedown',start);
  ['touchend','touchmove','mouseup','mouseleave'].forEach(e=>el.addEventListener(e,stop,{passive:true}))})}
