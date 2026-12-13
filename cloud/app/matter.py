@@ -18,7 +18,9 @@ Lampen mit Weisston (cct:0) bzw. Farbe (rgbw:0) – WiZ, Zigbee, Shelly Duo/RGBW
 „Color Temperature Light“ bzw. „Extended Color Light“ (Typ ct/color, Befehle {ct: Kelvin} / {rgb: [r,g,b]});
 in den Einstellungen laesst sich je Lampe wieder „Dimmer“ waehlen. WiZ-Szenen gibt es in Matter nicht (Alexa kennt
 keine Szenen-/Modus-Cluster fuer Lampen): jede Szene laesst sich einzeln als Schalter freigeben (Schluessel
-"<id>|scene:<n>", an = Szene starten, aus = Lampe aus, wenn die Szene noch laeuft).
+"<id>|scene:<n>", an = Szene starten, aus = Lampe aus, wenn die Szene noch laeuft). Ab Cloud 1.80.0 zusaetzlich je
+WiZ-Lampe eine Auswahlliste „<Lampe> Effekt“ (Matter „Mode Select“, Schluessel "<id>|effect", Standard an):
+Nummer = WiZ-Szene, 0 = kein Effekt (Weisslicht).
 Deckenventilatoren am Pagurus-IR-Sender (fan:<n>, ab Cloud 1.57.1) kommen als zwei Geraete: Licht (Schluessel
 "<id>|light") und An/Aus ("<id>|fan"). Hat die Fernbedienung nur Umschalt-Tasten, kennt niemand den Zustand: jeder
 Befehl schaltet um, gemeldet wird der zuletzt verlangte Zustand (wie bei der Hue-Emulation im Geraet).
@@ -87,6 +89,21 @@ def _ct_range(r, st):
     return (kmin, kmax) if 1000 <= kmin < kmax <= 10000 else (2700, 6500)
 
 
+NO_EFFECT = "Kein Effekt"
+
+
+def _effect_entry(r, st, name, c):
+    """WiZ-Lampe: alle Szenen als eine Auswahlliste (Matter „Mode Select“) – in Alexa ein Aufklappmenue."""
+    scenes = (st.get("wiz") or {}).get("scenes") or []
+    key = f"{r['id']}|effect"
+    cur = int(st.get("scene") or 0)
+    return {"key": key, "name": f"{name} Effekt", "room": r["room"] or "", "model": "WiZ-Effekt",
+            "online": bool(r["online"]), "door": False, "type": "mode", "label": "Effekt",
+            "modes": [[0, NO_EFFECT]] + [[int(i), n] for i, n in scenes],
+            "mode": cur if any(int(i) == cur for i, _ in scenes) else 0,
+            "on_default": True, "selected": c["sel"].get(key, True)}
+
+
 def _scene_entries(r, st, name, c):
     """WiZ-Szenen als einzelne Schalter (Standard: nicht freigegeben)."""
     import wiz
@@ -142,6 +159,7 @@ def candidates(c=None):
         d["selected"] = c["sel"].get(r["id"], not door)
         out.append(d)
         if kind in ("light", "cct", "rgbw") and (st.get("wiz") or {}).get("scenes"):
+            out.append(_effect_entry(r, st, name, c))
             out.extend(_scene_entries(r, st, name, c))
     for r in q("SELECT * FROM devices WHERE hidden=0 AND comp LIKE 'smoke:%'"):
         st = json.loads(r["status"] or "{}")       # Rauchmelder (Matter „Smoke CO Alarm“, nur Anzeige)
@@ -303,7 +321,10 @@ def _cmd(d):
         print(f"Matter: {dev_name(dev)} ist gesperrt (nur Anzeige)", flush=True)
         return
     try:
-        if scene:                                 # WiZ-Szene: an = starten, aus = Lampe aus (nur wenn sie noch laeuft)
+        if part == "effect":                      # WiZ-Effekt aus der Auswahlliste: Szene bzw. 0 = Weisslicht
+            if "mode" in d:
+                _effect(dev, r, int(d["mode"]))
+        elif scene:                               # WiZ-Szene: an = starten, aus = Lampe aus (nur wenn sie noch laeuft)
             import wiz
             if "on" not in d:
                 return
@@ -340,6 +361,17 @@ def _cmd(d):
         _last["payload"] = None                     # Zustand sofort zurueckmelden
     except Exception as e:
         print(f"Matter: {dev_name(dev)}: {e}", flush=True)
+
+
+def _effect(dev, r, sid):
+    import wiz
+    st = json.loads(r["status"] or "{}")
+    if sid:
+        return wiz.set_light(dev, {"scene": sid})
+    w = st.get("wiz") or {}
+    if w.get("cls") in ("RGB", "TW", "FANTW"):    # kein Effekt: Weisslicht, warm (wie nach dem Einschalten ueblich)
+        return wiz.set_light(dev, {"ct": max(int(w.get("kmin") or 2700), 2700)})
+    return wiz.set_light(dev, {"brightness": st.get("brightness") or 100})
 
 
 def start(bus):

@@ -349,9 +349,11 @@ Hue-Emulation (die bleibt auf den Geräten trotzdem an, wo sie eingeschaltet ist
   „… blau“, „… wärmer“. Farblampen ohne eigenen Weißton bekommen ihn als Mischfarbe. Unter *Als* lässt sich je Lampe
   wieder **Dimmer** wählen. Beim Wechsel legt die Bridge das Gerät neu an: in der Alexa-App das alte (dann nicht
   erreichbare) Gerät löschen und Routinen auf das neue umstellen.
-- **WiZ-Szenen:** Matter kennt keine Szenen für Lampen (Alexa zeigt dafür nichts an). Deshalb lässt sich jede
-  WiZ-Szene einzeln als Schalter freigeben (*WiZ-Szenen als Schalter* unter der Lampe), z. B. „Stehlampe Gemütlich“:
-  an = Szene starten, aus = Lampe aus (nur wenn die Szene noch läuft).
+- **WiZ-Szenen:** Matter kennt keine Szenen für Lampen. Deshalb bekommt jede WiZ-Lampe ein eigenes Gerät
+  „<Lampe> Effekt“ (Matter *Mode Select*, ab Cloud 1.80.0 / Bridge 1.3.0): in der Alexa-App ein Aufklappmenü mit
+  allen Szenen und *Kein Effekt* (Weißlicht). Für Sprachbefehle lässt sich zusätzlich jede Szene einzeln als Schalter
+  freigeben (*WiZ-Szenen als Schalter* unter der Lampe), z. B. „Stehlampe Gemütlich“: an = Szene starten, aus =
+  Lampe aus (nur wenn die Szene noch läuft).
 - **Koppeln:** *Einstellungen → Matter* zeigt QR-Code und Kopplungscode. In der App „Gerät hinzufügen → Matter“.
   Für ein zweites System dort „mit anderer App teilen“ oder hier **Kopplung öffnen** (15 min).
   Die Bridge ist nicht zertifiziert (Test-Hersteller 0xFFF1/0x8000): Apple fragt nach, Google Home braucht dafür

@@ -5,13 +5,14 @@
 // Apple Home, Home Assistant). Laeuft neben der Cloud mit Host-Netz (mDNS, IPv6) und spricht mit ihr nur ueber MQTT:
 //
 //   pagurus-cloud/matter/devices  (Cloud -> Bridge, retained)  {enabled, devices:[{key, type, name, room, online, ...}]}
-//   pagurus-cloud/matter/cmd      (Bridge -> Cloud)            {key, on | level | pos | cover | ct | rgb}
+//   pagurus-cloud/matter/cmd      (Bridge -> Cloud)            {key, on | level | pos | cover | ct | rgb | mode}
 //   pagurus-cloud/matter/bridge   (Bridge -> Cloud, retained)  Zustand, QR-/Kopplungscode, verbundene Systeme
 //   pagurus-cloud/matter/ctl      (Cloud -> Bridge)            {action: "pair" | "reset"}
 //
 // Typen: plug (Steckdose), light (Licht an/aus), dimmer (dimmbares Licht), cover (Rollladen), temp, hum (Fuehler),
 // smoke (Rauchmelder, Matter „Smoke CO Alarm“ nur Rauch: {alarm, mute, test, battery}, ab Bridge 1.1.0),
-// ct (Weisston-Licht: dimmer + {ct (Kelvin), kmin, kmax}) und color (Farblicht: zusaetzlich {rgb: [r,g,b]}), ab 1.2.0.
+// ct (Weisston-Licht: dimmer + {ct (Kelvin), kmin, kmax}) und color (Farblicht: zusaetzlich {rgb: [r,g,b]}), ab 1.2.0,
+// mode (Auswahlliste, Matter „Mode Select“: {modes: [[nr, Name], …], mode}, z. B. WiZ-Effekte), ab 1.3.0.
 import { Endpoint, Environment, ServerNode, VendorId } from "@matter/main";
 import { BridgedDeviceBasicInformationServer } from "@matter/main/behaviors/bridged-device-basic-information";
 import { OnOffServer } from "@matter/main/behaviors/on-off";
@@ -28,6 +29,8 @@ import { TemperatureSensorDevice } from "@matter/main/devices/temperature-sensor
 import { HumiditySensorDevice } from "@matter/main/devices/humidity-sensor";
 import { SmokeCoAlarmDevice } from "@matter/main/devices/smoke-co-alarm";
 import { SmokeCoAlarmServer } from "@matter/main/behaviors/smoke-co-alarm";
+import { ModeSelectDevice } from "@matter/main/devices/mode-select";
+import { ModeSelectServer } from "@matter/main/behaviors/mode-select";
 import { PowerSourceServer } from "@matter/main/behaviors/power-source";
 import { PowerSourceEndpoint } from "@matter/main/endpoints/power-source";
 import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
@@ -137,6 +140,15 @@ const ColorLogic = Base => class extends Base {
 class PagurusCt extends ColorLogic(ColorTemperatureLightRequirements.ColorControlServer) {}
 class PagurusColor extends ColorLogic(ExtendedColorLightRequirements.ColorControlServer.with("HueSaturation", "Xy", "ColorTemperature")) {}
 
+// Auswahlliste (z. B. Effekt einer WiZ-Lampe): ChangeToMode prueft die Nummer und meldet sie der Cloud
+class PagurusMode extends ModeSelectServer {
+    changeToMode(request) {
+        const r = super.changeToMode(request);
+        send(keyOf(this), { mode: request.newMode });
+        return r;
+    }
+}
+
 class PagurusCover extends WindowCoveringServer.with("Lift", "PositionAwareLift") {
     // Matter: 0 % = offen, 100 % = zu. Pagurus/Shelly: pos 100 = offen.
     handleMovement(type, reversed, direction, target) {
@@ -184,6 +196,7 @@ const TYPES = {
     temp: TemperatureSensorDevice.with(BridgedDeviceBasicInformationServer),
     hum: HumiditySensorDevice.with(BridgedDeviceBasicInformationServer),
     smoke: SmokeCoAlarmDevice.with(BridgedDeviceBasicInformationServer, PagurusSmoke),
+    mode: ModeSelectDevice.with(BridgedDeviceBasicInformationServer, PagurusMode),
 };
 // Smoke CO Alarm verlangt eine Stromquelle in der Zusammensetzung: Batterie als Unter-Endpunkt (Prozent, Wechsel noetig)
 const BATTERY = PowerSourceEndpoint.with(PowerSourceServer.with("Battery", "Replaceable"));
@@ -229,6 +242,8 @@ function stateOf(d) {
             return { temperatureMeasurement: { measuredValue: d.value === null ? null : Math.round(d.value * 100) } };
         case "hum":
             return { relativeHumidityMeasurement: { measuredValue: d.value === null ? null : Math.round(d.value * 100) } };
+        case "mode":
+            return { modeSelect: modeState(d) };
         case "smoke": {
             // ExpressedState: 0 normal, 1 Rauch, 3 Batterie, 4 Test; AlarmState: 0 normal, 2 kritisch
             const b = typeof d.battery === "number" ? d.battery : null;
@@ -266,6 +281,20 @@ function colorState(d) {
     return s;
 }
 
+// Auswahlliste: Matter-Namen hoechstens 64 Byte, aktuelle Nummer muss in der Liste stehen (sonst die erste)
+function modeState(d) {
+    const supportedModes = (Array.isArray(d.modes) ? d.modes : [])
+        .filter(m => Array.isArray(m) && Number.isInteger(m[0]) && m[0] >= 0 && m[0] <= 254)
+        .map(([mode, name]) => ({ label: label64(name), mode, semanticTags: [] }));
+    if (!supportedModes.length) supportedModes.push({ label: "–", mode: 0, semanticTags: [] });
+    const cur = supportedModes.some(m => m.mode === d.mode) ? d.mode : supportedModes[0].mode;
+    return { supportedModes, currentMode: cur };
+}
+const label64 = s => {
+    const b = Buffer.from(String(s || "?"));
+    return b.length <= 64 ? String(s || "?") : b.subarray(0, 64).toString().replace(/�+$/, "");
+};
+
 let server, aggregator;
 const SERIAL = cfg.serial;
 
@@ -292,6 +321,8 @@ async function addEndpoint(d) {
             ...colorState(d),
         } } : {}),
         ...(d.type === "smoke" ? { parts: [battery(id, d)] } : {}),
+        ...(d.type === "mode" ? { modeSelect: { description: label64(d.label || "Modus"), standardNamespace: null,
+            ...modeState(d) } } : {}),
     });
     await aggregator.add(ep);
     return ep;

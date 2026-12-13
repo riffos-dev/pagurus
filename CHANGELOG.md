@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.80.0
+- **WiZ-Effekte als Auswahlliste in Alexa** (Bridge 1.3.0). Jede WiZ-Lampe bekommt in Matter ein zusätzliches
+  Gerät „<Lampe> Effekt“ (Matter *Mode Select*): in der Alexa-App ein Aufklappmenü mit allen Szenen der Lampe
+  plus *Kein Effekt* (zurück auf Weißlicht, warm). Zeigt den gerade laufenden Effekt an. Standard: freigegeben,
+  abwählbar in *Einstellungen → Matter*. Die einzelnen Szenen-Schalter aus 1.79.0 bleiben für Sprachbefehle.
+
 ## Pagurus Cloud 1.79.0
 - **Matter: Farbe und Weißton für Lampen** (Bridge 1.2.0). Bisher kamen alle Lampen nur als Dimmer in Alexa,
   Google und Apple. Jetzt: Lampen mit Weißton (WiZ TW, Zigbee, Shelly Duo) als *Color Temperature Light*,
