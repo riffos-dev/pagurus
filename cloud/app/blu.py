@@ -7,6 +7,14 @@ Der Shelly schickt deren Werte per MQTT (status/bthomesensor:2xx, NotifyStatus, 
 Welche Komponente welcher Wert ist (Adresse, BTHome-Objekt), holt die Cloud einmal per
 Shelly.GetComponents vom Gateway. Jedes BLU-Geraet wird eine eigene Zeile "blu-<adresse>" –
 hoeren es mehrere Shellys, bleibt es ein Geraet.
+
+Tasten (BLU Button1, RC Button 4, Wall Switch 4): ab Shelly-Firmware 1.6 meldet die bthomedevice-Komponente
+selbst das Ereignis (single_push, double_push, triple_push, long_push … mit idx = Taste ab 0). Aeltere
+Gateways hatten je Taste eine bthomesensor-Komponente (obj_id 58) – beides wird ausgewertet.
+
+Wann ein BLU-Geraet zuletzt gehoert wurde, steht im Status als last_updated_ts (Uhr des Gateways). Shellys schicken
+nach jedem MQTT-Neuverbinden ihre Komponenten erneut – auch BLU-Werte, die Wochen alt sind. Deshalb zaehlt nur ein
+frischer Zeitstempel als Lebenszeichen, und „zuletzt“ (last_seen) ist der juengste echte Empfang ueber alle Gateways.
 """
 import json
 import threading
@@ -20,6 +28,7 @@ _refresh_at = {}                 # Gateway -> Zeit der letzten Abfrage
 _last_ev = {}
 _lock = threading.Lock()
 BUS = None
+FRESH_S = 600                    # aelter als 10 min = vom Gateway nur wiederholt, nicht neu empfangen
 
 # BTHome-Objekt-ID -> (Feld, Art)
 OBJ = {
@@ -36,6 +45,11 @@ OBJ = {
 }
 BUTTON = 0x3A
 
+# Druckarten (Shelly-Ereignis -> Anzeige)
+PRESS = {"single_push": "kurz", "double_push": "doppelt", "triple_push": "dreifach", "long_push": "lang",
+         "long_double_push": "doppelt, dann lang", "long_triple_push": "dreifach, dann lang",
+         "rotate_left": "links gedreht", "rotate_right": "rechts gedreht"}
+
 # Shelly-Modellkennung (attrs.model_idname) -> lesbarer Name
 MODELS = {
     "SBHT-003C": "BLU H&T", "SBHT-103C": "BLU H&T Display", "SBHT-203C": "BLU H&T ZB",
@@ -43,6 +57,13 @@ MODELS = {
     "SBBT-004CEU": "BLU RC Button 4", "SBBT-004CUS": "BLU RC Button 4", "SBBT-EU01B": "BLU Wall Switch 4",
     "SBWS-90CM": "BLU Weather Station", "SBDI-003E": "BLU Distance",
 }
+# Taster: Modell -> Zahl der Tasten (fuer Karte und Taster-Dialog)
+BUTTONS = {"BLU Button1": 1, "BLU RC Button 4": 4, "BLU Wall Switch 4": 4}
+
+
+def buttons(model):
+    """Zahl der Tasten eines BLU-Modells (0 = kein Taster)."""
+    return BUTTONS.get(model or "", 0)
 
 
 def init_db():
@@ -133,13 +154,25 @@ def status(gw, key, st, live=True, names=None):
     else:
         dname = names.get(m["addr"])
     dev = _row(m["addr"], dname)
-    feed = live or names is not None             # frisch vom Gateway gelesen zaehlt fuer die Fuehler
-    new = {"via": gw}
+    ts = _ts(st)
+    if ts is not None:
+        fresh = time.time() - ts < FRESH_S       # sonst alter Wert, den das Gateway nur erneut geschickt hat
+    else:                                        # ohne Zeitstempel (alte Firmware): wie bisher
+        fresh = live and (m["obj"] != -1 or st.get("rssi") is not None)
+    if ts is not None:
+        _heard(dev, gw, ts)
+    live = live and fresh
+    feed = fresh and (live or names is not None)  # frisch vom Gateway gelesen zaehlt fuer die Fuehler
+    new = {}
+    if fresh or not _via(dev):
+        new["via"] = gw
     if m["obj"] == -1:                           # bthomedevice: Batterie, Empfang
-        if st.get("battery") is not None:
+        if st.get("battery") is not None and (fresh or ts is None):
             new["battery"] = st["battery"]
-        if st.get("rssi") is not None:
+        if st.get("rssi") is not None and fresh:
             new["rssi"] = st["rssi"]
+        if not new:
+            return
     else:
         v = st.get("value")
         spec = OBJ.get(m["obj"])
@@ -173,25 +206,84 @@ def status(gw, key, st, live=True, names=None):
     set_status(dev, GEN1_SENSOR, new, merge=True, live=live)
     if live:
         seen(dev)
+    if ts is not None:
+        _heard(dev, gw, ts)                      # seen() setzt „jetzt“ – massgeblich ist der Empfang am Gateway
+
+
+def _ts(st):
+    """Zeitpunkt des letzten Empfangs laut Gateway (Unix-Zeit) oder None."""
+    v = st.get("last_updated_ts", st.get("last_update_ts"))
+    return float(v) if isinstance(v, (int, float)) and v > 0 else None
+
+
+def _via(dev):
+    r = q("SELECT status FROM devices WHERE id=?", (dev,), one=True)
+    return json.loads(r["status"] or "{}").get("via") if r else None
+
+
+def _heard(dev, gw, ts):
+    """Empfang je Gateway merken (status.rx) und last_seen = juengster Empfang – auch nach unten korrigieren,
+    falls ein wiederholter alter Wert faelschlich als frisch gezaehlt wurde (bis Cloud 1.80)."""
+    r = q("SELECT status, last_seen FROM devices WHERE id=?", (dev,), one=True)
+    if not r:
+        return
+    st = json.loads(r["status"] or "{}")
+    rx = st.get("rx") if isinstance(st.get("rx"), dict) else {}
+    if rx.get(gw) == ts and r["last_seen"] == max(rx.values()):
+        return
+    if ts >= (rx.get(gw) or 0):
+        rx[gw] = ts
+    st["rx"] = rx
+    best = max(rx, key=rx.get)
+    if rx[best] > time.time() - FRESH_S:
+        st["via"] = best                         # wer zuletzt empfangen hat
+    q("UPDATE devices SET status=?, last_seen=? WHERE id=?", (json.dumps(st), min(rx[best], time.time()), dev))
+
+
+def _press(gw, addr, idx, ev, dname=None):
+    """Tastendruck: Karte (letzte Taste), Regeln (button:<n>), Benachrichtigungen."""
+    from bus import seen, set_status
+    import engine
+    k = (addr, idx, ev)                          # hoeren mehrere Shellys den Taster: nur einmal ausloesen
+    now = time.time()
+    if now - _last_ev.get(k, 0) < 2:
+        return
+    _last_ev[k] = now
+    dev = _row(addr, dname)
+    seen(dev)
+    txt = PRESS.get(ev, ev)
+    set_status(dev, GEN1_SENSOR, {"button": f"Taste {idx + 1} {txt}", "button_n": idx + 1, "button_ev": ev,
+                                  "button_ts": now, "via": gw}, merge=True)
+    _heard(dev, gw, now)
+    engine.on_event(dev, f"button:{idx + 1}", ev)
 
 
 def event(gw, comp, ev):
-    """Tastendruck eines BLU-Tasters (NotifyEvent der bthomesensor-Komponente). True = erledigt."""
-    from bus import seen, set_status
-    import engine
+    """Tastendruck eines BLU-Tasters (NotifyEvent der bthomesensor-Komponente, Firmware vor 1.6). True = erledigt."""
     m = _map(gw, comp)
     if not m:
         refresh(gw, wait=60)
         return True
-    k = (m["addr"], m["idx"], ev)                # hoeren mehrere Shellys den Taster: nur einmal ausloesen
-    now = time.time()
-    if now - _last_ev.get(k, 0) < 2:
-        return True
-    _last_ev[k] = now
     n = q("SELECT name FROM blu_map WHERE gw=? AND addr=? AND obj=-1", (gw, m["addr"]), one=True)
-    dev = _row(m["addr"], n["name"] if n else None)
-    seen(dev)
-    set_status(dev, GEN1_SENSOR, {"button": f"{m['idx'] + 1}: {ev}", "button_ts": time.time(), "via": gw},
-               merge=True)
-    engine.on_event(dev, f"button:{m['idx'] + 1}", ev)
+    _press(gw, m["addr"], m["idx"], ev, n["name"] if n else None)
+    return True
+
+
+def device_event(gw, e):
+    """NotifyEvent einer bthomedevice-Komponente (ab Firmware 1.6): Taste (idx ab 0), Drehen, neue Objekte."""
+    comp, ev = e.get("component", ""), e.get("event", "")
+    if ev == "new_objects":                      # Gateway hat neue Werte des Geraets entdeckt
+        refresh(gw, force=True)
+        return True
+    m = _map(gw, comp)
+    if not m:
+        refresh(gw, wait=60)
+        return True
+    for k, v in (e.get("sensors") or {}).items() if isinstance(e.get("sensors"), dict) else ():
+        if isinstance(v, dict) and str(k).startswith("bthomesensor:"):
+            status(gw, k, v)                     # Batterie u. a. kommen mit dem Ereignis
+    if ev in PRESS:
+        idx = e.get("idx")
+        idx = int(idx) if isinstance(idx, (int, float)) and 0 <= idx < 16 else 0
+        _press(gw, m["addr"], idx, ev, m["name"])
     return True

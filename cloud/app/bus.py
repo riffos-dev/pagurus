@@ -808,6 +808,9 @@ def on_event(dev, e):
     if e.get("component", "").startswith("bthomesensor:"):
         blu.event(dev, e["component"], e.get("event", ""))
         return
+    if e.get("component", "").startswith("bthomedevice:"):   # BLU-Taster ab Shelly-Firmware 1.6 (idx = Taste)
+        blu.device_event(dev, e)
+        return
     comp = e.get("component", "")
     ev = e.get("event", "")
     if comp.startswith("smoke:"):                 # Rauchmelder: Alarm, Ende, Probealarm, stumm
