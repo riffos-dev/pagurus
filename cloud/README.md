@@ -193,7 +193,12 @@ Gerät hinzufügen), und der Shelly muss per MQTT an der Cloud hängen. Die Clou
 vom Shelly und legt jedes BLU-Gerät als eigenes Gerät `blu-<adresse>` an – hören es mehrere Shellys, bleibt
 es eines. Übernommen werden Temperatur, Feuchte, Helligkeit (auch für die Beschattung), Fenster/Tür,
 Bewegung, Neigung, Wasser, Batterie und Tasten. Für Regeln („Ereignis am Gerät“): `open` / `closed`,
-`motion` / `no_motion`, `single_push` / `double_push` / `long_push`, bei mehreren Tasten `button:2.single_push`.
+`motion` / `no_motion`, `single_push` / `double_push` / `triple_push` / `long_push`, bei mehreren Tasten
+`button:2.single_push`. Taster (Button1, RC Button 4, Wall Switch 4) haben an der Karte *Taster …* (je Taste
+kurz/doppelt/lang → Gerät oder Szene). Tasten-Ereignisse kommen ab Shelly-Firmware 1.6 vom BLU-Gerät
+(`bthomedevice`), ältere über `bthomesensor` (obj 58) – beides geht. Ein Taster sendet nur beim Drücken;
+„zuletzt empfangen“ ist der Empfangszeitpunkt laut Gateway, nicht der Zeitpunkt, an dem der Shelly alte Werte
+nach dem Neuverbinden erneut schickt.
 
 **Rauchmelder (Shelly Plus Smoke, Original-Firmware)** bleiben bei Shelly-Firmware und Shelly Cloud, die Cloud
 hängt sich nur per MQTT dazu. Der Melder schläft fast immer: Taste **3× kurz** drücken (Einrichtungsmodus, 2 min wach,

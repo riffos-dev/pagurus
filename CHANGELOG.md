@@ -1,5 +1,19 @@
 # Änderungen
 
+## Pagurus Cloud 1.81.0
+- **BLU-Taster (RC Button 4, Wall Switch 4, Button1) richtig eingebunden.** Ab Shelly-Firmware 1.6 melden
+  Gen3/Gen4-Gateways Tastendrücke nicht mehr über eine `bthomesensor`-Komponente, sondern über das BLU-Gerät
+  selbst (`bthomedevice:2xx`, Ereignis `single_push` … mit `idx` = Taste). Diese Ereignisse landeten bisher beim
+  Gateway (z. B. Rollo Schlafzimmer) statt beim Taster. Jetzt: Karte zeigt die letzte Taste („Taste 2 kurz“),
+  Regel-Auslöser `button:<n>.single_push` usw., *Taster …* an der Karte wie bei Shelly-Eingängen (je Taste kurz,
+  doppelt, lang), Vorschläge im Regel-Ereignisfeld. Batterie kommt mit dem Tastendruck mit. Auch `triple_push`,
+  `long_double_push`, `long_triple_push`, Drehen (`rotate_left/right`).
+- **„zuletzt“ bei BLU-Geräten stimmt jetzt.** Shellys schicken nach jedem MQTT-Neuverbinden alle Komponenten
+  erneut – auch BLU-Werte, die Wochen alt sind. Die Cloud hielt das für frischen Empfang („zuletzt 24 h“, obwohl
+  der Taster seit Oktober nicht gehört wurde). Maßgeblich ist jetzt der Empfangszeitpunkt des Gateways
+  (`last_updated_ts`), je Gateway gemerkt; „zuletzt“ = jüngster echter Empfang, falsche Werte werden korrigiert.
+  Karte: „Taster“ bzw. „Bluetooth-Fühler“ · zuletzt empfangen vor … über <Gateway> (dBm).
+
 ## Pagurus Cloud 1.80.0
 - **WiZ-Effekte als Auswahlliste in Alexa** (Bridge 1.3.0). Jede WiZ-Lampe bekommt in Matter ein zusätzliches
   Gerät „<Lampe> Effekt“ (Matter *Mode Select*): in der Alexa-App ein Aufklappmenü mit allen Szenen der Lampe

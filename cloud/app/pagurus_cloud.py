@@ -599,10 +599,20 @@ def _btn_rules(dev):
     out = []
     for r in q("SELECT * FROM rules"):
         t = json.loads(r["trig"] or "{}")
-        if t.get("type") == "event" and t.get("dev") == dev and str(t.get("comp", "")).startswith("input:") \
+        if t.get("type") == "event" and t.get("dev") == dev and str(t.get("comp", "")).startswith(("input:", "button:")) \
                 and t.get("event") in BTN_EVENTS and t.get("btn"):
             out.append((r, t))
     return out
+
+
+def _btn_comp(dev, inp):
+    """Komponente einer Taste (inp ab 0): Shelly-Eingang input:<n>, BLU-Taster button:<n+1> (wie blu.py meldet)."""
+    return f"button:{inp + 1}" if dev.startswith("blu-") else f"input:{inp}"
+
+
+def _btn_inp(comp):
+    k, n = comp.split(":")
+    return int(n) - 1 if k == "button" else int(n)
 
 
 @app.get("/api/buttons/{dev}")
@@ -613,7 +623,7 @@ def buttons_get(dev: str, request: Request):
     m = []
     for r, t in _btn_rules(dev):
         a = (json.loads(r["action"] or "[]") or [{}])[0]
-        m.append({"input": int(t["comp"].split(":")[1]), "event": t["event"], "target": a.get("target"),
+        m.append({"input": _btn_inp(t["comp"]), "event": t["event"], "target": a.get("target"),
                   "mode": a.get("mode", "toggle"), "enabled": bool(r["enabled"])})
     return {"map": m, "events": BTN_EVENTS}
 
@@ -640,7 +650,7 @@ async def buttons_save(dev: str, request: Request):
         q("DELETE FROM rules WHERE id=?", (r["id"],))
     names = {"single_push": "kurz", "double_push": "doppelt", "triple_push": "dreifach", "long_push": "lang"}
     for inp, ev, target, mode in rows:
-        trig = {"type": "event", "dev": dev, "comp": f"input:{inp}", "event": ev, "btn": True}
+        trig = {"type": "event", "dev": dev, "comp": _btn_comp(dev, inp), "event": ev, "btn": True}
         act = [{"type": "switch", "target": target, "mode": mode}]
         qid("INSERT INTO rules(name, enabled, trig, action) VALUES(?,?,?,?)",
             (f"Taster {dev_name(dev)} {inp + 1} {names[ev]}", 1, json.dumps(trig), json.dumps(act)))
