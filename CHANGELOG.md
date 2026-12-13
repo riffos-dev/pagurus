@@ -1,5 +1,17 @@
 # Änderungen
 
+## Pagurus Cloud 1.79.0
+- **Matter: Farbe und Weißton für Lampen** (Bridge 1.2.0). Bisher kamen alle Lampen nur als Dimmer in Alexa,
+  Google und Apple. Jetzt: Lampen mit Weißton (WiZ TW, Zigbee, Shelly Duo) als *Color Temperature Light*,
+  Farblampen (WiZ RGB, Zigbee, RGBW2) als *Extended Color Light* – Weißton, Farbe, wärmer/kälter per Sprache.
+  Befehle gehen als `{ct}` bzw. `{rgb}` an die Cloud (WiZ `setPilot`, Zigbee2MQTT, `CCT.Set`/`RGBW.Set`).
+  Farblampen ohne eigenen Weißton bekommen ihn als Mischfarbe. Je Lampe unter *Als* wieder *Dimmer* wählbar.
+- **WiZ-Szenen über Matter:** jede Szene einer WiZ-Lampe lässt sich in *Einstellungen → Matter* einzeln als
+  Schalter freigeben (z. B. „Stehlampe Gemütlich“). An startet die Szene, aus schaltet die Lampe aus, wenn die
+  Szene noch läuft. Standard: keine freigegeben.
+- Hinweis: Weil sich der Gerätetyp ändert, legt die Bridge diese Lampen neu an. In der Alexa-App das alte, dann
+  nicht erreichbare Gerät löschen und Routinen auf das neue umstellen.
+
 ## Pagurus Cloud 1.78.0
 - **Telegram-Nachrichten aufs Display, mit Gelesen-Bestätigung** (`tafelpost.py`). Tafel-Einstellung
   *Telegram-Nachrichten anzeigen*: was man dem Telegram-Bot der Cloud schreibt, erscheint groß auf dem Tablet

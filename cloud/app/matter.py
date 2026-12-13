@@ -14,11 +14,17 @@ Standard: alle Schalter, Lichter, Rolllaeden und Temperatur-/Feuchtefuehler. Tue
 Klima und reine Messgeraete bleiben draussen; Tueren/Taster lassen sich einzeln freigeben.
 Rauchmelder (smoke:<n>, ab Cloud 1.59.0; Zigbee-Rauchmelder ab 1.60.0) kommen als „Smoke CO Alarm“ (nur Rauch,
 Anzeige: Alarm, stumm, Batterie).
+Lampen mit Weisston (cct:0) bzw. Farbe (rgbw:0) – WiZ, Zigbee, Shelly Duo/RGBW2 – kommen ab Cloud 1.79.0 als
+„Color Temperature Light“ bzw. „Extended Color Light“ (Typ ct/color, Befehle {ct: Kelvin} / {rgb: [r,g,b]});
+in den Einstellungen laesst sich je Lampe wieder „Dimmer“ waehlen. WiZ-Szenen gibt es in Matter nicht (Alexa kennt
+keine Szenen-/Modus-Cluster fuer Lampen): jede Szene laesst sich einzeln als Schalter freigeben (Schluessel
+"<id>|scene:<n>", an = Szene starten, aus = Lampe aus, wenn die Szene noch laeuft).
 Deckenventilatoren am Pagurus-IR-Sender (fan:<n>, ab Cloud 1.57.1) kommen als zwei Geraete: Licht (Schluessel
 "<id>|light") und An/Aus ("<id>|fan"). Hat die Fernbedienung nur Umschalt-Tasten, kennt niemand den Zustand: jeder
 Befehl schaltet um, gemeldet wird der zuletzt verlangte Zustand (wie bei der Hue-Emulation im Geraet).
 """
 import json
+import math
 import re
 import threading
 import time
@@ -43,7 +49,7 @@ def cfg():
     c = setting("matter") or {}
     c.setdefault("enabled", True)
     c.setdefault("sel", {})                     # key -> True/False (abweichend vom Standard)
-    c.setdefault("kind", {})                    # key -> plug | light (fuer einfache Schalter)
+    c.setdefault("kind", {})                    # key -> plug | light (einfache Schalter) bzw. dimmer (Farblampen)
     c.setdefault("sensors", True)
     return c
 
@@ -68,6 +74,31 @@ def _fan_entries(r, st, name, c):
                 "selected": c["sel"].get(key, True),
                 "on": bool(st["output"]) if "output" in st else FAN_ON.get(key, False)})
     return out
+
+
+def _ct_range(r, st):
+    """Weisston-Bereich (Kelvin) einer Lampe: WiZ/Zigbee melden ihn, Shelly Duo und Pagurus OS 2700–6500 K."""
+    w, z = st.get("wiz") or {}, st.get("zb") or {}
+    rng = [w.get("kmin"), w.get("kmax")] if w else (z.get("ct") or [None, None]) if z else [None, None]
+    try:
+        kmin, kmax = int(rng[0]), int(rng[1])
+    except (TypeError, ValueError, IndexError):
+        kmin, kmax = (2700, 6500) if (r["comp"] or "").startswith("cct:") else (2200, 6500)
+    return (kmin, kmax) if 1000 <= kmin < kmax <= 10000 else (2700, 6500)
+
+
+def _scene_entries(r, st, name, c):
+    """WiZ-Szenen als einzelne Schalter (Standard: nicht freigegeben)."""
+    import wiz
+    out = []
+    cur = st.get("scene") if st.get("output") else 0
+    for sid, sname in (st.get("wiz") or {}).get("scenes") or []:
+        key = f"{r['id']}|scene:{int(sid)}"
+        out.append({"key": key, "name": f"{name} {sname}", "room": r["room"] or "", "model": "WiZ-Szene",
+                    "online": bool(r["online"]), "door": False, "type": c["kind"].get(key) or "plug",
+                    "on": bool(cur) and int(cur) == int(sid), "scene_of": r["id"], "on_default": False,
+                    "selected": c["sel"].get(key, False)})
+    return out if wiz.is_wiz(r["id"]) else []
 
 
 def candidates(c=None):
@@ -97,12 +128,21 @@ def candidates(c=None):
                      moving=st.get("state") if st.get("state") in ("opening", "closing") else "stopped")
         elif kind in ("light", "cct", "rgbw"):
             d.update(type="dimmer", on=bool(st.get("output")), level=st.get("brightness"))
+            if kind in ("cct", "rgbw"):
+                d["colorable"] = "color" if kind == "rgbw" else "ct"
+            if kind in ("cct", "rgbw") and c["kind"].get(r["id"]) != "dimmer":
+                kmin, kmax = _ct_range(r, st)
+                rgb = st.get("rgb") if kind == "rgbw" else None
+                d.update(type="color" if kind == "rgbw" else "ct", kmin=kmin, kmax=kmax, ct=st.get("ct") or None,
+                         rgb=rgb if isinstance(rgb, list) and len(rgb) == 3 and any(rgb) else None)
         else:
             t = c["kind"].get(r["id"]) or ("light" if LIGHT_RE.search(name) else "plug")
             d.update(type=t if t in ("plug", "light") else "plug", on=bool(st.get("output")))
         d["on_default"] = not door
         d["selected"] = c["sel"].get(r["id"], not door)
         out.append(d)
+        if kind in ("light", "cct", "rgbw") and (st.get("wiz") or {}).get("scenes"):
+            out.extend(_scene_entries(r, st, name, c))
     for r in q("SELECT * FROM devices WHERE hidden=0 AND comp LIKE 'smoke:%'"):
         st = json.loads(r["status"] or "{}")       # Rauchmelder (Matter „Smoke CO Alarm“, nur Anzeige)
         test = bool(st.get("test_ts") and time.time() - float(st["test_ts"]) < 60)
@@ -136,6 +176,65 @@ def candidates(c=None):
     return out
 
 
+def kelvin_rgb(k):
+    """Weisston (Kelvin) als RGB fuer Farblampen ohne eigenen Weisston (Naeherung nach Tanner Helland)."""
+    t = max(1000.0, min(10000.0, float(k))) / 100.0
+    if t <= 66:
+        r, g = 255.0, 99.4708025861 * math.log(t) - 161.1195681661
+        b = 0.0 if t <= 19 else 138.5177312231 * math.log(t - 10) - 305.0447927307
+    else:
+        r = 329.698727446 * (t - 60) ** -0.1332047592
+        g, b = 288.1221695283 * (t - 60) ** -0.0755148492, 255.0
+    return [int(round(max(0.0, min(255.0, v)))) for v in (r, g, b)]
+
+
+def set_color(dev, ct=None, rgb=None):
+    """Weisston (Kelvin) oder Farbe [r,g,b] setzen – WiZ, Zigbee oder Shelly/Pagurus OS (CCT.Set / RGBW.Set).
+    Schaltet die Lampe ein. Lampen ohne eigenen Weisston bekommen ihn als Farbe."""
+    import bus
+    import wiz
+    import zigbee
+    r = q("SELECT comp, status FROM devices WHERE id=?", (dev,), one=True)
+    if not r:
+        raise RuntimeError(f"Unbekanntes Gerät {dev}")
+    comp = r["comp"] or ""
+    kind, _, cid = comp.partition(":")
+    st = json.loads(r["status"] or "{}")
+    if ct is not None:
+        ct = int(round(float(ct)))
+        kmin, kmax = _ct_range(r, st)
+        ct = max(kmin, min(kmax, ct))
+    if rgb is not None:
+        rgb = [max(0, min(255, int(round(float(v))))) for v in list(rgb)[:3]]
+        if len(rgb) != 3:
+            raise RuntimeError("rgb: drei Werte 0–255")
+    native_ct = kind == "cct" or (wiz.is_wiz(dev) and (st.get("wiz") or {}).get("cls") in ("RGB", "TW", "FANTW")) \
+        or bool((st.get("zb") or {}).get("ct"))
+    if ct is not None and not native_ct:
+        if kind != "rgbw":
+            raise RuntimeError("kein Weißton einstellbar")
+        rgb, ct = kelvin_rgb(ct), None
+    if rgb is not None and kind != "rgbw":
+        raise RuntimeError("keine Farblampe")
+    b = {"ct": ct} if ct is not None else {"rgb": rgb} if rgb is not None else None
+    if b is None:
+        raise RuntimeError("Nichts zu setzen (ct oder rgb)")
+    if wiz.is_wiz(dev):
+        return wiz.set_light(dev, b)
+    if zigbee.is_zb(dev):
+        return zigbee.set_light(dev, b)
+    cid = int(cid or 0)
+    if kind == "cct":
+        res = BUS.rpc(dev, "CCT.Set", {"id": cid, "on": True, "ct": ct})
+    else:
+        res = BUS.rpc(dev, "RGBW.Set", {"id": cid, "on": True, "rgb": rgb, "white": 0})
+    try:
+        bus.set_status(dev, comp, BUS.rpc(dev, f"{'CCT' if kind == 'cct' else 'RGBW'}.GetStatus", {"id": cid}), merge=True)
+    except Exception:
+        pass
+    return res
+
+
 def payload():
     c = cfg()
     devs = []
@@ -143,7 +242,7 @@ def payload():
         for d in candidates(c):
             if not d["selected"]:
                 continue
-            devs.append({k: v for k, v in d.items() if k not in ("door", "on_default", "selected")})
+            devs.append({k: v for k, v in d.items() if k not in ("door", "on_default", "selected", "scene_of", "colorable")})
     return {"enabled": c["enabled"], "devices": devs}
 
 
@@ -194,16 +293,28 @@ def _cmd(d):
     key = str(d.get("key") or "")
     if not key or key.startswith("s:"):
         return
-    dev, _, part = key.partition("|")             # "<id>|light" / "<id>|fan": Deckenventilator am IR-Sender
-    r = q("SELECT * FROM devices WHERE id=?", (dev,), one=True)
-    if not r or not cfg()["sel"].get(key, True if part else not _door(r)):
+    dev, _, part = key.partition("|")             # "<id>|light" / "<id>|fan": Deckenventilator am IR-Sender,
+    r = q("SELECT * FROM devices WHERE id=?", (dev,), one=True)   # "<id>|scene:<n>": WiZ-Szene
+    scene = part.startswith("scene:")
+    if not r or not cfg()["sel"].get(key, False if scene else True if part else not _door(r)):
         print(f"Matter: Befehl für {key} abgelehnt (nicht freigegeben)", flush=True)
         return
     if r["locked"]:
         print(f"Matter: {dev_name(dev)} ist gesperrt (nur Anzeige)", flush=True)
         return
     try:
-        if part in ("light", "fan"):
+        if scene:                                 # WiZ-Szene: an = starten, aus = Lampe aus (nur wenn sie noch laeuft)
+            import wiz
+            if "on" not in d:
+                return
+            sid, st = int(part.split(":")[1]), json.loads(r["status"] or "{}")
+            if d["on"]:
+                wiz.set_light(dev, {"scene": sid})
+            elif st.get("output") and int(st.get("scene") or 0) == sid:
+                BUS.switch(dev, on=False)
+        elif "ct" in d or "rgb" in d:             # Weisston (Kelvin) bzw. Farbe – schaltet die Lampe ein
+            set_color(dev, ct=d.get("ct"), rgb=d.get("rgb") if "ct" not in d else None)
+        elif part in ("light", "fan"):
             if "on" not in d:
                 return
             on, st = bool(d["on"]), json.loads(r["status"] or "{}")
@@ -269,8 +380,10 @@ async def matter_save(request: Request):
     for k, v in (d.get("sel") or {}).items():
         c["sel"][str(k)] = bool(v)
     for k, v in (d.get("kind") or {}).items():
-        if v in ("plug", "light"):
+        if v in ("plug", "light", "dimmer"):
             c["kind"][str(k)] = v
+        elif v in ("ct", "color", "auto"):        # Farblampe wieder mit Farbe/Weisston
+            c["kind"].pop(str(k), None)
     set_setting("matter", c)
     publish(force=True)
     return view()
