@@ -5,20 +5,24 @@
 // Apple Home, Home Assistant). Laeuft neben der Cloud mit Host-Netz (mDNS, IPv6) und spricht mit ihr nur ueber MQTT:
 //
 //   pagurus-cloud/matter/devices  (Cloud -> Bridge, retained)  {enabled, devices:[{key, type, name, room, online, ...}]}
-//   pagurus-cloud/matter/cmd      (Bridge -> Cloud)            {key, on | level | pos | cover}
+//   pagurus-cloud/matter/cmd      (Bridge -> Cloud)            {key, on | level | pos | cover | ct | rgb}
 //   pagurus-cloud/matter/bridge   (Bridge -> Cloud, retained)  Zustand, QR-/Kopplungscode, verbundene Systeme
 //   pagurus-cloud/matter/ctl      (Cloud -> Bridge)            {action: "pair" | "reset"}
 //
 // Typen: plug (Steckdose), light (Licht an/aus), dimmer (dimmbares Licht), cover (Rollladen), temp, hum (Fuehler),
-// smoke (Rauchmelder, Matter „Smoke CO Alarm“ nur Rauch: {alarm, mute, test, battery}, ab Bridge 1.1.0).
+// smoke (Rauchmelder, Matter „Smoke CO Alarm“ nur Rauch: {alarm, mute, test, battery}, ab Bridge 1.1.0),
+// ct (Weisston-Licht: dimmer + {ct (Kelvin), kmin, kmax}) und color (Farblicht: zusaetzlich {rgb: [r,g,b]}), ab 1.2.0.
 import { Endpoint, Environment, ServerNode, VendorId } from "@matter/main";
 import { BridgedDeviceBasicInformationServer } from "@matter/main/behaviors/bridged-device-basic-information";
 import { OnOffServer } from "@matter/main/behaviors/on-off";
 import { LevelControlServer } from "@matter/main/behaviors/level-control";
 import { WindowCoveringServer } from "@matter/main/behaviors/window-covering";
+import { hsvToRgb, rgbToHsv, rgbToXy, xyToRgb } from "@matter/main/behaviors/color-control";
 import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
 import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
 import { DimmableLightDevice } from "@matter/main/devices/dimmable-light";
+import { ColorTemperatureLightDevice, ColorTemperatureLightRequirements } from "@matter/main/devices/color-temperature-light";
+import { ExtendedColorLightDevice, ExtendedColorLightRequirements } from "@matter/main/devices/extended-color-light";
 import { WindowCoveringDevice } from "@matter/main/devices/window-covering";
 import { TemperatureSensorDevice } from "@matter/main/devices/temperature-sensor";
 import { HumiditySensorDevice } from "@matter/main/devices/humidity-sensor";
@@ -94,6 +98,45 @@ class PagurusLevel extends LevelControlServer.with("OnOff", "Lighting") {
     }
 }
 
+// Farbe und Weisston: sofort uebernehmen (die Lampe blendet selbst) und als {ct} bzw. {rgb} an die Cloud schicken.
+// Alexa nutzt MoveToHueAndSaturation und MoveToColorTemperature, Google/Apple auch MoveToColor (xy).
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const rgb255 = c => {                                  // 0..1 -> 0..255, auf volle Helligkeit (die regelt LevelControl)
+    const m = Math.max(...c, 1e-6);
+    return c.map(v => Math.round(clamp(v / m, 0, 1) * 255));
+};
+const ColorLogic = Base => class extends Base {
+    #mireds(m) {
+        return clamp(Math.round(m), this.state.colorTempPhysicalMinMireds ?? 153, this.state.colorTempPhysicalMaxMireds ?? 500);
+    }
+    moveToColorTemperatureLogic(targetMireds) {
+        const m = this.#mireds(targetMireds);
+        send(keyOf(this), { ct: Math.round(1e6 / m) });
+        this.state.colorTemperatureMireds = m;
+    }
+    stepColorTemperatureLogic(stepMode, stepSize, transitionTime, minMireds, maxMireds) {
+        const lo = Math.max(minMireds || 0, this.state.colorTempPhysicalMinMireds ?? 153);
+        const hi = Math.min(maxMireds || 65279, this.state.colorTempPhysicalMaxMireds ?? 500);
+        const cur = this.state.colorTemperatureMireds ?? lo;
+        return this.moveToColorTemperatureLogic(clamp(stepMode === 1 ? cur + stepSize : cur - stepSize, lo, hi));
+    }
+    #hs(hue, sat) {
+        send(keyOf(this), { rgb: rgb255(hsvToRgb(hue / 254 * 360, sat / 254)) });
+        this.state.currentHue = hue;
+        this.state.currentSaturation = sat;
+    }
+    moveToHueAndSaturationLogic(targetHue, targetSaturation) { this.#hs(targetHue, targetSaturation); }
+    moveToHueLogic(targetHue) { this.#hs(targetHue, this.state.currentSaturation ?? 254); }
+    moveToSaturationLogic(targetSaturation) { this.#hs(this.state.currentHue ?? 0, targetSaturation); }
+    moveToColorLogic(targetX, targetY) {
+        send(keyOf(this), { rgb: rgb255(xyToRgb(targetX / 65536, targetY / 65536)) });
+        this.state.currentX = targetX;
+        this.state.currentY = targetY;
+    }
+};
+class PagurusCt extends ColorLogic(ColorTemperatureLightRequirements.ColorControlServer) {}
+class PagurusColor extends ColorLogic(ExtendedColorLightRequirements.ColorControlServer.with("HueSaturation", "Xy", "ColorTemperature")) {}
+
 class PagurusCover extends WindowCoveringServer.with("Lift", "PositionAwareLift") {
     // Matter: 0 % = offen, 100 % = zu. Pagurus/Shelly: pos 100 = offen.
     handleMovement(type, reversed, direction, target) {
@@ -135,6 +178,8 @@ const TYPES = {
     plug: OnOffPlugInUnitDevice.with(BridgedDeviceBasicInformationServer, PagurusOnOff),
     light: OnOffLightDevice.with(BridgedDeviceBasicInformationServer, PagurusOnOff),
     dimmer: DimmableLightDevice.with(BridgedDeviceBasicInformationServer, PagurusOnOff, PagurusLevel),
+    ct: ColorTemperatureLightDevice.with(BridgedDeviceBasicInformationServer, PagurusOnOff, PagurusLevel, PagurusCt),
+    color: ExtendedColorLightDevice.with(BridgedDeviceBasicInformationServer, PagurusOnOff, PagurusLevel, PagurusColor),
     cover: WindowCoveringDevice.with(BridgedDeviceBasicInformationServer, PagurusCover),
     temp: TemperatureSensorDevice.with(BridgedDeviceBasicInformationServer),
     hum: HumiditySensorDevice.with(BridgedDeviceBasicInformationServer),
@@ -164,9 +209,12 @@ function stateOf(d) {
         case "plug":
         case "light":
             return { onOff: { onOff: !!d.on } };
-        case "dimmer": {
+        case "dimmer":
+        case "ct":
+        case "color": {
             const s = { onOff: { onOff: !!d.on } };
             if (d.level !== null && d.level !== undefined) s.levelControl = { currentLevel: toLevel(d.level) };
+            if (d.type !== "dimmer") s.colorControl = colorState(d);
             return s;
         }
         case "cover": {
@@ -194,6 +242,30 @@ function stateOf(d) {
     return {};
 }
 
+// Weisston-Bereich der Lampe (Kelvin) -> Mireds; Zustand: Weisston (ct) oder Farbe (rgb), in einer Szene keins von beiden
+function ctRange(d) {
+    const kmin = clamp(Number(d.kmin) || 2700, 1000, 10000), kmax = clamp(Number(d.kmax) || 6500, kmin, 10000);
+    return { colorTempPhysicalMinMireds: Math.round(1e6 / kmax), colorTempPhysicalMaxMireds: Math.round(1e6 / kmin) };
+}
+function colorState(d) {
+    const r = ctRange(d);
+    const s = { ...r, coupleColorTempToLevelMinMireds: r.colorTempPhysicalMinMireds };
+    if (d.ct) {
+        s.colorTemperatureMireds = clamp(Math.round(1e6 / d.ct), r.colorTempPhysicalMinMireds, r.colorTempPhysicalMaxMireds);
+        s.colorMode = s.enhancedColorMode = 2;                            // ColorTemperatureMireds
+    } else if (d.type === "color" && Array.isArray(d.rgb) && d.rgb.length === 3 && d.rgb.some(v => v > 0)) {
+        const c = d.rgb.map(v => clamp(Number(v) || 0, 0, 255) / 255);
+        const [h, sat] = rgbToHsv(...c);
+        const [x, y] = rgbToXy(...c);
+        Object.assign(s, {
+            currentHue: clamp(Math.round(h / 360 * 254), 0, 254), currentSaturation: clamp(Math.round(sat * 254), 0, 254),
+            currentX: clamp(Math.round(x * 65536), 0, 65279), currentY: clamp(Math.round(y * 65536), 0, 65279),
+            colorMode: 0, enhancedColorMode: 0,                               // CurrentHueAndCurrentSaturation
+        });
+    }
+    return s;
+}
+
 let server, aggregator;
 const SERIAL = cfg.serial;
 
@@ -215,6 +287,10 @@ async function addEndpoint(d) {
         },
         ...(d.type === "cover" ? { windowCovering: { type: 0 } } : {}),
         ...stateOf(d),
+        ...(d.type === "ct" || d.type === "color" ? { colorControl: {         // Farbbefehle auch bei ausgeschalteter
+            colorMode: 2, enhancedColorMode: 2, options: { executeIfOff: true },   // Lampe (schaltet sie ein)
+            ...colorState(d),
+        } } : {}),
         ...(d.type === "smoke" ? { parts: [battery(id, d)] } : {}),
     });
     await aggregator.add(ep);

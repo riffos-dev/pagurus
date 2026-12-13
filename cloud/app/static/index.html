@@ -270,7 +270,8 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 <div data-sg="mt" class="card admin-only"><div class="row sp"><h2 style="margin:0">Matter (Alexa, Google Home, Apple Home)</h2><span id="mt_st" class="l"></span></div>
 <p class="l">Die Cloud meldet die ausgewählten Geräte als <b>eine Matter-Bridge</b> an – auch Gen1-Shellys mit Pagurus OS. Gesteuert wird lokal im Heimnetz.
 In der Alexa-, Google-Home- oder Home-App „Gerät hinzufügen → Matter“ wählen und den QR-Code scannen oder den Code eintippen. Weitere Systeme: dort „mit anderer App teilen“ oder hier „Kopplung öffnen“.
-Tür, Schloss und Taster (Türfalle) sind von Haus aus nicht dabei.</p>
+Tür, Schloss und Taster (Türfalle) sind von Haus aus nicht dabei.
+Lampen mit Weißton oder Farbe (WiZ, Zigbee, Duo, RGBW2) kommen als Weißton- bzw. Farblicht. Szenen kennt Matter nicht: WiZ-Szenen lassen sich einzeln als Schalter freigeben („Alexa, schalte Stehlampe Gemütlich ein“).</p>
 <div id="mt_pair" class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap;margin:8px 0"></div>
 <div class="f"><label>Matter-Bridge</label><label class="ck"><input type="checkbox" id="mt_on" style="width:auto" onchange="mtSave({enabled:this.checked})"> Geräte freigeben</label>
 <label>Neue Fühler</label><label class="ck"><input type="checkbox" id="mt_sens" style="width:auto" onchange="mtSave({sensors:this.checked})"> Temperatur und Feuchte automatisch mit freigeben</label></div>
@@ -2451,7 +2452,8 @@ setInterval(()=>{if(!RF||document.visibilityState!='visible'||!$('rf_fd')||$('rf
 // ---------- Matter-Bridge ----------
 let MT={devices:[],bridge:{}};
 const MTV={4631:'Amazon Alexa',24582:'Google Home',4937:'Apple Home',4362:'SmartThings',4939:'Home Assistant',65521:'Test'};
-const MTT={plug:'Steckdose',light:'Licht',dimmer:'Dimmer',cover:'Rollladen',temp:'Temperatur',hum:'Feuchte',smoke:'Rauchmelder'};
+const MTT={plug:'Steckdose',light:'Licht',dimmer:'Dimmer',ct:'Weißton-Licht',color:'Farblicht',cover:'Rollladen',temp:'Temperatur',hum:'Feuchte',smoke:'Rauchmelder'};
+const MTX={};   // WiZ-Lampen, deren Szenen-Liste aufgeklappt ist
 let FZ=null;async function loadFz(){FZ=await api('fritz');fzShow()}
 function fzShow(){const f=FZ;if(!f||!$('fz_h'))return;if(!(document.activeElement?.id||'').startsWith('fz_')){$('fz_h').value=f.host||'';$('fz_u').value=f.user||'';$('fz_i').value=f.poll||15}
 if($('fz_lo'))$('fz_lo').style.display=f.host||f.password_set?'':'none';$('fz_p').placeholder=f.password_set?'gesetzt – leer = unverändert':'';
@@ -2464,7 +2466,11 @@ run(async()=>{FZ=await api('fritz/logout',{method:'POST'});$('fz_h').value='';$(
 function fzRestore(ain){run(async()=>{FZ=await api('fritz/restore',{method:'POST',body:{ain}});fzShow();loadDevs()})}
 async function loadMt(){MT=await api('matter');mtShow()}
 function mtVal(d){if(d.type=='cover')return d.pos==null?'–':d.pos+' % offen';if(d.type=='temp')return d.value==null?'–':String(d.value).replace('.',',')+' °C';if(d.type=='hum')return d.value==null?'–':Math.round(d.value)+' %';
-return d.on?(d.type=='dimmer'&&d.level!=null?'an '+d.level+' %':'an'):'aus'}
+if(!d.on)return 'aus';let t='an';if(['dimmer','ct','color'].includes(d.type)&&d.level!=null)t+=' '+d.level+' %';
+if(d.ct)t+=' · '+d.ct+' K';else if(d.rgb)t+=` <span style="display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;background:rgb(${d.rgb.map(Number).join(',')})"></span>`;return t}
+function mtAs(d,i){if(d.type=='plug'||d.type=='light')return `<select onchange="mtKind(${i},this.value)" style="width:auto"><option value="plug" ${d.type=='plug'?'selected':''}>Steckdose</option><option value="light" ${d.type=='light'?'selected':''}>Licht</option></select>`;
+if(d.colorable)return `<select onchange="mtKind(${i},this.value)" style="width:auto"><option value="auto" ${d.type!='dimmer'?'selected':''}>${MTT[d.colorable]}</option><option value="dimmer" ${d.type=='dimmer'?'selected':''}>Dimmer</option></select>`;
+return MTT[d.type]||d.type}
 function mtShow(){const b=MT.bridge||{};$('mt_on').checked=!!MT.enabled;$('mt_sens').checked=!!MT.sensors;
 $('mt_st').innerHTML=b.alive?`<span class="tag g">läuft</span> ${b.endpoints||0} Geräte · v${esc(b.version||'')}`:'<span class="tag y">Bridge nicht erreichbar</span>';
 const fab=(b.fabrics||[]).map(f=>esc(MTV[f.vendor]||f.label||('Hersteller '+f.vendor))).join(', ');
@@ -2473,9 +2479,11 @@ $('mt_pair').innerHTML=!b.alive?`<p class="l">Der Container <code>pagurus-matter
 `${b.qr?`<img src="/api/matter/qr.svg?t=${encodeURIComponent(b.qr)}" alt="QR" style="width:160px;height:160px;background:#fff;padding:6px;border-radius:8px">`:''}
 <div><div class="l">Kopplungscode</div><div style="font-size:22px;font-weight:600;letter-spacing:1px">${esc(man)}</div>
 <div class="l" style="margin-top:8px">Verbunden mit</div><div>${b.commissioned?fab||'1 System':'noch keinem System'}</div>${b.err?`<div class="l" style="color:var(--r,#c33)">${esc(b.err)}</div>`:''}</div>`;
-const L=MT.devices||[];$('mttab').innerHTML=L.length?'<tr><th></th><th>Gerät</th><th>Raum</th><th>Als</th><th>Zustand</th></tr>'+L.map((d,i)=>`<tr><td><input type="checkbox" style="width:auto" ${d.selected?'checked':''} onchange="mtSel(${i},this.checked)"></td>
-<td><b>${esc(d.name)}</b>${d.door?' <span class="tag y">Tür/Taster</span>':''}<div class="l">${esc(d.key.replace(/^s:/,''))}</div></td><td>${esc(d.room)}</td>
-<td>${d.type=='plug'||d.type=='light'?`<select onchange="mtKind(${i},this.value)" style="width:auto"><option value="plug" ${d.type=='plug'?'selected':''}>Steckdose</option><option value="light" ${d.type=='light'?'selected':''}>Licht</option></select>`:MTT[d.type]||d.type}</td>
+const L=MT.devices||[],nsc={},ssc={};L.forEach(d=>{if(d.scene_of){nsc[d.scene_of]=(nsc[d.scene_of]||0)+1;if(d.selected)ssc[d.scene_of]=(ssc[d.scene_of]||0)+1}});
+$('mttab').innerHTML=L.length?'<tr><th></th><th>Gerät</th><th>Raum</th><th>Als</th><th>Zustand</th></tr>'+L.map((d,i)=>d.scene_of&&!MTX[d.scene_of]&&!d.selected?'':`<tr><td><input type="checkbox" style="width:auto" ${d.selected?'checked':''} onchange="mtSel(${i},this.checked)"></td>
+<td>${d.scene_of?'<span class="l">↳ Szene</span> ':''}<b>${esc(d.name)}</b>${d.door?' <span class="tag y">Tür/Taster</span>':''}<div class="l">${esc(d.key.replace(/^s:/,''))}</div>
+${nsc[d.key]?`<a class="l" style="cursor:pointer;text-decoration:underline" onclick="MTX['${esc(d.key)}']=!MTX['${esc(d.key)}'];mtShow()">WiZ-Szenen als Schalter (${ssc[d.key]||0} von ${nsc[d.key]}) ${MTX[d.key]?'▴':'▾'}</a>`:''}</td><td>${esc(d.room)}</td>
+<td>${mtAs(d,i)}</td>
 <td>${d.online?'':'<span class="tag y">offline</span> '}${mtVal(d)}</td></tr>`).join(''):'<tr><td class="empty">Keine passenden Geräte.</td></tr>'}
 function mtSave(b){run(async()=>{MT=await api('matter',{method:'POST',body:b});mtShow()},'Gespeichert')}
 function mtSel(i,on){mtSave({sel:{[MT.devices[i].key]:on}})}

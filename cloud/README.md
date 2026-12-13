@@ -320,7 +320,8 @@ Cloud steuert sie direkt, ohne WiZ-Cloud und ohne zusätzliche Software.
 
 Zustand: Abfrage alle 5 s (einstellbar, ein kleines UDP-Paket je Gerät). Eine Lampe, die am Wandschalter
 ausgeschaltet ist, wird nach drei Abfragen offline. Schalten geht wie bei Shellys – also auch in Regeln, Szenen,
-Zeitplänen, Wandtafel und **Matter** (Lampen als Dimmer, Steckdosen als Steckdose oder Licht). Farbe, Weißton und
+Zeitplänen, Wandtafel und **Matter** (Lampen mit Farbe und Weißton, Szenen als einzelne Schalter, Steckdosen als
+Steckdose oder Licht). Farbe, Weißton und
 Szene stellt die Gerätekarte ein; per API `POST /api/wiz/<dev>/set` mit `{"rgb":[255,120,0]}`, `{"ct":2700}`,
 `{"scene":6}` oder `{"brightness":40}`.
 
@@ -343,6 +344,14 @@ Hue-Emulation (die bleibt auf den Geräten trotzdem an, wo sie eingeschaltet ist
   kommen als zwei Geräte: Licht und Ventilator an/aus (bei reinen Umschalt-Tasten schaltet jeder Befehl um).
   Rauchmelder kommen als „Smoke CO Alarm“ (Rauch, stumm, Batterie; ab Bridge 1.1.0). Klima und Messgeräte sind
   nicht dabei.
+- **Farbe und Weißton** (ab Cloud 1.79.0 / Bridge 1.2.0): Lampen mit Weißton (WiZ TW, Zigbee, Shelly Duo) kommen als
+  „Weißton-Licht“, Farblampen (WiZ RGB, Zigbee, RGBW2) als „Farblicht“ – Alexa: „Licht Wohnzimmer warmweiß“,
+  „… blau“, „… wärmer“. Farblampen ohne eigenen Weißton bekommen ihn als Mischfarbe. Unter *Als* lässt sich je Lampe
+  wieder **Dimmer** wählen. Beim Wechsel legt die Bridge das Gerät neu an: in der Alexa-App das alte (dann nicht
+  erreichbare) Gerät löschen und Routinen auf das neue umstellen.
+- **WiZ-Szenen:** Matter kennt keine Szenen für Lampen (Alexa zeigt dafür nichts an). Deshalb lässt sich jede
+  WiZ-Szene einzeln als Schalter freigeben (*WiZ-Szenen als Schalter* unter der Lampe), z. B. „Stehlampe Gemütlich“:
+  an = Szene starten, aus = Lampe aus (nur wenn die Szene noch läuft).
 - **Koppeln:** *Einstellungen → Matter* zeigt QR-Code und Kopplungscode. In der App „Gerät hinzufügen → Matter“.
   Für ein zweites System dort „mit anderer App teilen“ oder hier **Kopplung öffnen** (15 min).
   Die Bridge ist nicht zertifiziert (Test-Hersteller 0xFFF1/0x8000): Apple fragt nach, Google Home braucht dafür
