@@ -14,6 +14,7 @@ import paho.mqtt.client as mqtt
 import addon_tuya
 import blu
 import cameras
+import denon
 import elevate
 import fritz
 import history
@@ -354,6 +355,8 @@ class Bus:
             return victron.forget(dev)
         if wiz.is_wiz(dev):
             return wiz.forget(dev)
+        if denon.is_denon(dev):
+            return denon.forget(dev)
         if zigbee.is_zb(dev):
             return zigbee.forget(dev)
         if rtl433.is_rtl(dev):
@@ -451,6 +454,8 @@ class Bus:
             raise RuntimeError(f"{dev_name(dev)}: Victron per Bluetooth – nur Messwerte")
         if wiz.is_wiz(dev):
             raise RuntimeError(f"{dev_name(dev)}: WiZ-Gerät – wird lokal per WLAN (UDP) gesteuert")
+        if denon.is_denon(dev):
+            raise RuntimeError(f"{dev_name(dev)}: AV-Receiver – wird lokal über seine Netzwerk-Schnittstelle gesteuert")
         if zigbee.is_zb(dev):
             raise RuntimeError(f"{dev_name(dev)}: Zigbee-Gerät – wird über Zigbee2MQTT gesteuert")
         if rtl433.is_rtl(dev):
@@ -550,6 +555,8 @@ class Bus:
             raise RuntimeError(f"{dev_name(dev)}: Victron per Bluetooth – nur Messwerte")
         if wiz.is_wiz(dev):                       # WiZ lokal per UDP 38899
             return wiz.switch(dev, on, brightness)
+        if denon.is_denon(dev):                   # Denon/Marantz-Receiver lokal per HTTP
+            return denon.switch(dev, on, brightness)
         if zigbee.is_zb(dev):                     # Zigbee ueber Zigbee2MQTT
             return zigbee.switch(dev, on, brightness, cover, pos, transition)
         if rtl433.is_rtl(dev):
