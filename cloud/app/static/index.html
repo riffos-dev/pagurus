@@ -2469,7 +2469,7 @@ const inp=(n.inputs||[]).some(x=>x[0]==s.input)?n.inputs:[...(n.inputs||[]),...(
 let o=`<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">`;
 if(s.output){o+=`<button class="bt g s" onclick="dnSet('${id}',{step:-1})" title="Leiser">−</button><input type="range" min="0" max="${n.max_vol||70}" step="1" value="${s.volume??0}" title="Lautstärke" aria-label="Lautstärke" onchange="dnSet('${id}',{volume:+this.value})" style="flex:1;min-width:120px"><button class="bt g s" onclick="dnSet('${id}',{step:1})" title="Lauter">+</button><span class="l">${s.volume??'–'}${s.db!=null?` (${s.db>0?'+':''}${fmt(s.db,1,'dB')})`:''}</span>
 <button class="bt ${s.mute?'':'g'} s" onclick="dnSet('${id}',{mute:${!s.mute}})">${s.mute?'Ton an':'Stumm'}</button></div>
-<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">${sel(inp,s.input,'input','Eingang …')}${sel(n.modes,null,'mode','Klangmodus …')}
+<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">${sel(inp,s.input,'input','Eingang …')}${sel(n.modes,null,'mode',s.surround?esc('Klang: '+s.surround):'Klangmodus …')}
 <select id="dnf_${id}" onfocus="dnFav('${id}',this)" onchange="if(this.value)dnSet('${id}',{preset:+this.value})" style="width:auto"><option value="">HEOS-Favorit …</option></select>`}
 else o+=`<span class="l">Standby – einschalten mit dem Schalter oben</span>`;
 o+='</div>';

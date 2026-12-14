@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.84.1
+- **Denon/Marantz: Klangmodus wird angezeigt.** Die Gerätekarte zeigt, was der Receiver gerade spielt (z. B.
+  *Klang: Dolby Audio - Dolby Surround*), gelesen über `AppCommand.xml` (Modelle ab 2016).
+- **Bluetooth und USB werden richtig angezeigt.** HEOS-Receiver melden beide als HEOS/NET. Hat die Cloud Bluetooth
+  oder USB gewählt, steht das in der Karte, bis der Receiver einen anderen Eingang meldet oder HEOS wieder spielt;
+  die HEOS-Zeile mit dem alten Sender wird dann ausgeblendet.
+
 ## Pagurus Cloud 1.84.0
 - **Regeln im Gerät** (`localrules.py`, braucht RiffOS 1.38.0). Einfache Regeln und Zeitpläne laufen direkt in den
   RiffOS-Geräten – Taster, Uhrzeit, Sonnenauf-/-untergang, Leistung und Add-on-Fühler schalten dann auch, wenn

@@ -6,6 +6,10 @@ Receiver: HTTP-Schnittstelle der Denon-App auf Port 8080 (aeltere Geraete: 80)
 - Zustand: /goform/formMainZone_MainZoneXmlStatusLite.xml (Power, Eingang, Lautstaerke, Stumm)
 - Befehle: /goform/formiPhoneAppDirect.xml?<Befehl> (PWON, PWSTANDBY, MV45, MVUP, MUON, SITV, MSMOVIE …)
 - Erkennung: /goform/Deviceinfo.xml (Modell, MAC)
+- Klangmodus: POST /goform/AppCommand.xml GetSurroundModeStatus (Modelle ab 2016; die vollen MainZoneXml-Seiten
+  liefern beim AVR-S750H 403). Der Text braucht Zeilenumbrueche, sonst antwortet der Receiver mit leerem <rx>.
+- Bluetooth und USB laufen bei HEOS-Receivern ueber das Netzwerkmodul und werden als NET gemeldet. Hat die Cloud
+  BT/USB gewaehlt, zeigt sie das an, bis der Receiver einen anderen Eingang meldet oder HEOS wieder spielt.
 HEOS (Netzwerk-Player im Receiver): HEOS CLI, TCP-Port 1255, eine Zeile JSON je Antwort
 - was gerade laeuft, Play/Pause/Weiter/Zurueck, HEOS-Favoriten abspielen (browse/play_preset)
 
@@ -37,6 +41,7 @@ _miss = {}
 _pending = {}                  # dev -> (status, Zeit): gerade gesetzt, Receiver meldet evtl. noch den alten Stand
 _seen = {}
 _fav = {}                      # mac -> (Zeit, [[nr, name], …])
+_no_ac = {}                    # mac -> Zeit: AppCommand (Klangmodus) ging nicht, spaeter neu versuchen
 _cfg_lock = threading.RLock()
 _heos_lock = threading.Lock()
 _wake = threading.Event()
@@ -130,6 +135,34 @@ def _read(d):
 
 def _cmd(d, cmd):
     _http(d["ip"], d.get("port", 8080), "/goform/formiPhoneAppDirect.xml?" + urllib.parse.quote(cmd, safe="/?"))
+
+
+def _surround(d):
+    """Aktueller Klangmodus als Text, z. B. "Stereo" oder "Dolby Audio - Dolby Surround"."""
+    body = b'<?xml version="1.0" encoding="utf-8"?>\n<tx>\n<cmd id="1">GetSurroundModeStatus</cmd>\n</tx>\n'
+    req = urllib.request.Request(f"http://{d['ip']}:{d.get('port', 8080)}/goform/AppCommand.xml", data=body)
+    with urllib.request.urlopen(req, timeout=3.0) as r:
+        t = r.read().decode("utf-8", "replace")
+    m = re.search(r"<surround>([^<]*)</surround>", t)
+    if not m:
+        raise DenonError("Klangmodus nicht lesbar")
+    return m.group(1).strip() or None
+
+
+NET_AS = ("BT", "USB/IPOD")    # laufen ueber das HEOS-Modul, Receiver meldet NET
+
+
+def _set_net_as(mac, code):
+    with _cfg_lock:
+        c = cfg()
+        d = c["devices"].get(mac)
+        if d is None or d.get("net_as") == code:
+            return
+        if code:
+            d["net_as"] = code
+        else:
+            d.pop("net_as", None)
+        _save(c)
 
 
 # ======================= HEOS (TCP 1255) =======================
@@ -243,6 +276,20 @@ def poll_once():
                 st["heos"] = {"err": str(e)[:120]}
         else:
             st["heos"] = None
+        na = d.get("net_as")
+        if na and st.get("input") not in (None, "NET"):
+            _set_net_as(mac, None)              # Receiver steht jetzt auf einem anderen Eingang
+        elif na and st["output"] and st.get("input") == "NET":
+            if (st["heos"] or {}).get("state") == "play":
+                _set_net_as(mac, None)          # HEOS spielt wieder (z. B. aus der HEOS-App gestartet)
+            else:
+                st["input"], st["heos"] = na, None
+        if st["output"] and time.time() - _no_ac.get(mac, 0) > 600:
+            try:
+                st["surround"] = _surround(d)
+                _no_ac.pop(mac, None)
+            except Exception:
+                _no_ac[mac] = time.time()
         p = _pending.get(dev)
         if p:
             if time.time() - p[1] > HOLD_S or all(st.get(k) == v for k, v in p[0].items()):
@@ -334,7 +381,10 @@ def set_av(dev, b):
         if code not in dict(INPUTS):
             raise ValueError("Unbekannter Eingang")
         _cmd(d, "SI" + code)
+        _set_net_as(mac, code if code in NET_AS else None)
         shown["input"] = code
+        if code in NET_AS:
+            shown["heos"] = None
     if "mode" in b:
         code = str(b["mode"]).upper()
         if code not in dict(MODES):
@@ -347,6 +397,7 @@ def set_av(dev, b):
             if n < 1:
                 raise ValueError("Favorit ungültig")
             r = _heos(d["ip"], f"heos://browse/play_preset?pid={pid}&preset={n}")[0]
+            _set_net_as(mac, None)
             shown["input"] = "NET"
         else:
             a = str(b["heos"])
@@ -357,6 +408,8 @@ def set_av(dev, b):
             else:
                 raise ValueError("Unbekannte HEOS-Aktion")
             r = _heos(d["ip"], cmd)[0]
+            if a == "play":
+                _set_net_as(mac, None)
         if (r.get("heos") or {}).get("result") != "success":
             raise RuntimeError(f"HEOS: {_msg(r).get('text') or (r.get('heos') or {}).get('message') or 'Fehler'}")
     if shown:
