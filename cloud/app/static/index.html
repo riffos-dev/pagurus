@@ -408,6 +408,14 @@ In der FRITZ!Box unter <b>System → FRITZ!Box-Benutzer</b> einen Benutzer mit d
 <div class="row" style="margin-top:8px"><button class="bt" onclick="fzSave()">Speichern &amp; verbinden</button><button class="bt g s" onclick="run(loadFz)">Neu laden</button><button class="bt r s" id="fz_lo" onclick="fzLogout()">Abmelden</button></div>
 <div class="scroll"><table id="fztab" style="margin-top:8px"></table></div></div>
 
+<div data-sg="dev" class="card admin-only" id="dn_card"><div class="row sp"><h2 style="margin:0">Denon-/Marantz-Receiver</h2><span id="dn_st" class="l"></span></div>
+<p class="l">AV-Receiver lokal im Netz steuern, ohne Hersteller-Cloud: an/Standby, Lautstärke, stumm, Eingang, Klangmodus und HEOS (was läuft, Play/Pause, Favoriten) – an/aus auch in Regeln, Szenen, Zeitplänen und über Matter. Am Receiver muss <b>Netzwerk → Netzwerk-Steuerung „Immer ein“</b> gesetzt sein, sonst ist er im Standby nicht erreichbar.</p>
+<div class="f"><label>Receiver per IP</label><div class="row"><input id="dn_ip" placeholder="z. B. 192.168.5.175" style="flex:1"><button class="bt g" onclick="dnAdd()">Hinzufügen</button></div>
+<label>Abfrage alle</label><div class="row"><input id="dn_i" type="number" min="2" max="300" style="width:90px"> <span class="l">Sekunden</span></div>
+<label>Höchste Lautstärke</label><div class="row"><input id="dn_mv" type="number" min="10" max="98" style="width:90px"> <span class="l">0–98 wie am Gerät (80 = 0 dB) – lauter stellt die Cloud nie</span></div></div>
+<div class="row" style="margin-top:8px"><button class="bt g" onclick="dnSave()">Speichern</button><button class="bt g s" onclick="run(loadDn)">Neu laden</button></div>
+<div class="scroll"><table id="dntab" style="margin-top:8px"></table></div></div>
+
 <div data-sg="dev" class="card admin-only" id="wz_card"><div class="row sp"><h2 style="margin:0">WiZ-Lampen und -Steckdosen</h2><span id="wz_st" class="l"></span></div>
 <p class="l">WiZ-Lampen (Farbe, Weißton, dimmbar) und -Steckdosen lokal per WLAN steuern, ohne WiZ-Cloud: an/aus, Helligkeit, Farbe, Weißton, Szenen – auch in Regeln, Szenen, Zeitplänen und über Matter (Alexa, Google, Apple).
 Vorher in der WiZ-App unter <b>Einstellungen → Sicherheit</b> <b>„Lokal zulassen“</b> (ältere App: „Lokale Kommunikation zulassen“) und <b>„Alle Steuerungen zulassen“</b> einschalten.</p>
@@ -748,7 +756,7 @@ ${d.online&&canD(d)&&s.link!==false?`<div class="row" style="gap:6px;margin-top:
 <select onchange="clSet('${esc(d.id)}',{mode:this.value})" style="width:auto">${clModes(s).map(([k,v])=>`<option value="${k}" ${s.mode==k?'selected':''}>${v}</option>`).join('')}</select>
 <select onchange="clSet('${esc(d.id)}',{fan:this.value})" style="width:auto">${clFans(s).map(([k,v])=>`<option value="${k}" ${s.fan==k?'selected':''}>Lüfter ${v}</option>`).join('')}</select>
 ${!s.extras||s.extras.includes('swing_v')?`<button class="bt ${s.swing_v?'':'g'} s" onclick="clSet('${esc(d.id)}',{swing_v:${!s.swing_v}})">Swing</button>`:''}</div>`:''}</div>`:''}
-${smk?smkBlock(d,s,canSw()):''}${lk?lkBlock(d,s,canD(d)):''}${s.elevate?elvBlock(d,s,canD(d)):''}${fan?fanBlock(d,s,canD(d)):''}${fth?fthBlock(d,s,canD(d)):''}${s.wiz?wizBlock(d,s,canD(d)):''}${s.zb?zbBlock(d,s,canD(d)):''}
+${smk?smkBlock(d,s,canSw()):''}${lk?lkBlock(d,s,canD(d)):''}${s.elevate?elvBlock(d,s,canD(d)):''}${fan?fanBlock(d,s,canD(d)):''}${fth?fthBlock(d,s,canD(d)):''}${s.wiz?wizBlock(d,s,canD(d)):''}${s.denon?denBlock(d,s,canD(d)):''}${s.zb?zbBlock(d,s,canD(d)):''}
 ${s.brightness!=null&&d.online&&canD(d)?`<input type="range" class="bri" min="1" max="100" value="${s.brightness}" aria-label="Helligkeit" onchange="setBri('${esc(d.id)}',+this.value)">`:''}
 ${err.length?`<div class="err-l">⚠ ${err.map(e=>({overpower:'Überlast',overtemp:'Übertemperatur',stm_no_response:'Dimmer-Chip antwortet nicht',pm_no_response:'Messchip antwortet nicht',power_meter_failure:'Messchip antwortet nicht',obstruction:'Hindernis'}[e]||e)).join(', ')}</div>`:''}
 <div class="links">${d.ip&&!/^wiz-/.test(d.id)?`<a href="http://${esc(d.ip)}/" target="_blank" rel="noopener">Gerät öffnen</a>`:''}${pm&&!chs?`<a onclick="showEn('${esc(d.id)}')">Energie</a>`:''}${d.meter?`<a onclick="showEn('${esc(d.meter.id)}')">Energie</a>`:''}${USED&&USED.vl&&ADDONS.history?`<a onclick="showVl('${esc(d.id)}')">Verlauf</a>`:''}${d.meter_of?`<span class="l">Energiemesser für ${esc(devName(d.meter_of))}</span>`:''}${inp?`<a class="admin-only" onclick="btnDlg('${esc(d.id)}')">Taster …</a>`:''}${smk?`<a class="admin-only" onclick="smkRule('${esc(d.id)}')">Regel bei Rauch …</a>`:''}<a class="admin-only" onclick="devDlg('${esc(d.id)}')">Bearbeiten</a>${ctc!=null?`<span class="l" style="margin-left:auto;opacity:.7" title="Temperatur der Elektronik im Gerät">intern ${fmt(ctc,0,'°C')}</span>`:''}</div></div>`}
@@ -1590,7 +1598,7 @@ const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.to
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
 if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadNt(),loadBn(),loadVo(),loadZb(),loadRf()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadDn(),loadNt(),loadBn(),loadVo(),loadZb(),loadRf()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -2422,6 +2430,29 @@ return `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-item
 ${ct?`<input type="range" min="${w.kmin}" max="${w.kmax}" step="100" value="${s.ct||Math.round((w.kmin+w.kmax)/2)}" title="Weißton (warm ↔ kalt)" aria-label="Weißton" onchange="wizSet('${id}',{ct:+this.value})" style="flex:1;min-width:120px;accent-color:#ffd9a0">`:''}
 ${sc.length?`<select onchange="if(this.value)wizSet('${id}',{scene:+this.value})" style="width:auto"><option value="">Szene …</option>${sc.map(([i,n])=>`<option value="${i}" ${s.scene==i?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}</div>`}
 function wizSet(id,b){if(typeof b.rgb=='string'){const h=b.rgb;b.rgb=[1,3,5].map(i=>parseInt(h.substr(i,2),16))}run(async()=>{await api('wiz/'+encodeURIComponent(id)+'/set',{method:'POST',body:b});await loadDevs()})}
+function denBlock(d,s,can){if(!can||!d.online)return '';const id=esc(d.id),n=s.denon||{},h=s.heos;
+const sel=(lst,cur,key,ph)=>`<select onchange="if(this.value)dnSet('${id}',{${key}:this.value})" style="width:auto"><option value="">${ph}</option>${(lst||[]).map(([c,l])=>`<option value="${esc(c)}" ${cur==c?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+const inp=(n.inputs||[]).some(x=>x[0]==s.input)?n.inputs:[...(n.inputs||[]),...(s.input?[[s.input,s.input]]:[])];
+let o=`<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">`;
+if(s.output){o+=`<button class="bt g s" onclick="dnSet('${id}',{step:-1})" title="Leiser">−</button><input type="range" min="0" max="${n.max_vol||70}" step="1" value="${s.volume??0}" title="Lautstärke" aria-label="Lautstärke" onchange="dnSet('${id}',{volume:+this.value})" style="flex:1;min-width:120px"><button class="bt g s" onclick="dnSet('${id}',{step:1})" title="Lauter">+</button><span class="l">${s.volume??'–'}${s.db!=null?` (${s.db>0?'+':''}${fmt(s.db,1,'dB')})`:''}</span>
+<button class="bt ${s.mute?'':'g'} s" onclick="dnSet('${id}',{mute:${!s.mute}})">${s.mute?'Ton an':'Stumm'}</button></div>
+<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">${sel(inp,s.input,'input','Eingang …')}${sel(n.modes,null,'mode','Klangmodus …')}
+<select id="dnf_${id}" onfocus="dnFav('${id}',this)" onchange="if(this.value)dnSet('${id}',{preset:+this.value})" style="width:auto"><option value="">HEOS-Favorit …</option></select>`}
+else o+=`<span class="l">Standby – einschalten mit dem Schalter oben</span>`;
+o+='</div>';
+if(s.output&&h&&!h.err){o+=`<div class="row" style="gap:8px;margin-top:8px;align-items:center">${h.image?`<img src="${esc(h.image)}" alt="" style="width:40px;height:40px;border-radius:6px;object-fit:cover">`:''}<div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(h.title||'–')}</div><div class="l">HEOS · ${h.state=='play'?'läuft':h.state=='pause'?'Pause':'gestoppt'}</div></div>
+<button class="bt g s" onclick="dnSet('${id}',{heos:'prev'})" title="Zurück">⏮</button><button class="bt g s" onclick="dnSet('${id}',{heos:'${h.state=='play'?'pause':'play'}'})" title="Play/Pause">${h.state=='play'?'⏸':'▶'}</button><button class="bt g s" onclick="dnSet('${id}',{heos:'next'})" title="Weiter">⏭</button></div>`}
+return o}
+function dnSet(id,b){run(async()=>{await api('denon/'+encodeURIComponent(id)+'/set',{method:'POST',body:b});await loadDevs()})}
+async function dnFav(id,el){if(el.dataset.ok)return;el.dataset.ok=1;try{const r=await api('denon/'+encodeURIComponent(id)+'/favorites');el.innerHTML='<option value="">HEOS-Favorit …</option>'+r.favorites.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join('')}catch(e){el.dataset.ok='';toast(e.message||String(e))}}
+let DN=null;async function loadDn(){if(ADDONS.denon===false){if($('dn_card'))$('dn_card').style.display='none';return}DN=await api('denon');dnShow()}
+function dnShow(){const w=DN;if(!w||!$('dntab'))return;if(!w.enabled){$('dn_card').style.display='none';return}
+if(!(document.activeElement?.id||'').startsWith('dn_')){$('dn_i').value=w.poll||5;$('dn_mv').value=w.max_vol||70}
+$('dn_st').innerHTML=w.err?`<span style="color:var(--e)">${esc(w.err)}</span>`:`${w.devices.filter(x=>!x.ignored).length} Receiver`;
+$('dntab').innerHTML=w.devices.length?'<tr><th>Name</th><th>Modell</th><th>IP</th><th>MAC</th><th></th></tr>'+w.devices.map(x=>`<tr><td>${esc(x.name||'–')}</td><td>${esc(x.model||'')}</td><td><code>${esc(x.ip||'')}</code></td><td><code>${esc(x.mac)}</code></td><td>${x.ignored?`<button class="bt g s" onclick="dnRe('${esc(x.ip)}')">wieder einbinden</button>`:x.online?'<span style="color:var(--on)">online</span>':'<span class="l">offline</span>'}</td></tr>`).join(''):'<tr><td class="l">Noch kein Receiver. IP eintragen und „Hinzufügen“.</td></tr>'}
+function dnSave(){run(async()=>{DN=await api('denon/config',{method:'POST',body:{poll:+$('dn_i').value||5,max_vol:+$('dn_mv').value||70}});dnShow()},'Gespeichert')}
+function dnAdd(){const ip=$('dn_ip').value.trim();if(!ip)return;dnRe(ip)}
+function dnRe(ip){run(async()=>{DN=await api('denon/add',{method:'POST',body:{ip}});$('dn_ip').value='';dnShow();loadDevs()},'Eingebunden')}
 let WZ=null;async function loadWz(){if(ADDONS.wiz===false){if($('wz_card'))$('wz_card').style.display='none';return}WZ=await api('wiz');wzShow()}
 function wzShow(){const w=WZ;if(!w||!$('wztab'))return;if(!w.enabled){$('wz_card').style.display='none';return}
 if(!(document.activeElement?.id||'').startsWith('wz_')){$('wz_net').value=w.nets||'';$('wz_i').value=w.poll||5;$('wz_auto').checked=!!w.auto}
