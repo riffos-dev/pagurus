@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.86.0
+- **Übernahme aus Technitium entfernt.** Der DHCP/DNS der Cloud läuft jetzt allein; Karte *Übernahme aus Technitium*
+  (Verbindung testen, Übernehmen, DHCP im Technitium aus/wieder an) und `/api/dhcp/technitium` sind weg. Beim Start
+  werden die gespeicherte Technitium-Adresse samt API-Token und die übernommenen Leases (`dhcp_seed`) gelöscht.
+  Feste Adressen, Netze und Einstellungen bleiben unverändert.
+- *DNS weiter an* schlägt `1.1.1.1, 9.9.9.9` vor (leer = Gateway). README: Umstieg ohne Technitium, Hinweis zur
+  fehlenden Standardroute nach dem Hinzufügen einer Karte im laufenden Container.
+
 ## Pagurus Cloud 1.85.1
 - **Dienst pagurus-dhcp 1.2.1:** Verlängerungen per Unicast gehören zum Netz des Geräts, auch wenn sie über die
   Karte im Hauptnetz ankommen. Nötig, wenn ein weiteres Netz per DHCP-Relay auf `DHCP_IP` (z. B. 192.168.3.3)
