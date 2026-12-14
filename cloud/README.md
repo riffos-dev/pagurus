@@ -44,6 +44,9 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   teilen sich die Fühler
 - **Parallel zur Shelly Cloud:** Shelly Gen2/Gen3/Gen4 mit Original-Firmware im Netz suchen und mit einem Klick
   verbinden – App, Szenen und Shelly Cloud laufen weiter
+- **Immer der schnellste Weg:** zu jedem Shelly Gen2+ hält die Cloud einen **WebSocket** offen (Meldungen und Tasten
+  sofort, Befehle direkt, ohne MQTT-Einrichtung). Fällt er aus, übernehmen MQTT und zuletzt HTTP – automatisch.
+  Geräte in anderen Netzen/VLANs verbinden sich auf Wunsch selbst mit der Cloud (ausgehender WebSocket)
 - **Automatik:** Zeitpläne (Uhrzeit oder Sonnenauf-/untergang ± Minuten, Wochentage, Gerät oder Raum) und
   **Regeln** (Wenn Leistung/Schalter/Ereignis/offline/fertig/URL-Aufruf → schalten, verzögert, automatisch
   wieder aus, Push), mit Zeitfenster; Rollläden: öffnen, schließen oder auf Position; Dimmer und Lampen:
@@ -75,6 +78,8 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
 
 ```
 Pagurus-Geräte ──MQTT (Gen2-Format)──►  Mosquitto :1883  ◄──►  Pagurus Cloud :8080  ──► Browser
+Shelly Gen2+   ◄──WebSocket ws://<IP>/rpc──────────────────────►  (schnellster Weg)
+               ──ausgehender WebSocket /shelly/ws/<Schlüssel>──►  (über VLAN-Grenzen)
 ```
 
 ## Installation unter Linux (Debian, Ubuntu, Linux Mint, Raspberry Pi OS)
@@ -166,9 +171,11 @@ API: `GET /api/history/series`, `GET /api/history/data?ids=1,2&kind=day|week|mon
 
 **Shelly Gen2/Gen3/Gen4 mit Original-Firmware** (Plus, Pro, Gen3, Gen4 – auch neben der Shelly Cloud):
 am einfachsten in der Cloud unter *Einstellungen → Shelly Gen2+ anbinden* das Netz durchsuchen und
-„Verbinden“ klicken. Die Cloud trägt sich am Gerät als MQTT-Server ein (bei Gerätepasswort dieses angeben)
-und startet es neu. Shelly-App und Shelly Cloud laufen weiter – nur ein anderer MQTT-Server geht verloren
-(ein Gerät kann nur einen), darauf weist die Cloud vorher hin.
+„Verbinden“ klicken. Die Cloud verbindet sich danach per WebSocket mit dem Gerät (siehe *Verbindungswege*) und
+trägt sich – Haken *MQTT als Reserveweg*, Standard an – zusätzlich als MQTT-Server ein (bei Gerätepasswort dieses
+angeben; dann startet das Gerät kurz neu). Shelly-App und Shelly Cloud laufen weiter – nur ein anderer
+MQTT-Server geht verloren (ein Gerät kann nur einen), darauf weist die Cloud vorher hin. Ohne den MQTT-Haken bleibt
+das Gerät unverändert und hängt nur per WebSocket (bzw. HTTP) an der Cloud.
 
 Von Hand geht es auch: *Einstellungen → MQTT*, gleicher Server und Zugang, Client-ID und Präfix = Geräte-ID,
 „RPC status notifications over MQTT“ und „Generic status update over MQTT“ einschalten.
@@ -183,13 +190,45 @@ dann unter *Beschattung → Fühler* und als Temperaturquelle in den Beschattung
 Von Hand: Geräteoberfläche → *Internet & Security → Advanced – Developer Settings* → MQTT einschalten,
 Server `<IP>:1883`, Benutzer/Passwort aus der `.env`, Client-ID unverändert lassen.
 
+### Verbindungswege (WebSocket, MQTT, HTTP)
+
+Zu einem Shelly Gen2+ gibt es bis zu vier Wege. Die Cloud nimmt für jeden Befehl den schnellsten, der gerade steht,
+und hört auf allen gleichzeitig mit:
+
+1. **WebSocket zum Gerät** (`ws://<IP>/rpc`): Die Cloud hält zu jedem Shelly Gen2+ mit bekannter IP eine Verbindung
+   offen – ohne Einrichtung am Gerät, ohne Neustart. Zustände (`NotifyStatus`) und Ereignisse (`NotifyEvent`:
+   Tasten, BLU, Scripte) kommen sofort, Befehle gehen direkt ohne Broker. Mit Gerätepasswort meldet sich die Cloud
+   per Digest (SHA-256) an; das Passwort steht unter *Einstellungen → Geräte → Verbindungswege* (gemeinsam für alle
+   oder je Gerät, beim Einbinden eingegebene Passwörter werden übernommen).
+2. **Ausgehender WebSocket**: Das Gerät verbindet sich selbst mit der Cloud (`ws://<Cloud>:<Port>/shelly/ws/<Schlüssel>`,
+   Shelly-Einstellung *Outbound Websocket*). Geht über VLAN-, NAT- und Firewall-Grenzen, weil keine Verbindung zum
+   Gerät aufgebaut werden muss. Einrichten je Gerät (*ausgehend ein*) oder *Ausgehend bei allen Shellys einrichten*
+   (Gerät startet kurz neu); ein Ziel eines anderen Systems (z. B. Home Assistant) ersetzt die Cloud nur nach Rückfrage.
+   *Neuer Schlüssel* macht alte Adressen ungültig.
+3. **MQTT** über den Broker wie bisher – für RiffOS-Geräte der Hauptweg.
+4. **HTTP** (`/rpc`): letzter Weg für Befehle. Geräte, die gerade weder per WebSocket noch per MQTT melden, fragt die
+   Cloud per HTTP ab (Standard alle 15 s, einstellbar, 0 = aus).
+
+Reihenfolge bei Befehlen: WebSocket → MQTT → HTTP. Der nächste Weg kommt nur dran, wenn der Befehl sicher nicht
+angekommen ist (keine Verbindung, Anmeldung abgelehnt) – nach einer Zeitüberschreitung nicht, sonst würde
+„Umschalten“ doppelt ausgeführt. Dasselbe Ereignis über WebSocket und MQTT zählt nur einmal (Regeln laufen nicht
+doppelt). Fällt nur MQTT aus, bleibt ein Gerät mit WebSocket online; fällt der WebSocket aus, prüft die Cloud per
+HTTP, bevor sie „offline“ meldet.
+
+Je Gerät einstellbar: *Automatisch* (Standard), *MQTT statt WebSocket* (kein eingehender WebSocket) oder *Nur HTTP*.
+Die Tabelle zeigt je Gerät den Weg, über den es gerade meldet, den Zustand des WebSockets (verbunden, Passwort fehlt,
+nicht unterstützt …) und MQTT. Im Gerätedialog steht der Weg unter *Verbindung*. Schlafende Batteriegeräte
+(H&T, Rauchmelder) bekommen keinen eingehenden WebSocket. RiffOS-Geräte bleiben bei MQTT mit HTTP als Reserve, bis
+ihre Firmware `/rpc` per WebSocket anbietet. `SHELLY_WS=0` in der `.env` schaltet WebSocket und HTTP-Abfrage ab
+(dann wie bis 1.81).
+
 Damit die Werte regelmäßig kommen, am Door/Window 2 unter *Settings* eine **Aufwachzeit** einstellen
 (z. B. 30–60 min) – sonst meldet er nur bei Öffnen/Schließen. Die Beschattung nimmt Fühlerwerte bis 6 h
 Alter; längere Abstände gelten als „Fühler-Wert zu alt“. Jede Meldung kostet Batterie.
 
 **Shelly BLU (Bluetooth)** über Gen2+/Gen3-Shellys als Gateway, ohne Shelly Cloud: Die BLU-Geräte müssen
 auf dem Shelly selbst angelegt sein (Shelly-App bzw. Geräteoberfläche → *Bluetooth / BTHome-Geräte* →
-Gerät hinzufügen), und der Shelly muss per MQTT an der Cloud hängen. Die Cloud liest die Zuordnung einmal
+Gerät hinzufügen), und der Shelly muss an der Cloud hängen (WebSocket oder MQTT). Die Cloud liest die Zuordnung einmal
 vom Shelly und legt jedes BLU-Gerät als eigenes Gerät `blu-<adresse>` an – hören es mehrere Shellys, bleibt
 es eines. Übernommen werden Temperatur, Feuchte, Helligkeit (auch für die Beschattung), Fenster/Tür,
 Bewegung, Neigung, Wasser, Batterie und Tasten. Für Regeln („Ereignis am Gerät“): `open` / `closed`,
@@ -685,6 +724,8 @@ Sicherung: den Ordner `data/` kopieren.
 | `WAKE_WORD`, `SAT_PORT` | Startwert Aktivierungswort der Satelliten (`hey_jarvis`, `-` = nur Taste), UDP-Port der Satelliten (10700) |
 | `ANWESENHEIT` | `1` (Standard) = Anwesenheit (wer ist zuhause), `0` = aus (keine Abfragen, Reiter weg) |
 | `RTL433` | `1` (Standard) = Funkfühler/Wetterstationen 433 MHz (rtl_433 ins Image), `0` = aus; `RTL433_BIN` = Pfad zu rtl_433 |
+| `SHELLY_WS` | `1` (Standard) = WebSocket zu Shelly Gen2+ und HTTP-Abfrage als Reserve (siehe „Verbindungswege“), `0` = nur MQTT wie bis 1.81 |
+| `SHELLY_PASSWORD` | Optional: Gerätepasswort der Shellys (Benutzer `admin`), wenn in der Oberfläche keins eingetragen ist |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
 `OFFLINE_AFTER` (s ohne Lebenszeichen bis „offline“, Standard 180), `OFFLINE_ALERT_AFTER` (s offline bis zur

@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 D.Koch – Pagurus OS
 """MQTT-Anbindung (Gen2-Format) und Geraetezustand."""
+import hashlib
 import itertools
 import json
 import os
 import threading
 import time
+from collections import OrderedDict
 
 import paho.mqtt.client as mqtt
 
@@ -21,6 +23,7 @@ import presence
 import roomctl
 import engine
 import shade
+import shellyws
 import smoke
 import core
 import victron
@@ -261,6 +264,7 @@ class Bus:
             return
         if rest == "online":
             on = payload.decode().strip() == "true"
+            shellyws.mqtt_state(dev, on)          # fuer die Wahl des Wegs (WebSocket > MQTT > HTTP)
             if not on and not known(dev):
                 return                            # Offline-Meldung (Last Will) eines unbekannten Geraets
             if smoke.is_smoke(dev):               # Rauchmelder: offline = schlaeft (Batterie), kein Ausfall
@@ -268,6 +272,10 @@ class Bus:
                 return
             if not on and (is_ht(dev) or is_gen1_sensor(dev)):
                 return                            # Batteriefuehler: Strom weg = schlaeft (Ausfall erkennt ht_overdue)
+            if not on and shellyws.ws_live(dev):
+                return                            # nur MQTT weg – das Geraet meldet weiter per WebSocket
+            if on and not retained:
+                shellyws.kick(dev)                # nach Neustart: WebSocket gleich wieder aufbauen
             seen(dev, online=on)
             for v in channel_rows(dev):
                 seen(v, online=on)
@@ -280,6 +288,8 @@ class Bus:
             return
         d = json.loads(payload)
         live = not retained
+        if live:
+            shellyws.MQTT_ON[dev] = True          # sendet gerade per MQTT
         if rest == "info":
             set_info(dev, d, live=live)
             for v in channel_rows(dev):
@@ -330,44 +340,7 @@ class Bus:
             elif live:
                 seen(dev)
         elif rest == "events/rpc" and live:
-            m = d.get("method")
-            p = d.get("params") or {}
-            if m == "NotifyEvent":
-                for e in p.get("events", []):
-                    on_event(dev, e)
-            elif m in ("NotifyStatus", "NotifyFullStatus"):
-                smk = any(k.startswith("smoke:") for k in p) or smoke.is_smoke(dev)
-                if smk and m == "NotifyFullStatus":
-                    smoke.full(dev)
-                for k, v in p.items():
-                    if k == "wifi" and isinstance(v, dict) and v.get("sta_ip"):
-                        set_ip(dev, v["sta_ip"])
-                    if isinstance(v, dict) and k.startswith(EM_COMPS):
-                        em_status(dev, k, v)
-                    elif isinstance(v, dict) and smk and (k.startswith(("smoke:", "devicepower:")) or k == "sys"):
-                        smoke.status(dev, k, v)
-                    elif isinstance(v, dict) and k.startswith(MAIN_COMPS):
-                        set_status(row_id(dev, k), k, v, merge=True)
-                    elif isinstance(v, dict) and k.startswith(SENSOR_COMPS):
-                        shade.sensor(dev, k, v)
-                        if k.startswith("illuminance:"):
-                            presence.illuminance(dev, v)
-                        if is_ht(dev):
-                            ht_status(dev, k, v)
-                    elif isinstance(v, dict) and is_ht(dev) and (k.startswith("devicepower:") or k == "ht"):
-                        ht_status(dev, k, v)
-                    elif isinstance(v, dict) and k.startswith("presencezone:"):
-                        presence.zone(dev, k, v)
-                    elif isinstance(v, dict) and k.startswith("bthome"):
-                        blu.status(dev, k, v)
-                    elif isinstance(v, dict) and k.startswith("tuyable:"):
-                        if addon_tuya.AVAILABLE:
-                            addon_tuya.status(dev, k, v)
-                    elif isinstance(v, dict) and k.startswith("number:"):
-                        roomctl.on_number(dev, k, v)
-                    elif isinstance(v, dict) and k.startswith("input:"):
-                        history.on_input(dev, k, v)
-                seen(dev)
+            on_frame(dev, d.get("method"), d.get("params") or {}, "mqtt")
 
     def forget(self, dev):
         """Gespeicherte (retained) Nachrichten eines geloeschten Geraets beim Broker entfernen."""
@@ -456,6 +429,8 @@ class Bus:
             time.sleep(POLL_S)
             for dev in list(self.poll):
                 try:
+                    if shellyws.ws_live(dev):
+                        continue                  # meldet per WebSocket selbst
                     if q("SELECT 1 FROM devices WHERE id=? AND online=1", (dev,), one=True):
                         self.fetch_status(dev)
                 except Exception:
@@ -480,12 +455,34 @@ class Bus:
             raise RuntimeError(f"{dev_name(dev)}: Zigbee-Gerät – wird über Zigbee2MQTT gesteuert")
         if rtl433.is_rtl(dev):
             raise RuntimeError(f"{dev_name(dev)}: Funkfühler – nur Messwerte")
-        if not self.connected:
-            raise RuntimeError("Keine Verbindung zum MQTT-Broker")
         if is_gen1_sensor(real_id(dev)) and not is_ht(real_id(dev)):
             raise RuntimeError(f"{dev_name(dev)}: Batteriefühler – nur Messwerte, keine Befehle")
         if method.startswith("Climate."):          # Klima-ESP wartet auf die Anlage (UART), Midea bis ~4 s
             timeout = max(timeout, 15)
+        # Schnellster Weg, der gerade steht: WebSocket > MQTT > HTTP (shellyws.routes). Der naechste Weg kommt nur
+        # dran, wenn der Befehl sicher nicht angekommen ist (NotSent) – nie nach einer Zeitueberschreitung.
+        rd = real_id(dev)
+        ways = shellyws.routes(rd, self.connected)
+        if not ways:
+            raise RuntimeError("Keine Verbindung zum MQTT-Broker")
+        err = None
+        for way in ways:
+            try:
+                if way == "ws":
+                    return shellyws.ws_call(rd, method, params, timeout)
+                if way == "http":
+                    return shellyws.http_call(rd, method, params, timeout)
+                return self.rpc_mqtt(dev, method, params, timeout)
+            except shellyws.NotSent as e:
+                err = e
+        if len(ways) == 1 and ways[0] == "mqtt":
+            raise RuntimeError(str(err))
+        raise RuntimeError(f"{dev_name(dev)} nicht erreichbar ({err})")
+
+    def rpc_mqtt(self, dev, method, params=None, timeout=6):
+        if not self.connected:
+            raise shellyws.NotSent("Keine Verbindung zum MQTT-Broker")
+        shellyws.STATS["mqtt_calls"] += 1
         rid = next(self.ids)
         ev, box = threading.Event(), []
         self.wait[rid] = (ev, box)
@@ -493,7 +490,9 @@ class Bus:
             req = {"id": rid, "src": SRC, "method": method}
             if params is not None:
                 req["params"] = params
-            self.c.publish(f"{real_id(dev)}/rpc", json.dumps(req, ensure_ascii=False).encode())  # Shelly-JSON versteht nur \u00XX-Escapes
+            info = self.c.publish(f"{real_id(dev)}/rpc", json.dumps(req, ensure_ascii=False).encode())  # Shelly-JSON versteht nur \u00XX-Escapes
+            if info.rc != mqtt.MQTT_ERR_SUCCESS:
+                raise shellyws.NotSent(f"MQTT: {mqtt.error_string(info.rc)}")
             if not ev.wait(timeout):
                 if is_ht(real_id(dev)):
                     raise TimeoutError(f"{dev_name(dev)} schläft – Taste am Gerät kurz drücken, dann ist er einige Minuten erreichbar")
@@ -783,6 +782,119 @@ def set_status(dev, comp, st, merge=False, live=True):
         rolloauto.on_status(dev, comp, new, old)      # Tuer-/Fensterkontakt: Aussperrschutz sofort
     except Exception as e:
         print("Rollo-Automatik:", e, flush=True)
+
+
+# ======================= Benachrichtigungen (MQTT, WebSocket, HTTP-Abfrage) =======================
+# Dasselbe Ereignis kommt bei Geraeten mit WebSocket und MQTT auf beiden Wegen an – das zuerst angekommene zaehlt,
+# das zweite wird verworfen (sonst liefe eine Regel auf Tastendruck doppelt).
+_dups = OrderedDict()
+_evlast = {}
+_dlock = threading.Lock()
+
+
+def _remember(key):
+    _dups[key] = time.monotonic()
+    while len(_dups) > 3000:
+        _dups.popitem(last=False)
+
+
+def _dup_event(dev, e, via):
+    k2 = (dev, e.get("component"), e.get("id"), e.get("event"), e.get("idx"))
+    k1 = k2 + (e.get("ts"),)
+    now = time.monotonic()
+    with _dlock:
+        if e.get("ts") is not None and k1 in _dups:
+            shellyws.STATS["dups"] += 1
+            return True
+        last = _evlast.get(k2)
+        if last and last[1] != via and now - last[0] < 1.5:
+            shellyws.STATS["dups"] += 1           # gleiches Ereignis ueber den anderen Weg (Zeitstempel weicht ab)
+            return True
+        if e.get("ts") is not None:
+            _remember(k1)
+        _evlast[k2] = (now, via)
+        if len(_evlast) > 3000:
+            for k in list(_evlast)[:1000]:
+                _evlast.pop(k, None)
+    return False
+
+
+def _dup_status(dev, method, p, via):
+    ts = p.get("ts") if isinstance(p, dict) else None
+    if ts is None:
+        return False
+    key = (dev, method, ts, hashlib.md5(json.dumps(p, sort_keys=True, default=str).encode()).hexdigest())
+    with _dlock:
+        if key in _dups:
+            shellyws.STATS["dups"] += 1
+            return True
+        _remember(key)
+    return False
+
+
+def on_frame(dev, m, p, via="mqtt"):
+    """Benachrichtigung eines Gen2-Geraets: per MQTT (<id>/events/rpc), WebSocket (ws, wso) oder HTTP-Abfrage
+    (NotifyFullStatus aus Shelly.GetStatus). Dazu interne Meldungen von shellyws (_info, _wifi, _offline)."""
+    p = p if isinstance(p, dict) else {}
+    if m == "_info":
+        d = {k: v for k, v in p.items() if v is not None}
+        if d:
+            set_info(dev, d)
+            for v in channel_rows(dev):
+                set_info(v, {k: d.get(k) for k in ("model", "app", "ver", "mac", "gen")})
+        return
+    if m == "_wifi":
+        ip = p.get("ip")
+        if ip and (not p.get("weak") or not q("SELECT 1 FROM devices WHERE id=? AND COALESCE(ip,'')!=''", (dev,), one=True)):
+            ensure(dev)
+            set_ip(dev, ip)
+        return
+    if m == "_offline":
+        if not known(dev) or smoke.is_smoke(dev) or is_ht(dev) or is_gen1_sensor(dev):
+            return
+        seen(dev, online=False)
+        for v in channel_rows(dev):
+            seen(v, online=False)
+        return
+    if m == "NotifyEvent":
+        for e in p.get("events", []):
+            if isinstance(e, dict) and not _dup_event(dev, e, via):
+                on_event(dev, e)
+    elif m in ("NotifyStatus", "NotifyFullStatus"):
+        if _dup_status(dev, m, p, via):
+            return
+        smk = any(k.startswith("smoke:") for k in p) or smoke.is_smoke(dev)
+        if smk and m == "NotifyFullStatus":
+            smoke.full(dev)
+        for k, v in p.items():
+            if k == "wifi" and isinstance(v, dict) and v.get("sta_ip"):
+                set_ip(dev, v["sta_ip"])
+            if isinstance(v, dict) and k.startswith(EM_COMPS):
+                em_status(dev, k, v)
+            elif isinstance(v, dict) and smk and (k.startswith(("smoke:", "devicepower:")) or k == "sys"):
+                smoke.status(dev, k, v)
+            elif isinstance(v, dict) and k.startswith(MAIN_COMPS):
+                set_status(BUS.chan_row(dev, k) if via != "mqtt" else row_id(dev, k), k, v, merge=True)
+            elif isinstance(v, dict) and k.startswith(SENSOR_COMPS):
+                shade.sensor(dev, k, v)
+                if k.startswith("illuminance:"):
+                    presence.illuminance(dev, v)
+                if is_ht(dev):
+                    ht_status(dev, k, v)
+            elif isinstance(v, dict) and is_ht(dev) and (k.startswith("devicepower:") or k == "ht"):
+                ht_status(dev, k, v)
+            elif isinstance(v, dict) and k.startswith("presencezone:"):
+                presence.zone(dev, k, v)
+            elif isinstance(v, dict) and k.startswith("bthome"):
+                blu.status(dev, k, v)
+            elif isinstance(v, dict) and k.startswith("tuyable:"):
+                if addon_tuya.AVAILABLE:
+                    addon_tuya.status(dev, k, v)
+            elif isinstance(v, dict) and k.startswith("number:"):
+                roomctl.on_number(dev, k, v)
+            elif isinstance(v, dict) and k.startswith("input:"):
+                history.on_input(dev, k, v)
+        seen(dev)
 
 
 EVENT_TEXT = {
