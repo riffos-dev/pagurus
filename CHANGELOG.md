@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.83.0
+- **Denon-/Marantz-AV-Receiver** (`denon.py`), lokal ohne Hersteller-Cloud. Einbinden per IP unter
+  *Einstellungen → Geräte → Denon-/Marantz-Receiver*. Der Receiver ist ein Gerät `denon-<MAC>` mit Schalter
+  (an = Receiver an, aus = Standby) – damit auch in Regeln, Szenen, Zeitplänen, auf der Wandtafel und über Matter.
+- In der Gerätekarte: Lautstärke (Regler, −/+, in dB), Stumm, Eingang, Klangmodus und **HEOS**: was gerade läuft
+  (Sender/Titel, Cover), ⏮ ⏯ ⏭ und HEOS-Favoriten abspielen.
+- Schnittstellen: HTTP der Denon-App (Port 8080, Zustand alle 5 s) und HEOS CLI (Port 1255).
+  *Höchste Lautstärke* (Standard 70 von 98) – lauter stellt die Cloud nie. Abschaltbar mit `DENON=0` in der .env.
+
 ## Pagurus Cloud 1.82.0
 - **Shelly Gen2+ per WebSocket – immer der schnellste Weg** (`shellyws.py`). Die Cloud hält zu jedem Shelly
   Gen2/Gen3/Gen4 mit bekannter IP einen WebSocket offen (`ws://<IP>/rpc`), ohne Einrichtung und ohne Neustart am
