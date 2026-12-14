@@ -108,7 +108,7 @@ def probe(ip):
         mac = (_xml(t, "MacAddress") or "").lower()
         if not re.fullmatch(r"[0-9a-f]{12}", mac):
             continue
-        model = _xml(t, "ModelName") or _xml(t, "ManualModelName") or "AV-Receiver"
+        model = (_xml(t, "ModelName") or _xml(t, "ManualModelName") or "").lstrip("*").strip() or "AV-Receiver"
         brand = "Marantz" if _xml(t, "BrandCode") == "1" else "Denon"
         return {"mac": mac, "model": f"{brand} {model}", "port": port}
     raise DenonError(f"Unter {ip} antwortet kein Denon-/Marantz-Receiver (Port 8080/80)" + (f": {last}" if last else ""))
