@@ -5,12 +5,15 @@
 
 Laeuft als eigener Container mit eigener Adresse direkt im Geraetenetz (macvlan an einer Netzwerkkarte mit VLAN-Tag,
 docker-compose.dhcp.yml) oder im Host-Netz hinter einem DHCP-Relay. Kein Paket ausser Python 3. Abstimmung mit der Cloud nur ueber zwei Dateien im Datenordner (cloud/data/net/):
-  config.json  schreibt die Cloud (Netz, Bereich, feste Adressen, Namen, Betriebsart)
+  config.json  schreibt die Cloud (Netze, Bereiche, feste Adressen, Namen, Betriebsart)
   state.json   schreibt dieser Dienst (Leases, gesehene Geraete, fremde DHCP-Server, DNS-Zaehler, Protokoll)
 Faellt die Cloud aus, arbeitet der Dienst mit der zuletzt gelesenen config.json weiter.
 
 DHCP
-- Betriebsart off | watch (nur mitlesen, nie antworten) | on.
+- Mehrere Netze (ab 1.2.0): Hauptnetz auf oberster Ebene von config.json, weitere (z. B. ein zweites VLAN) unter
+  scopes[] – je Netz eigene Betriebsart, Bereich, Gateway, Lease-Dauer, feste Adressen und Pruefung auf fremde
+  Server. Zuordnung: Karte mit Adresse im Netz (zweites macvlan-Bein) bzw. giaddr des Relays.
+- Betriebsart je Netz off | watch (nur mitlesen, nie antworten) | on.
 - Direkt auf einer Netzwerkkarte im Geraetenetz (iface, z. B. eth1) oder ueber ein DHCP-Relay (giaddr im Netz).
   Broadcasts von anderen Karten werden nie beantwortet – kein Fremd-DHCP im Hauptnetz.
 - Feste Adressen (MAC → IP) aus der Cloud. Sonst behaelt jedes Geraet die Adresse, die es anfragt (Uebernahme ohne
@@ -30,6 +33,7 @@ import ipaddress
 import json
 import os
 import random
+import re
 import select
 import socket
 import socketserver
@@ -40,7 +44,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CFG_F = DATA / "config.json"
 STATE_F = DATA / "state.json"
@@ -69,12 +73,13 @@ S = {                         # Laufzeitzustand (wird in state.json gesichert)
     "foreign": {},            # server-ip -> {seen, first, via, offer, n}
     "declined": {},           # ip -> bis
     "inuse": {},              # ip -> {mac, until} (Ping/ARP beim Vergeben)
-    "probe": {"ts": 0, "servers": [], "err": "", "n": 0},
+    "sc": {},                 # netz -> {probe, stats, dhcp_err} (Hauptnetz "")
     "dns": {"q": 0, "local": 0, "fwd": 0, "fail": 0, "nx": 0, "err": "", "listen": []},
-    "dhcp_err": "", "stats": {"offer": 0, "ack": 0, "nak": 0, "ignored": 0},
+    "dhcp_err": "",           # Fehler beim Oeffnen der Sockets (alle Netze)
     "ntp": {"q": 0, "listen": "", "err": "", "clients": {}},
 }
-C = {}                        # aktuelle Konfiguration (abgeleitet)
+C = {}                        # aktuelle Konfiguration (abgeleitet, gemeinsame Werte)
+SCOPES = []                   # Netze (Bereiche): [0] = Hauptnetz (key ""), weitere z. B. ein zweites VLAN
 DIRTY = threading.Event()
 WAKE = threading.Event()
 PROBES = {}                   # xid -> Liste der Antworten
@@ -212,6 +217,59 @@ def ping(ip, timeout=0.4):
 
 
 # ======================= Konfiguration =======================
+def rk(mac, key):
+    """Schluessel fuer Leases/gesehene Geraete/fremde Server: im Hauptnetz die MAC (wie bisher), sonst mac@netz."""
+    return mac if not key else f"{mac}@{key}"
+
+
+def rk_mac(k):
+    return str(k).split("@", 1)[0]
+
+
+def rk_key(k):
+    return str(k).split("@", 1)[1] if "@" in str(k) else ""
+
+
+def _scope(raw, key, glob):
+    """Ein Netz (Bereich) aus der Konfiguration. Hauptnetz = oberste Ebene von config.json (key ""), weitere unter
+    scopes[] (z. B. ein zweites VLAN)."""
+    sc = {"key": key, "name": str(raw.get("name") or ("Gerätenetz" if not key else key))[:40],
+          "mode": raw.get("mode", "off"), "iface": re.sub(r"[^A-Za-z0-9_.@-]", "", str(raw.get("iface") or ""))[:15],
+          "lease": max(300, int(raw.get("lease") or glob.get("lease") or 86400)), "net": None,
+          "relay": bool(raw.get("relay"))}
+    if sc["mode"] not in ("off", "watch", "on"):
+        sc["mode"] = "off"
+    try:
+        if raw.get("net"):
+            sc["net"] = ipaddress.ip_network(raw["net"], strict=False)
+    except ValueError:
+        log(f"Netz ungültig: {raw.get('net')}")
+    n = sc["net"]
+    sc["gateway"] = raw.get("gateway") if _ip_ok(raw.get("gateway")) else None
+    sc["dns"] = [x for x in raw.get("dns") or [] if _ip_ok(x)]
+    sc["ntp"] = [x for x in raw.get("ntp") or [] if _ip_ok(x)]
+    sc["ntp_self"] = bool(raw.get("ntp_self"))
+    sc["server_ip"] = raw.get("server_ip") if _ip_ok(raw.get("server_ip")) else None
+    pools = []
+    for ab in raw.get("pool") or []:
+        try:
+            a, b = ip_i(ab[0]), ip_i(ab[1])
+            if n and a in _net_range(n) and b in _net_range(n) and a <= b:
+                pools.append((a, b))
+        except (ValueError, TypeError, IndexError):
+            pass
+    sc["pool"] = pools
+    res, res_ip = {}, {}
+    for r in raw.get("reservations") or []:
+        m, ip = norm_mac(r.get("mac")), r.get("ip")
+        if not m or not _ip_ok(ip) or not n or ipaddress.IPv4Address(ip) not in n:
+            continue
+        res[m] = ip
+        res_ip[ip] = m
+    sc["res"], sc["res_ip"] = res, res_ip
+    return sc
+
+
 def load_cfg():
     try:
         raw = json.loads(CFG_F.read_text())
@@ -220,68 +278,81 @@ def load_cfg():
     except (OSError, ValueError) as e:
         log(f"config.json unlesbar: {e}")
         return False
-    c = {"raw": raw, "rev": raw.get("rev", 0), "mode": raw.get("mode", "off"), "iface": raw.get("iface") or "",
+    c = {"raw": raw, "rev": raw.get("rev", 0),
          "domain": clean_dom(raw.get("domain") or "lan"), "lease": max(300, int(raw.get("lease") or 86400)),
          "dns_on": raw.get("dns_on", True) is not False, "probe": raw.get("probe", True) is not False,
-         "upstream": [u for u in raw.get("upstream") or [] if _ip_ok(u)], "net": None}
-    if c["mode"] not in ("off", "watch", "on"):
-        c["mode"] = "off"
-    try:
-        if raw.get("net"):
-            c["net"] = ipaddress.ip_network(raw["net"], strict=False)
-    except ValueError:
-        log(f"Netz ungültig: {raw.get('net')}")
-    n = c["net"]
-    c["gateway"] = raw.get("gateway") if _ip_ok(raw.get("gateway")) else None
-    c["dns"] = [x for x in raw.get("dns") or [] if _ip_ok(x)]
-    c["ntp"] = [x for x in raw.get("ntp") or [] if _ip_ok(x)]
-    c["server_ip"] = raw.get("server_ip") if _ip_ok(raw.get("server_ip")) else None
-    pools = []
-    for a, b in raw.get("pool") or []:
-        try:
-            a, b = ip_i(a), ip_i(b)
-            if n and a in _net_range(n) and b in _net_range(n) and a <= b:
-                pools.append((a, b))
-        except (ValueError, TypeError):
-            pass
-    c["pool"] = pools
-    res, res_ip, names = {}, {}, {}
-    for r in raw.get("reservations") or []:
-        m, ip = norm_mac(r.get("mac")), r.get("ip")
-        if not m or not _ip_ok(ip):
+         "upstream": [u for u in raw.get("upstream") or [] if _ip_ok(u)]}
+    scopes = [_scope(raw, "", c)]
+    seen = {""}
+    for x in raw.get("scopes") or []:
+        key = re.sub(r"[^a-z0-9-]", "", str(x.get("key") or "").lower())[:20]
+        if not key or key in seen:
             continue
-        res[m] = ip
-        res_ip[ip] = m
-        for nm in r.get("names") or []:
-            nm = clean_host(nm)
-            if nm and nm not in names:
-                names[nm] = ip
+        seen.add(key)
+        sc = _scope(x, key, c)
+        if sc["net"] and any(o["net"] and o["net"].overlaps(sc["net"]) for o in scopes):
+            log(f"Netz {sc['net']} ({sc['name']}) überschneidet sich mit einem anderen – ausgelassen")
+            continue
+        scopes.append(sc)
+    names = {}
+    for sc in scopes:                                       # Namen der festen Adressen (alle Netze)
+        src = raw if not sc["key"] else next((x for x in raw.get("scopes") or [] if x.get("key") == sc["key"]), {})
+        for r in src.get("reservations") or []:
+            ip = r.get("ip")
+            if norm_mac(r.get("mac")) in sc["res"] and sc["res"].get(norm_mac(r.get("mac"))) == ip:
+                for nm in r.get("names") or []:
+                    nm = clean_host(nm)
+                    if nm and nm not in names:
+                        names[nm] = ip
     for r in raw.get("records") or []:
         nm = clean_host(r.get("name"))
         if nm and _ip_ok(r.get("ip")) and nm not in names:
             names[nm] = r["ip"]
-    c["res"], c["res_ip"], c["names"] = res, res_ip, names
+    c["names"] = names
     c["probe_req"] = raw.get("probe_req", 0)
-    for s in raw.get("seed") or []:            # uebernommene Leases (z. B. aus Technitium)
+    for s in raw.get("seed") or []:            # uebernommene Leases (z. B. aus Technitium), Netz nach Adresse
         m = norm_mac(s.get("mac"))
-        if m and _ip_ok(s.get("ip")) and float(s.get("exp") or 0) > time.time():
-            with LOCK:
-                cur = S["leases"].get(m)
-                if not cur or cur.get("exp", 0) < time.time():
-                    S["leases"][m] = {"ip": s["ip"], "exp": float(s["exp"]), "state": "bound",
-                                      "host": clean_host(s.get("host")), "via": "import", "seen": 0,
-                                      "first": time.time()}
+        if not (m and _ip_ok(s.get("ip")) and float(s.get("exp") or 0) > time.time()):
+            continue
+        sc = next((x for x in scopes if x["net"] and ipaddress.IPv4Address(s["ip"]) in x["net"]), None)
+        if not sc:
+            continue
+        k = rk(m, sc["key"])
+        with LOCK:
+            cur = S["leases"].get(k)
+            if not cur or cur.get("exp", 0) < time.time():
+                S["leases"][k] = {"ip": s["ip"], "exp": float(s["exp"]), "state": "bound", "scope": sc["key"],
+                                  "host": clean_host(s.get("host")), "via": "import", "seen": 0, "first": time.time()}
     with LOCK:
-        old = C.copy()
-        for k in ("iface_idx", "probe_sock", "probe_mac", "iface_eff"):
-            if k in old:
-                c[k] = old[k]
+        old = {x["key"]: x for x in SCOPES}
+        for sc in scopes:                                    # Laufzeitwerte (Sockets) behalten
+            for k in RUNTIME:
+                if k in old.get(sc["key"], {}):
+                    sc[k] = old[sc["key"]][k]
+        old_rev = C.get("rev")
         C.clear()
         C.update(c)
-    if old.get("rev") != c["rev"]:
-        log(f"Konfiguration {c['rev']} geladen: {c['mode']}, Netz {n or '–'}, Karte {c['iface'] or 'automatisch'}, "
-            f"{len(res)} feste Adressen, {len(names)} Namen")
+        SCOPES[:] = scopes
+    if old_rev != c["rev"]:
+        log(f"Konfiguration {c['rev']} geladen: " + "; ".join(
+            f"{x['name']} {x['mode']}, Netz {x['net'] or '–'}, Karte {x['iface'] or 'automatisch'}, {len(x['res'])} feste"
+            for x in scopes) + f", {len(names)} Namen")
     return True
+
+
+RUNTIME = ("iface_idx", "probe_sock", "probe_mac", "iface_eff", "iface_ip")
+
+
+def scope(key):
+    return next((x for x in SCOPES if x["key"] == key), None)
+
+
+def scope_for_ip(ip):
+    try:
+        a = ipaddress.IPv4Address(ip)
+    except ValueError:
+        return None
+    return next((x for x in SCOPES if x["net"] and a in x["net"]), None)
 
 
 def clean_dom(d):
@@ -300,21 +371,26 @@ def _net_range(n):
     return range(int(n.network_address), int(n.broadcast_address) + 1)
 
 
-def auto_iface():
-    """Karte mit einer Adresse im Geraetenetz (z. B. eth0 im macvlan-Container), sonst ''."""
-    n = C.get("net")
+def auto_iface(sc):
+    """Karte mit einer Adresse im Netz des Bereichs (z. B. eth0/eth1 im macvlan-Container), sonst ''."""
+    n = sc.get("net")
     for d in ifaces():
         if d["ip"] and n and ipaddress.IPv4Address(d["ip"]) in n:
             return d["name"]
     return ""
 
 
-def my_ip_in_net():
-    n = C.get("net")
+def my_ip_in_net(sc):
+    n = sc.get("net")
     for d in ifaces():
         if d["ip"] and n and ipaddress.IPv4Address(d["ip"]) in n:
             return d["ip"]
     return None
+
+
+def sc_state(key):
+    return S["sc"].setdefault(key, {"probe": {"ts": 0, "servers": [], "err": "", "n": 0}, "dhcp_err": "",
+                                    "stats": {"offer": 0, "ack": 0, "nak": 0, "ignored": 0}})
 
 
 # ======================= DHCP-Pakete =======================
@@ -376,24 +452,25 @@ def _opt(code, val):
             return out
 
 
-def build(req, mtype, yiaddr, sid, extra=True, flags=None):
-    lease = C["lease"]
+def build(sc, req, mtype, yiaddr, sid, extra=True, flags=None):
+    lease = sc["lease"]
     o = _opt(53, bytes([mtype])) + _opt(54, socket.inet_aton(sid))
     if mtype in (OFFER, ACK) and extra:
-        n = C["net"]
+        n = sc["net"]
         if mtype == OFFER or req.type != INFORM:
             o += _opt(51, struct.pack("!I", lease)) + _opt(58, struct.pack("!I", lease // 2)) + \
                  _opt(59, struct.pack("!I", lease * 7 // 8))
         o += _opt(1, n.netmask.packed)
-        if C.get("gateway"):
-            o += _opt(3, socket.inet_aton(C["gateway"]))
-        dns = C["dns"] or ([sid] if C["dns_on"] else [])
+        if sc.get("gateway"):
+            o += _opt(3, socket.inet_aton(sc["gateway"]))
+        dns = sc["dns"] or ([sid] if C["dns_on"] else [])
         if dns:
             o += _opt(6, b"".join(socket.inet_aton(x) for x in dns[:3]))
         o += _opt(15, C["domain"].encode())
         o += _opt(28, n.broadcast_address.packed)
-        if C["ntp"]:
-            o += _opt(42, b"".join(socket.inet_aton(x) for x in C["ntp"][:3]))
+        ntp = sc["ntp"] or ([sid] if sc.get("ntp_self") and NTP_SOCK else [])
+        if ntp:
+            o += _opt(42, b"".join(socket.inet_aton(x) for x in ntp[:3]))
     if mtype == NAK:
         o += _opt(56, "Adresse passt nicht".encode())
     if 82 in req.opts:                              # Relay-Infos unveraendert zurueck (RFC 3046)
@@ -418,19 +495,20 @@ def _now():
     return time.time()
 
 
-def blocked():
-    """Grund, warum „on“ gerade nicht antwortet (fremder DHCP-Server), sonst ''."""
-    act = active_foreign()
+def blocked(sc):
+    """Grund, warum „on“ in diesem Netz gerade nicht antwortet (fremder DHCP-Server), sonst ''."""
+    act = active_foreign(sc["key"])
     return f"Fremder DHCP-Server aktiv: {', '.join(sorted(act))}" if act else ""
 
 
-def active_foreign():
-    t, pr = _now(), S["probe"]
+def active_foreign(key=""):
+    t, pr = _now(), sc_state(key)["probe"]
     seen_by_probe = {x["server"] for x in pr.get("servers") or []}
     out = []
-    for ip, f in S["foreign"].items():
-        if t - f["seen"] >= FOREIGN_HOLD:
+    for fk, f in S["foreign"].items():
+        if rk_key(fk) != key or t - f["seen"] >= FOREIGN_HOLD:
             continue
+        ip = rk_mac(fk)
         if pr.get("ts", 0) > f["seen"] + 1 and not pr.get("err") and ip not in seen_by_probe:
             continue                       # spaeterer Test: dieser Server antwortet nicht mehr
         out.append(ip)
@@ -439,30 +517,32 @@ def active_foreign():
 
 def own_ips():
     s = local_ips()
-    if C.get("server_ip"):
-        s.add(C["server_ip"])
+    for sc in SCOPES:
+        if sc.get("server_ip"):
+            s.add(sc["server_ip"])
     return s
 
 
-def usable(ip):
-    n = C.get("net")
+def usable(sc, ip):
+    n = sc.get("net")
     if not n:
         return False
     a = ipaddress.IPv4Address(ip)
     if a not in n or a in (n.network_address, n.broadcast_address):
         return False
-    return ip != C.get("gateway") and ip not in own_ips() and ip not in C["upstream"]
+    return ip != sc.get("gateway") and ip not in own_ips() and ip not in C["upstream"]
 
 
-def free_for(mac, ip, t=None):
+def free_for(sc, mac, ip, t=None):
     t = t or _now()
-    if not usable(ip):
+    if not usable(sc, ip):
         return False
-    owner = C["res_ip"].get(ip)
+    owner = sc["res_ip"].get(ip)
     if owner and owner != mac:
         return False
-    for m, l in S["leases"].items():
-        if m != mac and l["ip"] == ip and l["state"] in ("bound", "offer") and l["exp"] > t:
+    me = rk(mac, sc["key"])
+    for k, l in S["leases"].items():
+        if k != me and l["ip"] == ip and l["state"] in ("bound", "offer") and l["exp"] > t:
             return False
     if S["declined"].get(ip, 0) > t:
         return False
@@ -486,15 +566,15 @@ def taken_by_other(mac, ip):
     return True
 
 
-def choose(mac, req_ip):
+def choose(sc, mac, req_ip):
     """Adresse fuer DISCOVER: fest > bisherige Lease > angefragte (frei) > freie aus dem Bereich."""
-    r = C["res"].get(mac)
+    r = sc["res"].get(mac)
     if r:
         return r
     with LOCK:
-        l = S["leases"].get(mac)
-        cand = l["ip"] if l and free_for(mac, l["ip"]) else None
-        if not cand and req_ip and free_for(mac, req_ip):
+        l = S["leases"].get(rk(mac, sc["key"]))
+        cand = l["ip"] if l and free_for(sc, mac, l["ip"]) else None
+        if not cand and req_ip and free_for(sc, mac, req_ip):
             cand = req_ip
             check = True
         else:
@@ -504,10 +584,10 @@ def choose(mac, req_ip):
     with LOCK:
         used = {l["ip"]: l["exp"] for l in S["leases"].values()}
         order = []
-        for a, b in C["pool"]:
+        for a, b in sc["pool"]:
             for i in range(a, b + 1):
                 ip = ip_s(i)
-                if free_for(mac, ip):
+                if free_for(sc, mac, ip):
                     order.append((ip in used, used.get(ip, 0), i, ip))
         order.sort()
     for n, (_u, _e, _i, ip) in enumerate(order[:8]):
@@ -518,23 +598,25 @@ def choose(mac, req_ip):
 
 # ======================= DHCP-Server =======================
 class Ctx:
-    def __init__(self, sock, kind, iface=None):
-        self.sock, self.kind, self.iface = sock, kind, iface     # kind: "if" (Karte im Netz) | "any" (Relay)
+    def __init__(self, sock, kind, iface=None, key=None):
+        self.sock, self.kind, self.iface, self.key = sock, kind, iface, key   # kind: "if" (Karte im Netz) | "any"
 
 
-def sid_for(ctx, dst):
+def sid_for(ctx, sc, dst):
     if ctx.kind == "if" and ctx.iface:
         return ctx.iface["ip"]
-    if C.get("server_ip"):
-        return C["server_ip"]
+    if sc.get("server_ip"):
+        return sc["server_ip"]
     if dst and dst in own_ips():
         return dst
-    return my_ip_in_net() or next(iter(local_ips() - {"127.0.0.1"}), "0.0.0.0")
+    return my_ip_in_net(sc) or my_ip_in_net(SCOPES[0]) or next(iter(local_ips() - {"127.0.0.1"}), "0.0.0.0")
 
 
-def note_watch(p, ip):
-    w = S["watch"].setdefault(p.mac, {"n": 0, "first": round(_now())})
+def note_watch(p, ip, key):
+    w = S["watch"].setdefault(rk(p.mac, key), {"n": 0, "first": round(_now())})
     w.update({"seen": round(_now()), "type": MT.get(p.type, str(p.type)), "n": w["n"] + 1})
+    if key:
+        w["scope"] = key
     if ip:
         w["ip"] = ip
     if p.host:
@@ -546,42 +628,49 @@ def note_watch(p, ip):
         w["vendor"] = p.vendor
 
 
-def note_foreign(sid, via, offer=None, src=None):
+def note_foreign(sid, via, key, offer=None, src=None):
     if not sid or sid in own_ips():
         return
+    fk = rk(sid, key)
     with LOCK:
-        f = S["foreign"].get(sid)
+        f = S["foreign"].get(fk)
         new = not f or _now() - f["seen"] > FOREIGN_HOLD
-        f = S["foreign"].setdefault(sid, {"first": round(_now()), "n": 0})
+        f = S["foreign"].setdefault(fk, {"first": round(_now()), "n": 0})
         f.update({"seen": round(_now()), "via": via, "n": f["n"] + 1})
+        if key:
+            f["scope"] = key
         if offer:
             f["offer"] = offer
         if src and src != sid:
             f["src"] = src
+    sc = scope(key) or {}
     if new:
-        log(f"Fremder DHCP-Server {sid} gesehen ({via})" + (" – Pagurus-DHCP bleibt stumm" if C.get("mode") == "on" else ""))
+        log(f"Fremder DHCP-Server {sid} gesehen ({via})" + (f" im Netz {sc['name']}" if len(SCOPES) > 1 and sc else "") +
+            (" – Pagurus-DHCP bleibt dort stumm" if sc.get("mode") == "on" else ""))
     DIRTY.set()
 
 
-def accept(p, ctx, src, dst, ifidx):
-    """Darf dieses Paket beantwortet werden? Nur im eigenen Netz, nie Broadcasts von fremden Karten."""
-    n = C.get("net")
-    if not n:
-        return False
+def accept(p, ctx, src, dst):
+    """Netz (Bereich), zu dem dieses Paket gehoert, oder None (nicht beantworten). Nie Broadcasts von fremden Karten:
+    Relay (giaddr) → Netz des Relays; Karte im Netz → deren Netz; sonst nur Unicast-Verlaengerung aus einem Netz."""
     g = b2ip(p.giaddr)
     if g != "0.0.0.0":
-        return ipaddress.IPv4Address(g) in n
-    if ctx.kind == "if":
-        return True
-    ci = b2ip(p.ciaddr)
-    unicast = bool(dst) and dst in own_ips()
-    return bool(unicast and ci != "0.0.0.0" and ipaddress.IPv4Address(ci) in n and src == ci)
+        sc = scope_for_ip(g)
+    elif ctx.kind == "if":
+        sc = scope(ctx.key)
+    else:
+        ci = b2ip(p.ciaddr)
+        unicast = bool(dst) and dst in own_ips()
+        sc = scope_for_ip(ci) if unicast and ci != "0.0.0.0" and src == ci else None
+    return sc if sc and sc.get("net") and sc["mode"] != "off" else None
 
 
-def send(ctx, pkt, req, mtype, yiaddr):
+def send(ctx, pkt, req, mtype, yiaddr, sc):
     g, ci = b2ip(req.giaddr), b2ip(req.ciaddr)
+    sock = ctx.sock
     if g != "0.0.0.0":
         dst = (g, SERVER_PORT)
+        sock = ANY_SOCK[0] if ANY_SOCK else sock          # Relay: normal routen, nicht an eine Karte gebunden
     elif ci != "0.0.0.0" and mtype != NAK:
         dst = (ci, CLIENT_PORT)
     elif ctx.kind == "if":
@@ -589,10 +678,10 @@ def send(ctx, pkt, req, mtype, yiaddr):
     else:
         return
     try:
-        ctx.sock.sendto(pkt, dst)
+        sock.sendto(pkt, dst)
     except OSError as e:
-        S["dhcp_err"] = f"Senden an {dst[0]}: {e}"
-        log(S["dhcp_err"])
+        sc_state(sc["key"])["dhcp_err"] = f"Senden an {dst[0]}: {e}"
+        log(sc_state(sc["key"])["dhcp_err"])
 
 
 def handle(p, ctx, src, dst, ifidx):
@@ -601,78 +690,81 @@ def handle(p, ctx, src, dst, ifidx):
     mac = p.mac
     if mac in {d["mac"] for d in ifaces() if d.get("mac")}:     # eigene Test-Anfrage (Pruefung auf fremde Server)
         return
-    if ctx.kind == "any" and ifidx and C.get("iface_idx") == ifidx:
-        return                                                    # kam ueber die Karte im Netz – erledigt ctx "if"
-    if not accept(p, ctx, src, dst, ifidx):
-        S["stats"]["ignored"] += 1
+    if ctx.kind == "any" and ifidx and ifidx in IF_IDX:
+        return                                                    # kam ueber eine Karte im Netz – erledigt ctx "if"
+    sc = accept(p, ctx, src, dst)
+    if not sc:
+        IGNORED[0] += 1
         return
+    key, ss = sc["key"], sc_state(sc["key"])
+    lk = rk(mac, key)
     t = p.type
     req_ip = p.opt_ip(50) or (b2ip(p.ciaddr) if p.ciaddr != b"\0\0\0\0" else None)
     sid_opt = p.opt_ip(54)
-    my_sid = sid_for(ctx, dst)
+    my_sid = sid_for(ctx, sc, dst)
     with LOCK:
-        note_watch(p, req_ip)
+        note_watch(p, req_ip, key)
         DIRTY.set()
     if t == REQUEST and sid_opt and sid_opt != my_sid:
-        note_foreign(sid_opt, f"Gerät {mac_fmt(mac)} fragt dort an")
+        note_foreign(sid_opt, f"Gerät {mac_fmt(mac)} fragt dort an", key)
         with LOCK:
-            l = S["leases"].get(mac)
+            l = S["leases"].get(lk)
             if l and l["state"] == "offer":
                 l["state"], l["exp"] = "free", _now()
         return
-    mode = C.get("mode")
-    if mode != "on":
+    if sc["mode"] != "on":
         return
-    if blocked():
+    if blocked(sc):
         return
     via = "relay " + b2ip(p.giaddr) if p.giaddr != b"\0\0\0\0" else ctx.kind
     if t == DISCOVER:
-        ip = choose(mac, req_ip)
+        ip = choose(sc, mac, req_ip)
         if not ip:
-            log(f"Kein freie Adresse für {mac_fmt(mac)} ({p.host or '?'})")
+            log(f"Kein freie Adresse für {mac_fmt(mac)} ({p.host or '?'})" + (f" im Netz {sc['name']}" if key else ""))
             return
         with LOCK:
-            l = S["leases"].setdefault(mac, {"first": round(_now())})
+            l = S["leases"].setdefault(lk, {"first": round(_now())})
             if l.get("state") != "bound" or l.get("ip") != ip or l.get("exp", 0) < _now():
                 l.update({"ip": ip, "state": "offer", "exp": _now() + OFFER_HOLD})
-            l.update({"seen": round(_now()), "via": via})
+            l.update({"seen": round(_now()), "via": via, "scope": key})
             if p.host:
                 l["host"] = p.host
-            S["stats"]["offer"] += 1
-        send(ctx, build(p, OFFER, ip, my_sid), p, OFFER, ip)
+            ss["stats"]["offer"] += 1
+        send(ctx, build(sc, p, OFFER, ip, my_sid), p, OFFER, ip, sc)
     elif t == REQUEST:
         ci = b2ip(p.ciaddr) if p.ciaddr != b"\0\0\0\0" else None
         ip = req_ip
         if not ip:
             return
-        res = C["res"].get(mac)
+        res = sc["res"].get(mac)
         with LOCK:
-            l = S["leases"].get(mac)
+            l = S["leases"].get(lk)
             known = bool(l and l.get("ip") == ip)
-            ok = (not res or res == ip) and free_for(mac, ip)
+            ok = (not res or res == ip) and free_for(sc, mac, ip)
         if ok and sid_opt is None and not ci and not known and not res:
             ok = not taken_by_other(mac, ip)            # INIT-REBOOT mit fremder Adresse: uebernehmen, wenn frei
         if not ok:
             with LOCK:
-                S["stats"]["nak"] += 1
+                ss["stats"]["nak"] += 1
             log(f"NAK {ip} für {mac_fmt(mac)} {p.host or ''}".rstrip() + (f" (fest: {res})" if res and res != ip else ""))
-            send(ctx, build(p, NAK, None, my_sid, flags=0x8000 if p.giaddr != b"\0\0\0\0" else None), p, NAK, None)
+            send(ctx, build(sc, p, NAK, None, my_sid, flags=0x8000 if p.giaddr != b"\0\0\0\0" else None), p, NAK, None, sc)
             return
         with LOCK:
-            l = S["leases"].setdefault(mac, {"first": round(_now())})
+            l = S["leases"].setdefault(lk, {"first": round(_now())})
             was = l.get("ip") if l.get("state") == "bound" else None
-            l.update({"ip": ip, "state": "bound", "exp": _now() + C["lease"], "seen": round(_now()), "via": via})
+            l.update({"ip": ip, "state": "bound", "exp": _now() + sc["lease"], "seen": round(_now()), "via": via,
+                      "scope": key})
             if p.host:
                 l["host"] = p.host
             if p.vendor:
                 l["vendor"] = p.vendor
-            S["stats"]["ack"] += 1
+            ss["stats"]["ack"] += 1
         if was != ip:
             log(f"{ip} → {mac_fmt(mac)} {p.host or ''}".rstrip())
-        send(ctx, build(p, ACK, ip, my_sid), p, ACK, ip)
+        send(ctx, build(sc, p, ACK, ip, my_sid), p, ACK, ip, sc)
     elif t == RELEASE:
         with LOCK:
-            l = S["leases"].get(mac)
+            l = S["leases"].get(lk)
             if l and l["ip"] == b2ip(p.ciaddr):
                 l["state"], l["exp"] = "free", _now()
     elif t == DECLINE:
@@ -680,12 +772,12 @@ def handle(p, ctx, src, dst, ifidx):
         if ip:
             with LOCK:
                 S["declined"][ip] = _now() + 600
-                l = S["leases"].get(mac)
+                l = S["leases"].get(lk)
                 if l and l["ip"] == ip:
                     l["state"], l["exp"] = "free", _now()
             log(f"{mac_fmt(mac)} meldet {ip} als belegt (DECLINE)")
     elif t == INFORM and p.ciaddr != b"\0\0\0\0":
-        send(ctx, build(p, ACK, None, my_sid), p, ACK, None)
+        send(ctx, build(sc, p, ACK, None, my_sid), p, ACK, None, sc)
 
 
 def _recv_loop(ctx, gen):
@@ -712,11 +804,11 @@ def _recv_loop(ctx, gen):
         try:
             handle(p, ctx, addr[0], dst, ifidx)
         except Exception as e:                                  # ein kaputtes Paket darf den Dienst nicht stoppen
-            S["dhcp_err"] = f"{type(e).__name__}: {e}"
-            log("Fehler: " + S["dhcp_err"])
+            S["pkt_err"] = f"{type(e).__name__}: {e}"
+            log("Fehler: " + S["pkt_err"])
 
 
-def _client_loop(sock, gen):
+def _client_loop(sock, gen, key):
     """Port 68 auf der Karte im Netz: Antworten fremder Server (Test-DISCOVER und mitgelesene Broadcasts)."""
     while GEN["dhcp"] == gen:
         try:
@@ -739,16 +831,19 @@ def _client_loop(sock, gen):
             lst = PROBES.get(p.xid)
             if lst is not None:
                 lst.append({"server": sid, "src": addr[0], "offer": b2ip(p.yiaddr), "type": MT.get(p.type, "?")})
-        note_foreign(sid, "Testanfrage beantwortet" if lst is not None else f"{MT.get(p.type, '?')} mitgelesen",
+        note_foreign(sid, "Testanfrage beantwortet" if lst is not None else f"{MT.get(p.type, '?')} mitgelesen", key,
                      offer=b2ip(p.yiaddr), src=addr[0])
 
 
 GEN = {"dhcp": 0}
 SOCKS = []
+ANY_SOCK = []                 # Socket ohne Kartenbindung (Relay/Unicast), fuer Antworten an Relays
+IF_IDX = set()                # Karten, auf denen ein Netz eigene Sockets hat
+IGNORED = [0]
 
 
 def open_dhcp():
-    """Sockets (neu) oeffnen: Relay/Unicast auf allen Karten, dazu Broadcast + Port 68 auf der Karte im Netz."""
+    """Sockets (neu) oeffnen: Relay/Unicast auf allen Karten, dazu je Netz Broadcast + Port 68 auf seiner Karte."""
     GEN["dhcp"] += 1
     gen = GEN["dhcp"]
     for s in SOCKS:
@@ -757,10 +852,15 @@ def open_dhcp():
         except OSError:
             pass
     SOCKS.clear()
-    C["iface_idx"] = C["probe_sock"] = C["probe_mac"] = None
-    C["iface_eff"] = ""
-    if C.get("mode", "off") == "off":
-        S["dhcp_err"] = ""
+    ANY_SOCK.clear()
+    IF_IDX.clear()
+    for sc in SCOPES:
+        sc["iface_idx"] = sc["probe_sock"] = sc["probe_mac"] = sc["iface_ip"] = None
+        sc["iface_eff"] = ""
+        sc_state(sc["key"])["dhcp_err"] = ""
+    S["dhcp_err"] = ""
+    live = [sc for sc in SCOPES if sc["mode"] != "off" and sc["net"]]
+    if not live:
         return
     errs = []
     try:
@@ -769,52 +869,70 @@ def open_dhcp():
         s.setsockopt(socket.IPPROTO_IP, IP_PKTINFO, 1)
         s.bind(("0.0.0.0", SERVER_PORT))
         SOCKS.append(s)
+        ANY_SOCK.append(s)
         threading.Thread(target=_recv_loop, args=(Ctx(s, "any"), gen), daemon=True).start()
     except OSError as e:
         errs.append(f"Port {SERVER_PORT}: {e}")
-    name = C.get("iface") or auto_iface()
-    C["iface_eff"] = name
-    if name:
+    used = {}
+    msgs = []
+    for sc in live:
+        name = sc["iface"] or auto_iface(sc)
+        sc["iface_eff"] = name
+        sce = []
+        if not name:
+            msgs.append(f"{sc['name']}: nur Relay")
+            continue
+        if name in used:
+            sce.append(f"Karte {name} gehört schon zum Netz {used[name]}")
         d = next((x for x in ifaces() if x["name"] == name), None)
-        if not d or not d.get("ip"):
-            errs.append(f"Netzwerkkarte {name} fehlt oder hat keine IPv4-Adresse")
+        if not sce and (not d or not d.get("ip")):
+            sce.append(f"Netzwerkkarte {name} fehlt oder hat keine IPv4-Adresse")
+        if sce:
+            sc_state(sc["key"])["dhcp_err"] = "; ".join(sce)
+            errs += [f"{sc['name']}: {x}" for x in sce]
+            continue
+        used[name] = sc["name"]
+        if ipaddress.IPv4Address(d["ip"]) not in sc["net"]:
+            sce.append(f"{name} hat {d['ip']}, liegt nicht im Netz {sc['net']}")
+        sc["iface_idx"], sc["iface_ip"] = d["idx"], d["ip"]
+        IF_IDX.add(d["idx"])
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, name.encode())
+            s.setsockopt(socket.IPPROTO_IP, IP_PKTINFO, 1)
+            s.bind(("0.0.0.0", SERVER_PORT))
+            SOCKS.append(s)
+            threading.Thread(target=_recv_loop, args=(Ctx(s, "if", d, sc["key"]), gen), daemon=True).start()
+            c = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, name.encode())
+            c.bind(("0.0.0.0", CLIENT_PORT))
+            SOCKS.append(c)
+            sc["probe_sock"] = c
+            sc["probe_mac"] = d.get("mac")
+            threading.Thread(target=_client_loop, args=(c, gen, sc["key"]), daemon=True).start()
+        except OSError as e:
+            sce.append(f"{name}: {e}")
+        if sce:
+            sc_state(sc["key"])["dhcp_err"] = "; ".join(sce)
+            errs += [f"{sc['name']}: {x}" for x in sce]
         else:
-            if C.get("net") and ipaddress.IPv4Address(d["ip"]) not in C["net"]:
-                errs.append(f"{name} hat {d['ip']}, liegt nicht im Netz {C['net']}")
-            C["iface_idx"] = d["idx"]
-            try:
-                s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-                s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, name.encode())
-                s.setsockopt(socket.IPPROTO_IP, IP_PKTINFO, 1)
-                s.bind(("0.0.0.0", SERVER_PORT))
-                SOCKS.append(s)
-                threading.Thread(target=_recv_loop, args=(Ctx(s, "if", d), gen), daemon=True).start()
-                c = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                c.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                c.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-                c.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, name.encode())
-                c.bind(("0.0.0.0", CLIENT_PORT))
-                SOCKS.append(c)
-                C["probe_sock"] = c
-                C["probe_mac"] = d.get("mac")
-                threading.Thread(target=_client_loop, args=(c, gen), daemon=True).start()
-            except OSError as e:
-                errs.append(f"{name}: {e}")
+            msgs.append(f"{sc['name']} ({sc['mode']}) Karte {name} ({d['ip']})" + ("" if sc["iface"] else " automatisch"))
     S["dhcp_err"] = "; ".join(errs)
     if errs:
         log("DHCP: " + S["dhcp_err"])
-    else:
-        log(f"DHCP lauscht ({C.get('mode')}): " + (f"Karte {name} ({d['ip']}){' automatisch' if not C.get('iface') else ''} und Relay"
-                                                   if name else "nur Relay/Unicast"))
+    log("DHCP lauscht: " + ", ".join(msgs or ["–"]) + " und Relay")
 
 
-def probe(wait=3.0):
+def probe(sc, wait=3.0):
     """Test-DISCOVER auf der Karte im Netz; sammelt Antworten fremder Server."""
-    sock, mac = C.get("probe_sock"), C.get("probe_mac")
+    ss = sc_state(sc["key"])
+    sock, mac = sc.get("probe_sock"), sc.get("probe_mac")
     if not sock or not mac:
-        S["probe"].update({"ts": round(_now()), "err": "nur mit Netzwerkkarte im Gerätenetz möglich", "servers": []})
+        ss["probe"].update({"ts": round(_now()), "err": "nur mit Netzwerkkarte im Netz möglich", "servers": []})
         return
     xid = random.randint(1, 0xFFFFFFFF)
     with _probe_lock:
@@ -831,7 +949,7 @@ def probe(wait=3.0):
     srv = {}
     for g in got:
         srv.setdefault(g["server"], g)
-    S["probe"] = {"ts": round(_now()), "servers": list(srv.values()), "err": err, "n": S["probe"].get("n", 0) + 1}
+    ss["probe"] = {"ts": round(_now()), "servers": list(srv.values()), "err": err, "n": ss["probe"].get("n", 0) + 1}
     DIRTY.set()
 
 
@@ -1182,6 +1300,17 @@ def load_state():
         EVENTS.append(e)
 
 
+def _sc_out(sc):
+    """Zustand eines Netzes fuer state.json."""
+    ss = sc_state(sc["key"])
+    blk = blocked(sc) if sc["mode"] == "on" else ""
+    ip = sc.get("iface_ip") or sc.get("server_ip") or my_ip_in_net(sc)
+    return {"key": sc["key"], "name": sc["name"], "net": str(sc["net"]) if sc["net"] else "", "mode": sc["mode"],
+            "iface": sc["iface"], "iface_eff": sc.get("iface_eff") or "", "server_ip": ip, "block": blk,
+            "active": sc["mode"] == "on" and not blk and not ss["dhcp_err"], "probe": ss["probe"],
+            "stats": ss["stats"], "dhcp_err": ss["dhcp_err"], "relay": sc.get("relay", False)}
+
+
 def save_state():
     t = _now()
     with LOCK:
@@ -1189,15 +1318,17 @@ def save_state():
             S["leases"][m]["state"] = "free"
         S["declined"] = {ip: u for ip, u in S["declined"].items() if u > t}
         S["inuse"] = {ip: u for ip, u in S["inuse"].items() if u["until"] > t}
+        scs = {sc["key"]: _sc_out(sc) for sc in SCOPES}
+        main = scs.get("") or {}
         st = {"ver": VERSION, "ts": round(t), "started": STARTED, "enabled": ENABLED, "cfg_rev": C.get("rev"),
-              "mode": C.get("mode"), "iface": C.get("iface"), "block": blocked() if C.get("mode") == "on" else "",
-              "active": C.get("mode") == "on" and not blocked() and not S["dhcp_err"],
-              "iface_eff": C.get("iface_eff") or "",
-              "server_ip": (next((d["ip"] for d in ifaces() if d["name"] == C.get("iface_eff")), None)
-                            if C.get("iface_eff") else None) or C.get("server_ip") or my_ip_in_net(),
+              # Hauptnetz wie bisher auf oberster Ebene, alle Netze unter scopes
+              "mode": main.get("mode"), "iface": main.get("iface"), "block": main.get("block", ""),
+              "active": bool(main.get("active")) and not S["dhcp_err"], "iface_eff": main.get("iface_eff") or "",
+              "server_ip": main.get("server_ip"), "probe": main.get("probe") or {}, "stats": main.get("stats") or {},
+              "scopes": scs, "ignored": IGNORED[0], "pkt_err": S.get("pkt_err", ""),
               "ifaces": [{k: d.get(k) for k in ("name", "ip", "net", "mac")} for d in ifaces()],
-              "leases": S["leases"], "watch": S["watch"], "foreign": S["foreign"], "probe": S["probe"],
-              "dns": S["dns"], "dhcp_err": S["dhcp_err"], "stats": S["stats"], "ntp": S["ntp"],
+              "leases": S["leases"], "watch": S["watch"], "foreign": S["foreign"],
+              "dns": S["dns"], "dhcp_err": S["dhcp_err"], "ntp": S["ntp"],
               "names": len(_names()), "log": list(EVENTS)[-80:]}
     tmp = STATE_F.with_suffix(".tmp")
     try:
@@ -1222,9 +1353,10 @@ def main():
     open_dhcp()
     open_dns()
     open_ntp()
-    dhcp_key = (C.get("mode") == "off", C.get("iface"), str(C.get("net")))
+    dhcp_key = _dhcp_key()
     dns_key = C.get("dns_on")
-    last_m, last_save, last_probe, last_retry = None, 0, 0, _now()
+    last_m, last_save, last_retry = None, 0, _now()
+    last_probe = {}
     last_probe_req = C.get("probe_req")
     while True:
         WAKE.wait(2)
@@ -1237,7 +1369,7 @@ def main():
         if m != last_m:
             last_m = m
             load_cfg()
-        k = (C.get("mode") == "off", C.get("iface"), str(C.get("net")))
+        k = _dhcp_key()
         if k != dhcp_key or (S["dhcp_err"] and t - last_retry > 60):
             dhcp_key, last_retry = k, t
             open_dhcp()
@@ -1247,16 +1379,22 @@ def main():
         if NTP_PORT > 0 and not NTP_SOCK and t - last_retry > 60:
             last_retry = t
             open_ntp()
-        want_probe = C.get("probe") and C.get("mode") in ("on", "watch") and C.get("probe_sock")
-        every = PROBE_EVERY_BLOCKED if (C.get("mode") == "on" and blocked()) else PROBE_EVERY
-        if C.get("probe_req") != last_probe_req or (want_probe and t - last_probe > every):
-            last_probe_req = C.get("probe_req")
-            last_probe = t
-            threading.Thread(target=probe, daemon=True).start()
+        req = C.get("probe_req") != last_probe_req
+        last_probe_req = C.get("probe_req")
+        for sc in list(SCOPES):
+            want = C.get("probe") and sc["mode"] in ("on", "watch") and sc.get("probe_sock")
+            every = PROBE_EVERY_BLOCKED if (sc["mode"] == "on" and blocked(sc)) else PROBE_EVERY
+            if (req and sc["mode"] != "off") or (want and t - last_probe.get(sc["key"], 0) > every):
+                last_probe[sc["key"]] = t
+                threading.Thread(target=probe, args=(sc,), daemon=True).start()
         if DIRTY.is_set() and t - last_save > 2 or t - last_save > 30:
             DIRTY.clear()
             last_save = t
             save_state()
+
+
+def _dhcp_key():
+    return tuple((sc["key"], sc["mode"] == "off", sc["iface"], str(sc["net"])) for sc in SCOPES)
 
 
 if __name__ == "__main__":

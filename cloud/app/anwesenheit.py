@@ -682,9 +682,9 @@ def _lease_ips():
         if dhcp.ENABLED:
             for r in q("SELECT mac, ip FROM dhcp_res"):
                 out[norm_mac(r["mac"])] = r["ip"]
-            for m, l in ((dhcp.state() or {}).get("leases") or {}).items():
+            for m, l in ((dhcp.state() or {}).get("leases") or {}).items():   # Schluessel mac oder mac@netz
                 if l.get("ip") and l.get("state") in (None, "bound"):
-                    out[norm_mac(m)] = l["ip"]
+                    out[norm_mac(m.split("@")[0])] = l["ip"]
     except Exception:
         pass
     return out

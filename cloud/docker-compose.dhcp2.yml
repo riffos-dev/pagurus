@@ -1,0 +1,28 @@
+# Add-on DHCP + DNS: zweites Bein des Dienstes pagurus-dhcp in einem weiteren Netz (VLAN), z. B. 192.168.5.0/24.
+# Nur zusammen mit docker-compose.dhcp.yml. In der .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.dhcp.yml:docker-compose.dhcp2.yml
+#   DHCP2_PARENT=eth2            Karte im zweiten Netz (Proxmox: weitere Karte mit VLAN-Tag, ohne IP)
+#                                oder ein VLAN-Unterinterface einer Trunk-Karte, z. B. eth1.5 (legt Docker selbst an)
+#   DHCP2_IP=192.168.5.3         feste Adresse des Dienstes in diesem Netz (frei, ausserhalb jedes Bereichs)
+#   DHCP2_SUBNET=192.168.5.0/24
+#   DHCP2_GATEWAY=192.168.5.1
+# Dann:  docker compose up -d --build dhcp
+# Danach in der Cloud: Einstellungen → Netz → „+ Netz“ (gleiches Netz eintragen), Technitium übernehmen,
+# Nur mitlesen, Aktiv. Ohne dieses Bein geht auch ein DHCP-Relay im Router auf DHCP_IP (Haken „per DHCP-Relay“).
+# Standardroute des Dienstes bleibt im ersten Netz (pagurus-iot, alphabetisch zuerst).
+services:
+  dhcp:
+    networks:
+      iot2:
+        ipv4_address: ${DHCP2_IP:-192.168.5.3}
+
+networks:
+  iot2:
+    name: pagurus-iot2
+    driver: macvlan
+    driver_opts:
+      parent: ${DHCP2_PARENT:-eth2}
+    ipam:
+      config:
+        - subnet: ${DHCP2_SUBNET:-192.168.5.0/24}
+          gateway: ${DHCP2_GATEWAY:-192.168.5.1}
