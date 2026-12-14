@@ -2,8 +2,10 @@
 # Copyright (C) 2026 D.Koch – Pagurus OS
 """Original-Shelly Gen2/Gen3/Gen4 neben der Shelly Cloud anbinden.
 
-Gen2+ kann Shelly Cloud und MQTT gleichzeitig. Die Pagurus Cloud traegt sich per lokaler RPC
-(HTTP, bei Passwort Digest SHA-256) als MQTT-Server ein. App, Szenen und Cloud von Shelly laufen weiter.
+Gen2+ kann Shelly Cloud, MQTT und WebSocket gleichzeitig. Die Cloud verbindet sich per WebSocket mit dem Geraet
+(shellyws.py, ohne Einrichtung am Geraet) und traegt sich per lokaler RPC (HTTP, bei Passwort Digest SHA-256)
+auf Wunsch als MQTT-Server (Reserveweg) und/oder als Ziel des ausgehenden WebSockets ein. App, Szenen und Cloud
+von Shelly laufen weiter.
 
 Dazu Gen1-Batteriefuehler mit Original-Firmware (Door/Window 1/2, H&T): MQTT wird ueber /settings
 eingeschaltet (bei Gen1 schaltet das die Shelly Cloud ab). Sie sind nur erreichbar, solange sie wach sind.
@@ -193,8 +195,11 @@ def _backup(ip, password, did, info):
     return True
 
 
-def connect(ip, password="", broker="", force=False):
-    """MQTT am Geraet auf die Pagurus Cloud stellen und neu starten. Liefert Info-Dict."""
+def connect(ip, password="", broker="", force=False, mqtt=True, ws_out=False, ws_url=""):
+    """Geraet in die Cloud holen und neu starten, falls noetig. Liefert Info-Dict.
+    mqtt: MQTT am Geraet auf die Pagurus Cloud stellen (Reserveweg; ohne MQTT: nur WebSocket/HTTP, kein Neustart).
+    ws_out: ausgehenden WebSocket (Ws.SetConfig) auf ws_url stellen – Geraet verbindet sich selbst mit der Cloud."""
+    import shellyws
     try:
         with urllib.request.urlopen(f"http://{ip}/shelly", timeout=4) as r:
             sh = json.loads(r.read())
@@ -206,23 +211,43 @@ def connect(ip, password="", broker="", force=False):
     if int(info.get("gen") or 0) < 2:
         raise RuntimeError("Kein Gen2+-Gerät")
     did = info["id"]
-    broker = _broker(broker)
+    sleepy = shellyws.sleepy(did)
+    if not mqtt and not ws_out and sleepy:
+        ws_out = True                        # Batteriegeraet: meldet sich nur selbst (MQTT oder ausgehend)
+    if ws_out and not ws_url:
+        raise RuntimeError("Ausgehender WebSocket ist aus oder die Adresse der Cloud fehlt (Einstellungen → Verbindungswege)")
+    if mqtt:
+        broker = _broker(broker)
     _backup(ip, password, did, info)
-    cur = rpc(ip, "MQTT.GetConfig", password=password) or {}
-    if cur.get("enable") and cur.get("server") and cur.get("server") != broker and not force:
-        raise RuntimeError(f"MQTT ist schon auf {cur.get('server')} eingestellt – ein Gerät kann nur einen "
-                           "MQTT-Server. Mit „trotzdem umstellen“ ersetzen.")
-    cfg = {"enable": True, "server": broker, "client_id": did, "topic_prefix": did,
-           "rpc_ntf": True, "status_ntf": True}
-    if os.environ.get("MQTT_USER"):
-        cfg["user"] = os.environ["MQTT_USER"]
-        cfg["pass"] = os.environ.get("MQTT_PASS", "")
-    res = rpc(ip, "MQTT.SetConfig", {"config": cfg}, password=password) or {}
-    if res.get("restart_required"):
+    restart = False
+    if mqtt:
+        cur = rpc(ip, "MQTT.GetConfig", password=password) or {}
+        if cur.get("enable") and cur.get("server") and cur.get("server") != broker and not force:
+            raise RuntimeError(f"MQTT ist schon auf {cur.get('server')} eingestellt – ein Gerät kann nur einen "
+                               "MQTT-Server. Mit „trotzdem umstellen“ ersetzen.")
+        cfg = {"enable": True, "server": broker, "client_id": did, "topic_prefix": did,
+               "rpc_ntf": True, "status_ntf": True}
+        if os.environ.get("MQTT_USER"):
+            cfg["user"] = os.environ["MQTT_USER"]
+            cfg["pass"] = os.environ.get("MQTT_PASS", "")
+        res = rpc(ip, "MQTT.SetConfig", {"config": cfg}, password=password) or {}
+        restart = restart or bool(res.get("restart_required"))
+    if ws_out:
+        cur = rpc(ip, "Ws.GetConfig", password=password) or {}
+        if cur.get("enable") and cur.get("server") and "/shelly/ws/" not in str(cur.get("server")) and not force:
+            raise RuntimeError(f"Ausgehender WebSocket ist schon auf {cur.get('server')} eingestellt (z. B. Home "
+                               "Assistant) – mit „trotzdem umstellen“ ersetzen.")
+        if not (cur.get("enable") and cur.get("server") == ws_url):
+            res = rpc(ip, "Ws.SetConfig", {"config": {"enable": True, "server": ws_url, "ssl_ca": "*"}},
+                      password=password) or {}
+            restart = restart or bool(res.get("restart_required"))
+    if restart:
         try:
             rpc(ip, "Shelly.Reboot", password=password, timeout=3)
         except Exception:
             pass
+    if password:
+        shellyws.set_dev(did, pw=password)   # fuer WebSocket und HTTP merken
     q("INSERT OR IGNORE INTO devices(id, first_seen) VALUES(?, strftime('%s','now'))", (did,))
     q("UPDATE devices SET ip=?, model=COALESCE(model, ?), gen=?, name=COALESCE(NULLIF(name,''), ?) WHERE id=?",
       (ip, info.get("model"), info.get("gen"), info.get("name"), did))
@@ -230,4 +255,5 @@ def connect(ip, password="", broker="", force=False):
         # Rauchmelder (Batterie): gleich als solcher fuehren – sonst gaelte sein Schlafen als Ausfall
         q("UPDATE devices SET comp='smoke:0', app=COALESCE(app, ?) WHERE id=? AND COALESCE(comp,'') NOT LIKE 'smoke:%'",
           (info.get("app"), did))
-    return {"id": did, "model": info.get("model"), "restarted": bool(res.get("restart_required"))}
+    shellyws.wake()                          # WebSocket zum Geraet gleich aufbauen
+    return {"id": did, "model": info.get("model"), "restarted": restart, "mqtt": bool(mqtt), "ws_out": bool(ws_out)}

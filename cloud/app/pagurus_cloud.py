@@ -61,11 +61,12 @@ import portal
 import roomctl
 import rolloauto
 import shade
+import shellyws
 import smoke
 import vision
 import voice
 import winopen
-from bus import BUS, check_offline, ht_overdue, seen, set_status
+from bus import BUS, check_offline, ht_overdue, on_frame, seen, set_status
 from core import (DATA, dev_name, KEEP_POWER_DAYS, OFFLINE_AFTER, TZ, alert, now_local, price_eur_kwh, q, qid,
                   set_setting, setting, today)
 
@@ -231,7 +232,7 @@ def user_delete(name: str, request: Request):
 def ping_devices(devs):
     """Lebenszeichen per RPC abfragen; liefert die Geraete, die geantwortet haben."""
     import concurrent.futures
-    if not devs or not BUS.connected:
+    if not devs:                                 # Weg waehlt BUS.rpc: WebSocket, MQTT oder HTTP
         return set()
 
     def one(d):
@@ -314,6 +315,7 @@ def startup():
     notify.start()                              # Empfaenger, Ruhezeiten, Tuer lange offen, Wasser
     tafelpost.start()                           # Telegram-Nachrichten an die Tafeln, mit „Gelesen“
     BUS.start()
+    shellyws.start(BUS, on_frame)               # Shelly Gen2+ per WebSocket (schnellster Weg), HTTP-Abfrage als Reserve
     engine.start(BUS)
     shade.start(BUS)
     covers.start(BUS)
@@ -369,6 +371,7 @@ app.include_router(notify.router)
 app.include_router(history.router)
 app.include_router(voice.router)
 app.include_router(anwesenheit.router)
+app.include_router(shellyws.router)
 
 
 @app.get("/")
@@ -414,6 +417,7 @@ def dev_row(r, latest=None):
         "last_seen": r["last_seen"], "comp": r["comp"], "status": st, "hermit": pag,   # Feldname bleibt (Oberflaeche, TV-App)
         "today_wh": wh, "today_cost": round(wh / 1000 * price_eur_kwh(), 2), "fw_new": None,
         "locked": bool(r["locked"]),
+        "via": shellyws.via(r["id"]),               # Weg der Meldungen: ws, wso, mqtt, http
     }
     if r["push"]:                                 # Taster/Tueroeffner: Knopf statt An/Aus
         out["push"] = r["push"]
@@ -1906,7 +1910,9 @@ async def gen2_connect(request: Request):
     d = await request.json()
     try:
         return await asyncio.to_thread(gen2.connect, str(d.get("ip", "")).strip(), d.get("password") or "",
-                                       str(d.get("broker") or "").strip(), bool(d.get("force")))
+                                       str(d.get("broker") or "").strip(), bool(d.get("force")),
+                                       d.get("mqtt", True) is not False, bool(d.get("ws_out")),
+                                       shellyws.out_url(request))
     except Exception as e:
         raise HTTPException(400, str(e))
 

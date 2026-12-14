@@ -1,5 +1,28 @@
 # Änderungen
 
+## Pagurus Cloud 1.82.0
+- **Shelly Gen2+ per WebSocket – immer der schnellste Weg** (`shellyws.py`). Die Cloud hält zu jedem Shelly
+  Gen2/Gen3/Gen4 mit bekannter IP einen WebSocket offen (`ws://<IP>/rpc`), ohne Einrichtung und ohne Neustart am
+  Gerät. Zustände und Ereignisse (Tasten, BLU, Scripte) kommen sofort, Befehle gehen direkt ohne Broker. Mit
+  Gerätepasswort per Digest SHA-256 im Rahmen (auch Firmware 2.x mit steigendem `nc`).
+- **Automatische Wegwahl mit Rückfall:** Befehle nehmen WebSocket → MQTT → HTTP, je nachdem, was gerade steht.
+  Der nächste Weg kommt nur dran, wenn der Befehl sicher nicht angekommen ist – nie nach einer Zeitüberschreitung.
+  Meldungen kommen auf allen Wegen an; dasselbe Ereignis über WebSocket und MQTT zählt nur einmal, Regeln laufen
+  nicht doppelt. Fällt nur MQTT aus, bleibt ein Gerät mit WebSocket online; fällt der WebSocket weg, fragt die
+  Cloud erst per HTTP nach, bevor sie „offline“ meldet.
+- **Ausgehender WebSocket** für Geräte hinter VLAN-/Firewall-Grenzen: Endpunkt `/shelly/ws/<Schlüssel>`, je Gerät
+  oder für alle Shellys auf Knopfdruck eingerichtet (`Ws.SetConfig`, fremde Ziele wie Home Assistant nur nach
+  Rückfrage). Befehle gehen auch über diesen Weg zurück.
+- **HTTP-Abfrage als Reserve:** Gen2+- und RiffOS-Geräte, die gerade weder per WebSocket noch per MQTT melden, fragt
+  die Cloud per HTTP ab (Standard alle 15 s, mit Rückzug bei Fehlern). RiffOS-Geräte mit ausgefallenem MQTT bleiben
+  so schalt- und sichtbar.
+- **Einstellungen → Geräte → Verbindungswege:** WebSocket an/aus, ausgehender WebSocket an/aus, Adresse für die
+  Geräte, neuer Schlüssel, Passwort (gemeinsam oder je Gerät), HTTP-Abfrage; Tabelle mit dem Weg je Gerät, Zustand
+  von WebSocket und MQTT, bevorzugtem Weg (*Automatisch*, *MQTT statt WebSocket*, *Nur HTTP*). Beim Einbinden von
+  Gen2+ sind MQTT (Reserveweg) und ausgehender WebSocket wählbar; das Passwort wird übernommen. Der Gerätedialog
+  zeigt die *Verbindung*. `SHELLY_WS=0` schaltet alles ab, `SHELLY_PASSWORD` gibt ein Passwort vor.
+- Gerätedialog: Zeilen nach „Taster“ stehen wieder richtig in ihren Spalten.
+
 ## Pagurus Cloud 1.81.0
 - **BLU-Taster (RC Button 4, Wall Switch 4, Button1) richtig eingebunden.** Ab Shelly-Firmware 1.6 melden
   Gen3/Gen4-Gateways Tastendrücke nicht mehr über eine `bthomesensor`-Komponente, sondern über das BLU-Gerät
