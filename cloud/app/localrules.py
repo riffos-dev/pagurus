@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 D.Koch – Pagurus Cloud
-"""Regeln im Geraet (Cloud 1.83.0, RiffOS ab 1.38.0).
+"""Regeln im Geraet (Cloud 1.84.0, RiffOS ab 1.38.0).
 
 Die Cloud bleibt Editor und Verwaltung. Einfache Regeln und Zeitplaene laufen direkt im RiffOS-Geraet – auch wenn
 Cloud, Broker, Router oder Internet ausfallen, und ohne Umweg ueber das Netz:
@@ -143,7 +143,28 @@ def _stock_pw(dev):
 
 
 def _rows():
-    return {r["id"]: r for r in q("SELECT id, name, comp, ip, info, gen, model, online, status, hidden FROM devices")}
+    return {r["id"]: r for r in q("SELECT id, name, comp, ip, info, gen, model, ver, online, status, hidden FROM devices")}
+
+
+def _vt(v):
+    try:
+        return tuple(int(x) for x in re.findall(r"\d+", str(v or ""))[:3])
+    except ValueError:
+        return ()
+
+
+def _no_rules(real, row):
+    """Warum ein Geraet keine Regeln ausfuehren kann (Text fuer die Oberflaeche)."""
+    name = dev_name(real)
+    if not (PAGURUS_ID.match(real) or str(_info(row).get("fw_id", "")).startswith(("pagurus", "hermit"))):
+        return f"{name}: kein RiffOS-Gerät"
+    try:
+        ver = row["ver"]
+    except (IndexError, KeyError):
+        ver = ""
+    if ver and _vt(ver) < (1, 38, 0):
+        return f"{name}: braucht RiffOS 1.38 (hat {ver})"
+    return f"{name}: ohne Regeln im Gerät (H&T/ESP32)" if ver else f"{name}: braucht RiffOS 1.38"
 
 
 # ======================= Uebersetzen =======================
@@ -230,7 +251,7 @@ def _addr(src_real, row, rows):
     if capable(base):
         return {"ip": base["ip"], "v": "u"}
     if PAGURUS_ID.match(tr) or str(_info(base).get("fw_id", "")).startswith(("pagurus", "hermit")):
-        raise Cloud(f"{name}: braucht RiffOS 1.38")
+        raise Cloud(_no_rules(tr, base))
     if SHELLY_ID.match(tr) and (base["gen"] or 0) >= 2:
         if _stock_pw(tr):
             raise Cloud(f"{name}: Shelly mit Passwort")
@@ -256,7 +277,8 @@ def _expand(target, mode):
 
 def _special(dev):
     """Geraete, die nicht ueber Shelly-RPC laufen (FRITZ, WiZ, Zigbee …) -> Grund."""
-    for mod, fn, label in (("fritz", "is_fritz", "FRITZ!DECT"), ("wiz", "is_wiz", "WiZ"), ("zigbee", "is_zb", "Zigbee"),
+    for mod, fn, label in (("fritz", "is_fritz", "FRITZ!DECT"), ("wiz", "is_wiz", "WiZ"), ("denon", "is_denon", "AV-Receiver"),
+                           ("zigbee", "is_zb", "Zigbee"),
                            ("elevate", "is_elevate", "Wall Display"), ("victron", "is_victron", "Victron"),
                            ("rtl433", "is_rtl", "Funkfühler")):
         try:
@@ -278,7 +300,7 @@ def _acts_for(src_real, pairs, rows, delay=0.0, covers=None):
             raise Cloud(f"Gerät {d} fehlt")
         sp = _special(_real(d))
         if sp:
-            raise Cloud(f"{dev_name(d)}: {sp}")
+            raise Cloud(f"{dev_name(d)}: {sp} nur über die Cloud")
         if (row["comp"] or "").startswith(("lock:", "climate:", "fan:", "ir:", "camera:")):
             raise Cloud(f"{dev_name(d)}: nur über die Cloud")
         acts = compile_act(row, mode)
@@ -343,7 +365,7 @@ def compile_rule(r, rows):
         raise Cloud("Auslöser-Gerät fehlt")
     base = rows.get(real) or row
     if not capable(base):
-        raise Cloud(f"{dev_name(real)}: braucht RiffOS 1.38" if PAGURUS_ID.match(real) else f"{dev_name(real)}: kein RiffOS-Gerät")
+        raise Cloud(_no_rules(real, base))
     e = {"id": r["id"]}
     comp = row["comp"] or "switch:0"
     if typ == "event":
@@ -452,7 +474,7 @@ def compile_sched(s, rows):
             if not row:
                 raise Cloud(f"Gerät {d} fehlt")
             if not capable(rows.get(real) or row):
-                raise Cloud(f"{dev_name(d)}: braucht RiffOS 1.38" if PAGURUS_ID.match(real) else f"{dev_name(d)}: kein RiffOS-Gerät")
+                raise Cloud(_no_rules(real, rows.get(real) or row))
             cv = covers.setdefault("all", [0])
             acts = _acts_for(real, [(d, mode)], rows, 0.0, cv)
             if acts:

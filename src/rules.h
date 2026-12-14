@@ -498,7 +498,10 @@ void rlTimes() {
   }
 }
 
-void rulesBegin() { rulesLoadKey(); rulesLoad(true); }
+void rulesBegin() {
+  rlSeq = RANDOM_REG32 & 0x7fffffff;           // nach Neustart nicht wieder bei 1 (Empfaenger kennt die alten Nummern)
+  rulesLoadKey(); rulesLoad(true);
+}
 
 void rulesLoop() {
   if (rlKeyOk && WiFi.status() == WL_CONNECTED) {
