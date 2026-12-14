@@ -695,6 +695,9 @@ def set_info(dev, d, live=True):
        d.get("ip"), d.get("name"), dev))
     if live:
         seen(dev)
+        if "rules_rev" in d or "rules" in d:       # RiffOS ab 1.38: Stand der Regeln im Geraet
+            import localrules
+            localrules.on_info(dev, merged)
 
 
 def set_ip(dev, ip):
@@ -910,6 +913,10 @@ EVENT_TEXT = {
 
 def on_event(dev, e):
     seen(dev)
+    if str(e.get("component", "")).startswith("rules:"):   # Regel im Geraet ausgefuehrt / Aktion fehlgeschlagen
+        import localrules
+        localrules.on_device_event(dev, e)
+        return
     if e.get("event") == "victron" and str(e.get("component", "")).startswith("script:"):
         victron.on_adv(dev, e.get("data") or {})       # Victron-Empfaenger-Script (Bluetooth)
         return

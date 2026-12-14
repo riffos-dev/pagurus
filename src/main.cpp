@@ -57,6 +57,8 @@
 
 // Alexa lokal (WeMo-/Hue-Emulation) – nicht bei Rollladen, Messfirmware und RF Bridge
 #define HAS_ALEXA (!IS_COVER && !IS_METER && !HAS_RF && !LITE && !NO_OUTPUT)
+// Regeln im Geraet (src/rules.h) – nicht beim H&T (schlaeft fast immer)
+#define HAS_RULES (!HAS_HT)
 
 // ======================= Konfiguration =======================
 struct Hook {
@@ -256,6 +258,9 @@ static const char* METHODS[] = {
   "MQTT.GetStatus", "MQTT.GetConfig", "MQTT.SetConfig",
 #if HAS_ALEXA
   "Alexa.GetStatus", "Alexa.GetConfig", "Alexa.SetConfig",
+#endif
+#if HAS_RULES
+  "Rules.Begin", "Rules.Add", "Rules.Commit", "Rules.Clear", "Rules.GetStatus", "Rules.Get", "Rules.Run",
 #endif
 };
 
@@ -707,8 +712,16 @@ void fireHook(const Hook& h, const String& ev) {
 }
 
 void mqttEvent(const String& ev, int cid);
+#if HAS_RULES
+void rulesEvent(const String& ev, int cid);
+void rulesInfo(JsonObject o);
+extern String rlRev;
+#endif
 void fireEvent(const String& ev, int cid = 0) {
   mqttEvent(ev, cid);
+#if HAS_RULES
+  rulesEvent(ev, cid);                      // Regeln im Geraet (Ausfuehrung in rulesLoop)
+#endif
 #if !LITE
   for (auto& h : cfg.hooks)
     if (h.enable && h.event == ev && h.cid == cid) fireHook(h, ev);
@@ -2517,6 +2530,9 @@ void deviceInfo(JsonObject o) {
   o["auth_en"] = cfg.authPass.length() > 0;
   if (cfg.authPass.length()) o["auth_domain"] = devId; else o["auth_domain"] = nullptr;
   o["type"] = GEN1_TYPE;   // fuer Gen1-Clients
+#if HAS_RULES
+  rulesInfo(o);            // Regeln im Geraet: Hoechstzahl + Stand (rules_rev) fuer die Cloud
+#endif
 }
 
 void switchStatus(JsonObject o, int c = 0) {
@@ -2890,6 +2906,9 @@ void sysStatus(JsonObject o) {
   o["flash_id"] = String(ESP.getFlashChipId(), HEX);
   o["ota_free"] = ESP.getFreeSketchSpace();
   o["cfg_rev"] = cfg.cfgRev; o["webhook_rev"] = cfg.hookRev;
+#if HAS_RULES
+  o["rules_rev"] = rlRev;
+#endif
   JsonObject au = o["available_updates"].to<JsonObject>();
   if (updAvailVer.length()) au["stable"]["version"] = updAvailVer;
 }
@@ -3101,9 +3120,15 @@ bool mqPub(const String& t, JsonDocument& d, bool retain = false) {
 // ======================= RPC =======================
 #define ERR(c, m) do { err = m; return c; } while (0)
 
+#if HAS_RULES
+int rulesRpc(const String& m, JsonVariantConst p, JsonDocument& out, String& err);
+#endif
 int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const String& src) {
   m.toLowerCase();
   if (m.startsWith("hermit.")) m = "pagurus." + m.substring(7);   // alte Namen (bis 1.21) weiter annehmen
+#if HAS_RULES
+  { int rc = rulesRpc(m, p, out, err); if (rc != -1) return rc; }
+#endif
 
   // ---- Shelly ----
   if (m == "shelly.getdeviceinfo") { deviceInfo(out.to<JsonObject>()); return 0; }
@@ -4378,6 +4403,10 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
   return 404;
 }
 
+#if HAS_RULES
+#include "rules.h"             // Regeln im Geraet (Cloud = Editor), Geraet-zu-Geraet per UDP
+#endif
+
 // ======================= HTTP =======================
 void sendJson(int code, const JsonDocument& d) {
   String s;
@@ -4921,6 +4950,9 @@ void setup() {
     }
   }
   loadEnergy();
+#if HAS_RULES
+  rulesBegin();
+#endif
 #if PM_ADE
   ade::init(PIN_SDA, PIN_SCL);
 #endif
@@ -5443,6 +5475,9 @@ void loop() {
   handleLed();
   processQueue();
   handleMqtt();
+#if HAS_RULES
+  rulesLoop();
+#endif
 #if HAS_ALEXA
   alexaLoop();
 #endif
