@@ -43,6 +43,7 @@ import fwmirror
 import gen2
 import hacompat
 import intercom
+import localrules
 import matter
 import heizung
 import history
@@ -283,6 +284,7 @@ def startup():
     anwesenheit.init_db()
     winopen.init_db()
     rolloauto.init_db()
+    core._add_col("schedules", "run", "TEXT DEFAULT 'auto'")   # auto = im Geraet, wenn moeglich (localrules)
     climate.init_db()
     panel.init_db()
     blu.BUS = BUS
@@ -318,6 +320,7 @@ def startup():
     BUS.start()
     shellyws.start(BUS, on_frame)               # Shelly Gen2+ per WebSocket (schnellster Weg), HTTP-Abfrage als Reserve
     engine.start(BUS)
+    localrules.start(BUS)                       # Regeln/Zeitplaene im RiffOS-Geraet (Cloud = Editor)
     shade.start(BUS)
     covers.start(BUS)
     rolloauto.start(BUS)                        # Automatik je Rollo (Zeiten, Beschattung, Sturm, Aussperrschutz)
@@ -1428,6 +1431,7 @@ async def scene_save(request: Request):
     if not acts:
         raise HTTPException(400, "Mindestens eine Aktion")
     vals = (name, int(d.get("sort") or 0), json.dumps(acts))
+    localrules.changed()
     if d.get("id"):
         q("UPDATE scenes SET name=?, sort=?, actions=? WHERE id=?", vals + (int(d["id"]),))
         return {"id": int(d["id"])}
@@ -1438,6 +1442,7 @@ async def scene_save(request: Request):
 def scene_delete(sid: int, request: Request):
     need(request, "admin")
     q("DELETE FROM scenes WHERE id=?", (sid,))
+    localrules.changed()
     return {"ok": True}
 
 
@@ -1454,6 +1459,8 @@ def schedules():
         d = dict(s)
         d["target_label"] = engine.target_label(s["target"])
         d["cond"] = json.loads(s["cond"]) if "cond" in s.keys() and s["cond"] else None
+        d["run"] = (s["run"] if "run" in s.keys() else None) or "auto"
+        d["place"] = localrules.place(f"s{s['id']}")
         try:
             t = engine.sched_time(s["time"], now_local().date())
             d["today"] = t.strftime("%H:%M") if t else None
@@ -1489,7 +1496,9 @@ async def schedule_save(request: Request):
           vals + (sid,))
     else:
         sid = qid("INSERT INTO schedules(name, enabled, days, time, target, action) VALUES(?,?,?,?,?,?)", vals)
-    q("UPDATE schedules SET cond=? WHERE id=?", (json.dumps(cond) if cond else None, sid))
+    q("UPDATE schedules SET cond=?, run=? WHERE id=?", (json.dumps(cond) if cond else None,
+                                                     "cloud" if d.get("run") == "cloud" else "auto", sid))
+    localrules.changed()
     return {"ok": True}
 
 
@@ -1530,6 +1539,7 @@ async def clocks_set(request: Request):
 def schedule_delete(sid: int, request: Request):
     need(request, "admin")
     q("DELETE FROM schedules WHERE id=?", (sid,))
+    localrules.changed()
     return {"ok": True}
 
 
@@ -1547,6 +1557,7 @@ def rules(request: Request):
         d["action"] = json.loads(r["action"] or "[]")
         if d["trig"].get("type") == "webhook" and r["token"]:
             d["hook_url"] = f"{base}/hook/{r['token']}"
+        d["place"] = localrules.place(f"r{r['id']}")
         out.append(d)
     return out
 
@@ -1591,6 +1602,10 @@ async def rule_save(request: Request):
         trig["op"] = "<" if trig.get("op") == "<" else ">"
     if not action:
         raise HTTPException(400, "Mindestens eine Aktion")
+    if trig.get("run") not in (None, "auto", "cloud"):
+        raise HTTPException(400, "Ausführung: auto oder cloud")
+    if trig.get("run") == "auto":
+        trig.pop("run")
     for a in action:
         if a.get("type") == "switch":
             _target_ok(a.get("target"))
@@ -1605,6 +1620,7 @@ async def rule_save(request: Request):
     else:
         tok = engine.new_token() if trig["type"] == "webhook" else None
         qid("INSERT INTO rules(name, enabled, trig, action, token) VALUES(?,?,?,?,?)", vals + (tok,))
+    localrules.changed()
     return {"ok": True}
 
 
@@ -1612,6 +1628,7 @@ async def rule_save(request: Request):
 def rule_delete(rid: int, request: Request):
     need(request, "admin")
     q("DELETE FROM rules WHERE id=?", (rid,))
+    localrules.changed()
     return {"ok": True}
 
 
@@ -1621,8 +1638,59 @@ def rule_run(rid: int, request: Request):
     r = q("SELECT * FROM rules WHERE id=?", (rid,), one=True)
     if not r:
         raise HTTPException(404, "Regel nicht gefunden")
+    if localrules.rule_local(rid):              # laeuft im Geraet: dort ausloesen (prueft den ganzen Weg)
+        dev = (localrules.plan()["items"].get(f"r{rid}") or {}).get("devs", [""])[0]
+        try:
+            BUS.rpc(dev, "Rules.Run", {"id": rid})
+            return {"ok": True, "where": "device", "dev": dev_name(dev)}
+        except Exception as e:
+            print(f"Regel {rid}: Test im Gerät fehlgeschlagen ({e}) – Cloud führt aus", flush=True)
     engine.fire({**dict(r), "enabled": 1, "trig": json.dumps({"type": "test"})}, "Test")
-    return {"ok": True}
+    return {"ok": True, "where": "cloud"}
+
+
+# ======================= Regeln im Geraet (localrules) =======================
+@app.get("/api/localrules")
+def localrules_get(request: Request):
+    """Ueberblick: an/aus, Schluessel, je RiffOS-Geraet Anzahl Regeln und Stand (aktuell/wird uebertragen/Fehler)."""
+    need(request, "admin")
+    return localrules.overview()
+
+
+@app.post("/api/localrules")
+async def localrules_set(request: Request):
+    """{"enabled": bool} und/oder {"new_key": true} (neuer Schluessel fuer Geraet-zu-Geraet)."""
+    need(request, "admin")
+    d = await request.json()
+    if "enabled" in d:
+        await asyncio.to_thread(localrules.set_enabled, bool(d["enabled"]))
+    if d.get("new_key"):
+        await asyncio.to_thread(localrules.new_key)
+    return await asyncio.to_thread(localrules.overview)
+
+
+@app.post("/api/localrules/sync")
+async def localrules_sync(request: Request):
+    """{"dev": id} oder {} (alle): Regeln jetzt (neu) uebertragen."""
+    need(request, "admin")
+    d = await request.json()
+    await asyncio.to_thread(localrules.build)
+    if d.get("dev"):
+        ok, msg = await asyncio.to_thread(localrules.sync, d["dev"], True)
+        res = {d["dev"]: [ok, msg]}
+    else:
+        res = {k: list(v) for k, v in (await asyncio.to_thread(localrules.sync_all, True)).items()}
+    return {"results": res, **(await asyncio.to_thread(localrules.overview))}
+
+
+@app.get("/api/localrules/{dev}")
+async def localrules_dev(dev: str, request: Request):
+    """Rules.GetStatus des Geraets (Uhr, Sonnenzeiten, UDP-Zaehler, Regeln mit „zuletzt“)."""
+    need(request, "admin")
+    try:
+        return await asyncio.to_thread(localrules.device_status, dev)
+    except Exception as e:
+        raise HTTPException(502, str(e))
 
 
 @app.api_route("/hook/{token}", methods=["GET", "POST"])

@@ -1,5 +1,48 @@
 # Änderungen
 
+## Pagurus Cloud 1.84.0
+- **Regeln im Gerät** (`localrules.py`, braucht RiffOS 1.38.0). Einfache Regeln und Zeitpläne laufen direkt in den
+  RiffOS-Geräten – Taster, Uhrzeit, Sonnenauf-/-untergang, Leistung und Add-on-Fühler schalten dann auch, wenn
+  Cloud, Broker, Router oder Internet ausfallen, und ohne Umweg übers Netz. Die Cloud bleibt der Editor: beim
+  Speichern entscheidet sie je Regel bzw. Zeitplan, ob er im Gerät oder in der Cloud läuft, und überträgt die
+  Tabelle (`Rules.Begin/Add/Commit` über den schnellsten Weg).
+- **Was ins Gerät geht:** Regeln mit Auslöser *Ereignis/Taster*, *Schalter an/aus*, *Leistung* oder *Messwert*
+  (Add-on-Fühler) an einem RiffOS-Gerät und Aktionen *Schalten* (Ein/Aus/Umschalten/Helligkeit/sanft bis 30 s,
+  Rollo auf/zu/Position, „nach x wieder aus“, Verzögerung), Bedingungen Wochentage und Zeitfenster. Zeitpläne
+  (Uhrzeit oder Sonne ± min, Wochentage) gehen als Zeitregel ins jeweilige Zielgerät; mehrere Rollos fahren wie
+  in der Cloud versetzt (feste Verzögerung je Rollo). Andere RiffOS-Geräte schaltet ein Gerät direkt per UDP
+  (Port 8268, mit dem Schlüssel der Cloud signiert, quittiert, 3 Versuche), Original-Shellys Gen2+ ohne Passwort
+  per HTTP.
+- **Was in der Cloud bleibt** (mit Grund an der Regel): Anwesenheit, Kamera/Klingel/Sperre, Nuki, WiZ, Zigbee,
+  FRITZ!DECT, AV-Receiver, Klima/Ventilator, Rollos mit Sturm-/Frost-/Aussperrschutz, Rollo umschalten, sanftes
+  Dimmen über 30 s, Original-Shellys mit Passwort, Geräte ohne RiffOS 1.38, Auslöser online/offline/URL/Rauch/
+  Fertig. Gemischte Zeitpläne: Geräte mit Regeln schalten selbst, den Rest schaltet die Cloud.
+- **Benachrichtigungen** einer Regel schickt weiter die Cloud, sobald das Gerät „ausgelöst“ meldet; „zuletzt“ wird
+  aktualisiert. Quittiert ein anderes Gerät eine Aktion nicht, schaltet die Cloud auf ihrem Weg nach (nur Ein/Aus/
+  Position, nie Umschalten) und meldet das.
+- **Kein Doppelschalten:** Die Cloud lässt eine Regel bzw. einen Zeitplan nur aus, wenn das Gerät genau den Stand
+  (`rules_rev`) meldet, den sie übertragen hat, und die Regel darin steht. Abgleich beim Speichern, wenn ein Gerät
+  online kommt oder einen anderen Stand meldet, sonst jede Minute; Fehler mit Rückzug.
+- Oberfläche: Plakette *im Gerät* / *Cloud* / *teils im Gerät* an jeder Regel und jedem Zeitplan (Hinweis mit
+  Grund), Auswahl *Ausführung: im Gerät, wenn möglich / nur in der Cloud* in beiden Dialogen. *Einstellungen →
+  Geräte → Regeln im Gerät*: an/aus, Schlüssel (neu erzeugen), Tabelle je Gerät mit Stand, *Zustand* (Zähler,
+  Regeln, Uhr) und *neu übertragen*. „Test“ an einer Regel im Gerät löst sie im Gerät aus. `LOCAL_RULES=0` in der
+  .env schaltet alles ab.
+
+## Pagurus OS 1.38.0
+- **Regeln im Gerät** (`src/rules.h`, alle ESP8266-Varianten außer H&T): Tabelle mit bis zu 32 Regeln (1-MB-Geräte
+  16) in `/rules.jl`, von der Pagurus Cloud gepflegt. Auslöser Ereignis (Taster, Schalter, Rollo …), Leistung über/
+  unter W für s, Messwert der Add-on-Fühler mit Hysterese, Uhrzeit oder Sonnenauf-/-untergang ± min (eigene
+  Rechnung, Standort kommt von der Cloud); Bedingungen Wochentage und Zeitfenster; bis 8 Aktionen mit Verzögerung
+  am eigenen Gerät, an anderen RiffOS-Geräten (UDP 8268, HMAC-SHA256, Quittung, Wiederholungsschutz, Zeitfenster
+  120 s, nur Schalt-/Licht-/Rollobefehle) oder an Original-Shellys (HTTP).
+- Zeitregeln brauchen die Uhrzeit (NTP, z. B. vom DHCP-Add-on); ohne Uhr laufen nur Ereignisregeln. Was heute schon
+  gelaufen ist, steht im RTC-Speicher – kein Doppellauf nach Neustart, verpasste Zeiten bis 10 min nachgeholt.
+  Schleifenschutz: eine Regel, die sich selbst immer wieder auslöst, wird angehalten.
+- RPC `Rules.Begin {rev, n, key, lat, lon}`, `Rules.Add {i, r}`, `Rules.Commit {rev}`, `Rules.Clear`, `Rules.Get`,
+  `Rules.GetStatus`, `Rules.Run {id}`; `rules`/`rules_rev` in Geräteinfo und `Sys.GetStatus`. Nach dem Auslösen
+  meldet das Gerät `rules:<id>` *fired* bzw. *failed* per MQTT an die Cloud.
+
 ## Pagurus Cloud 1.83.0
 - **Denon-/Marantz-AV-Receiver** (`denon.py`), lokal ohne Hersteller-Cloud. Einbinden per IP unter
   *Einstellungen → Geräte → Denon-/Marantz-Receiver*. Der Receiver ist ein Gerät `denon-<MAC>` mit Schalter

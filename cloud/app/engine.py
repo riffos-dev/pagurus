@@ -451,7 +451,14 @@ def _schedules():
             if cond and not presence_ok(json.loads(cond)):
                 continue                                 # Anwesenheit passt (noch) nicht – im Zeitfenster weiter pruefen
             q("UPDATE schedules SET last_run=? WHERE id=?", (key, s["id"]))
-            errs = do_switch(s["target"], s["action"], auto_ttl(), True, f"Zeitplan „{s['name']}“")
+            import localrules
+            pairs = localrules.cloud_pairs(s["id"], s["target"], s["action"])
+            if pairs is None:                            # kein Geraet fuehrt diesen Zeitplan selbst aus
+                errs = do_switch(s["target"], s["action"], auto_ttl(), True, f"Zeitplan „{s['name']}“")
+            else:                                        # nur die Ziele, die nicht im Geraet laufen
+                errs = []
+                for d, m in pairs:
+                    errs += do_switch(f"dev:{d}", m, auto_ttl(), True, f"Zeitplan „{s['name']}“")
             if errs:
                 alert("cloud", "rule", f"Zeitplan „{s['name']}“: " + "; ".join(errs))
 
@@ -496,6 +503,10 @@ def auto_ttl(trig=None):
 
 def fire(rule, why=""):
     trig = json.loads(rule["trig"])
+    if trig.get("type") != "test":
+        import localrules
+        if localrules.rule_local(rule["id"]):
+            return False                             # laeuft im Geraet (localrules) – Meldung kommt als rules:<id>
     if not rule["enabled"] or not _in_window(trig):
         return False
     if trig.get("presence") and not presence_ok(trig["presence"]):
