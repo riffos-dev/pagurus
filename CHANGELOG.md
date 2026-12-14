@@ -1,5 +1,26 @@
 # Änderungen
 
+## Pagurus Cloud 1.85.0
+- **DHCP + DNS für mehrere Netze (VLANs).** Das Add-on DHCP/DNS vergibt Adressen jetzt auch in weiteren Netzen,
+  z. B. VLAN 5 (`192.168.5.0/24`) neben dem Gerätenetz. *Einstellungen → Netz → + Netz*; jedes Netz hat eigene
+  Betriebsart (Aus/Nur mitlesen/Aktiv), Bereich, Gateway, Lease-Dauer, DNS- und Zeitserver-Angabe und eigene feste
+  Adressen. Domain, DNS-Weiterleitung und Namen gelten für alle Netze.
+- **Prüfung auf fremde DHCP-Server je Netz:** Test-Anfrage und Mitlesen laufen in jedem Netz mit eigenem Bein; ein
+  fremder Server (Technitium, Router) sperrt nur das Netz, in dem er antwortet. Meldungen nennen das Netz.
+- **Feste Adressen je Netz** (Tabelle `dhcp_res` mit Spalte `scope`, wird beim ersten Start einmalig umgebaut): ein
+  Gerät kann in zwei Netzen je eine feste Adresse haben; das Netz ergibt sich aus der Adresse. *Adressen* zeigt das
+  gewählte Netz oder alle.
+- **Technitium je Netz:** *Übernehmen*, *DHCP im Technitium aus/wieder an* wirken auf den Technitium-Bereich des
+  oben gewählten Netzes (z. B. „vlasn5“). Lease-Zeiten aus Technitium (ISO mit `Z`) werden jetzt als UTC gelesen –
+  vorher eine Stunde zu früh abgelaufen.
+- **Zweites Bein des Dienstes:** `docker-compose.dhcp2.yml` (macvlan, `DHCP2_PARENT`, `DHCP2_IP`, `DHCP2_SUBNET`,
+  `DHCP2_GATEWAY`). Ohne Bein geht ein DHCP-Relay im Router (Haken *per DHCP-Relay*). Anleitung im README unter
+  „Weiteres Netz einrichten“.
+- **Dienst pagurus-dhcp 1.2.0:** `config.json` bekommt `scopes[]` (Hauptnetz bleibt oben, ein älterer Dienst
+  arbeitet damit unverändert weiter), `state.json` `scopes{}`; Leases/gesehene Geräte weiterer Netze unter
+  `mac@netz`. Antworten an Relays gehen über den ungebundenen Socket.
+- Anwesenheit liest Leases aller Netze (z. B. Handys im VLAN 5).
+
 ## Pagurus Cloud 1.84.1
 - **Denon/Marantz: Klangmodus wird angezeigt.** Die Gerätekarte zeigt, was der Receiver gerade spielt (z. B.
   *Klang: Dolby Audio - Dolby Surround*), gelesen über `AppCommand.xml` (Modelle ab 2016).

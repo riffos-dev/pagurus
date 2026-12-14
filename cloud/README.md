@@ -432,6 +432,11 @@ damit per Name schalten statt per IP.
   und die bisherige Adresse wird als feste Adresse eingetragen – die IP bleibt gleich. Nur bei aktivem Pagurus-DHCP.
 - **Aktionen per Name:** liest die Webhooks aller Pagurus-/Shelly-Geräte, stellt IP-URLs auf Namen um und ordnet
   Ziele zu, die es nicht mehr gibt. Vorher wird das Gerät gesichert.
+- **Mehrere Netze (VLANs, ab Cloud 1.85.0 / Dienst 1.2.0):** neben dem Gerätenetz weitere Netze mit **+ Netz**, z. B.
+  `192.168.5.0/24`. Jedes Netz hat eigene Betriebsart (Aus/Nur mitlesen/Aktiv), Bereich, Gateway, Lease-Dauer,
+  feste Adressen und eine eigene Prüfung auf fremde DHCP-Server – ein fremder Server in VLAN 5 sperrt nur VLAN 5.
+  Domain, DNS-Weiterleitung und die Namen gelten für alle Netze (`note-tablet.lan` geht aus jedem Netz). Der Dienst
+  braucht im Netz ein eigenes Bein (zweite Karte, siehe *Weiteres Netz einrichten*) oder ein DHCP-Relay im Router.
 - **Zeitserver (NTP, ab Dienst 1.1.0):** antwortet auf Port 123/UDP mit der Uhr des Rechners, unabhängig von der
   DHCP-Betriebsart – die Geräte behalten die richtige Zeit auch ohne Internet (der Rechner läuft mit seiner
   gepufferten Uhr weiter). Per DHCP-Option 42 mitgegeben (abschaltbar). Shellys werten die Option nicht aus:
@@ -474,6 +479,32 @@ Danach wie oben ab Schritt 2 (Schritt 3 entfällt).
 prüfen) → **Aktiv** → **DHCP im Technitium aus**. Läuft der DHCP (auch) im Router, z. B. Omada *Netzwerk → DHCP-Server*,
 dort ebenfalls aus – *Jetzt prüfen* zeigt, welcher Server noch antwortet. Pagurus übernimmt innerhalb einer Minute,
 nachdem kein anderer mehr antwortet. Zurück: *wieder an* und *Aus*.
+
+### Weiteres Netz einrichten (z. B. VLAN 5)
+
+1. Karte im VLAN, ohne IP (Proxmox, LXC): `pct set <CTID> -net2 name=eth2,bridge=vmbr0,tag=5,firewall=0`
+   (VM: `qm set <VMID> -net2 virtio,bridge=vmbr0,tag=5,firewall=0`). Bridge wie bei der Karte im Gerätenetz;
+   hängt das VLAN an einer eigenen Brücke, die nehmen und `tag` weglassen. Im Container in
+   `/etc/network/interfaces`: `auto eth2` und `iface eth2 inet manual`, dann `ifup eth2`; `ip -br link` zeigt sie
+   *UP*. Ist die vorhandene Karte ein Trunk, geht statt einer neuen Karte auch
+   `DHCP2_PARENT=eth1.5` (Docker legt das VLAN-Unterinterface selbst an).
+2. `.env` ergänzen (Adresse frei und außerhalb jedes Bereichs):
+   ```
+   COMPOSE_FILE=docker-compose.yml:docker-compose.dhcp.yml:docker-compose.dhcp2.yml
+   DHCP2_PARENT=eth2
+   DHCP2_IP=192.168.5.3
+   DHCP2_SUBNET=192.168.5.0/24
+   DHCP2_GATEWAY=192.168.5.1
+   ```
+   dann `docker compose up -d --build dhcp`. Die Standardroute des Dienstes bleibt im Gerätenetz.
+3. Cloud → *Einstellungen → Netz* → **+ Netz** (Name, `192.168.5.0/24`). Das Netz zeigt dann seine Karte und
+   „Adresse 192.168.5.3“.
+4. Umstieg wie oben, mit dem neuen Netz oben ausgewählt: **Übernehmen** (Technitium-Bereich des Netzes) →
+   **Nur mitlesen** → *Jetzt prüfen* zeigt alle DHCP-Server im VLAN (Technitium, Router) → **Aktiv** →
+   **DHCP im Technitium aus**, im Router für dieses VLAN DHCP aus. Feste Adressen im Netz unter *Adressen*.
+
+Ohne zweite Karte: im Router für das VLAN ein DHCP-Relay auf `DHCP_IP` (z. B. 192.168.3.3) und beim Netz den Haken
+*Anfragen kommen per DHCP-Relay* setzen. Dann gibt es dort keine Prüfung auf fremde Server.
 
 Neue feste Adresse eines Geräts gilt beim nächsten Verlängern (halbe Lease-Dauer) oder sofort nach **neu verbinden**.
 Läuft der Dienst nicht, behalten die Geräte ihre Adresse bis zum Ablauf der Lease (Pagurus OS danach mit Ersatz-IP).
@@ -715,6 +746,7 @@ Sicherung: den Ordner `data/` kopieren.
 | `TUYA` | `0` (Standard) = ohne, `1` = Add-on Tuya mitbauen (Tuya-BLE-Gateway-Fühler, Knopf *Tuya-Schlüssel …*) |
 | `WIZ` | `1` (Standard) = WiZ-Lampen/-Steckdosen lokal steuern, `0` = aus (keine Suche, keine Abfrage) |
 | `DHCP` | `0` (Standard) = aus, `1` = Add-on DHCP + DNS (mit `COMPOSE_FILE`, `DHCP_PARENT`, `DHCP_IP`, `DHCP_SUBNET`, `DHCP_GATEWAY`, siehe „DHCP und DNS“) |
+| `DHCP2_PARENT`, `DHCP2_IP`, `DHCP2_SUBNET`, `DHCP2_GATEWAY` | zweites Bein des DHCP-Dienstes in einem weiteren Netz/VLAN (mit `docker-compose.dhcp2.yml` in `COMPOSE_FILE`), siehe „Weiteres Netz einrichten“ |
 | `DNS_PORT` | Port des DNS-Servers im Add-on (Standard 53, `0` = kein DNS) |
 | `ZIGBEE` | `0` (Standard) = aus, `1` = Add-on Zigbee (mit `COMPOSE_FILE`, `ZIGBEE_PORT` bzw. `ZIGBEE_USB`, `ZIGBEE_ADAPTER`, siehe „Zigbee“) |
 | `ZIGBEE_CHANNEL`, `ZIGBEE_WEB_PORT`, `ZIGBEE_TOPIC` | Zigbee-Funkkanal (Standard 25, nur vor dem ersten Anlernen ändern), Port der Zigbee2MQTT-Oberfläche (8091), MQTT-Grundthema (`zigbee2mqtt`) |
