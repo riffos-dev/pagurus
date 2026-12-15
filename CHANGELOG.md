@@ -1,5 +1,19 @@
 # Änderungen
 
+## Pagurus Cloud 1.87.0
+- **Werbefilter im DNS** (wie AdGuard Home/Pi-hole), Teil des Add-ons DHCP + DNS: *Einstellungen → Werbefilter*.
+  Sperrt Werbung, Tracking und Schadseiten für alle Geräte, die den Pagurus-DNS nutzen, samt Unterdomains.
+  Filterlisten zum Anhaken (AdGuard DNS-Filter und HaGeZi Bedrohungen vorausgewählt, HaGeZi Light/Normal/Pro, OISD,
+  StevenBlack, Erwachseneninhalte, Glücksspiel) und eigene Listen (Adblock-, Hosts- oder Domain-Format), Laden alle
+  24 h in einem eigenen Prozess (`dnsfilter_build.py`). Eigene Ausnahmen und Sperren, Filter je Gerät/Netz an/aus,
+  Pause 10 min/1 h, CNAME-Prüfung, Firefox-DoH und iCloud Private Relay abschalten, Antwort 0.0.0.0 oder NXDOMAIN.
+  Statistik der letzten 24 h (Diagramm je Stunde, häufigste gesperrte/angefragte Domains, Geräte), Protokoll der
+  letzten 500 Anfragen mit *erlauben*/*sperren*/*warum?*. `DNSFILTER=0` blendet den Filter aus.
+- **Dienst pagurus-dhcp 1.3.0:** Filter im DNS. Listen als sortierte 64-Bit-Hashes (8 Byte je Domain, 330 000
+  Domains ≈ 2,6 MB), Prüfung ≈ 5 µs je Anfrage. Liest `filter.json` und `filter/block.bin`, schreibt
+  `filter_state.json`/`filter_stats.json`. Größerer Empfangspuffer für DNS-Spitzen. Ohne `filter.json` arbeitet er
+  wie bisher. Der Cloud-Updater baut den Dienst mit; von Hand: `docker compose up -d --build dhcp`.
+
 ## Pagurus Cloud 1.86.0
 - **Übernahme aus Technitium entfernt.** Der DHCP/DNS der Cloud läuft jetzt allein; Karte *Übernahme aus Technitium*
   (Verbindung testen, Übernehmen, DHCP im Technitium aus/wieder an) und `/api/dhcp/technitium` sind weg. Beim Start
