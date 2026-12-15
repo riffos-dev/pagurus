@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.89.1
+- **Drucker: Name im Netz „RiffOS“ statt Rechnername.** AirPrint/mDNS zeigt den Drucker jetzt als
+  „<Druckername> @ RiffOS“ mit Adresse `RiffOS.local` (bisher „brother @ hermitcloud“). Einstellbar über
+  `DRUCKER_HOSTNAME` in der `.env` bzw. beim Installieren des Plugins. Der Rechnername selbst bleibt unverändert.
+- Ein geänderter Druckername wird sofort neu angekündigt (Freigabe kurz aus/an), bisher erst nach Neustart von CUPS.
+  Dienst `pagurus-drucker` 1.0.1.
+
 ## Pagurus Cloud 1.89.0
 - **Neues Plugin Drucker (Warteschlange).** Dienst `pagurus-drucker` (CUPS, `docker-compose.drucker.yml`, Host-Netz,
   Port 631): Handys, PCs und Tablets drucken an die Cloud, die Aufträge warten dort, bis der Drucker wach und
