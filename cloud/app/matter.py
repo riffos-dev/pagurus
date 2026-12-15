@@ -27,6 +27,7 @@ Befehl schaltet um, gemeldet wird der zuletzt verlangte Zustand (wie bei der Hue
 """
 import json
 import math
+import os
 import re
 import threading
 import time
@@ -36,6 +37,7 @@ from fastapi import APIRouter, HTTPException, Request
 from core import q, set_setting, setting, dev_name
 
 router = APIRouter()
+ENABLED = os.environ.get("MATTER", "1").strip().lower() not in ("0", "false", "no", "nein", "off", "aus")   # Plugin Matter-Bridge
 T = "pagurus-cloud/matter"
 OLD_T = "hermit-cloud/matter"               # alte Bridge (bis 1.37), siehe oben
 DOOR_RE = re.compile(r"t(ü|ue)r|schlo(ss|ß)|falle|\btor\b|garage|door|lock|öffner|oeffner", re.I)
@@ -377,6 +379,8 @@ def _effect(dev, r, sid):
 def start(bus):
     global BUS
     BUS = bus
+    if not ENABLED:
+        return
     threading.Thread(target=_loop, daemon=True).start()
 
 

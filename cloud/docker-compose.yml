@@ -51,6 +51,14 @@ services:
       VOICE_URL: ${VOICE_URL:-http://voice:10300}
       ANWESENHEIT: ${ANWESENHEIT:-1}   # Anwesenheit (wer ist zuhause: WLAN/Omada, Bluetooth, Gesicht, URL); 0 = aus
       RTL433: ${RTL433:-1}         # Funkfühler/Wetterstationen 433 MHz (rtl_433); 0 = aus
+      # Plugins (Einstellungen → Plugins schaltet sie über den Updater; fehlt ein Wert, gilt der Standard hier)
+      VISION: ${VISION:-1}         # Erkennung in Kamerabildern (Bibliotheken im Image, siehe build oben)
+      TUYA: ${TUYA:-0}             # Tuya-BLE-Gateway (Bibliotheken im Image)
+      MATTER: ${MATTER:-1}         # Matter-Bridge (Dienst matter)
+      DENON: ${DENON:-1}           # Denon-/Marantz-Receiver
+      FRITZ: ${FRITZ:-1}           # FRITZ!DECT ueber die FRITZ!Box
+      VICTRON: ${VICTRON:-1}       # Victron per Bluetooth
+      NTFY: ${NTFY:-0}             # eigener Push-Server (Dienst ntfy, Profil ntfy)
       TZ: ${TZ:-Europe/Berlin}
     ports:
       - "${WEB_PORT:-8080}:8080"
@@ -64,6 +72,7 @@ services:
     build: ./matter
     image: pagurus-matter:latest
     container_name: pagurus-matter
+    scale: ${MATTER:-1}            # Plugin Matter-Bridge: MATTER=0 in der .env = kein Container
     restart: unless-stopped
     depends_on: [mosquitto]
     network_mode: host

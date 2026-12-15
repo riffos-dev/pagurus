@@ -71,3 +71,63 @@ begin
   Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -Command "Get-Process python,mosquitto -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ''' + ExpandConstant('{app}') + '\*'' } | Stop-Process -Force"', '', SW_HIDE, ewWaitUntilTerminated, rc);
   Result := '';
 end;
+
+// Plugins: Auswahl nur bei der Erstinstallation (gibt es daten\einstellungen.txt schon, bleibt alles, wie es ist).
+// Der erste Start (start.py) übernimmt daten\plugins-auswahl.txt in einstellungen.txt. Unter Windows gibt es nur
+// die Plugins ohne eigene Dienste; die Liste entspricht PLUGIN_FLAGS in start.py.
+var
+  PluginPage: TInputOptionWizardPage;
+
+const
+  PluginCount = 6;
+
+function PluginFlag(i: Integer): String;
+begin
+  case i of
+    0: Result := 'WIZ';
+    1: Result := 'DENON';
+    2: Result := 'FRITZ';
+    3: Result := 'VICTRON';
+    4: Result := 'ANWESENHEIT';
+  else
+    Result := 'HISTORY';
+  end;
+end;
+
+procedure InitializeWizard;
+begin
+  PluginPage := CreateInputOptionPage(wpSelectDir, 'Plugins',
+    'Welche Plugins sollen gleich mit installiert werden?',
+    'Die Grundversion enthält Geräte, Räume, Automatik, Energie, Firmware und Sicherungen. ' +
+    'Plugins lassen sich später jederzeit unter Einstellungen → Plugins installieren und löschen.', False, False);
+  PluginPage.Add('WiZ-Lampen und -Steckdosen');
+  PluginPage.Add('Denon-/Marantz-Receiver');
+  PluginPage.Add('FRITZ!DECT über die FRITZ!Box');
+  PluginPage.Add('Victron per Bluetooth');
+  PluginPage.Add('Anwesenheit (wer ist zuhause)');
+  PluginPage.Add('Verlauf (Messwerte langfristig, Diagramme)');
+  PluginPage.Values[5] := True;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PluginPage <> nil) and (PageID = PluginPage.ID) and
+            FileExists(ExpandConstant('{app}\daten\einstellungen.txt'));
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  i: Integer;
+  S: String;
+begin
+  if (CurStep = ssPostInstall) and not FileExists(ExpandConstant('{app}\daten\einstellungen.txt')) then
+  begin
+    S := '# Plugin-Auswahl aus dem Setup (der erste Start uebernimmt sie nach einstellungen.txt)' + #13#10;
+    for i := 0 to PluginCount - 1 do
+      if PluginPage.Values[i] then
+        S := S + PluginFlag(i) + '=1' + #13#10
+      else
+        S := S + PluginFlag(i) + '=0' + #13#10;
+    SaveStringToFile(ExpandConstant('{app}\daten\plugins-auswahl.txt'), S, False);
+  end;
+end;

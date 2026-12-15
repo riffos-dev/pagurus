@@ -115,13 +115,14 @@ dialog{width:calc(100vw - 16px);max-width:none;padding:14px}
 <div class="card" style="margin-top:0"><div class="scroll"><table id="bells"></table></div>
 <p class="l">Klingeln kommt von einem Eingang eines Shelly Gen2+ (z. B. i4 im Taster-Modus, mit der Cloud verbunden) oder per URL-Aufruf (Shelly-Aktion „Taster gedrückt“ → URL). Beim Klingeln: Meldung, Push mit Bild der ersten Kamera und Einblendung auf den Fernsehern (Pagurus-TV-App).</p></div>
 <div class="card"><h2>Letzte Ereignisse</h2><div class="scroll"><table id="camev"></table></div></div>
-<div class="row sp"><h3 style="margin:16px 0 8px">Erkennung: Gesichter, QR-Codes, Kennzeichen</h3><button class="bt g admin-only" onclick="visCfgDlg()">Einstellungen</button></div>
+<div id="vis_wrap"><div class="row sp"><h3 style="margin:16px 0 8px">Erkennung: Gesichter, QR-Codes, Kennzeichen</h3><button class="bt g admin-only" onclick="visCfgDlg()">Einstellungen</button></div>
 <div class="card" style="margin-top:0"><div id="vstat" class="vst"></div><div class="scroll"><table id="vcams"></table></div></div>
 <div class="card"><div class="row sp"><h2>Personen</h2><button class="bt s admin-only" onclick="visPerson()">Person hinzufügen</button></div><div id="vpers"></div>
 <p class="l">Pro Person 3–5 Fotos von vorn, gern bei unterschiedlichem Licht. Fotos hochladen, das aktuelle Bild einer Kamera nehmen oder unten im Verlauf ein unbekanntes Gesicht zuordnen.</p></div>
 <div class="card"><div class="row sp"><h2>Bekannte QR-Codes und Kennzeichen</h2><div class="row admin-only" style="gap:6px"><button class="bt s" onclick="visCode('qr')">QR-Code</button><button class="bt s" onclick="visCode('plate')">Kennzeichen</button></div></div><div class="scroll"><table id="vcodes"></table></div></div>
 <div class="card"><div class="row sp"><h2>Erkannt</h2><div class="row" style="gap:6px"><button class="bt g s" onclick="visLogExport()">Als Datei sichern</button><button class="bt r s admin-only" onclick="visLogClear()">Liste leeren</button><select id="vlk" onchange="loadVisLog()"><option value="">alles</option><option value="face">Gesichter</option><option value="qr">QR-Codes</option><option value="plate">Kennzeichen</option></select></div></div><div class="scroll"><table id="vlog" class="vlog"></table></div>
 <p class="l">Regeln (Automatik → Ereignis, Gerät = Kamera): <code>face.known</code>, <code>face.unknown</code>, <code>face.&lt;person&gt;</code>, <code>qr.known</code>, <code>qr.unknown</code>, <code>qr.&lt;code&gt;</code>, <code>plate.known</code>, <code>plate.unknown</code>, <code>plate.&lt;kennzeichen&gt;</code> – der Kurzname steht jeweils dabei. MQTT: <code id="vmq">pagurus-cloud/vision/&lt;kamera&gt;/face|qr|plate</code> (JSON).</p></div>
+</div>
 </section>
 
 <section class="tab" id="wa">
@@ -256,7 +257,7 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 </section>
 
 <section class="tab" id="se">
-<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funk</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="flt" id="se_flt" style="display:none">Werbefilter</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
+<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="pl">Plugins</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="mt" id="se_mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funk</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="flt" id="se_flt" style="display:none">Werbefilter</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
 <div class="row"><span class="l" id="me"></span><button class="bt g s" id="lo" onclick="logout()" style="display:none">Abmelden</button></div></div>
 <div data-sg="allg" class="card admin-only"><h2>Ansicht</h2><label class="ck"><input type="checkbox" id="s_navall" style="width:auto" onchange="saveNavAll()"> Alle Bereiche anzeigen, auch ungenutzte</label><p class="l" style="margin:6px 0 0">Sonst blendet die Cloud Bereiche ohne Geräte aus (z. B. Kameras, Warmwasser, Beschattung) – zum Einrichten hier einschalten.</p>
 <label class="ck" style="margin-top:10px;display:block"><input type="checkbox" id="s_cvdev" style="width:auto" onchange="saveCvDev()"> Rollos auch unter „Geräte“ zeigen</label><p class="l" style="margin:6px 0 0">Aus: Rollos stehen nur in der Rubrik „Rollos“.</p></div>
@@ -430,7 +431,7 @@ sieht und bedient genau die ausgewählten Kacheln, ohne Anmeldung.<br>
 <div class="row" style="margin-top:8px"><button class="bt g" onclick="adCfg()">Speichern</button><span class="l" id="ad_st"></span></div>
 <div class="scroll"><table id="adtab" style="margin-top:8px"></table></div></div>
 
-<div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">FRITZ!DECT über die FRITZ!Box</h2><span id="fz_st" class="l"></span></div>
+<div data-sg="dev" class="card admin-only" id="fz_card"><div class="row sp"><h2 style="margin:0">FRITZ!DECT über die FRITZ!Box</h2><span id="fz_st" class="l"></span></div>
 <p class="l">Steckdosen (DECT 200/210, Smart Energy), Heizkörperregler (DECT 301/302, Comet DECT), Lampen (DECT 500) und Fühler (DECT 440, Repeater, Kontakte) erscheinen als eigene Geräte und lassen sich wie Shellys schalten, in Regeln, Szenen, Zeitplänen und über Matter nutzen.
 In der FRITZ!Box unter <b>System → FRITZ!Box-Benutzer</b> einen Benutzer mit dem Recht <b>Smart Home</b> anlegen und hier eintragen.</p>
 <div class="f"><label>FRITZ!Box</label><input id="fz_h" placeholder="z. B. 192.168.3.1 oder fritz.box">
@@ -460,7 +461,7 @@ Vorher in der WiZ-App unter <b>Einstellungen → Sicherheit</b> <b>„Lokal zula
 <div class="row" style="margin-top:8px"><button class="bt" id="wz_sc" onclick="wzScan()">Jetzt suchen</button><button class="bt g" onclick="wzSave()">Speichern</button><button class="bt g s" onclick="run(loadWz)">Neu laden</button><button class="bt r s" id="wz_kd" onclick="wzKeyDel()">Schlüssel löschen</button></div>
 <div class="scroll"><table id="wztab" style="margin-top:8px"></table></div></div>
 
-<div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Victron per Bluetooth</h2><button class="bt g s" onclick="run(loadVc)">Neu laden</button></div>
+<div data-sg="dev" class="card admin-only" id="vc_card"><div class="row sp"><h2 style="margin:0">Victron per Bluetooth</h2><button class="bt g s" onclick="run(loadVc)">Neu laden</button></div>
 <p class="l">Messwerte wie in VictronConnect (SmartSolar/BlueSolar MPPT, SmartShunt/BMV, Battery Sense, Orion, Phoenix, Blue Smart IP22/65, MultiPlus/Quattro mit VE.Bus-Dongle, Multi RS, Lithium Smart, Lynx Smart BMS, BatteryProtect) – lokal, ohne GX und VRM, nur lesen.
 Empfänger ist ein Shelly Gen2+/Gen3/Gen4 mit Original-Firmware in Bluetooth-Reichweite (bis ca. 10–20 m): Die Cloud spielt das Script <code>pagurus-victron</code> auf und schaltet Bluetooth ein.
 Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → <b>Instant Readout über Bluetooth</b> einschalten → Schlüssel <b>Anzeigen</b> und hier eintragen.</p>
@@ -538,6 +539,10 @@ Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → 
 <div data-sg="zu" class="card admin-only"><div class="row sp"><h2 style="margin:0">Benutzer</h2><button class="bt" onclick="userDlg()">Benutzer anlegen</button></div>
 <p class="l">Administrator: alles · Benutzer: schalten und quittieren · Betrachter: nur ansehen</p><table id="utab"></table></div>
 
+<div data-sg="pl" class="card admin-only" id="pl_card"><div class="row sp"><h2 style="margin:0">Plugins</h2><button class="bt g s" onclick="run(()=>loadPl(true))">Neu laden</button></div>
+<p class="l">Die Grundversion enthält Geräte, Räume, Automatik, Energie, Firmware und Sicherungen. Alles Weitere kommt als Plugin dazu: Installieren holt die nötigen Bibliotheken, Dienste und Modelle, Löschen nimmt sie wieder weg (Einstellungen und Daten bleiben, wenn nicht anders gewählt).</p>
+<div id="pl_st" class="l"></div><div id="pl_list"></div>
+<details id="pl_ld" style="margin-top:8px"><summary class="l">Protokoll</summary><pre id="pl_log" style="white-space:pre-wrap;font-size:11px;background:var(--bg);padding:8px;border-radius:6px;max-height:260px;overflow:auto"></pre></details></div>
 <div data-sg="sys" class="card admin-only"><h2>Cloud-Update</h2>
 <div class="row sp"><div><div class="v" id="u_v">–</div><div class="l" id="u_s"></div></div>
 <div class="row"><button class="bt g" onclick="updCheck()">Jetzt prüfen</button><button class="bt" id="u_btn" onclick="updInstall()" style="display:none">Jetzt aktualisieren</button></div></div>
@@ -613,12 +618,12 @@ $('cams').innerHTML=CAMS.length?CAMS.map(c=>`<div class="cam ${c.motion?'mo':''}
 const B=CCFG.doorbells||[];$('bells').innerHTML=B.length?B.map(b=>`<tr><td><b>${esc(b.name)}</b><div class="l">${(b.panels||[]).length?'Stationen: '+b.panels.map(i=>esc(((PN||[]).find(p=>p.id==i)||{}).name||'#'+i)).join(', ')+' · ':''}${b.dev?esc(devName(b.dev))+' · Eingang '+(+b.comp.split(':')[1]+1):'nur URL-Aufruf'}${b.relay?' · Relais: '+esc(devName(b.relay))+(+b.relay_s?' '+b.relay_s+' s':''):''} · Kameras: ${(b.cams||[]).map(x=>esc((CAMS.find(c=>c.id==x)||{}).name||x)).join(', ')||'–'}</div></td>
 <td class="n" style="white-space:nowrap"><a class="lk" onclick="run(()=>api('doorbells/${b.id}/test',{method:'POST'}),'Klingel ausgelöst')">Testen</a> <a class="lk admin-only" onclick="bellDlg('${b.id}')">Bearbeiten</a></td></tr>`).join(''):`<tr><td class="empty">${isAdmin()?'Noch keine Klingel.':'Klingel wird vom Administrator eingerichtet.'}</td></tr>`;
 const ev=(await api('cameras/events?limit=30')).events.reverse();
-loadVision().catch(e=>{$('vstat').textContent=e.message});
+if(ADDONS.vision!==false)loadVision().catch(e=>{$('vstat').textContent=e.message});
 $('camev').innerHTML=ev.length?ev.map(e=>`<tr><td>${dt(e.ts)}</td><td>${e.kind=='ring'?'🔔 '+esc(e.name)+(e.what?' ('+esc(e.what)+')':''):esc(e.name)+': '+(AIT[e.what]||e.what)}</td></tr>`).join(''):'<tr><td class="empty">Noch keine Ereignisse seit dem Start der Cloud.</td></tr>'}
 // ---------- Erkennung (vision.py) ----------
 let VIS=null;const VKN={face:'Gesichter',qr:'QR-Codes',plate:'Kennzeichen'},VKN1={face:'Gesicht',qr:'QR-Code',plate:'Kennzeichen'};
 async function loadVision(){VIS=await api('vision');if(isAdmin()){window._R=await api('rules').catch(()=>window._R||[])}const c=VIS.config,a=VIS.available;
-$('vstat').innerHTML=(c.enabled?'<b style="color:var(--g,#3c3)">eingeschaltet</b>':'<b>ausgeschaltet</b>')+' · '+Object.entries(VIS.status).map(([k,v])=>VKN[k]+': '+esc(v)).join(' · ')+(!a.opencv?' · <b>OpenCV nicht installiert</b> (Docker-Image mit VISION=1 bauen)':'')+(!a.plates&&a.opencv?' · Kennzeichen: fast-alpr nicht installiert':'');
+$('vstat').innerHTML=(c.enabled?'<b style="color:var(--g,#3c3)">eingeschaltet</b>':'<b>ausgeschaltet</b>')+' · '+Object.entries(VIS.status).map(([k,v])=>VKN[k]+': '+esc(v)).join(' · ')+(!a.opencv?' · <b>OpenCV nicht installiert</b> (Einstellungen → Plugins → Erkennung)':'')+(!a.plates&&a.opencv?' · Kennzeichen: fast-alpr nicht installiert':'');
 const cm=c.cams||{};$('vcams').innerHTML=VIS.cams.length?'<tr><th>Kamera</th>'+Object.values(VKN).map(v=>`<th>${v}</th>`).join('')+'<th>nur bei Bewegung</th><th></th></tr>'+VIS.cams.map(k=>{const x=cm[k.id]||{};const dis=isAdmin()?'':'disabled';
 return `<tr><td><b>${esc(k.name)}</b>${k.last_ms!=null?`<div class="l">zuletzt ${k.last_ms} ms je Bild</div>`:''}</td>${Object.keys(VKN).map(t=>`<td><input type="checkbox" ${dis} ${x[t]?'checked':''} onchange="visCam('${esc(k.id)}','${t}',this.checked)" ${t=='plate'&&!a.plates?'disabled':''}></td>`).join('')}
 <td>${k.kind=='reolink'?`<input type="checkbox" ${dis} ${x.motion_only?'checked':''} onchange="visCam('${esc(k.id)}','motion_only',this.checked)">`:'<span class="l">–</span>'}</td><td class="n"><a class="lk" onclick="visTest('${esc(k.id)}')">Testbild</a></td></tr>`}).join('')+`<tr class="admin-only"><td colspan="6"><div class="l">Aktionen für alle Treffer einer Art:</div>${[['face.unknown','Unbekanntes Gesicht'],['face.known','Bekannte Person (egal wer)'],['qr.unknown','Unbekannter QR-Code'],['plate.unknown','Unbekanntes Kennzeichen']].map(([e,n])=>`<div class="row" style="gap:6px"><span style="min-width:200px">${n}</span>${visActs(e,n)}</div>`).join('')}</td></tr>`:'<tr><td class="empty">Noch keine Kamera.</td></tr>';
@@ -1271,7 +1276,7 @@ function vlDefault(dev){const S=VLS.filter(s=>s.dev==dev),pick=S.filter(s=>/^(te
 if(!pick.length){const p=S.find(s=>s.key=='power')||S.find(s=>s.kind=='metric'&&s.key!='devtemp');if(p)pick.push(p)}
 for(const k of ['on','open','smoke','lock','motion','moisture']){const x=S.find(s=>s.key==k);if(x){pick.push(x);break}}
 if(!pick.length&&S.length)pick.push(S[0]);return pick.map(s=>s.id)}
-async function loadVl(force){if(!ADDONS.history){$('vl_charts').innerHTML='<div class="empty">Verlauf ist abgeschaltet (HISTORY=0 in der .env).</div>';return}
+async function loadVl(force){if(!ADDONS.history){$('vl_charts').innerHTML='<div class="empty">Verlauf ist nicht installiert (Einstellungen → Plugins).</div>';return}
 if(!force){if(VLK=='day'&&!VLD&&!VLZ&&Date.now()-VLT>60000)await vlData();return}
 VLS=await api('history/series');const sel=$('vl_dev'),cur=VLPICK||sel.value||localStorage.vl_dev||'',D=vlDevs();
 sel.innerHTML=D.length?D.map(s=>`<option value="${esc(s.dev)}">${esc(s.name)}${s.room?' · '+esc(s.room):''}${s.gone?' (gelöscht)':''}</option>`).join(''):'<option value="">Noch keine Werte</option>';
@@ -1641,7 +1646,7 @@ const L=bnDoorsVal(),used=new Set(L.map(d=>d.dev)),f=cs.find(x=>!used.has(x.id))
 function bnDoorSave(){bnSave({doors:bnDoorsVal()})}
 
 // ---------- Einstellungen ----------
-async function loadSet(){seTab(document.querySelector('#se_nav a.a')?.dataset.g||'allg');if(!isAdmin())return;const s=await api('settings');
+async function loadSet(){seTab(document.querySelector('#se_nav a.a')?.dataset.g||'allg');if(!isAdmin())return;loadPl().catch(e=>{$('pl_st').textContent=e.message});const s=await api('settings');
 $('s_price').value=num(s.price_ct,2);$('s_lat').value=s.location.lat!=null?num(s.location.lat,4):'';$('s_lon').value=s.location.lon!=null?num(s.location.lon,4):'';$('s_pub').value=s.public_url||'';$('s_navall').checked=!!s.nav_all;$('s_cvdev').checked=CV_IN_DEVS;
 const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.token_set?'gesetzt – leer = unverändert':'SYNC_TOKEN aus config.php';
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
@@ -1750,7 +1755,7 @@ function updCfg(){run(async()=>showUpd(await api('update/config',{method:'POST',
 async function waitUpd(){for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,5000));try{const u=await api('update');if(u.current!=window._ur||(!u.running&&u.log.includes('FERTIG'))){location.reload();return}if(!u.running&&u.log.includes('FEHLER')){window._ur=null;showUpd(u);return}}catch(e){}}}
 
 // ---------- Ablauf ----------
-async function loadInfo(){const i=await api('info');ME=i.user;ADDONS=i.addons||{};PRICE=i.price_ct;USED=i.used||null;NAV_ALL=!!i.nav_all;CV_IN_DEVS=i.covers_in_devs!==false;document.body.classList.toggle('ro',!isAdmin());document.body.classList.toggle('vo',!canSw());
+async function loadInfo(){const i=await api('info');ME=i.user;ADDONS=Object.assign({},i.addons||{},i.plugins||{});plUi();PRICE=i.price_ct;USED=i.used||null;NAV_ALL=!!i.nav_all;CV_IN_DEVS=i.covers_in_devs!==false;document.body.classList.toggle('ro',!isAdmin());document.body.classList.toggle('vo',!canSw());
 $('hs').textContent=(i.mqtt?'Broker verbunden':'⚠ Broker nicht verbunden')+' · v'+i.version+(i.update&&isAdmin()?' · Update '+i.update:'');
 $('bk').textContent=(i.broker||location.hostname)+':1883';{const b=i.broker||location.hostname;if(!$('g2_br').value)$('g2_br').value=b;if(!$('g2_net').value&&/^\d+\.\d+\.\d+\.\d+$/.test(b))$('g2_net').value=b.replace(/\.\d+$/,'.0/24')}$('me').textContent=ME.open?'Ohne Anmeldung (keine Benutzer angelegt)':'Angemeldet als '+ME.name;$('lo').style.display=ME.open?'none':'';renderNav()}
 let busy=false;
@@ -2085,6 +2090,38 @@ if(g=='flt'&&typeof FL!='undefined'&&FL&&FL.enabled)flStats();
 $('se_nav').style.display=isAdmin()?'':'none'}
 document.querySelectorAll('#se_nav a').forEach(a=>a.onclick=()=>seTab(a.dataset.g));
 {let g='allg';try{g=localStorage.getItem('seTab')||g}catch(e){}seTab(g)}
+// ---------- Plugins (plugins.py) ----------
+let PL=null,PL_T=null;const PL_KIND={modul:'Funktion',paket:'Bibliotheken',dienst:'eigener Dienst'},PL_PF={docker:'Docker',native:'Linux ohne Docker',windows:'Windows'};
+function plUi(){const h=(id,on)=>{const e=$(id);if(e)e.style.display=on?'':'none'};h('se_mt',ADDONS.matter!==false);h('fz_card',ADDONS.fritz!==false);h('vc_card',ADDONS.victron!==false);h('vis_wrap',ADDONS.vision!==false);
+if(ADDONS.matter===false&&document.querySelector('#se_nav a.a')?.dataset.g=='mt')seTab('allg')}
+async function loadPl(){PL=await api('plugins');plShow();if(PL.busy)plPoll()}
+function plShow(){const P=PL,j=P.job,off=P.busy||P.manager=='none'?'disabled':'';
+let st=P.manager=='none'?`<b style="color:var(--e)">${esc(P.why)}</b>`:P.platform=='windows'?'Windows: Plugins ohne eigene Dienste, Änderungen wirken nach einem Neustart der Cloud.':'';
+if(j&&j.id){const n=(P.plugins.find(p=>p.id==j.id)||{}).name||j.id,what=j.action=='remove'?'Löschen':'Installation';
+st+=(st?'<br>':'')+(j.state=='wartet'?`⏳ ${esc(n)}: wartet auf den Updater … <a class="lk" onclick="plCancel()">abbrechen</a>`:j.state=='running'?`⏳ ${esc(n)}: ${what} läuft – die Cloud startet dabei neu, die Seite lädt danach von selbst.`:j.state=='ok'?`✓ ${esc(n)}: ${what} fertig (${dt(j.ts)})`:j.state=='restart'?`${esc(n)}: wirkt nach dem Neustart <button class="bt s" onclick="plRestart()">Jetzt neu starten</button>`:`<b style="color:var(--e)">✗ ${esc(n)}: ${what} fehlgeschlagen (${dt(j.ts)}) – siehe Protokoll</b>`)}
+$('pl_st').innerHTML=st;
+$('pl_list').innerHTML=P.groups.map(g=>{const L=P.plugins.filter(p=>p.group==g);if(!L.length)return '';
+return `<h3 style="margin:14px 0 4px">${esc(g)}</h3>`+L.map(p=>`<div class="row sp" style="padding:8px 0;border-top:1px solid #3a444f;gap:10px;align-items:flex-start;flex-wrap:nowrap"><div style="flex:1;min-width:0"><b>${esc(p.name)}</b> ${p.installed?'<span class="tag g">installiert</span>':'<span class="tag">nicht installiert</span>'}${p.problem?` <span class="tag r">${esc(p.problem)}</span>`:''}
+<div class="l">${esc(p.desc)}</div><div class="l">${PL_KIND[p.kind]} · Platz ${esc(p.size)} · RAM ${esc(p.ram)}${p.service_state?' · Dienst: '+esc(p.service_state):''}${p.requires&&p.requires.length?' · braucht '+p.requires.map(r=>esc((P.plugins.find(q=>q.id==r)||{}).name||r)).join(', '):''}${p.note?' · '+esc(p.note):''}</div></div>
+<div class="row" style="gap:6px;flex-shrink:0">${!p.available?`<span class="l">nur ${p.platforms.map(x=>PL_PF[x]).join(', ')}</span>`:p.installed?`${p.problem?`<button class="bt s" ${off} onclick="plAdd('${p.id}')">Neu installieren</button>`:''}<button class="bt r s" ${off} onclick="plDel('${p.id}')">Löschen</button>`:`<button class="bt s" ${off||plNeed(p)?'disabled':''} onclick="plAdd('${p.id}')">Installieren</button>`}</div></div>`).join('')}).join('');
+$('pl_log').textContent=P.log||'–'}
+function plNeed(p){return (p.requires||[]).some(r=>!(PL.plugins.find(q=>q.id==r)||{}).installed)}
+function plAdd(id){const p=PL.plugins.find(x=>x.id==id);
+dlg(`<h2>${esc(p.name)} installieren</h2><p class="l">${esc(p.desc)}${p.note?' '+esc(p.note):''}</p>${p.fields.length?`<div class="f">${p.fields.map(f=>`<label>${esc(f.label)}</label><div>${f.choices?`<select id="plf_${f.key}">${f.choices.map(c=>`<option ${c==f.value?'selected':''}>${esc(c)}</option>`).join('')}</select>`:`<input id="plf_${f.key}" value="${esc(f.value||'')}" placeholder="${esc(f.placeholder||'')}">`}${f.hint?`<div class="l">${esc(f.hint)}</div>`:''}</div>`).join('')}</div>`:''}
+<p class="l">Platz ${esc(p.size)}, RAM ${esc(p.ram)}. ${PL.platform=='windows'?'Wirkt nach einem Neustart der Cloud.':'Der Updater lädt und baut alles Nötige, die Cloud startet dabei kurz neu. Je nach Plugin und Internet 1–15 Minuten.'}</p>
+<div class="row sp"><span></span><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="plGo('${id}','install')">Installieren</button></div></div>`)}
+function plDel(id){const p=PL.plugins.find(x=>x.id==id);
+dlg(`<h2>${esc(p.name)} löschen</h2><p class="l">Entfernt ${p.kind=='dienst'?'den Dienst und sein Image':p.kind=='paket'?'die Bibliotheken aus der Cloud':'die Funktion'}, die Oberfläche blendet alles dazu aus. Einstellungen in der Cloud bleiben – nach erneutem Installieren ist alles wieder da.</p>
+${p.has_data?`<label class="ck"><input type="checkbox" id="pl_purge" style="width:auto"> auch die Daten löschen (${esc(p.data_hint||'Daten des Plugins')}) – nicht rückgängig zu machen</label>`:''}
+<div class="row sp" style="margin-top:12px"><span></span><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt r" onclick="plGo('${id}','remove')">Löschen</button></div></div>`)}
+function plGo(id,action){const p=PL.plugins.find(x=>x.id==id),values={};p.fields.forEach(f=>{const e=$('plf_'+f.key);if(e)values[f.key]=e.value.trim()});
+const purge=!!($('pl_purge')&&$('pl_purge').checked);if(purge&&!confirm(`Daten von „${p.name}“ wirklich löschen?`))return;
+run(async()=>{const r=await api('plugins/'+id,{method:'POST',body:{action,values,purge}});closeDlg();await loadPl();if(!r.restart)plPoll()},action=='install'?'Installation gestartet':'Löschen gestartet')}
+function plCancel(){run(async()=>{await api('plugins-cancel',{method:'POST',body:{}});await loadPl()},'Abgebrochen')}
+function plRestart(){if(!confirm('Pagurus Cloud jetzt neu starten?'))return;run(async()=>{await api('plugins-restart',{method:'POST',body:{}});toast('Cloud startet neu …',1);setTimeout(()=>location.reload(),9000)})}
+function plPoll(){clearTimeout(PL_T);const tick=async()=>{try{PL=await api('plugins');if($('pl_list'))plShow();const s=PL.job&&PL.job.state;
+if(s=='ok'){toast('Fertig – lade neu',1);setTimeout(()=>location.reload(),1500);return}if(s=='error'){$('pl_ld').open=true;return}if(!PL.busy)return}
+catch(e){if(e.message=='login')return;if($('pl_st'))$('pl_st').innerHTML='⏳ Cloud startet neu …'}PL_T=setTimeout(tick,4000)};PL_T=setTimeout(tick,3000)}
 // ---------- Heizung ----------
 let HZ=null;
 const HZ_MODE={tag:'Tagbetrieb',nacht:'Nacht · nur Frostschutz',boost:'Boost',legionellen:'Legionellenschutz',schornsteinfeger:'Schornsteinfeger',init:'Start'};
@@ -2724,7 +2761,7 @@ run(async()=>{FZ=await api('fritz/config',{method:'POST',body:b});$('fz_p').valu
 function fzLogout(){if(!confirm('Von der FRITZ!Box abmelden? Adresse, Benutzer und Kennwort werden gelöscht, die FRITZ!-Geräte bleiben offline in der Liste.'))return;
 run(async()=>{FZ=await api('fritz/logout',{method:'POST'});$('fz_h').value='';$('fz_u').value='';$('fz_p').value='';fzShow();loadDevs()},'Abgemeldet')}
 function fzRestore(ain){run(async()=>{FZ=await api('fritz/restore',{method:'POST',body:{ain}});fzShow();loadDevs()})}
-async function loadMt(){MT=await api('matter');mtShow()}
+async function loadMt(){if(ADDONS.matter===false)return;MT=await api('matter');mtShow()}
 function mtVal(d){if(d.type=='cover')return d.pos==null?'–':d.pos+' % offen';if(d.type=='temp')return d.value==null?'–':String(d.value).replace('.',',')+' °C';if(d.type=='hum')return d.value==null?'–':Math.round(d.value)+' %';
 if(d.type=='mode'){const m=(d.modes||[]).find(x=>x[0]==d.mode);return esc(m?m[1]:'–')}
 if(!d.on)return 'aus';let t='an';if(['dimmer','ct','color'].includes(d.type)&&d.level!=null)t+=' '+d.level+' %';

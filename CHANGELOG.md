@@ -1,5 +1,32 @@
 # Änderungen
 
+## Pagurus Cloud 1.88.0
+- **Grundversion + Plugins.** Neuer Reiter *Einstellungen → Plugins*: 15 Plugins lassen sich per Klick installieren
+  und löschen – Matter-Bridge, Sprachsteuerung, Erkennung in Kamerabildern, Zigbee, Tuya-BLE-Gateway, Funkfühler
+  433/868 MHz, WiZ, Denon/Marantz, FRITZ!DECT, Victron, DHCP + DNS, Werbefilter, Anwesenheit, Verlauf und eigener
+  Push-Server (ntfy). Je Plugin: Beschreibung, Platz, RAM, Zustand des Dienstes; Zigbee, DHCP und Sprache fragen ihre Angaben
+  (Koordinator, Netzwerkkarte/Adresse, Modell) im Dialog ab.
+- **Werbefilter (DNS) aus Cloud 1.87.0 ist ebenfalls ein Plugin** (`DNSFILTER`, braucht DHCP + DNS): Löschen nimmt
+  der DNS-Dienst sofort ernst (`data/net/filter.json` weg = kein Filter), auf Wunsch auch Listen und Statistik.
+- **Installieren/Löschen über den Updater** (`app/plugins.py`, `updater/update.sh`): Schalter in der `.env`,
+  `COMPOSE_FILE`/`COMPOSE_PROFILES`, Cloud-Image neu bauen (Erkennung, Tuya, Funkfühler), Dienst bauen/starten bzw.
+  stoppen und sein Image löschen, Cloud neu starten; auf Wunsch auch die Daten des Plugins. Geht etwas schief, kommt
+  die alte `.env` zurück (`.env.vor-plugin`). Protokoll `data/plugins.log`; der Updater meldet in
+  `data/plugins.host`, welche Dienste wirklich laufen. Ohne Docker übernimmt das `install.sh plugins-apply`
+  (Dienst `pagurus-cloud-updater`), unter Windows die Cloud selbst mit Neustart über den Starter.
+- **Oberfläche blendet nicht installierte Plugins aus** (Reiter Matter, Karten FRITZ!DECT und Victron, Erkennung im
+  Kamera-Reiter, wie bisher Zigbee, Sprache, Netz, Funk, Verlauf, Anwesenheit, WiZ, Denon).
+- **Bestehende Installationen bleiben unverändert:** Fehlt ein Schalter in der `.env`, gilt der bisherige Standard.
+  Neue Schalter `MATTER`, `DENON`, `FRITZ`, `VICTRON`, `NTFY` (Standard wie bisher), `VISION`/`TUYA` gehen jetzt
+  auch in den Cloud-Container. Matter-Bridge: `scale: ${MATTER:-1}` – `MATTER=0` heißt kein Container; Update baut
+  Matter nur noch mit Plugin.
+- **install.sh:** Plugin-Auswahl bei der Neuinstallation (Liste zum An-/Abwählen, Vorauswahl Matter + Verlauf),
+  `--plugins matter,history,vision` bzw. `alle`/`keine`, Zigbee und DHCP fragen ihre Angaben; Befehl
+  `pagurus-cloud plugins` zeigt den Stand. Bestehende `.env` wird nicht angefasst.
+- **Windows:** Setup fragt bei der Erstinstallation die Plugins ab (WiZ, Denon, FRITZ!DECT, Victron, Anwesenheit,
+  Verlauf); die Cloud läuft jetzt als eigener Prozess des Starters und kann für Plugin-Änderungen neu starten.
+- Actions-Artefakte des Windows-Builds werden nur noch 14 Tage aufbewahrt (statt 90).
+
 ## Pagurus Cloud 1.87.0
 - **Werbefilter im DNS** (wie AdGuard Home/Pi-hole), Teil des Add-ons DHCP + DNS: *Einstellungen → Werbefilter*.
   Sperrt Werbung, Tracking und Schadseiten für alle Geräte, die den Pagurus-DNS nutzen, samt Unterdomains.

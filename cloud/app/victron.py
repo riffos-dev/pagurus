@@ -18,6 +18,7 @@ Aufbau der Werbung (nach dem Hersteller-Code): 0-1 Kennung (0x10 …), 2-3 Model
 128 Bit little endian ab IV). Feldaufbau nach Victron „Extra manufacturer data“ (bitweise, LSB zuerst).
 Modellnamen (victron_models.py) aus dem gemeinfreien Projekt victron-ble (keshavdv/victron-ble, Unlicense).
 """
+import os
 import re
 import threading
 import time
@@ -27,6 +28,7 @@ from fastapi import APIRouter, HTTPException, Request
 from core import q, set_setting, setting
 
 router = APIRouter()
+ENABLED = os.environ.get("VICTRON", "1").strip().lower() not in ("0", "false", "no", "nein", "off", "aus")   # Plugin Victron
 BUS = None
 SCRIPT_NAME = "pagurus-victron"
 SCRIPT_VER = "1.0"
@@ -452,6 +454,8 @@ def forget(dev):
 def start(bus_obj):
     global BUS
     BUS = bus_obj
+    if not ENABLED:
+        return
     threading.Thread(target=_loop, daemon=True).start()
 
 
