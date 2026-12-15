@@ -1,0 +1,67 @@
+# Gesamt-Changelog (docs/GESAMT-CHANGELOG.md + PDF): wird nach jeder Änderung an CHANGELOG.md oder
+# docs/changelog/ neu erzeugt – älteste Änderung zuerst, neue Versionen unten angehängt.
+# Markdown wird nach main committet, das PDF liegt als Actions-Artefakt bereit und geht nach
+# Google Drive "Pagurus Sicherung/Changelog" (nur mit Secret RCLONE_DRIVE_TOKEN).
+name: Gesamt-Changelog
+
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md, "docs/changelog/**", tools/gesamt_changelog.py, .github/workflows/changelog.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gesamt-changelog
+  cancel-in-progress: false
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Erzeugen
+        run: |
+          pip install --quiet markdown
+          mkdir -p out
+          python3 tools/gesamt_changelog.py --html out/RiffOS-Gesamt-Changelog.html
+          cp docs/GESAMT-CHANGELOG.md out/RiffOS-Gesamt-Changelog.md
+          google-chrome --headless --no-sandbox --disable-gpu --no-pdf-header-footer \
+            --print-to-pdf=out/RiffOS-Gesamt-Changelog.pdf "file://$PWD/out/RiffOS-Gesamt-Changelog.html"
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RiffOS-Gesamt-Changelog
+          path: out/RiffOS-Gesamt-Changelog.*
+          retention-days: 30
+
+      - name: Nach main committen
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add docs/GESAMT-CHANGELOG.md
+          if git diff --cached --quiet; then echo "Gesamt-Changelog unverändert"; exit 0; fi
+          git commit -m "Gesamt-Changelog aktualisiert (GitHub Actions)"
+          for i in 1 2 3 4; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
+
+      - name: Sicherung nach Google Drive
+        continue-on-error: true
+        env:
+          RCLONE_CONFIG_GDRIVE_TYPE: drive
+          RCLONE_CONFIG_GDRIVE_SCOPE: drive
+          RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+          RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID: ${{ vars.DRIVE_CHANGELOG_FOLDER_ID || '1W4yaW5L3hFTeMy_xT3X0ssvwI1zQ2pML' }}
+        run: |
+          if [ -z "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then echo "Secret RCLONE_DRIVE_TOKEN fehlt – kein Drive-Backup"; exit 0; fi
+          curl -fsSL https://rclone.org/install.sh | sudo bash
+          rclone copy out gdrive: --include "RiffOS-Gesamt-Changelog.{md,pdf}" -v
