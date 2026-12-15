@@ -9,8 +9,6 @@ data/net/state.json (Leases, gesehene Geraete, fremde DHCP-Server, DNS-Zaehler).
 
 - Jedes Geraet der Cloud bekommt automatisch eine feste Adresse (seine aktuelle IP) und einen DNS-Namen aus dem
   Geraetenamen (z. B. „Licht Treppe“ → licht-treppe, licht-treppe.lan) sowie die Geraete-ID als zweiten Namen.
-- Uebernahme aus Technitium (API-Token): Bereich, Gateway, Lease-Dauer, Reservierungen und aktuelle Leases.
-  Dort auf Knopfdruck den DHCP-Bereich ab- und wieder einschalten.
 - Mehrere Netze (ab 1.85.0): neben dem Hauptnetz (Setting dhcp) weitere Netze/VLANs (Setting dhcp_nets) mit
   eigener Betriebsart, Bereich, Gateway, Lease-Dauer und festen Adressen (dhcp_res.scope). Der Dienst braucht dafuer
   eine Karte im Netz (zweites macvlan-Bein, docker-compose.dhcp2.yml) oder ein DHCP-Relay im Router.
@@ -25,8 +23,6 @@ import re
 import threading
 import time
 import urllib.parse
-import urllib.request
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -74,6 +70,7 @@ def init_db():
         q("INSERT OR IGNORE INTO dhcp_res(mac, scope, ip, name, note, auto, created) "
           "SELECT mac, '', ip, name, note, auto, created FROM dhcp_res_v1")
         q("DROP TABLE dhcp_res_v1")
+    q("DELETE FROM settings WHERE k IN ('technitium', 'dhcp_seed')")   # Technitium-Uebernahme entfernt (1.86.0)
 
 
 def rk(mac, key):
@@ -309,7 +306,7 @@ def write_config(force_probe=False):
            "lease": int(float(c.get("lease_h") or 24) * 3600), "upstream": upstream, "dns_on": bool(c["dns_on"]),
            "probe": bool(c["probe"]), "server_ip": c.get("server_ip") or "",
            "reservations": rlist("", n),
-           "records": records, "seed": setting("dhcp_seed") or [], "probe_req": setting("dhcp_probe_req", 0),
+           "records": records, "probe_req": setting("dhcp_probe_req", 0),
            "ntp": [server_ip] if c.get("ntp_opt", True) and server_ip and (st.get("ntp") or {}).get("listen") else [],
            "scopes": []}
     for sc in scs[1:]:
@@ -364,7 +361,7 @@ def _check(c, st):
         else:
             _alerted.pop(k, None)
     # Neuer fremder DHCP-Server (auch beim Mitlesen): einmal je Server und Netz melden. Beim ersten Mal gelten die
-    # gerade gesehenen als bekannt (z. B. Technitium vor dem Umstieg), damit nur wirklich neue gemeldet werden.
+    # gerade gesehenen als bekannt (z. B. der alte DHCP vor dem Umstieg), damit nur wirklich neue gemeldet werden.
     fr = {fk: f for fk, f in (st.get("foreign") or {}).items()
           if isinstance(f, dict) and now - float(f.get("seen") or 0) < 300}
     modes = {sc["key"]: sc["mode"] for sc in scs}
@@ -478,10 +475,6 @@ def view():
         row["dup"] = bool(row["ip"] and len(by_ip.get(row["ip"], [])) > 1)
     rows.sort(key=lambda x: tuple(int(p) for p in (x["fixed"] or x["ip"] or "999.0.0.0").split(".")))
     alive = bool(st) and now - st.get("ts", 0) < 90
-    tech = setting("technitium") or {}
-    tscopes = dict(tech.get("scopes") or {})
-    if tech.get("scope"):
-        tscopes[""] = tech["scope"]
     nets = []
     for sc in scs:
         x = sst.get(sc["key"]) or {}
@@ -489,17 +482,13 @@ def view():
         nets.append({"key": sc["key"], "name": sc["name"], "cfg": {k: v for k, v in sc.items() if not k.startswith("_")},
                      "known": sc["key"] in sst, "state": {**{k: x.get(k) for k in (
                          "iface_eff", "server_ip", "block", "active", "probe", "stats", "dhcp_err")}, "foreign": fo},
-                     "tech_scope": tscopes.get(sc["key"], ""),
                      "n_fixed": sum(1 for r in res.values() if (r["scope"] or "") == sc["key"])})
     return {"enabled": ENABLED, "cfg": c, "alive": alive, "nets": nets, "state": {
         k: st.get(k) for k in ("ver", "ts", "started", "mode", "iface", "iface_eff", "block", "active", "server_ip", "ifaces",
                                "foreign", "probe", "dns", "dhcp_err", "stats", "names", "cfg_rev", "pkt_err")},
         "ntp": {**{k: (st.get("ntp") or {}).get(k) for k in ("q", "listen", "err")},
                 "clients": len((st.get("ntp") or {}).get("clients") or {}), "server": ntp_server()},
-        "log": (st.get("log") or [])[-40:][::-1], "rows": rows, "domain": label(c.get("domain")) or "lan",
-        "technitium": {"url": tech.get("url", ""), "token_set": bool(tech.get("token")),
-                       "scope": tech.get("scope", ""), "scopes": tscopes},
-        "seed": len(setting("dhcp_seed") or [])}
+        "log": (st.get("log") or [])[-40:][::-1], "rows": rows, "domain": label(c.get("domain")) or "lan"}
 
 
 # ======================= API =======================
@@ -652,10 +641,6 @@ def api_net_del(key: str, request: Request):
     nets = [x for x in extra_nets() if x["key"] != key]
     set_setting("dhcp_nets", nets)
     q("DELETE FROM dhcp_res WHERE scope=?", (key,))
-    t = setting("technitium") or {}
-    if key in (t.get("scopes") or {}):
-        t["scopes"].pop(key, None)
-        set_setting("technitium", t)
     write_config()
     return view()
 
@@ -770,198 +755,6 @@ async def api_reconnect(dev: str, request: Request):
     except Exception as e:
         raise HTTPException(502, f"Neustart fehlgeschlagen: {e}")
     return {"ok": True}
-
-
-# ======================= Technitium =======================
-def _tech(path, params=None, url=None, token=None):
-    t = setting("technitium") or {}
-    url, token = (url or t.get("url") or "").rstrip("/"), token or t.get("token") or ""
-    if not url or not token:
-        raise ValueError("Technitium-Adresse und API-Token eintragen")
-    if not re.match(r"^https?://", url):
-        url = "http://" + url
-    last = None
-    for with_param in (False, True):                       # aeltere Versionen: Token als Parameter
-        p = dict(params or {})
-        if with_param:
-            p["token"] = token
-        u = f"{url}{path}" + ("?" + urllib.parse.urlencode(p) if p else "")
-        req = urllib.request.Request(u, headers={"Authorization": f"Bearer {token}"})
-        try:
-            r = json.loads(urllib.request.urlopen(req, timeout=8).read())
-        except Exception as e:
-            raise ValueError(f"Technitium nicht erreichbar: {e}")
-        if r.get("status") == "ok":
-            return r.get("response") or {}
-        last = r.get("errorMessage") or r.get("status")
-        if r.get("status") != "invalid-token":
-            break
-    raise ValueError(f"Technitium: {last}")
-
-
-def _tech_scope(n):
-    scopes = _tech("/api/dhcp/scopes/list").get("scopes") or []
-    pick = None
-    for s in scopes:
-        try:
-            sn = ipaddress.ip_network(f"{s['networkAddress']}/{s['subnetMask']}", strict=False)
-        except (KeyError, ValueError):
-            continue
-        if n and sn == n:
-            pick = s
-            break
-        if not n and s.get("enabled") and not pick:
-            pick = s
-    return pick, scopes
-
-
-def _tech_time(s):
-    s = str(s or "").strip()
-    utc = s.endswith("Z")                                   # Technitium 13+: ISO mit Z = UTC, nicht Ortszeit
-    for f in ("%m/%d/%Y %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%d.%m.%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S"):
-        try:
-            dt = datetime.strptime(s.rstrip("Z").split(".")[0], f)
-            return (dt.replace(tzinfo=timezone.utc) if utc else dt).timestamp()
-        except ValueError:
-            continue
-    return time.time() + 86400
-
-
-def _tech_name(key, t=None):
-    t = t if t is not None else (setting("technitium") or {})
-    return t.get("scope") if not key else (t.get("scopes") or {}).get(key)
-
-
-@router.post("/api/dhcp/technitium")
-async def api_tech(request: Request):
-    """{url, token, action: save|test|import|disable|enable, scope: key des Netzes (leer = Hauptnetz)}"""
-    import asyncio
-    need(request, "admin")
-    _on()
-    d = await request.json()
-    t = setting("technitium") or {}
-    if "url" in d:
-        t["url"] = str(d["url"] or "").strip()
-    if d.get("token"):
-        t["token"] = str(d["token"]).strip()
-    if d.get("forget"):
-        t = {}
-    set_setting("technitium", t)
-    act = d.get("action") or "save"
-    key = str(d.get("scope") or "")
-    sc = next((x for x in scopes() if x["key"] == key), None)
-    try:
-        if not sc:
-            raise ValueError("Netz nicht gefunden")
-        if act == "import":
-            res = await asyncio.to_thread(tech_import, key)
-            out = view()
-            out["import"] = res
-            return out
-        if act in ("disable", "enable"):
-            name = _tech_name(key, t)
-            if not name:
-                s, _ = await asyncio.to_thread(_tech_scope, sc["_n"])
-                name = s and s["name"]
-            if not name:
-                raise ValueError(f"Kein passender DHCP-Bereich im Technitium für {sc['_n'] or sc['name']}")
-            await asyncio.to_thread(_tech, f"/api/dhcp/scopes/{act}", {"name": name})
-            if act == "disable":
-                set_setting("dhcp_probe_req", int(setting("dhcp_probe_req", 0) or 0) + 1)
-                write_config(force_probe=True)
-            out = view()
-            out["msg"] = f"DHCP-Bereich „{name}“ im Technitium " + ("abgeschaltet" if act == "disable" else "eingeschaltet")
-            return out
-        if act == "test":
-            s, scopes_ = await asyncio.to_thread(_tech_scope, sc["_n"])
-            out = view()
-            out["msg"] = ("Verbunden. DHCP-Bereiche: " + ", ".join(f"{x['name']} ({'an' if x.get('enabled') else 'aus'})"
-                                                                    for x in scopes_)) if scopes_ else "Verbunden, keine DHCP-Bereiche"
-            if scopes_:
-                out["msg"] += f" · passend zu {sc['name']}: " + (f"„{s['name']}“" if s and sc["_n"] else "keiner")
-            return out
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    return view()
-
-
-def tech_import(key=""):
-    """Bereich, Gateway, Lease-Dauer, Reservierungen und aktuelle Leases aus Technitium in das Netz key uebernehmen.
-    Ist fuer ein weiteres Netz noch kein Netz eingetragen, nimmt es den Technitium-Bereich nicht automatisch –
-    das Netz muss passen (Bereich == Netz)."""
-    c = cfg()
-    scs = scopes(c)
-    sc = next((x for x in scs if x["key"] == key), None)
-    if not sc:
-        raise ValueError("Netz nicht gefunden")
-    n = sc["_n"]
-    if key and not n:
-        raise ValueError("Erst das Netz eintragen (z. B. 192.168.5.0/24)")
-    s, _ = _tech_scope(n)
-    if not s:
-        raise ValueError(f"Kein DHCP-Bereich für {n} im Technitium")
-    sd = _tech("/api/dhcp/scopes/get", {"name": s["name"]})
-    t = setting("technitium") or {}
-    if key:
-        t.setdefault("scopes", {})[key] = s["name"]
-    else:
-        t["scope"] = s["name"]
-    set_setting("technitium", t)
-    n = ipaddress.ip_network(f"{s['networkAddress']}/{s['subnetMask']}", strict=False)
-    for o in scs:
-        if o["key"] != key and o["_n"] and o["_n"].overlaps(n):
-            raise ValueError(f"Bereich {n} überschneidet sich mit {o['name']}")
-    vals = {"net": str(n)}
-    if sd.get("routerAddress"):
-        vals["gateway"] = sd["routerAddress"]
-    if sd.get("startingAddress") and sd.get("endingAddress"):
-        vals["pool"] = f"{sd['startingAddress']}-{sd['endingAddress']}"
-    lt = (sd.get("leaseTimeDays") or 0) * 24 + (sd.get("leaseTimeHours") or 0) + (sd.get("leaseTimeMinutes") or 0) / 60
-    if lt:
-        vals["lease_h"] = round(min(lt, 24 * 7), 2)
-    if not key:
-        c.update(vals)
-        dom = label(sd.get("domainName") or "")
-        if dom and dom != "local":
-            c["domain"] = dom
-    else:
-        nets = extra_nets()
-        for x in nets:
-            if x["key"] == key:
-                x.update(vals)
-        set_setting("dhcp_nets", nets)
-    host = urllib.parse.urlsplit(t["url"] if "://" in t["url"] else "http://" + t["url"]).hostname
-    if not c.get("upstream"):
-        c["upstream"] = host if host and re.match(r"^\d+\.\d+\.\d+\.\d+$", host) else ",".join(sd.get("dnsServers") or [])
-    set_setting("dhcp", c)
-    added = skipped = 0
-    for r in sd.get("reservedLeases") or []:
-        m, ip = norm_mac(r.get("hardwareAddress")), r.get("address")
-        if not m or not _in(ip, n):
-            continue
-        if q("SELECT 1 FROM dhcp_res WHERE (mac=? AND scope=?) OR ip=?", (m, key, ip), one=True):
-            skipped += 1
-            continue
-        q("INSERT INTO dhcp_res(mac, scope, ip, name, note, auto, created) VALUES(?,?,?,?,?,0,?)",
-          (m, key, ip, label((r.get("hostName") or "").split(".")[0]), str(r.get("comments") or "")[:80], time.time()))
-        added += 1
-    seed = [x for x in setting("dhcp_seed") or [] if not _in(x.get("ip"), n)]   # andere Netze behalten
-    cnt = 0
-    for l in _tech("/api/dhcp/leases/list").get("leases") or []:
-        m, ip = norm_mac(l.get("hardwareAddress")), l.get("address")
-        if not m or not _in(ip, n) or (l.get("scope") and l["scope"] != s["name"]):
-            continue
-        seed.append({"mac": m, "ip": ip, "exp": _tech_time(l.get("leaseExpires")),
-                     "host": label((l.get("hostName") or "").split(".")[0])})
-        cnt += 1
-    set_setting("dhcp_seed", seed)
-    if c.get("auto_fix"):
-        auto_fix(c)
-    write_config()
-    sc2 = next((x for x in scopes() if x["key"] == key), {})
-    return {"scope": s["name"], "enabled": bool(s.get("enabled")), "reserved": added, "skipped": skipped,
-            "leases": cnt, "pool": sc2.get("pool"), "gateway": sc2.get("gateway"), "lease_h": sc2.get("lease_h"),
-            "net": str(n), "name": sc2.get("name")}
 
 
 # ======================= Aktionen (Webhooks) per Name =======================

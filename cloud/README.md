@@ -465,9 +465,8 @@ damit per Name schalten statt per IP.
 - **Ohne Adresswechsel umsteigen:** Jedes Gerät behält die Adresse, die es anfragt, wenn sie frei ist. Neue Geräte
   bekommen eine freie Adresse aus dem Bereich (vorher Ping + ARP).
 - **DNS:** eigene Namen (auch ohne Domain, `licht-treppe`), Rückwärtssuche, alles andere geht an *DNS weiter an*
-  (z. B. Technitium). `cloud` bzw. `pagurus` zeigt auf `PUBLIC_BROKER`.
-- **Technitium:** übernimmt Bereich, Gateway, Lease-Dauer, Reservierungen und aktuelle Leases (API-Token aus
-  *Administration → Sessions → Create Token*) und schaltet dort auf Knopfdruck den DHCP-Bereich ab und wieder an.
+  (z. B. `1.1.1.1, 9.9.9.9`, leer = Gateway). `cloud` bzw. `pagurus` zeigt auf `PUBLIC_BROKER`. Der Cloud-Rechner
+  selbst darf nicht `DHCP_IP` als DNS nehmen (macvlan lässt den eigenen Host nicht an den Container).
 - **Feste IPs an den Geräten:** findet Geräte mit statischer IP im WLAN und stellt sie auf DHCP um. Vorher Sicherung,
   und die bisherige Adresse wird als feste Adresse eingetragen – die IP bleibt gleich. Nur bei aktivem Pagurus-DHCP.
 - **Aktionen per Name:** liest die Webhooks aller Pagurus-/Shelly-Geräte, stellt IP-URLs auf Namen um und ordnet
@@ -515,10 +514,10 @@ Karte mit VLAN-Tag, Firewall aus, ohne IP:
 - im Container bzw. in der VM in `/etc/network/interfaces`: `auto eth1` und `iface eth1 inet manual`, dann `ifup eth1`.
 Danach wie oben ab Schritt 2 (Schritt 3 entfällt).
 
-**Umstieg:** Cloud → **Einstellungen → Netz**: Technitium eintragen → **Übernehmen** → **Nur mitlesen** (Liste
-prüfen) → **Aktiv** → **DHCP im Technitium aus**. Läuft der DHCP (auch) im Router, z. B. Omada *Netzwerk → DHCP-Server*,
-dort ebenfalls aus – *Jetzt prüfen* zeigt, welcher Server noch antwortet. Pagurus übernimmt innerhalb einer Minute,
-nachdem kein anderer mehr antwortet. Zurück: *wieder an* und *Aus*.
+**Umstieg:** Cloud → **Einstellungen → Netz**: Bereich, Gateway und Lease-Dauer wie beim bisherigen DHCP eintragen,
+Reservierungen unter *Adressen* anlegen → **Nur mitlesen** (Liste prüfen) → **Aktiv** → den bisherigen DHCP-Server aus,
+z. B. Omada *Netzwerk → DHCP-Server*. *Jetzt prüfen* zeigt, welcher Server noch antwortet. Pagurus übernimmt innerhalb
+einer Minute, nachdem kein anderer mehr antwortet. Zurück: bisherigen DHCP wieder an und hier *Aus*.
 
 ### Weiteres Netz einrichten (z. B. VLAN 5)
 
@@ -527,7 +526,8 @@ nachdem kein anderer mehr antwortet. Zurück: *wieder an* und *Aus*.
    hängt das VLAN an einer eigenen Brücke, die nehmen und `tag` weglassen. Im Container in
    `/etc/network/interfaces`: `auto eth2` und `iface eth2 inet manual`, dann `ifup eth2`; `ip -br link` zeigt sie
    *UP*. Ist die vorhandene Karte ein Trunk, geht statt einer neuen Karte auch
-   `DHCP2_PARENT=eth1.5` (Docker legt das VLAN-Unterinterface selbst an).
+   `DHCP2_PARENT=eth1.5` (Docker legt das VLAN-Unterinterface selbst an). Fehlt nach dem Hinzufügen im
+   laufenden Container die Standardroute (`ip route` ohne `default`), den Container neu starten.
 2. `.env` ergänzen (Adresse frei und außerhalb jedes Bereichs):
    ```
    COMPOSE_FILE=docker-compose.yml:docker-compose.dhcp.yml:docker-compose.dhcp2.yml
@@ -539,9 +539,9 @@ nachdem kein anderer mehr antwortet. Zurück: *wieder an* und *Aus*.
    dann `docker compose up -d --build dhcp`. Die Standardroute des Dienstes bleibt im Gerätenetz.
 3. Cloud → *Einstellungen → Netz* → **+ Netz** (Name, `192.168.5.0/24`). Das Netz zeigt dann seine Karte und
    „Adresse 192.168.5.3“.
-4. Umstieg wie oben, mit dem neuen Netz oben ausgewählt: **Übernehmen** (Technitium-Bereich des Netzes) →
-   **Nur mitlesen** → *Jetzt prüfen* zeigt alle DHCP-Server im VLAN (Technitium, Router) → **Aktiv** →
-   **DHCP im Technitium aus**, im Router für dieses VLAN DHCP aus. Feste Adressen im Netz unter *Adressen*.
+4. Umstieg wie oben, mit dem neuen Netz oben ausgewählt: Bereich/Gateway/Lease-Dauer prüfen, feste Adressen unter
+   *Adressen* → **Nur mitlesen** → *Jetzt prüfen* zeigt alle DHCP-Server im VLAN → **Aktiv** → bisherigen DHCP
+   für dieses VLAN aus (auch ein DHCP-Relay im Router, das noch auf den alten Server zeigt).
 
 Ohne zweite Karte: im Router für das VLAN ein DHCP-Relay auf `DHCP_IP` (z. B. 192.168.3.3) und beim Netz den Haken
 *Anfragen kommen per DHCP-Relay* setzen. Dann gibt es dort keine Prüfung auf fremde Server.
@@ -555,6 +555,38 @@ Neue feste Adresse eines Geräts gilt beim nächsten Verlängern (halbe Lease-Da
 Läuft der Dienst nicht, behalten die Geräte ihre Adresse bis zum Ablauf der Lease (Pagurus OS danach mit Ersatz-IP).
 Ohne VLAN-Karte geht auch ein DHCP-Relay im Router auf die Cloud-Adresse (Dienst dann im Host-Netz,
 `network_mode: host`, Karte unter *Netz* leer lassen).
+
+### Werbefilter (DNS, ab Cloud 1.87.0 / Dienst 1.3.0)
+
+Sperrt Werbung, Tracking und Schadseiten für alle Geräte, die den DNS des Add-ons nutzen – wie AdGuard Home oder
+Pi-hole, aber ohne eigenen Dienst: Der Filter steckt im DNS von `pagurus-dhcp`. Geräte, die ihre Adresse vom
+Pagurus-DHCP bekommen, nutzen ihn automatisch (*DNS für Geräte* leer lassen, *„DNS weiter an“ als zweiten DNS* aus).
+*Einstellungen → Werbefilter*; `DNSFILTER=0` in der .env blendet ihn ganz aus.
+
+- **Filterlisten:** Vorschläge zum Anhaken (AdGuard DNS-Filter und HaGeZi Bedrohungen sind vorausgewählt, dazu HaGeZi
+  Light/Normal/Pro, OISD, StevenBlack, Erwachseneninhalte, Glücksspiel) und eigene Listen per Adresse. Formate:
+  Adblock/AdGuard (`||domain^`, Ausnahmen `@@||domain^`), Hosts (`0.0.0.0 domain`), eine Domain je Zeile. Eine
+  gesperrte Domain sperrt auch ihre Unterdomains. Regex, Platzhalter mitten im Namen und Modifikatoren wie `$client`
+  werden übersprungen (stehen als Zahl bei der Liste). Die Cloud lädt die Listen alle 24 h (einstellbar, mit
+  `If-Modified-Since`) in einem eigenen Prozess und legt sie unter `data/net/filter/` ab.
+- **Speicher:** Der Dienst hält nur 8 Byte je Domain (sortierte 64-Bit-Hashes, `data/net/filter/block.bin`):
+  AdGuard + HaGeZi Bedrohungen ≈ 330 000 Domains ≈ 2,6 MB, sieben große Listen zusammen ≈ 565 000 ≈ 4,5 MB. Gemessen:
+  Dienst ohne Filter 23 MB, mit 330 000 Domains 27 MB; Prüfung je Anfrage ≈ 5 µs. Beim Laden der Listen braucht der
+  Hilfsprozess kurz bis ≈ 100 MB, danach ist der Speicher wieder frei.
+- **Antwort:** `0.0.0.0`/`::` (Standard) oder NXDOMAIN, TTL 10 s. **CNAME-Prüfung:** zeigt eine erlaubte Domain per
+  CNAME auf eine gesperrte (getarnte Tracker), wird gesperrt. **Umgehung abschalten:** `use-application-dns.net`
+  (Firefox schaltet DoH dann nicht selbst ein) und `mask.icloud.com` (iCloud Private Relay) → NXDOMAIN.
+- **Eigene Regeln:** *Immer erlauben* (geht vor allem) und *Zusätzlich sperren*, je eine Domain je Zeile; im
+  Protokoll mit einem Klick (*erlauben*/*sperren*). *Prüfen* bzw. *warum?* zeigt, welche Liste eine Domain sperrt.
+- **Geräte und Netze:** Filter je Gerät (MAC – solange es seine Adresse vom Pagurus-DHCP hat – oder IP) oder Netz an/aus,
+  z. B. aus für einen Arbeitsrechner oder nur im Kindernetz an. Gerät vor Netz, kleineres Netz vor größerem.
+- **Pause** 10 min / 1 h, **Statistik** der letzten 24 h (Anfragen und Sperren je Stunde, häufigste gesperrte und
+  angefragte Domains, Geräte; Stundenwerte 7 Tage) und **Protokoll** der letzten 500 Anfragen (abschaltbar). Der
+  Dienst schreibt `data/net/filter_state.json`, die Stundenwerte überstehen einen Neustart (`filter_stats.json`).
+- Eigene Namen (`licht-treppe.lan`) und Rückwärtssuche werden nie gefiltert.
+- API: `GET /api/dnsfilter`, `POST /api/dnsfilter/config` `{"on": true}`, `POST /api/dnsfilter/pause` `{"min": 60}`,
+  `POST /api/dnsfilter/rule` `{"domain": "x.de", "action": "allow|block|unallow|unblock"}`,
+  `GET /api/dnsfilter/check?d=x.de`, `POST /api/dnsfilter/update`, Listen unter `/api/dnsfilter/lists`.
 
 ## Funkfühler und Wetterstationen (433 MHz)
 
@@ -792,6 +824,7 @@ Sicherung: den Ordner `data/` kopieren.
 | `WIZ` | `1` (Standard) = WiZ-Lampen/-Steckdosen lokal steuern, `0` = aus (keine Suche, keine Abfrage) |
 | `DHCP` | `0` (Standard) = aus, `1` = Add-on DHCP + DNS (mit `COMPOSE_FILE`, `DHCP_PARENT`, `DHCP_IP`, `DHCP_SUBNET`, `DHCP_GATEWAY`, siehe „DHCP und DNS“) |
 | `DHCP2_PARENT`, `DHCP2_IP`, `DHCP2_SUBNET`, `DHCP2_GATEWAY` | zweites Bein des DHCP-Dienstes in einem weiteren Netz/VLAN (mit `docker-compose.dhcp2.yml` in `COMPOSE_FILE`), siehe „Weiteres Netz einrichten“ |
+| `DNSFILTER` | `1` (Standard) = Werbefilter im DNS des Add-ons DHCP + DNS anbieten (eingeschaltet wird er in der Cloud), `0` = ausblenden |
 | `DNS_PORT` | Port des DNS-Servers im Add-on (Standard 53, `0` = kein DNS) |
 | `ZIGBEE` | `0` (Standard) = aus, `1` = Add-on Zigbee (mit `COMPOSE_FILE`, `ZIGBEE_PORT` bzw. `ZIGBEE_USB`, `ZIGBEE_ADAPTER`, siehe „Zigbee“) |
 | `ZIGBEE_CHANNEL`, `ZIGBEE_WEB_PORT`, `ZIGBEE_TOPIC` | Zigbee-Funkkanal (Standard 25, nur vor dem ersten Anlernen ändern), Port der Zigbee2MQTT-Oberfläche (8091), MQTT-Grundthema (`zigbee2mqtt`) |

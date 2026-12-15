@@ -42,6 +42,7 @@ services:
       DEMO: ${DEMO:-}
       WIZ: ${WIZ:-1}               # WiZ-Lampen/-Steckdosen lokal (UDP 38899); 0 = aus
       DHCP: ${DHCP:-0}             # Add-on DHCP + DNS (Adressen und Namen der Geraete); 1 = an
+      DNSFILTER: ${DNSFILTER:-1}   # Werbefilter im DNS des Add-ons DHCP + DNS (Einstellungen → Werbefilter); 0 = aus
       ZIGBEE: ${ZIGBEE:-0}         # Add-on Zigbee (Zigbee2MQTT, docker-compose.zigbee.yml); 1 = an
       ZIGBEE_TOPIC: ${ZIGBEE_TOPIC:-zigbee2mqtt}
       ZIGBEE_WEB_PORT: ${ZIGBEE_WEB_PORT:-8091}
