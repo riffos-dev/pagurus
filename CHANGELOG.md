@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.86.0
+- **Übernahme aus Technitium entfernt.** Der DHCP/DNS der Cloud läuft jetzt allein; Karte *Übernahme aus Technitium*
+  (Verbindung testen, Übernehmen, DHCP im Technitium aus/wieder an) und `/api/dhcp/technitium` sind weg. Beim Start
+  werden die gespeicherte Technitium-Adresse samt API-Token und die übernommenen Leases (`dhcp_seed`) gelöscht.
+  Feste Adressen, Netze und Einstellungen bleiben unverändert.
+- *DNS weiter an* schlägt `1.1.1.1, 9.9.9.9` vor (leer = Gateway). README: Umstieg ohne Technitium, Hinweis zur
+  fehlenden Standardroute nach dem Hinzufügen einer Karte im laufenden Container.
+
 ## Pagurus OS 1.39.0
 - **Neue Variante Bluetooth-Brücke** (`pagurus-ble-esp32`, `esp32/src/ble_bridge.h`): ein ESP32 ohne Anschlüsse
   (DevKit oder USB-Stick mit ESP32-PICO-D4) hört Shelly BLU / BTHome v2 und Victron Instant Readout mit und meldet
