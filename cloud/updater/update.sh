@@ -34,12 +34,14 @@ do_update() {
   cd "$CLOUD" || return 1
   echo "-- docker compose build"
   # Add-ons: DHCP/DNS nur, wenn docker-compose.dhcp.yml eingebunden ist (COMPOSE_FILE in der .env),
-  # Sprachsteuerung nur mit COMPOSE_PROFILES=voice in der .env, Matter nur ohne MATTER=0 (Plugins)
+  # Sprachsteuerung nur mit COMPOSE_PROFILES=voice in der .env, Matter nur ohne MATTER=0 (Plugins),
+  # Drucker nur mit docker-compose.drucker.yml in COMPOSE_FILE
   SVCS="$(docker compose config --services 2>/dev/null)"
   EXTRA=""
   [ "$(env_get MATTER)" = 0 ] || EXTRA="matter"
   echo "$SVCS" | grep -qx dhcp && EXTRA="$EXTRA dhcp"
   echo "$SVCS" | grep -qx voice && EXTRA="$EXTRA voice"
+  echo "$SVCS" | grep -qx drucker && EXTRA="$EXTRA drucker"
   docker compose build cloud $EXTRA || return 1
   # Add-on Zigbee (docker-compose.zigbee.yml): fertiges Image, Version steht in der Compose-Datei
   if echo "$SVCS" | grep -qx zigbee; then
@@ -78,7 +80,7 @@ list_mod() {   # list_mod SCHLUESSEL TRENNER add|del EINTRAG  – COMPOSE_FILE (
   [ "$3" = add ] && new="$(printf '%s\n%s\n' "$new" "$4")"
   env_set "$1" "$(printf '%s\n' "$new" | awk -v s="$2" 'NF && !seen[$0]++ {printf "%s%s", (n++ ? s : ""), $0}')"
 }
-HOST_KEYS="VISION TUYA RTL433 MATTER VOICE ZIGBEE DHCP DNSFILTER WIZ DENON FRITZ VICTRON HISTORY ANWESENHEIT NTFY
+HOST_KEYS="VISION TUYA RTL433 MATTER VOICE ZIGBEE DHCP DNSFILTER DRUCKER WIZ DENON FRITZ VICTRON HISTORY ANWESENHEIT NTFY
  COMPOSE_FILE COMPOSE_PROFILES WHISPER_MODEL ZIGBEE_PORT ZIGBEE_ADAPTER ZIGBEE_USB ZIGBEE_CHANNEL ZIGBEE_IMAGE
  DHCP_PARENT DHCP_IP DHCP_SUBNET DHCP_GATEWAY"
 host_report() {   # data/plugins.host: was laeuft wirklich (fuer die Plugin-Liste der Cloud)

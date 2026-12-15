@@ -217,6 +217,7 @@ fritz|FRITZ|0|docker,native|FRITZ!DECT über die FRITZ!Box|klein
 victron|VICTRON|0|docker,native|Victron per Bluetooth|klein
 dhcp|DHCP|0|docker,native|DHCP + DNS für die Geräte (braucht Netzwerkkarte im Gerätenetz)|≈ 60 MB
 dnsfilter|DNSFILTER|0|docker,native|Werbefilter im DNS wie AdGuard (braucht DHCP + DNS)|≈ 10 MB
+drucker|DRUCKER|0|docker|Drucker-Warteschlange (CUPS, AirPrint, Zustand und Störungen)|≈ 330 MB
 anwesenheit|ANWESENHEIT|0|docker,native|Anwesenheit (wer ist zuhause)|klein
 history|HISTORY|1|docker,native|Verlauf (Messwerte langfristig, Diagramme)|≈ 35 MB/Jahr
 ntfy|NTFY|0|docker|Eigener Push-Server (ntfy)|≈ 40 MB"
@@ -270,6 +271,7 @@ plugin_extra() {   # Zusatzangaben und Compose-Teile der Plugins mit eigenem Die
   case "$1:${MODE:-docker}" in
     voice:docker) list_add COMPOSE_PROFILES , voice ;;
     ntfy:docker) list_add COMPOSE_PROFILES , ntfy ;;
+    drucker:docker) list_add COMPOSE_FILE : docker-compose.drucker.yml ;;
     zigbee:docker)
       ask v "Zigbee: Koordinator im Netz (tcp://IP:6638, leer = USB-Stick)" "${ZIGBEE_PORT:-}"; env_set ZIGBEE_PORT "$v"
       if [ -z "$v" ]; then
@@ -626,7 +628,7 @@ native_host_report() {   # data/plugins.host: was läuft wirklich (für die Plug
     done
     printf '},"env":{'
     n=0
-    for k in VISION TUYA RTL433 MATTER VOICE DHCP DNSFILTER WIZ DENON FRITZ VICTRON HISTORY ANWESENHEIT WHISPER_MODEL; do
+    for k in VISION TUYA RTL433 MATTER VOICE DHCP DNSFILTER DRUCKER WIZ DENON FRITZ VICTRON HISTORY ANWESENHEIT WHISPER_MODEL; do
       v="$(env_get "$k" | sed 's/\\/\\\\/g; s/"/\\"/g')"; [ -n "$v" ] || continue
       [ $n -gt 0 ] && printf ','; printf '"%s":"%s"' "$k" "$v"; n=$((n + 1))
     done
