@@ -112,6 +112,13 @@ CATALOG = [
      "desc": "Sperrt Werbung, Tracker und Schadseiten im DNS für alle Geräte – wie AdGuard Home, mit Filterlisten, "
              "eigenen Regeln und Ausnahmen je Gerät oder Netz.",
      "note": "Wirkt bei Geräten, die den DNS der Cloud bekommen. Eingeschaltet wird er unter Einstellungen → Werbefilter."},
+    {"id": "drucker", "data_hint": "Warteschlangen, Treiber und wartende Aufträge", "name": "Drucker (Warteschlange)",
+     "group": "Geräte und Hersteller", "kind": "dienst", "flag": "DRUCKER", "default": "0", "service": "drucker",
+     "file": "docker-compose.drucker.yml", "image": "pagurus-drucker:latest", "size": "≈ 330 MB", "ram": "≈ 30 MB",
+     "platforms": ["docker"], "data": ["drucker"],
+     "desc": "Druckwarteschlange (CUPS) vor den Netzwerkdruckern: Aufträge warten, bis der Drucker wach und "
+             "erreichbar ist, AirPrint für iPhone/Mac, Zustand, Toner und Störungen in der Cloud mit Meldung.",
+     "note": "Läuft im Host-Netz (Port 631). Drucker eintragen unter Einstellungen → Drucker."},
     {"id": "anwesenheit", "name": "Anwesenheit", "group": "Daten", "kind": "modul", "flag": "ANWESENHEIT",
      "default": "1", "size": "–", "ram": "≈ 3 MB", "platforms": ["docker", "native", "windows"],
      "desc": "Wer ist zuhause: WLAN (Omada), Ping, Bluetooth, Gesicht oder Adresse – als Auslöser in Regeln."},

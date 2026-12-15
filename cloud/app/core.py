@@ -212,9 +212,10 @@ PUSH_KINDS = {
     "net": "Netz (DHCP/DNS)", "smoke": "Rauchalarm", "smoke_test": "Rauchmelder-Probealarm",
     "water": "Wasseralarm", "open_long": "Tür/Fenster lange offen",
     "cover": "Rollo-Automatik (Sturmschutz, Aussperrschutz)",
+    "printer": "Drucker (Störung, Toner, Auftrag hängt)",
 }
 DEFAULT_PUSH = ["overpower", "overtemp", "offline", "finished", "reminder", "fridge", "rule", "window", "heating",
-                "lock", "battery", "doorbell", "camera", "adopt", "net", "smoke", "water", "open_long", "cover"]
+                "lock", "battery", "doorbell", "camera", "adopt", "net", "smoke", "water", "open_long", "cover", "printer"]
 _pushq = queue.Queue()
 NOTIFY = None                 # Modul notify (Empfaenger, Ruhezeiten, Versand) – setzt notify.start()
 

@@ -1,0 +1,25 @@
+# Plugin Drucker der Pagurus Cloud (Standard aus): Druckwarteschlange (CUPS) vor den Netzwerkdruckern.
+# Einschalten am einfachsten unter Einstellungen → Plugins. Von Hand in der .env:
+#   DRUCKER=1
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.drucker.yml   (mit anderen Add-ons: Dateien mit : anhängen)
+# Dann:  docker compose up -d --build drucker cloud
+# Drucker eintragen, Warteschlange und Zustand: Cloud → Einstellungen → Drucker.
+# Die Geräte drucken an  ipp://<IP dieses Rechners>:631/printers/<Name>  (Windows: http://…:631/printers/<Name>),
+# iPhone/iPad/Mac finden den Drucker per AirPrint im selben Netz (mDNS). Auftraege warten hier, bis der Drucker wach
+# und erreichbar ist (Wiederholung alle 30 s, bis 24 h) – kein Abbruch, wenn der Drucker schläft oder umzieht.
+# Host-Netz: nötig für AirPrint (mDNS); DRUCKER_IFACES=eth0,eth1 begrenzt die Ankündigung auf diese Karten.
+# Daten (Warteschlangen, Treiber vom Drucker, wartende Auftraege): data/drucker/
+services:
+  drucker:
+    build: ./drucker
+    image: pagurus-drucker:latest
+    container_name: pagurus-drucker
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      DRUCKER_PORT: ${DRUCKER_PORT:-631}
+      DRUCKER_MDNS: ${DRUCKER_MDNS:-1}
+      DRUCKER_IFACES: ${DRUCKER_IFACES:-}
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./data/drucker:/data

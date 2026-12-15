@@ -1,5 +1,25 @@
 # Änderungen
 
+## Pagurus Cloud 1.89.0
+- **Neues Plugin Drucker (Warteschlange).** Dienst `pagurus-drucker` (CUPS, `docker-compose.drucker.yml`, Host-Netz,
+  Port 631): Handys, PCs und Tablets drucken an die Cloud, die Aufträge warten dort, bis der Drucker wach und
+  erreichbar ist (Wiederholung alle 30 s bis 24 h statt Abbruch). Treiber holt der Dienst vom Drucker selbst
+  (IPP Everywhere), solange der Drucker nicht antwortet, nimmt er einen PCL-Ersatztreiber. AirPrint-Ankündigung per
+  mDNS (`DRUCKER_MDNS=0` aus, `DRUCKER_IFACES` begrenzt die Karten). Warteschlangen, Treiber und wartende Aufträge
+  bleiben bei Updates erhalten (`data/drucker/`).
+- **Einstellungen → Drucker:** Drucker hinzufügen mit *Prüfen* (Modell, Zustand, MAC per IPP), Vorschläge aus dem
+  DHCP der Cloud; Zustand je Drucker (bereit/druckt/Störung/nicht erreichbar), Toner- und Trommelstand,
+  Seitenzähler, Firmware; Testseite, Anhalten/Fortsetzen, Aufträge löschen. Warteschlange mit abbrechen, anhalten,
+  freigeben, vorziehen, noch einmal drucken (bis 1 Tag). *Datei drucken* direkt aus der Cloud (PDF, Bilder, Text,
+  Kopien, Seiten, beidseitig). Anleitung, wie Windows, iPhone/Mac, Android und Linux an die Cloud drucken.
+- **Adresse folgt dem Drucker:** Die Cloud lernt die MAC aus der UUID des Druckers. Ändert sich das Netz und der
+  Drucker bekommt seine Adresse vom DHCP der Cloud, übernimmt sie die neue IP von selbst. *Fest vergeben* trägt die
+  Adresse als feste Adresse im DHCP ein (Name `drucker-…` im DNS). Statt IP geht auch ein Name oder `ipp://…`.
+- **Meldungen (neue Art „Drucker“):** Papierstau, Papier/Toner leer, Klappe offen, Drucker nicht erreichbar und
+  Aufträge warten länger als 5 min, Auftrag hängt über 20 min, Auftrag fehlgeschlagen, Druckdienst läuft nicht;
+  Toner/Trommel bald leer höchstens einmal pro Woche. Behoben/wieder erreichbar ohne Push in den Meldungen.
+- Plugin-Liste, `install.sh` (Auswahl bei Neuinstallation, nur Docker) und Updater kennen den Dienst `drucker`.
+
 ## Pagurus Cloud 1.88.1
 - **Netz → DHCP: keine falsche „doppelt“-Markierung mehr**, wenn ein Gerät über seine API eine andere MAC meldet als
   sein DHCP-Client (z. B. Denon AVR-S750H: Gerät `…:E9`, DHCP `…:EB`, beide 192.168.5.175). Die Zeile aus der

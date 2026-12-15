@@ -157,6 +157,7 @@ Sicherungen, Benutzer und Fernzugang. Alles Weitere ist ein **Plugin** – insta
 | WiZ (`WIZ`), Denon/Marantz (`DENON`), FRITZ!DECT (`FRITZ`), Victron (`VICTRON`) | Funktion | – | ✓ | ✓ | ✓ |
 | DHCP + DNS (`DHCP`) | Dienst `dhcp`, `docker-compose.dhcp.yml` | ≈ 60 MB | ✓ | ✓ | – |
 | Werbefilter im DNS (`DNSFILTER`, braucht DHCP + DNS) | Funktion | ≈ 5–10 MB Listen | ✓ | ✓ | – |
+| Drucker-Warteschlange (`DRUCKER`, CUPS, AirPrint) | Dienst `drucker` | ≈ 330 MB | ✓ | – | – |
 | Anwesenheit (`ANWESENHEIT`), Verlauf (`HISTORY`) | Funktion | – | ✓ | ✓ | ✓ |
 | Eigener Push-Server ntfy (`NTFY`) | Dienst `ntfy`, Profil `ntfy` | ≈ 40 MB | ✓ | – | – |
 
@@ -170,7 +171,7 @@ Einstellungen bleiben, auf Wunsch werden auch die Daten des Plugins gelöscht (`
 
 **Bestehende Installationen bleiben, wie sie sind:** Fehlt ein Schalter in der `.env`, gilt der bisherige Standard
 (an: Matter, Erkennung, Funkfühler, WiZ, Denon, FRITZ!DECT, Victron, Anwesenheit, Verlauf, Werbefilter mit DHCP;
-aus: Sprache, Zigbee, Tuya, DHCP, ntfy). Erst ein Klick auf *Löschen* nimmt etwas weg. Matter ist abschaltbar über `MATTER=0`
+aus: Sprache, Zigbee, Tuya, DHCP, Drucker, ntfy). Erst ein Klick auf *Löschen* nimmt etwas weg. Matter ist abschaltbar über `MATTER=0`
 (`scale: 0` in `docker-compose.yml`), ohne Docker über den Dienst `pagurus-matter`.
 
 ## Verlauf
@@ -587,6 +588,35 @@ Pagurus-DHCP bekommen, nutzen ihn automatisch (*DNS für Geräte* leer lassen, *
 - API: `GET /api/dnsfilter`, `POST /api/dnsfilter/config` `{"on": true}`, `POST /api/dnsfilter/pause` `{"min": 60}`,
   `POST /api/dnsfilter/rule` `{"domain": "x.de", "action": "allow|block|unallow|unblock"}`,
   `GET /api/dnsfilter/check?d=x.de`, `POST /api/dnsfilter/update`, Listen unter `/api/dnsfilter/lists`.
+
+## Drucker (Plugin, Standard aus)
+
+Druckwarteschlange vor den Netzwerkdruckern (CUPS im Dienst `pagurus-drucker`). Die Geräte drucken an die Cloud,
+die Aufträge warten dort, bis der Drucker wach und erreichbar ist – kein „Drucker offline“ und keine verlorenen
+Aufträge, wenn er im Tiefschlaf ist, kurz weg ist oder ins andere Netz umzieht. Zustand, Toner und Störungen stehen
+unter *Einstellungen → Drucker*, Störungen kommen als Meldung (Art „Drucker“ unter Benachrichtigungen).
+
+**Installieren:** *Einstellungen → Plugins → Drucker (Warteschlange)*. Von Hand: in der `.env` `DRUCKER=1` und
+`docker-compose.drucker.yml` an `COMPOSE_FILE` anhängen, dann `docker compose up -d --build drucker cloud`.
+Der Dienst läuft im Host-Netz (Port 631, `DRUCKER_PORT`), damit iPhone/Mac ihn per AirPrint finden.
+`DRUCKER_MDNS=0` schaltet die Ankündigung ab, `DRUCKER_IFACES=eth0,eth1` begrenzt sie auf diese Karten.
+
+**Drucker eintragen:** *Drucker hinzufügen* → IP, Name oder `ipp://…` → *Prüfen* (Modell, Zustand, MAC). Die MAC
+liest die Cloud aus der UUID des Druckers. Mit *Adresse folgt der MAC* übernimmt sie nach einem Netzumbau die neue
+IP aus dem DHCP der Cloud. *Fest vergeben* trägt die aktuelle IP als feste Adresse im DHCP ein (Name
+`drucker-<name>` im DNS). Treiber: der Dienst holt ihn vom Drucker (IPP Everywhere, AirPrint-fähige Drucker);
+antwortet der Drucker beim Anlegen nicht, gilt ein PCL-Ersatztreiber, der ersetzt wird, sobald er erreichbar ist.
+
+**Geräte umstellen** (Anleitung auch in der Oberfläche):
+- Windows: *Drucker und Scanner → Gerät hinzufügen → Manuell → Freigegebenen Drucker über den Namen auswählen* →
+  `http://<IP der Cloud>:631/printers/<name>`. Den alten direkten Drucker (WSD/TCP) danach entfernen.
+- iPhone, iPad, Mac: AirPrint im selben Netz wie die Cloud. Aus anderen VLANs mDNS-Weiterleitung (Bonjour) im
+  Router/Omada einschalten oder per IP hinzufügen.
+- Android: Standarddruckdienst/Mopria, Linux: `ipp://<IP der Cloud>:631/printers/<name>`.
+
+Aufträge wiederholt der Dienst alle 30 s bis zu 24 h, fertige Aufträge bleiben 30 Tage in der Liste, ihre Dateien
+1 Tag (*noch einmal* drucken). Daten: `data/drucker/` (Warteschlangen, Treiber, wartende Aufträge) – mitsichern.
+Protokoll: *Protokoll des Druckdienstes* in der Oberfläche oder `docker logs pagurus-drucker`.
 
 ## Funkfühler und Wetterstationen (433 MHz)
 
