@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 15. Dezember 2026 · 291 Einträge · 25 Tage (20. November 2026 bis 15. Dezember 2026)
+Stand: 15. Dezember 2026 · 292 Einträge · 25 Tage (20. November 2026 bis 15. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 15. Dezember 2026 · 291 Einträge · 25 Tage (20. November 2026 bis 15. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.39.0 | 15. Dezember 2026 |
-| Pagurus Cloud | 1.89.0 | 15. Dezember 2026 |
+| Pagurus Cloud | 1.89.1 | 15. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2503,3 +2503,11 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Aufträge warten länger als 5 min, Auftrag hängt über 20 min, Auftrag fehlgeschlagen, Druckdienst läuft nicht;
   Toner/Trommel bald leer höchstens einmal pro Woche. Behoben/wieder erreichbar ohne Push in den Meldungen.
 - Plugin-Liste, `install.sh` (Auswahl bei Neuinstallation, nur Docker) und Updater kennen den Dienst `drucker`.
+
+#### Pagurus Cloud 1.89.1
+
+- **Drucker: Name im Netz „RiffOS“ statt Rechnername.** AirPrint/mDNS zeigt den Drucker jetzt als
+  „<Druckername> @ RiffOS“ mit Adresse `RiffOS.local` (bisher „brother @ hermitcloud“). Einstellbar über
+  `DRUCKER_HOSTNAME` in der `.env` bzw. beim Installieren des Plugins. Der Rechnername selbst bleibt unverändert.
+- Ein geänderter Druckername wird sofort neu angekündigt (Freigabe kurz aus/an), bisher erst nach Neustart von CUPS.
+  Dienst `pagurus-drucker` 1.0.1.
