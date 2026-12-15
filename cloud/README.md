@@ -156,6 +156,7 @@ Sicherungen, Benutzer und Fernzugang. Alles Weitere ist ein **Plugin** – insta
 | Funkfühler 433/868 MHz (`RTL433`) | rtl_433 im Cloud-Image | ≈ 5 MB | ✓ | ✓ | – |
 | WiZ (`WIZ`), Denon/Marantz (`DENON`), FRITZ!DECT (`FRITZ`), Victron (`VICTRON`) | Funktion | – | ✓ | ✓ | ✓ |
 | DHCP + DNS (`DHCP`) | Dienst `dhcp`, `docker-compose.dhcp.yml` | ≈ 60 MB | ✓ | ✓ | – |
+| Werbefilter im DNS (`DNSFILTER`, braucht DHCP + DNS) | Funktion | ≈ 5–10 MB Listen | ✓ | ✓ | – |
 | Anwesenheit (`ANWESENHEIT`), Verlauf (`HISTORY`) | Funktion | – | ✓ | ✓ | ✓ |
 | Eigener Push-Server ntfy (`NTFY`) | Dienst `ntfy`, Profil `ntfy` | ≈ 40 MB | ✓ | – | – |
 
@@ -164,12 +165,12 @@ Sicherungen, Benutzer und Fernzugang. Alles Weitere ist ein **Plugin** – insta
 `COMPOSE_FILE`/`COMPOSE_PROFILES`, baut das Cloud-Image neu bzw. baut/startet den Dienst und startet die Cloud neu.
 Löschen stoppt den Dienst, entfernt sein Image bzw. die Bibliotheken und blendet alles in der Oberfläche aus;
 Einstellungen bleiben, auf Wunsch werden auch die Daten des Plugins gelöscht (`data/vision`, `data/voice`,
-`data/zigbee`, `data/net`, `data/matter`, `data/history.db`). Geht etwas schief, kommt die alte `.env` zurück
+`data/zigbee`, `data/net`, `data/net/filter…`, `data/matter`, `data/history.db`). Geht etwas schief, kommt die alte `.env` zurück
 (`.env.vor-plugin`), die Cloud läuft weiter wie vorher. Protokoll: `data/plugins.log`, auch in der Oberfläche.
 
 **Bestehende Installationen bleiben, wie sie sind:** Fehlt ein Schalter in der `.env`, gilt der bisherige Standard
-(an: Matter, Erkennung, Funkfühler, WiZ, Denon, FRITZ!DECT, Victron, Anwesenheit, Verlauf; aus: Sprache, Zigbee,
-Tuya, DHCP, ntfy). Erst ein Klick auf *Löschen* nimmt etwas weg. Matter ist abschaltbar über `MATTER=0`
+(an: Matter, Erkennung, Funkfühler, WiZ, Denon, FRITZ!DECT, Victron, Anwesenheit, Verlauf, Werbefilter mit DHCP;
+aus: Sprache, Zigbee, Tuya, DHCP, ntfy). Erst ein Klick auf *Löschen* nimmt etwas weg. Matter ist abschaltbar über `MATTER=0`
 (`scale: 0` in `docker-compose.yml`), ohne Docker über den Dienst `pagurus-matter`.
 
 ## Verlauf

@@ -135,7 +135,7 @@ pl_steps() {
     docker image rm "$i" >/dev/null 2>&1 && echo "-- Image $i gelöscht"
   done
   for d in $(sed -n 's/^purge //p' "$R"); do
-    case "$d" in ""|*..*|/*|*/*) echo "-- überspringe $d" ;;
+    case "$d" in ""|*..*|/*|*//*|*/) echo "-- überspringe $d" ;;
       *) [ -e "$DATA/$d" ] && rm -rf "${DATA:?}/$d" && echo "-- Daten gelöscht: data/$d" ;; esac
   done
   docker image prune -f >/dev/null 2>&1

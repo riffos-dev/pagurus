@@ -104,6 +104,14 @@ CATALOG = [
                  "docker": True, "hint": "frei und außerhalb jedes Bereichs"},
                 {"key": "DHCP_SUBNET", "label": "Netz", "default": "", "placeholder": "192.168.3.0/24", "docker": True},
                 {"key": "DHCP_GATEWAY", "label": "Router", "default": "", "placeholder": "192.168.3.1", "docker": True}]},
+    {"id": "dnsfilter", "data_hint": "geladene Filterlisten und Statistik", "name": "Werbefilter (DNS)", "group": "Netz",
+     "kind": "modul", "flag": "DNSFILTER", "default": "1", "requires": ["dhcp"], "size": "≈ 5–10 MB (Listen)",
+     "ram": "≈ 5 MB im DNS-Dienst", "platforms": ["docker", "native"],
+     "drop": ["net/filter.json"],          # immer weg beim Loeschen: ohne filter.json filtert der DNS-Dienst nicht
+     "data": ["net/filter", "net/filter_state.json", "net/filter_stats.json"],
+     "desc": "Sperrt Werbung, Tracker und Schadseiten im DNS für alle Geräte – wie AdGuard Home, mit Filterlisten, "
+             "eigenen Regeln und Ausnahmen je Gerät oder Netz.",
+     "note": "Wirkt bei Geräten, die den DNS der Cloud bekommen. Eingeschaltet wird er unter Einstellungen → Werbefilter."},
     {"id": "anwesenheit", "name": "Anwesenheit", "group": "Daten", "kind": "modul", "flag": "ANWESENHEIT",
      "default": "1", "size": "–", "ram": "≈ 3 MB", "platforms": ["docker", "native", "windows"],
      "desc": "Wer ist zuhause: WLAN (Omada), Ping, Bluetooth, Gesicht oder Adresse – als Auslöser in Regeln."},
@@ -183,6 +191,8 @@ def installed(pid):
     if p["kind"] == "dienst" and not on:
         svc = (host().get("services") or {}).get(p.get("service"))
         on = svc in ("running", "restarting", "created")         # z. B. ntfy per Profil ohne Schalter
+    if on and p["requires"]:
+        on = all(installed(r) for r in p["requires"])            # Werbefilter ohne DHCP + DNS: nicht da
     return on
 
 
@@ -338,6 +348,7 @@ def plan(pid, action, given=None, purge=False, pf=None):
             img = (host().get("env") or {}).get(k) or d
         if img:
             steps.append(("rmimage", img))
+        steps += [("purge", d) for d in p.get("drop", [])]
         if purge:
             steps += [("purge", d) for d in p["data"]]
     for cmd, arg in steps:                         # letzte Sicherung gegen kaputte Zeilen

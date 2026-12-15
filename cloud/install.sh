@@ -216,6 +216,7 @@ denon|DENON|0|docker,native|Denon-/Marantz-Receiver|klein
 fritz|FRITZ|0|docker,native|FRITZ!DECT über die FRITZ!Box|klein
 victron|VICTRON|0|docker,native|Victron per Bluetooth|klein
 dhcp|DHCP|0|docker,native|DHCP + DNS für die Geräte (braucht Netzwerkkarte im Gerätenetz)|≈ 60 MB
+dnsfilter|DNSFILTER|0|docker,native|Werbefilter im DNS wie AdGuard (braucht DHCP + DNS)|≈ 10 MB
 anwesenheit|ANWESENHEIT|0|docker,native|Anwesenheit (wer ist zuhause)|klein
 history|HISTORY|1|docker,native|Verlauf (Messwerte langfristig, Diagramme)|≈ 35 MB/Jahr
 ntfy|NTFY|0|docker|Eigener Push-Server (ntfy)|≈ 40 MB"
@@ -246,6 +247,11 @@ choose_plugins() {
         i=$((n - 1)); sel[$i]=$(( 1 - ${sel[$i]} ))
       done
     done
+  fi
+  local di="" wi=""                     # Werbefilter braucht DHCP + DNS
+  for i in "${!ids[@]}"; do case "${ids[$i]}" in dhcp) di=$i ;; dnsfilter) wi=$i ;; esac; done
+  if [ -n "$wi" ] && [ -n "$di" ] && [ "${sel[$wi]}" = 1 ] && [ "${sel[$di]}" != 1 ]; then
+    sel[$di]=1; warn "Werbefilter braucht DHCP + DNS – mit ausgewählt"
   fi
   # alle Schalter ausdrücklich setzen (auch die Plugins dieser Plattform, die es nicht gibt: aus)
   while IFS='|' read -r id flag _; do [ -n "$id" ] && env_set "$flag" 0; done <<< "$PLUGINS_TAB"
@@ -302,8 +308,9 @@ plugins_status() {
     [ -n "$id" ] || continue
     v="$(env_get "$flag")"
     if [ -z "$v" ]; then
-      case "$flag" in VISION|RTL433|MATTER|WIZ|DENON|FRITZ|VICTRON|ANWESENHEIT|HISTORY) v=1 ;; *) v=0 ;; esac
+      case "$flag" in VISION|RTL433|MATTER|WIZ|DENON|FRITZ|VICTRON|ANWESENHEIT|HISTORY|DNSFILTER) v=1 ;; *) v=0 ;; esac
     fi
+    [ "$id" = dnsfilter ] && case "$(env_get DHCP)" in ""|0) v=0 ;; esac
     printf '  %-3s %-13s %s\n' "$( [ "$v" = 0 ] && echo ' - ' || echo ' ✓ ')" "$id" "$name"
   done <<< "$(plugins_here)"
 }
@@ -601,7 +608,7 @@ plugins_apply() {
   native_restart
   if [ "$act" = remove ]; then
     for d in $(sed -n 's/^purge //p' "$R"); do
-      case "$d" in ""|*..*|/*|*/*) ;; *) [ -e "$data/$d" ] && rm -rf "${data:?}/$d" && echo "-- Daten gelöscht: data/$d" ;; esac
+      case "$d" in ""|*..*|/*|*//*|*/) ;; *) [ -e "$data/$d" ] && rm -rf "${data:?}/$d" && echo "-- Daten gelöscht: data/$d" ;; esac
     done
   fi
   native_host_report

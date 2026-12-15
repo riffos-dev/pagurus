@@ -1,11 +1,13 @@
 # Änderungen
 
 ## Pagurus Cloud 1.88.0
-- **Grundversion + Plugins.** Neuer Reiter *Einstellungen → Plugins*: 14 Plugins lassen sich per Klick installieren
+- **Grundversion + Plugins.** Neuer Reiter *Einstellungen → Plugins*: 15 Plugins lassen sich per Klick installieren
   und löschen – Matter-Bridge, Sprachsteuerung, Erkennung in Kamerabildern, Zigbee, Tuya-BLE-Gateway, Funkfühler
-  433/868 MHz, WiZ, Denon/Marantz, FRITZ!DECT, Victron, DHCP + DNS, Anwesenheit, Verlauf und eigener Push-Server
-  (ntfy). Je Plugin: Beschreibung, Platz, RAM, Zustand des Dienstes; Zigbee, DHCP und Sprache fragen ihre Angaben
+  433/868 MHz, WiZ, Denon/Marantz, FRITZ!DECT, Victron, DHCP + DNS, Werbefilter, Anwesenheit, Verlauf und eigener
+  Push-Server (ntfy). Je Plugin: Beschreibung, Platz, RAM, Zustand des Dienstes; Zigbee, DHCP und Sprache fragen ihre Angaben
   (Koordinator, Netzwerkkarte/Adresse, Modell) im Dialog ab.
+- **Werbefilter (DNS) aus Cloud 1.87.0 ist ebenfalls ein Plugin** (`DNSFILTER`, braucht DHCP + DNS): Löschen nimmt
+  der DNS-Dienst sofort ernst (`data/net/filter.json` weg = kein Filter), auf Wunsch auch Listen und Statistik.
 - **Installieren/Löschen über den Updater** (`app/plugins.py`, `updater/update.sh`): Schalter in der `.env`,
   `COMPOSE_FILE`/`COMPOSE_PROFILES`, Cloud-Image neu bauen (Erkennung, Tuya, Funkfühler), Dienst bauen/starten bzw.
   stoppen und sein Image löschen, Cloud neu starten; auf Wunsch auch die Daten des Plugins. Geht etwas schief, kommt
