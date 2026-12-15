@@ -14,6 +14,7 @@ Rolllaeden (Bit 18) und Gruppen werden nicht uebernommen.
 """
 import hashlib
 import json
+import os
 import ssl
 import threading
 import time
@@ -27,6 +28,7 @@ from fastapi import APIRouter, HTTPException, Request
 from core import alert, dev_name, q, set_setting, setting
 
 router = APIRouter()
+ENABLED = os.environ.get("FRITZ", "1").strip().lower() not in ("0", "false", "no", "nein", "off", "aus")   # Plugin FRITZ!DECT
 BUS = None
 STATE = {"ok": None, "err": "", "last": 0, "devices": []}
 NOSID = "0" * 16
@@ -413,6 +415,8 @@ def forget(dev):
 def start(bus_obj):
     global BUS
     BUS = bus_obj
+    if not ENABLED:
+        return
     threading.Thread(target=_loop, daemon=True).start()
 
 

@@ -9,6 +9,10 @@ Einstellungen und Daten liegen in daten\\ (einstellungen.txt, cloud.db, Broker-D
   start.py --setup      Einstellungen neu abfragen
   start.py --auto       ohne Fragen (Standardwerte, Demo an) – z. B. fuer Tests
   start.py --no-browser Browser nicht oeffnen
+
+Plugins: Schalter wie WIZ=0/1 in einstellungen.txt (fehlt einer, gilt der Standard = an). Das Setup schreibt die
+Auswahl der Erstinstallation nach daten\\plugins-auswahl.txt, der erste Start uebernimmt sie. Einstellungen →
+Plugins in der Oberflaeche schreibt einstellungen.txt und startet die Cloud ueber pagurus_host.restart() neu.
 """
 import os
 import secrets
@@ -17,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -26,7 +31,12 @@ APP = ROOT / "app"
 MOSQ = ROOT / "mosquitto"
 DATA = ROOT / "daten"
 CONF = DATA / "einstellungen.txt"
+CHOICE = DATA / "plugins-auswahl.txt"      # vom Setup (Erstinstallation)
 WIN = os.name == "nt"
+# Plugins, die es unter Windows gibt (nur Schalter, keine eigenen Dienste) – wie app/plugins.py (platforms windows)
+PLUGIN_FLAGS = {"WIZ": "WiZ-Lampen und -Steckdosen", "DENON": "Denon-/Marantz-Receiver", "FRITZ": "FRITZ!DECT",
+                "VICTRON": "Victron per Bluetooth", "ANWESENHEIT": "Anwesenheit", "HISTORY": "Verlauf"}
+RESTART = 3                                # Rueckgabewert der Cloud: bitte neu starten
 
 DEFAULTS = {
     "CLOUD_PASSWORD": "",
@@ -56,14 +66,20 @@ def say(*a):
     print(*a, flush=True)
 
 
+def _read_kv(path, c):
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            c[k.strip()] = v.strip()
+
+
 def read_conf():
     c = dict(DEFAULTS)
     if CONF.exists():
-        for line in CONF.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                k, v = line.split("=", 1)
-                c[k.strip()] = v.strip()
+        _read_kv(CONF, c)
+    elif CHOICE.exists():                  # Erstinstallation mit Auswahl aus dem Setup
+        _read_kv(CHOICE, c)
     return c
 
 
@@ -72,7 +88,11 @@ def write_conf(c):
     lines = ["# Pagurus Cloud fuer Windows – Einstellungen (mit Editor aenderbar, danach neu starten)"]
     for k in DEFAULTS:
         lines += [f"# {HELP[k]}", f"{k}={c.get(k, '')}"]
+    for k, name in PLUGIN_FLAGS.items():
+        if k in c:
+            lines += [f"# Plugin {name} (1 = installiert, 0 = entfernt)", f"{k}={c[k]}"]
     CONF.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    CHOICE.unlink(missing_ok=True)
 
 
 def ask(prompt, default):
@@ -242,13 +262,32 @@ def main():
     say("")
     if c.get("BROWSER", "1") == "1" and "--no-browser" not in args and not auto:
         threading.Thread(target=open_browser_when_ready, args=(url,), daemon=True).start()
-    sys.path.insert(0, str(APP))
-    os.chdir(APP)
+    rc, retry = 0, 0
     try:
-        import uvicorn
-        uvicorn.run("pagurus_cloud:app", host="0.0.0.0", port=port, proxy_headers=True, log_level="warning")
+        while True:                        # Cloud als eigener Prozess: Neustart (Plugins) ohne den Broker
+            os.environ.update(plugin_env(read_conf()))
+            t0 = time.time()
+            p = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--child", str(port)])
+            try:
+                rc = p.wait()
+            except KeyboardInterrupt:      # Strg+C erreicht auch die Cloud: ihr Zeit zum sauberen Beenden lassen
+                try:
+                    rc = p.wait(15)
+                except BaseException:
+                    p.kill()
+                rc = 0
+                break
+            if rc == RESTART:
+                say("Pagurus Cloud startet neu (Plugins geändert) …")
+                retry = 3
+                continue
+            if rc and retry and time.time() - t0 < 20:      # Port nach dem Neustart noch belegt: kurz warten
+                retry -= 1
+                time.sleep(3)
+                continue
+            break
     except KeyboardInterrupt:
-        pass
+        rc = 0
     finally:
         say("Pagurus Cloud wird beendet …")
         try:
@@ -257,10 +296,42 @@ def main():
         except Exception:
             pass
         (DATA / "mosquitto" / "broker.pid").unlink(missing_ok=True)
-    return 0
+    return rc
+
+
+def plugin_env(c):
+    """Plugin-Schalter aus einstellungen.txt; fehlt einer, gilt der Standard der Cloud (an)."""
+    for k in PLUGIN_FLAGS:
+        os.environ.pop(k, None)
+    return {k: c[k] for k in PLUGIN_FLAGS if k in c}
+
+
+def child(port):
+    """Die Cloud selbst (vom Starter als eigener Prozess gestartet). Einstellungen → Plugins ruft
+    pagurus_host.restart(): sauber beenden, Rueckgabewert RESTART = Starter startet neu."""
+    sys.path.insert(0, str(APP))
+    os.chdir(APP)
+    import uvicorn
+    want = []
+    server = uvicorn.Server(uvicorn.Config("pagurus_cloud:app", host="0.0.0.0", port=port, proxy_headers=True,
+                                           log_level="warning"))
+
+    def restart():
+        want.append(1)
+        server.should_exit = True
+    host = types.ModuleType("pagurus_host")
+    host.restart = restart
+    sys.modules["pagurus_host"] = host
+    try:
+        server.run()
+    except KeyboardInterrupt:
+        pass
+    return RESTART if want else 0
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "--child":
+        sys.exit(child(int(sys.argv[2])))
     try:
         rc = main()
     except Exception as e:

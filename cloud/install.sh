@@ -8,11 +8,13 @@
 #
 # oder aus einem Klon:  sudo ./cloud/install.sh [Befehl] [Optionen]
 #
-# Befehle:   install (Standard) | update | uninstall | status | logs
+# Befehle:   install (Standard) | update | uninstall | status | logs | plugins
 # Optionen:  --docker        mit Docker (Standard): Broker, Cloud, Matter-Bridge, Updater als Container
 #            --native        ohne Docker: Python-venv + systemd, Mosquitto aus dem System
+#            --plugins LISTE Plugins der Neuinstallation, z. B. matter,history,vision (alle | keine);
+#                            ohne Angabe wird gefragt (mit --yes: matter,history). Später: Einstellungen → Plugins
 #            --demo          Demo-Geräte einschalten (DEMO=1)
-#            --no-matter     (nur --native) ohne Matter-Bridge, dann wird kein Node.js gebraucht
+#            --no-matter     ohne Matter-Bridge (wie --plugins ohne matter), dann wird kein Node.js gebraucht
 #            --dir PFAD      Installationsordner (Standard /opt/pagurus)
 #            --yes           keine Rückfragen, Standardwerte bzw. Umgebungsvariablen nehmen
 #            --purge         (uninstall) auch Daten und Einstellungen löschen
@@ -33,6 +35,8 @@ YES=0
 PURGE=0
 WANT_DEMO=""
 MATTER=1
+NO_MATTER=0
+WANT_PLUGINS=""
 SVC_USER="pagurus"
 NODE_MAJOR=22
 
@@ -186,13 +190,122 @@ DEMO=0
 MATTER_INTERFACE=
 EOF
     if ask_yn "Demo-Geräte anzeigen (zum Ausprobieren ohne echte Geräte)?" "$demo_d"; then env_set DEMO 1; fi
+    choose_plugins
   else
-    ok "Einstellungen vorhanden: $ENVF"
+    ok "Einstellungen vorhanden: $ENVF (Plugins bleiben wie sie sind – ändern unter Einstellungen → Plugins)"
   fi
   [ "$WANT_DEMO" = 1 ] && env_set DEMO 1
   grep -q '^WEB_PORT=' "$ENVF" || env_set WEB_PORT 8080
   grep -q '^DEMO=' "$ENVF" || env_set DEMO 0
   chmod 600 "$ENVF"
+  matter_from_env
+}
+
+# ---------------------------------------------------------------- Plugins
+# Grundversion = alles ohne Plugin-Schalter. Neuinstallationen schreiben jeden Schalter ausdrücklich in die .env;
+# fehlt ein Schalter (ältere Installationen), gilt der bisherige Standard aus docker-compose.yml – nichts geht verloren.
+# id|Schalter|Vorauswahl|Plattformen|Name|Platz   (gleiche Liste wie app/plugins.py)
+PLUGINS_TAB="matter|MATTER|1|docker,native|Matter-Bridge (Alexa, Google Home, Apple Home)|≈ 540 MB
+voice|VOICE|0|docker,native|Sprachsteuerung (Whisper + Piper, lokal)|1–2 GB
+vision|VISION|0|docker,native|Erkennung in Kamerabildern (Gesichter, QR, Kennzeichen)|≈ 470 MB
+zigbee|ZIGBEE|0|docker|Zigbee (Zigbee2MQTT, Koordinator im Netz oder USB-Stick)|≈ 200 MB
+tuya|TUYA|0|docker,native|Tuya-BLE-Gateway|≈ 40 MB
+rtl433|RTL433|0|docker,native|Funkfühler 433/868 MHz (rtl_433)|≈ 5 MB
+wiz|WIZ|0|docker,native|WiZ-Lampen und -Steckdosen|klein
+denon|DENON|0|docker,native|Denon-/Marantz-Receiver|klein
+fritz|FRITZ|0|docker,native|FRITZ!DECT über die FRITZ!Box|klein
+victron|VICTRON|0|docker,native|Victron per Bluetooth|klein
+dhcp|DHCP|0|docker,native|DHCP + DNS für die Geräte (braucht Netzwerkkarte im Gerätenetz)|≈ 60 MB
+anwesenheit|ANWESENHEIT|0|docker,native|Anwesenheit (wer ist zuhause)|klein
+history|HISTORY|1|docker,native|Verlauf (Messwerte langfristig, Diagramme)|≈ 35 MB/Jahr
+ntfy|NTFY|0|docker|Eigener Push-Server (ntfy)|≈ 40 MB"
+
+plugins_here() { local m="${MODE:-docker}"; echo "$PLUGINS_TAB" | awk -F'|' -v m="$m" 'index(","$4",", ","m",")'; }
+
+choose_plugins() {
+  local ids=() names=() sizes=() sel=() i a n line id
+  while IFS='|' read -r id _ def _ name size; do
+    [ -n "$id" ] || continue
+    ids+=("$id"); names+=("$name"); sizes+=("$size"); sel+=("$def")
+  done < <(plugins_here)
+  [ "$NO_MATTER" = 1 ] && for i in "${!ids[@]}"; do [ "${ids[$i]}" = matter ] && sel[$i]=0; done
+  if [ -n "$WANT_PLUGINS" ]; then
+    for i in "${!ids[@]}"; do
+      case ",$WANT_PLUGINS," in *,alle,*|*,all,*) sel[$i]=1 ;; *",${ids[$i]},"*) sel[$i]=1 ;; *) sel[$i]=0 ;; esac
+    done
+  elif [ "$YES" != 1 ] && [ -n "$TTY" ]; then
+    while true; do
+      echo; say "Plugins (Grundversion = Geräte, Räume, Automatik, Energie, Firmware, Sicherungen)"
+      for i in "${!ids[@]}"; do
+        printf '   %2d) [%s] %s  (%s)\n' "$((i + 1))" "$( [ "${sel[$i]}" = 1 ] && echo x || echo ' ')" "${names[$i]}" "${sizes[$i]}"
+      done
+      a=""; read -r -p "Nummern zum An-/Abwählen (z. B. 3 5), Enter = so übernehmen: " a < "$TTY" || true
+      [ -n "$a" ] || break
+      for n in ${a//,/ }; do
+        [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] && [ "$n" -le "${#ids[@]}" ] || continue
+        i=$((n - 1)); sel[$i]=$(( 1 - ${sel[$i]} ))
+      done
+    done
+  fi
+  # alle Schalter ausdrücklich setzen (auch die Plugins dieser Plattform, die es nicht gibt: aus)
+  while IFS='|' read -r id flag _; do [ -n "$id" ] && env_set "$flag" 0; done <<< "$PLUGINS_TAB"
+  line=""
+  for i in "${!ids[@]}"; do
+    [ "${sel[$i]}" = 1 ] || continue
+    id="${ids[$i]}"; line="$line ${id}"
+    env_set "$(echo "$PLUGINS_TAB" | awk -F'|' -v k="$id" '$1==k{print $2}')" 1
+    plugin_extra "$id"
+  done
+  ok "Plugins:${line:- keine (Grundversion)}"
+}
+
+plugin_extra() {   # Zusatzangaben und Compose-Teile der Plugins mit eigenem Dienst (nur bei Neuinstallation)
+  local v f
+  case "$1:${MODE:-docker}" in
+    voice:docker) list_add COMPOSE_PROFILES , voice ;;
+    ntfy:docker) list_add COMPOSE_PROFILES , ntfy ;;
+    zigbee:docker)
+      ask v "Zigbee: Koordinator im Netz (tcp://IP:6638, leer = USB-Stick)" "${ZIGBEE_PORT:-}"; env_set ZIGBEE_PORT "$v"
+      if [ -z "$v" ]; then
+        ask f "Zigbee: USB-Stick (/dev/serial/by-id/…)" "${ZIGBEE_USB:-$(ls /dev/serial/by-id/* 2>/dev/null | head -n1)}"
+        env_set ZIGBEE_USB "$f"; list_add COMPOSE_FILE : docker-compose.zigbee-usb.yml
+      fi
+      ask v "Zigbee: Chip (ember = Silabs, zstack = TI, deconz)" "${ZIGBEE_ADAPTER:-ember}"; env_set ZIGBEE_ADAPTER "$v"
+      list_add COMPOSE_FILE : docker-compose.zigbee.yml ;;
+    dhcp:docker)
+      local ip net gw; ip="$(local_ip)"
+      ask v "DHCP: Netzwerkkarte im Gerätenetz" "${DHCP_PARENT:-eth1}"; env_set DHCP_PARENT "$v"
+      ask net "DHCP: Gerätenetz" "${DHCP_SUBNET:-${ip%.*}.0/24}"; env_set DHCP_SUBNET "$net"
+      ask gw "DHCP: Router im Gerätenetz" "${DHCP_GATEWAY:-${net%.*}.1}"; env_set DHCP_GATEWAY "$gw"
+      ask v "DHCP: freie feste Adresse für den Dienst" "${DHCP_IP:-${net%.*}.3}"; env_set DHCP_IP "$v"
+      list_add COMPOSE_FILE : docker-compose.dhcp.yml ;;
+  esac
+}
+
+list_add() {   # list_add SCHLUESSEL TRENNER EINTRAG  (COMPOSE_FILE mit :, COMPOSE_PROFILES mit ,)
+  local cur; cur="$(env_get "$1")"
+  [ -z "$cur" ] && [ "$1" = COMPOSE_FILE ] && cur="docker-compose.yml"
+  case "$2$cur$2" in *"$2$3$2"*) return 0 ;; esac
+  env_set "$1" "${cur:+$cur$2}$3"
+}
+
+matter_from_env() {   # Matter-Bridge folgt dem Plugin-Schalter in der .env (ältere .env ohne Schalter: wie bisher)
+  case "$(env_get MATTER)" in 0) MATTER=0 ;; 1) MATTER=1 ;; esac
+  [ "$NO_MATTER" = 1 ] && { MATTER=0; env_set MATTER 0; }
+  return 0
+}
+
+plugins_status() {
+  local id flag def pf name size v
+  echo "Plugins ($MODE) – ändern in der Weboberfläche unter Einstellungen → Plugins"
+  while IFS='|' read -r id flag def pf name size; do
+    [ -n "$id" ] || continue
+    v="$(env_get "$flag")"
+    if [ -z "$v" ]; then
+      case "$flag" in VISION|RTL433|MATTER|WIZ|DENON|FRITZ|VICTRON|ANWESENHEIT|HISTORY) v=1 ;; *) v=0 ;; esac
+    fi
+    printf '  %-3s %-13s %s\n' "$( [ "$v" = 0 ] && echo ' - ' || echo ' ✓ ')" "$id" "$name"
+  done <<< "$(plugins_here)"
 }
 
 # ---------------------------------------------------------------- Docker
@@ -462,12 +575,92 @@ native_restart() {   # Updater nicht: er ruft das Update selbst auf und liest si
   systemctl restart "${u[@]}"
 }
 
+# Plugins ohne Docker: Auftrag data/plugins.running (von der Cloud, siehe app/plugins.py) anwenden und danach
+# alles nach der .env einrichten (wie beim Update). PL_SYNC=1: nur einrichten (nach einem Fehler mit alter .env).
+plugins_apply() {
+  local data="$DIR/cloud/data" R="$DIR/cloud/data/plugins.running" id="" act="" kv d
+  ENVF="$DIR/cloud/.env"
+  if [ "${PL_SYNC:-0}" != 1 ] && [ -f "$R" ]; then
+    id="$(sed -n 's/^id //p' "$R" | head -n1)"; act="$(sed -n 's/^action //p' "$R" | head -n1)"
+    while IFS= read -r kv; do echo "-- .env: $kv"; env_set "${kv%%=*}" "${kv#*=}"; done < <(sed -n 's/^env //p' "$R")
+  fi
+  matter_from_env
+  if [ "$act" = remove ]; then
+    case "$id" in
+      vision) "$DIR/venv/bin/pip" uninstall -y -q -r "$DIR/cloud/app/requirements-vision.txt" >/dev/null 2>&1 || true ;;
+      tuya) "$DIR/venv/bin/pip" uninstall -y -q -r "$DIR/cloud/app/requirements-tuya.txt" >/dev/null 2>&1 || true ;;
+      matter) systemctl disable --now pagurus-matter >/dev/null 2>&1 || true
+              rm -f /etc/systemd/system/pagurus-matter.service; rm -rf "$DIR/cloud/matter/node_modules" ;;
+      voice) systemctl disable --now pagurus-voice >/dev/null 2>&1 || true; rm -rf "$DIR/venv-voice" ;;
+    esac
+  fi
+  native_deps
+  native_python
+  native_matter
+  native_units
+  native_restart
+  if [ "$act" = remove ]; then
+    for d in $(sed -n 's/^purge //p' "$R"); do
+      case "$d" in ""|*..*|/*|*/*) ;; *) [ -e "$data/$d" ] && rm -rf "${data:?}/$d" && echo "-- Daten gelöscht: data/$d" ;; esac
+    done
+  fi
+  native_host_report
+}
+
+native_host_report() {   # data/plugins.host: was läuft wirklich (für die Plugin-Liste der Cloud)
+  local data="$DIR/cloud/data" s st n=0 k v
+  ENVF="$DIR/cloud/.env"
+  {
+    printf '{"v":1,"mode":"native","ts":%s,"services":{' "$(date +%s)"
+    for s in cloud matter voice dhcp; do
+      [ -f "/etc/systemd/system/pagurus-$s.service" ] || continue
+      st="$(systemctl is-active "pagurus-$s" 2>/dev/null || true)"
+      [ $n -gt 0 ] && printf ','; printf '"%s":"%s"' "$s" "${st:-unknown}"; n=$((n + 1))
+    done
+    printf '},"env":{'
+    n=0
+    for k in VISION TUYA RTL433 MATTER VOICE DHCP DNSFILTER WIZ DENON FRITZ VICTRON HISTORY ANWESENHEIT WHISPER_MODEL; do
+      v="$(env_get "$k" | sed 's/\\/\\\\/g; s/"/\\"/g')"; [ -n "$v" ] || continue
+      [ $n -gt 0 ] && printf ','; printf '"%s":"%s"' "$k" "$v"; n=$((n + 1))
+    done
+    printf '}}\n'
+  } > "$data/plugins.host.tmp" && mv "$data/plugins.host.tmp" "$data/plugins.host"
+}
+
 # Updater-Schleife (systemd-Dienst pagurus-cloud-updater, nur ohne Docker)
 updater_loop() {
-  local data="$DIR/cloud/data"
+  local data="$DIR/cloud/data" hr=0 id act
+  ENVF="$DIR/cloud/.env"
   echo "Pagurus Cloud Updater läuft ($DIR)"
+  if [ -f "$data/plugins.running" ]; then
+    printf 'id=%s\naction=%s\nstate=error\nts=%s\n' "$(sed -n 's/^id //p' "$data/plugins.running" | head -n1)" \
+      "$(sed -n 's/^action //p' "$data/plugins.running" | head -n1)" "$(date +%s)" > "$data/plugins.state"
+    echo "== $(date '+%d.%m.%Y %H:%M:%S') Plugin: abgebrochen (Updater neu gestartet)" >> "$data/plugins.log"
+    rm -f "$data/plugins.running"
+  fi
   while true; do
     date +%s > "$data/updater.alive"
+    [ $((hr % 20)) -eq 0 ] && { native_host_report 2>/dev/null || true; }
+    hr=$((hr + 1))
+    if [ -f "$data/plugins.request" ] && [ ! -f "$data/update.request" ]; then
+      mv "$data/plugins.request" "$data/plugins.running"
+      id="$(sed -n 's/^id //p' "$data/plugins.running" | head -n1)"; act="$(sed -n 's/^action //p' "$data/plugins.running" | head -n1)"
+      printf 'id=%s\naction=%s\nstate=running\nts=%s\n' "$id" "$act" "$(date +%s)" > "$data/plugins.state"
+      cp -p "$DIR/cloud/.env" "$DIR/cloud/.env.vor-plugin"
+      { echo "== $(date '+%d.%m.%Y %H:%M:%S') Plugin $id: $( [ "$act" = remove ] && echo Löschen || echo Installation)"
+        if bash "$DIR/cloud/install.sh" plugins-apply --yes --dir "$DIR"; then
+          echo "== FERTIG $(date '+%d.%m.%Y %H:%M:%S')"; st=ok
+        else
+          echo "-- FEHLER – alte .env zurück, Cloud wird wie vorher eingerichtet"
+          cat "$DIR/cloud/.env.vor-plugin" > "$DIR/cloud/.env"
+          PL_SYNC=1 bash "$DIR/cloud/install.sh" plugins-apply --yes --dir "$DIR" || true
+          echo "== FEHLER $(date '+%d.%m.%Y %H:%M:%S')"; st=error
+        fi
+        printf 'id=%s\naction=%s\nstate=%s\nts=%s\n' "$id" "$act" "$st" "$(date +%s)" > "$data/plugins.state"
+      } >> "$data/plugins.log" 2>&1
+      tail -n 400 "$data/plugins.log" > "$data/plugins.log.tmp" 2>/dev/null && mv "$data/plugins.log.tmp" "$data/plugins.log"
+      rm -f "$data/plugins.running"
+    fi
     if [ -f "$data/update.request" ]; then
       { echo "== $(date '+%d.%m.%Y %H:%M:%S') Update startet"
         if bash "$DIR/cloud/install.sh" update --yes --dir "$DIR"; then echo "== FERTIG $(date '+%d.%m.%Y %H:%M:%S')"
@@ -584,8 +777,9 @@ do_update() {
   [ -n "$MODE" ] || die "Installationsart unbekannt – install.sh install --docker|--native"
   say "Update ($MODE), bisher $(cloud_version)"
   pull_source
+  matter_from_env
   if [ "$MODE" = docker ]; then
-    dc build cloud matter $(dc config --services 2>/dev/null | grep -x voice || true)
+    dc build cloud $( [ "$(env_get MATTER)" = 0 ] || echo matter ) $(dc config --services 2>/dev/null | grep -x voice || true)
     dc up -d
     docker image prune -f >/dev/null 2>&1 || true
   else
@@ -663,11 +857,13 @@ usage() { sed -n '4,24p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}
 main() {
   while [ $# -gt 0 ]; do
     case "$1" in
-      install|update|uninstall|status|logs|restart|updater) CMD="$1" ;;
+      install|update|uninstall|status|logs|restart|updater|plugins|plugins-apply) CMD="$1" ;;
+      --plugins) WANT_PLUGINS="${2:?--plugins braucht eine Liste}"; shift ;;
+      --plugins=*) WANT_PLUGINS="${1#--plugins=}" ;;
       --docker) MODE=docker ;;
       --native) MODE=native ;;
       --demo) WANT_DEMO=1 ;;
-      --no-matter) MATTER=0 ;;
+      --no-matter) MATTER=0; NO_MATTER=1 ;;
       --dir) DIR="${2:?--dir braucht einen Pfad}"; DIR_SET=1; shift ;;
       --dir=*) DIR="${1#--dir=}"; DIR_SET=1 ;;
       -y|--yes) YES=1 ;;
@@ -689,6 +885,8 @@ main() {
     logs) do_logs ;;
     restart) do_restart ;;
     updater) detect_mode; updater_loop ;;
+    plugins) ENVF="$DIR/cloud/.env"; detect_mode; plugins_status ;;
+    plugins-apply) check_os; detect_mode; plugins_apply ;;
   esac
 }
 

@@ -94,6 +94,10 @@ jobs:
           foreach ($f in "python\python.exe","mosquitto\mosquitto.exe","app\pagurus_cloud.py","start.py","Pagurus Cloud starten.cmd") {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "fehlt nach Installation: $f" }
           }
+          # Erstinstallation: Plugin-Auswahl (still = Vorauswahl, nur Verlauf) liegt für den ersten Start bereit
+          $pa = Get-Content (Join-Path $dir "daten\plugins-auswahl.txt") -ErrorAction SilentlyContinue
+          Write-Host "Plugin-Auswahl: $($pa -join ' | ')"
+          if (-not ($pa -contains "HISTORY=1") -or -not ($pa -contains "WIZ=0")) { throw "Plugin-Auswahl fehlt oder falsch" }
           & "$dir\python\python.exe" -c "import sys; sys.path.insert(0, r'$dir\app'); import fastapi, uvicorn, paho.mqtt, PIL, segno, zoneinfo; zoneinfo.ZoneInfo('Europe/Berlin'); print('Pakete ok')"
           if ($LASTEXITCODE -ne 0) { throw "Pakete fehlen" }
           $u = Join-Path $dir "unins000.exe"
@@ -102,6 +106,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pagurus-cloud-windows
+          retention-days: 14             # Release-Lauf holt es sofort ab; spart Actions-Speicher (44 MB je Lauf)
           path: |
             cloud/windows/dist/*.zip
             cloud/windows/dist/*.exe

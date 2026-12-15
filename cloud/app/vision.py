@@ -21,6 +21,7 @@ import asyncio
 import hashlib
 import io
 import json
+import os
 import re
 import threading
 import time
@@ -34,6 +35,8 @@ from core import DATA, dev_name, q, qid, set_setting, setting
 
 router = APIRouter()
 VDIR = DATA / "vision"
+# Plugin Erkennung: VISION=0 (Image ohne OpenCV/ONNX) – Tabellen bleiben, aber kein Ordner, kein Hintergrund-Thread
+ENABLED = os.environ.get("VISION", "1").strip().lower() not in ("0", "false", "no", "nein", "off", "aus")
 MDIR = VDIR / "models"
 KINDS = ("face", "qr", "plate")
 KIND_TEXT = {"face": "Gesicht", "qr": "QR-Code", "plate": "Kennzeichen"}
@@ -892,6 +895,8 @@ def start():
         _migrate_block()
     except Exception as e:
         print("Erkennung Migration:", e, flush=True)
+    if not ENABLED:
+        return
     (VDIR / "models").mkdir(parents=True, exist_ok=True)
     if _thread is None:
         _thread = threading.Thread(target=_loop, daemon=True, name="vision")

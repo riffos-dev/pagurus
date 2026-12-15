@@ -97,6 +97,9 @@ Zur Wahl stehen zwei Arten:
   `pagurus-cloud-updater`, Mosquitto aus der Distribution. Für die Matter-Bridge kommt Node.js 22 von NodeSource
   dazu (`--no-matter` lässt sie weg). Braucht Python ≥ 3.10 (Debian 12, Ubuntu 22.04, Mint 21 oder neuer)
 
+Bei der Installation wählt das Skript die **Plugins** (siehe unten): eine Liste zum An- und Abwählen, Vorauswahl
+Matter-Bridge und Verlauf. Ohne Rückfrage: `--plugins matter,history,vision` (oder `alle`/`keine`).
+
 Weitere Optionen: `--demo` (simulierte Demo-Geräte), `--yes` (ohne Rückfragen; Werte aus
 `CLOUD_PASSWORD`, `MQTT_USER`, `MQTT_PASS`, `PUBLIC_BROKER`, `WEB_PORT`), `--dir PFAD`. Beispiel:
 
@@ -104,7 +107,7 @@ Weitere Optionen: `--demo` (simulierte Demo-Geräte), `--yes` (ohne Rückfragen;
 curl -fsSL https://raw.githubusercontent.com/riffos-dev/pagurus/main/cloud/install.sh | sudo bash -s -- --native --demo
 ```
 
-Danach gibt es den Befehl `pagurus-cloud`: `status`, `logs`, `update`, `restart`, `uninstall`
+Danach gibt es den Befehl `pagurus-cloud`: `status`, `logs`, `update`, `restart`, `plugins`, `uninstall`
 (`uninstall --purge` löscht auch Daten und `.env`). Einstellungen stehen in `/opt/pagurus/cloud/.env`, die Daten
 in `/opt/pagurus/cloud/data`. Der Update-Knopf in der Oberfläche funktioniert in beiden Arten. Ist `ufw` aktiv,
 gibt das Skript die Ports 8080/tcp, 1883/tcp, 5540/udp und 5353/udp frei.
@@ -132,6 +135,42 @@ Selbst-Update. Gebaut wird das Paket von GitHub Actions (`cloud/windows/build.py
 inklusive Starttest auf Windows.
 
 Den Demo-Modus gibt es auch unter Linux: `DEMO=1` in der `.env` (bzw. `install.sh --demo`).
+
+Plugins unter Windows: nur die ohne eigenen Dienst (WiZ, Denon/Marantz, FRITZ!DECT, Victron, Anwesenheit, Verlauf).
+Das Setup fragt sie bei der Erstinstallation ab; danach *Einstellungen → Plugins*, die Cloud startet dabei neu.
+
+## Plugins (Grundversion + Erweiterungen)
+
+Die **Grundversion** enthält Geräte (Pagurus OS, Shelly Gen1/Gen2+), Räume, Rollos, Beschattung, Klima, Automatik
+(Zeitpläne, Regeln, Szenen), Energie, Wäsche & Co., Kameras und Klingel, Wandtafeln, Benachrichtigungen, Firmware,
+Sicherungen, Benutzer und Fernzugang. Alles Weitere ist ein **Plugin** – installieren und löschen unter
+*Einstellungen → Plugins*, bei der Installation schon auswählbar (`install.sh`, Windows-Setup):
+
+| Plugin | Art | Platz | Docker | ohne Docker | Windows |
+|---|---|---|---|---|---|
+| Matter-Bridge (`MATTER`) | Dienst `matter` | ≈ 540 MB | ✓ | ✓ | – |
+| Sprachsteuerung (`VOICE`) | Dienst `voice`, Profil `voice` | 1–2 GB mit Modellen | ✓ | ✓ | – |
+| Erkennung in Kamerabildern (`VISION`) | Bibliotheken im Cloud-Image | ≈ 470 MB | ✓ | ✓ | – |
+| Zigbee (`ZIGBEE`) | Dienst `zigbee`, `docker-compose.zigbee.yml` | ≈ 200 MB | ✓ | – | – |
+| Tuya-BLE-Gateway (`TUYA`) | Bibliotheken im Cloud-Image | ≈ 40 MB | ✓ | ✓ | – |
+| Funkfühler 433/868 MHz (`RTL433`) | rtl_433 im Cloud-Image | ≈ 5 MB | ✓ | ✓ | – |
+| WiZ (`WIZ`), Denon/Marantz (`DENON`), FRITZ!DECT (`FRITZ`), Victron (`VICTRON`) | Funktion | – | ✓ | ✓ | ✓ |
+| DHCP + DNS (`DHCP`) | Dienst `dhcp`, `docker-compose.dhcp.yml` | ≈ 60 MB | ✓ | ✓ | – |
+| Anwesenheit (`ANWESENHEIT`), Verlauf (`HISTORY`) | Funktion | – | ✓ | ✓ | ✓ |
+| Eigener Push-Server ntfy (`NTFY`) | Dienst `ntfy`, Profil `ntfy` | ≈ 40 MB | ✓ | – | – |
+
+**Wie es geht:** Die Cloud legt einen Auftrag `data/plugins.request` an, der **Updater** (Docker: Container
+`pagurus-cloud-updater`, ohne Docker: Dienst `pagurus-cloud-updater`) setzt den Schalter in der `.env`, ergänzt
+`COMPOSE_FILE`/`COMPOSE_PROFILES`, baut das Cloud-Image neu bzw. baut/startet den Dienst und startet die Cloud neu.
+Löschen stoppt den Dienst, entfernt sein Image bzw. die Bibliotheken und blendet alles in der Oberfläche aus;
+Einstellungen bleiben, auf Wunsch werden auch die Daten des Plugins gelöscht (`data/vision`, `data/voice`,
+`data/zigbee`, `data/net`, `data/matter`, `data/history.db`). Geht etwas schief, kommt die alte `.env` zurück
+(`.env.vor-plugin`), die Cloud läuft weiter wie vorher. Protokoll: `data/plugins.log`, auch in der Oberfläche.
+
+**Bestehende Installationen bleiben, wie sie sind:** Fehlt ein Schalter in der `.env`, gilt der bisherige Standard
+(an: Matter, Erkennung, Funkfühler, WiZ, Denon, FRITZ!DECT, Victron, Anwesenheit, Verlauf; aus: Sprache, Zigbee,
+Tuya, DHCP, ntfy). Erst ein Klick auf *Löschen* nimmt etwas weg. Matter ist abschaltbar über `MATTER=0`
+(`scale: 0` in `docker-compose.yml`), ohne Docker über den Dienst `pagurus-matter`.
 
 ## Verlauf
 

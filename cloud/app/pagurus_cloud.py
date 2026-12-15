@@ -59,6 +59,7 @@ import rtl433
 import zigbee
 import notify
 import nuki
+import plugins
 import portal
 import roomctl
 import rolloauto
@@ -378,6 +379,7 @@ app.include_router(history.router)
 app.include_router(voice.router)
 app.include_router(anwesenheit.router)
 app.include_router(shellyws.router)
+app.include_router(plugins.router)
 
 
 @app.get("/")
@@ -2300,6 +2302,7 @@ def info(request: Request):
                        "history": history.ENABLED, "voice": voice.ENABLED,
                        "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED,
                        "rtl433": rtl433.ENABLED},
+            "plugins": plugins.flags(),
             "used": used_areas(), "nav_all": bool(setting("nav_all", False)),
             "covers_in_devs": bool(setting("covers_in_devs", True))}
 
