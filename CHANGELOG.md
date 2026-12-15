@@ -8,6 +8,22 @@
 - *DNS weiter an* schlägt `1.1.1.1, 9.9.9.9` vor (leer = Gateway). README: Umstieg ohne Technitium, Hinweis zur
   fehlenden Standardroute nach dem Hinzufügen einer Karte im laufenden Container.
 
+## Pagurus OS 1.39.0
+- **Neue Variante Bluetooth-Brücke** (`pagurus-ble-esp32`, `esp32/src/ble_bridge.h`): ein ESP32 ohne Anschlüsse
+  (DevKit oder USB-Stick mit ESP32-PICO-D4) hört Shelly BLU / BTHome v2 und Victron Instant Readout mit und meldet
+  sie der Pagurus Cloud wie ein Shelly-BLU-Gateway – `bthomedevice`/`bthomesensor`-Komponenten,
+  `Shelly.GetComponents`, Tasten als `NotifyEvent` (`single_push` … mit `idx`), Victron als Ereignis `victron`
+  wie das Script `pagurus-victron`. Die Cloud (`blu.py`, `victron.py`) braucht keine Änderung.
+- Bis zu 32 BTHome-Geräte, verschlüsselte mit Schlüssel (AES-CCM, Zähler gegen Wiederholung); unverschlüsselte
+  Geräte ab −85 dBm werden selbst übernommen, die übrigen unter *Gefunden* (Übernehmen/Ignorieren). Passiver
+  Empfang, kurze aktive Abfrage für Name und Modell (`attrs.model_idname`, z. B. `SBHT-103C`).
+- Weboberfläche mit Geräten und Messwerten, Gefundenen, Victron-Liste; Einrichten auch per USB (JSON-RPC je Zeile).
+- RPC `BleBridge.GetStatus/GetConfig/SetConfig/SetDevice/Scan`; Anleitung in `esp32/README.md`.
+- ESP32-Kern: MQTT-Puffer je Variante (`MQ_BUF`, Standard wie bisher 2048 Byte).
+
+## Pagurus Werkzeug 1.0.12
+- Flasher kennt die Bluetooth-Brücke (`pagurus-ble-esp32`, ESP32).
+
 ## Pagurus Cloud 1.85.1
 - **Dienst pagurus-dhcp 1.2.1:** Verlängerungen per Unicast gehören zum Netz des Geräts, auch wenn sie über die
   Karte im Hauptnetz ankommen. Nötig, wenn ein weiteres Netz per DHCP-Relay auf `DHCP_IP` (z. B. 192.168.3.3)
