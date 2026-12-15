@@ -7,7 +7,8 @@
 # Die Geräte drucken an  ipp://<IP dieses Rechners>:631/printers/<Name>  (Windows: http://…:631/printers/<Name>),
 # iPhone/iPad/Mac finden den Drucker per AirPrint im selben Netz (mDNS). Auftraege warten hier, bis der Drucker wach
 # und erreichbar ist (Wiederholung alle 30 s, bis 24 h) – kein Abbruch, wenn der Drucker schläft oder umzieht.
-# Host-Netz: nötig für AirPrint (mDNS); DRUCKER_IFACES=eth0,eth1 begrenzt die Ankündigung auf diese Karten.
+# Host-Netz: nötig für AirPrint (mDNS); DRUCKER_IFACES=eth0,eth1 begrenzt die Ankündigung auf diese Karten,
+# DRUCKER_HOSTNAME (Standard RiffOS) ist der Name im Netz („Brother @ RiffOS“) statt des Rechnernamens.
 # Daten (Warteschlangen, Treiber vom Drucker, wartende Auftraege): data/drucker/
 services:
   drucker:
@@ -20,6 +21,7 @@ services:
       DRUCKER_PORT: ${DRUCKER_PORT:-631}
       DRUCKER_MDNS: ${DRUCKER_MDNS:-1}
       DRUCKER_IFACES: ${DRUCKER_IFACES:-}
+      DRUCKER_HOSTNAME: ${DRUCKER_HOSTNAME:-RiffOS}   # Name im Netz: „<Drucker> @ RiffOS“, Adresse RiffOS.local
       TZ: ${TZ:-Europe/Berlin}
     volumes:
       - ./data/drucker:/data

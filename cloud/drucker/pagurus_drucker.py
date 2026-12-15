@@ -25,7 +25,7 @@ import threading
 import time
 from pathlib import Path
 
-VER = "1.0.0"
+VER = "1.0.1"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CFG_F = DATA / "config.json"
 STATE_F = DATA / "state.json"
@@ -507,7 +507,7 @@ def reconcile(c, queues, devs):
                 log(f"{q}: IPP Everywhere geht nicht ({out[:120]}) – bleibt beim Ersatztreiber")
             changed = True
         opts = {"name": p.get("name") or q, "loc": p.get("location") or "", "shared": shared and p.get("shared", True),
-                "sides": p.get("sides") or "", "media": p.get("media") or "iso_a4_210x297mm"}
+                "sides": p.get("sides") or "", "media": p.get("media") or "iso_a4_210x297mm", "v": 2}
         sig = json.dumps(opts, sort_keys=True)
         if a.get("opts") != sig:
             args = ["lpadmin", "-p", q, "-D", opts["name"], "-L", opts["loc"],
@@ -516,6 +516,8 @@ def reconcile(c, queues, devs):
             if opts["sides"]:
                 args += ["-o", f"sides-default={opts['sides']}"]
             ok, out = run(args)
+            if opts["shared"]:                           # Freigabe kurz aus/an: mDNS kuendigt den neuen Namen an
+                run(["lpadmin", "-p", q, "-o", "printer-is-shared=false"])
             ok2, out2 = run(["lpadmin", "-p", q, "-o", f"printer-is-shared={'true' if opts['shared'] else 'false'}"])
             if not ok2:                                  # z. B. Ziel ist selbst eine CUPS-Warteschlange
                 log(f"{q}: Freigabe: {out2}")

@@ -599,7 +599,8 @@ unter *Einstellungen → Drucker*, Störungen kommen als Meldung (Art „Drucker
 **Installieren:** *Einstellungen → Plugins → Drucker (Warteschlange)*. Von Hand: in der `.env` `DRUCKER=1` und
 `docker-compose.drucker.yml` an `COMPOSE_FILE` anhängen, dann `docker compose up -d --build drucker cloud`.
 Der Dienst läuft im Host-Netz (Port 631, `DRUCKER_PORT`), damit iPhone/Mac ihn per AirPrint finden.
-`DRUCKER_MDNS=0` schaltet die Ankündigung ab, `DRUCKER_IFACES=eth0,eth1` begrenzt sie auf diese Karten.
+`DRUCKER_MDNS=0` schaltet die Ankündigung ab, `DRUCKER_IFACES=eth0,eth1` begrenzt sie auf diese Karten,
+`DRUCKER_HOSTNAME` (Standard `RiffOS`) ist der Name im Netz: „Brother @ RiffOS“, Adresse `RiffOS.local`.
 
 **Drucker eintragen:** *Drucker hinzufügen* → IP, Name oder `ipp://…` → *Prüfen* (Modell, Zustand, MAC). Die MAC
 liest die Cloud aus der UUID des Druckers. Mit *Adresse folgt der MAC* übernimmt sie nach einem Netzumbau die neue

@@ -118,7 +118,9 @@ CATALOG = [
      "platforms": ["docker"], "data": ["drucker"],
      "desc": "Druckwarteschlange (CUPS) vor den Netzwerkdruckern: Aufträge warten, bis der Drucker wach und "
              "erreichbar ist, AirPrint für iPhone/Mac, Zustand, Toner und Störungen in der Cloud mit Meldung.",
-     "note": "Läuft im Host-Netz (Port 631). Drucker eintragen unter Einstellungen → Drucker."},
+     "note": "Läuft im Host-Netz (Port 631). Drucker eintragen unter Einstellungen → Drucker.",
+     "fields": [{"key": "DRUCKER_HOSTNAME", "label": "Name im Netz", "default": "RiffOS",
+                 "hint": "AirPrint zeigt „<Drucker> @ <Name>“, Adresse <Name>.local"}]},
     {"id": "anwesenheit", "name": "Anwesenheit", "group": "Daten", "kind": "modul", "flag": "ANWESENHEIT",
      "default": "1", "size": "–", "ram": "≈ 3 MB", "platforms": ["docker", "native", "windows"],
      "desc": "Wer ist zuhause: WLAN (Omada), Ping, Bluetooth, Gesicht oder Adresse – als Auslöser in Regeln."},
@@ -290,6 +292,8 @@ def _check_field(pid, f, v):
         raise HTTPException(400, f"{f['label']}: {v} ist kein Name einer Netzwerkkarte")
     if k == "ZIGBEE_PORT" and v and not re.match(r"^tcp://[A-Za-z0-9.\-]+:\d{1,5}$", v):
         raise HTTPException(400, "Koordinator im Netz: Form tcp://IP:6638")
+    if k == "DRUCKER_HOSTNAME" and v and not re.match(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$", v):
+        raise HTTPException(400, "Name im Netz: Buchstaben, Ziffern und Bindestrich")
     if k == "ZIGBEE_USB" and v and not v.startswith("/dev/"):
         raise HTTPException(400, "USB-Stick: Pfad unter /dev/ angeben")
     return v
