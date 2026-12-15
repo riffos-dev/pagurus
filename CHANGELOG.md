@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.88.1
+- **Netz → DHCP: keine falsche „doppelt“-Markierung mehr**, wenn ein Gerät über seine API eine andere MAC meldet als
+  sein DHCP-Client (z. B. Denon AVR-S750H: Gerät `…:E9`, DHCP `…:EB`, beide 192.168.5.175). Die Zeile aus der
+  Geräteliste wird mit der Lease-Zeile gleicher IP im gleichen Netz zusammengelegt (nur wenn eindeutig).
+
 ## Pagurus Cloud 1.88.0
 - **Grundversion + Plugins.** Neuer Reiter *Einstellungen → Plugins*: 15 Plugins lassen sich per Klick installieren
   und löschen – Matter-Bridge, Sprachsteuerung, Erkennung in Kamerabildern, Zigbee, Tuya-BLE-Gateway, Funkfühler
