@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.85.1
+- **Dienst pagurus-dhcp 1.2.1:** Verlängerungen per Unicast gehören zum Netz des Geräts, auch wenn sie über die
+  Karte im Hauptnetz ankommen. Nötig, wenn ein weiteres Netz per DHCP-Relay auf `DHCP_IP` (z. B. 192.168.3.3)
+  läuft: vorher landete das Verlängern im Hauptnetz und wurde abgelehnt, das Gerät kam erst beim Neu-Binden durch.
+  Unicast aus einem Netz mit Betriebsart *Aus* wird nicht mehr beantwortet. Dienst neu bauen:
+  `docker compose up -d --build dhcp`.
+- README: Relay zusätzlich zur zweiten Karte, wenn die DHCP-Rundrufe der Geräte die Karte nicht erreichen.
+
 ## Pagurus Cloud 1.85.0
 - **DHCP + DNS für mehrere Netze (VLANs).** Das Add-on DHCP/DNS vergibt Adressen jetzt auch in weiteren Netzen,
   z. B. VLAN 5 (`192.168.5.0/24`) neben dem Gerätenetz. *Einstellungen → Netz → + Netz*; jedes Netz hat eigene

@@ -44,7 +44,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CFG_F = DATA / "config.json"
 STATE_F = DATA / "state.json"
@@ -653,15 +653,16 @@ def note_foreign(sid, via, key, offer=None, src=None):
 def accept(p, ctx, src, dst):
     """Netz (Bereich), zu dem dieses Paket gehoert, oder None (nicht beantworten). Nie Broadcasts von fremden Karten:
     Relay (giaddr) → Netz des Relays; Karte im Netz → deren Netz; sonst nur Unicast-Verlaengerung aus einem Netz."""
-    g = b2ip(p.giaddr)
+    g, ci = b2ip(p.giaddr), b2ip(p.ciaddr)
+    unicast = bool(dst) and dst in own_ips()
     if g != "0.0.0.0":
         sc = scope_for_ip(g)
-    elif ctx.kind == "if":
+    elif unicast and ci != "0.0.0.0" and src == ci and scope_for_ip(ci):
+        sc = scope_for_ip(ci)       # Verlaengerung per Unicast: Netz des Geraets, auch wenn sie ueber eine andere
+    elif ctx.kind == "if":          # Karte kommt (Relay-Netz: Server-ID ist die Adresse im Hauptnetz)
         sc = scope(ctx.key)
     else:
-        ci = b2ip(p.ciaddr)
-        unicast = bool(dst) and dst in own_ips()
-        sc = scope_for_ip(ci) if unicast and ci != "0.0.0.0" and src == ci else None
+        sc = None
     return sc if sc and sc.get("net") and sc["mode"] != "off" else None
 
 

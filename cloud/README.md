@@ -506,6 +506,11 @@ nachdem kein anderer mehr antwortet. Zurück: *wieder an* und *Aus*.
 Ohne zweite Karte: im Router für das VLAN ein DHCP-Relay auf `DHCP_IP` (z. B. 192.168.3.3) und beim Netz den Haken
 *Anfragen kommen per DHCP-Relay* setzen. Dann gibt es dort keine Prüfung auf fremde Server.
 
+Kommen die DHCP-Rundrufe der Geräte nicht bis zur zweiten Karte (Zähler *vergeben* im Netz bleibt 0, z. B. weil
+Switch oder Access Points DHCP nur zum Router durchlassen), zusätzlich das DHCP-Relay des Routers für dieses VLAN auf
+`DHCP_IP` stellen. Die Karte bleibt für die Prüfung auf fremde Server; die eigene Test-Anfrage über das Relay
+erkennt der Dienst.
+
 Neue feste Adresse eines Geräts gilt beim nächsten Verlängern (halbe Lease-Dauer) oder sofort nach **neu verbinden**.
 Läuft der Dienst nicht, behalten die Geräte ihre Adresse bis zum Ablauf der Lease (Pagurus OS danach mit Ersatz-IP).
 Ohne VLAN-Karte geht auch ein DHCP-Relay im Router auf die Cloud-Adresse (Dienst dann im Host-Netz,
