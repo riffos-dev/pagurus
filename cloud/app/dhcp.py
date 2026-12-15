@@ -427,6 +427,30 @@ def active_scopes(st=None):
 
 
 # ======================= Ansicht =======================
+def _merge_dev_rows(rows):
+    """Geraete, die eine andere MAC melden als ihr DHCP-Client (z. B. Denon: API …E9, DHCP …EB), stehen
+    sonst zweimal mit derselben IP da und gelten als doppelt. Zeile nur aus der Geraeteliste (ohne Lease,
+    Reservierung, Mitlesen) + Lease-Zeile ohne Geraet mit gleicher IP im gleichen Netz -> zusammenlegen."""
+    lease_rows = {}
+    for row in rows:
+        if row["lease"] == "bound" and not row["dev"] and row["ip"]:
+            lease_rows.setdefault((row["scope"], row["ip"]), []).append(row)
+    drop = []
+    for row in rows:
+        if not row["dev"] or row["lease"] or row["fixed"] or row["seen"] or not row["ip"]:
+            continue
+        cand = lease_rows.get((row["scope"], row["ip"])) or []
+        if len(cand) != 1:
+            continue
+        t = cand[0]
+        t.update(dev=row["dev"], dev_name=row["dev_name"], online=row["online"], dev_mac=row["mac"],
+                 dns=t["dns"] or row["dns"], stale=False)
+        lease_rows.pop((row["scope"], row["ip"]))
+        drop.append(row)
+    for row in drop:
+        rows.remove(row)
+
+
 def view():
     c, st = cfg(), state()
     scs = scopes(c)
@@ -461,9 +485,11 @@ def view():
             row["move"] = bool(r and cur and cur != r["ip"])
             # Offline-Geraet ohne Lease: IP ist nur die zuletzt bekannte – zaehlt nicht als doppelt
             row["stale"] = bool(d and not d["online"] and not l.get("state") == "bound" and not w and cur == d["ip"])
-            if cur and not row["stale"]:
-                by_ip.setdefault(cur, []).append(k)
             rows.append(row)
+    _merge_dev_rows(rows)
+    for row in rows:
+        if row["ip"] and not row["stale"]:
+            by_ip.setdefault(row["ip"], []).append(row["rk"])
     for k, r in res.items():                               # feste Adressen eines geloeschten Netzes
         if (r["scope"] or "") not in keys:
             rows.append({"rk": k, "scope": r["scope"], "mac": r["mac"], "mac_f": mac_fmt(r["mac"]), "ip": None,
