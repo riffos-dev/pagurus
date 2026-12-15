@@ -353,20 +353,13 @@ Beispiele: „Licht Küche an“, „Stehlampe auf 40 Prozent“, „Rollos im W
 <label class="ck" style="display:block" id="nt_relayw"><input type="checkbox" id="nt_relay" style="width:auto"> Anfragen kommen per DHCP-Relay vom Router (kein Bein im Netz)</label></div></div>
 <h3 style="margin:14px 0 4px;font-size:15px">Für alle Netze</h3>
 <div class="f"><label>Domain</label><input id="nt_dom" placeholder="lan">
-<label>DNS weiter an</label><input id="nt_up" placeholder="z. B. 192.168.3.254 (Technitium)">
+<label>DNS weiter an</label><input id="nt_up" placeholder="z. B. 1.1.1.1, 9.9.9.9 (leer = Gateway)">
 <label>Optionen</label><div><label class="ck" style="display:block"><input type="checkbox" id="nt_dnson" style="width:auto"> DNS-Server an (Namen der Geräte)</label>
 <label class="ck" style="display:block"><input type="checkbox" id="nt_probe" style="width:auto"> regelmäßig auf fremde DHCP-Server prüfen</label>
 <label class="ck" style="display:block"><input type="checkbox" id="nt_auto" style="width:auto"> Geräte der Cloud automatisch fest (aktuelle Adresse)</label>
 <label class="ck" style="display:block"><input type="checkbox" id="nt_dns2" style="width:auto"> „DNS weiter an“ als zweiten DNS mitgeben</label></div></div>
 <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="bt" onclick="ntSave()">Speichern</button><button class="bt g s" onclick="ntProbe()">Jetzt auf fremde DHCP-Server prüfen</button><button class="bt g s" onclick="run(loadNt)">Neu laden</button><button class="bt r s" id="nt_deln" onclick="ntNetDel()">Netz entfernen</button></div>
 <details style="margin-top:10px"><summary class="l" style="cursor:pointer">Protokoll</summary><div id="nt_log" class="scroll" style="max-height:260px;font-size:12px"></div></details></div>
-
-<div data-sg="net" class="card admin-only"><h2>Übernahme aus Technitium</h2>
-<p class="l">Holt Bereich, Gateway, Lease-Dauer, Reservierungen und die aktuellen Leases des oben gewählten Netzes, damit kein Gerät die Adresse wechselt. API-Token im Technitium unter <b>Administration → Sessions → Create Token</b>.</p>
-<div class="f"><label>Technitium</label><input id="nt_tu" placeholder="http://192.168.3.254:5380">
-<label>API-Token</label><input id="nt_tt" type="password" autocomplete="new-password"></div>
-<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="bt g" onclick="ntTech('test')">Verbindung testen</button><button class="bt" onclick="ntTech('import')">Übernehmen</button><button class="bt r s" onclick="ntTech('disable')">DHCP im Technitium aus</button><button class="bt g s" onclick="ntTech('enable')">wieder an</button></div>
-<div id="nt_tinfo" class="l" style="margin-top:6px"></div></div>
 
 <div data-sg="net" class="card admin-only"><div class="row sp"><h2 style="margin:0">Adressen <span id="nt_rname" class="l" style="font-size:14px;font-weight:400"></span></h2><div class="row" style="flex-wrap:wrap"><label class="ck l" style="font-size:13px" id="nt_allw"><input type="checkbox" id="nt_all" style="width:auto" onchange="ntRows()"> alle Netze</label><label class="ck l" style="font-size:13px"><input type="checkbox" id="nt_onlyfix" style="width:auto" onchange="ntRows()"> nur feste</label><button class="bt g s" onclick="ntFixAll()">Alle aktuellen fest</button><button class="bt s" onclick="ntEdit()">Neu</button></div></div>
 <div class="scroll"><table id="nt_tab" style="margin-top:8px"></table></div></div>
@@ -1827,7 +1820,7 @@ run(async()=>{await api(`scripts/${encodeURIComponent(dev)}/new`,{method:'POST',
 // ---------- Einstellungen: Netz (DHCP/DNS, Add-on DHCP=1) ----------
 let NT=null,NTH=null,NTI=null,NT_SEL=localStorage.getItem('nt_sel')||'';
 async function loadNt(){if(!ADDONS.dhcp){if($('se_net'))$('se_net').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='net')seTab('allg');return}$('se_net').style.display='';NT=await api('dhcp');ntShow()}
-function ntNets(){return (NT&&NT.nets)||[{key:'',name:'Gerätenetz',cfg:NT?NT.cfg:{},state:NT?{...NT.state,foreign:NT.state.foreign}:{},tech_scope:(NT&&NT.technitium||{}).scope||''}]}
+function ntNets(){return (NT&&NT.nets)||[{key:'',name:'Gerätenetz',cfg:NT?NT.cfg:{},state:NT?{...NT.state,foreign:NT.state.foreign}:{}}]}
 function ntCur(){const L=ntNets();return L.find(x=>x.key==NT_SEL)||L[0]}
 function ntSel(k){NT_SEL=k;localStorage.setItem('nt_sel',k);const el=document.activeElement;if(el&&el.id&&el.id.startsWith('nt_'))el.blur();ntShow()}
 function ntShow(){const v=NT;if(!v||!v.enabled)return;const g=v.cfg,st=v.state||{},mine=(document.activeElement?.id||'').startsWith('nt_');
@@ -1856,8 +1849,6 @@ $('nt_net').placeholder=N.key?'z. B. 192.168.5.0/24':'192.168.3.0/24';
 $('nt_dom').value=g.domain||'lan';$('nt_up').value=g.upstream||'';
 $('nt_dnson').checked=g.dns_on!==false;$('nt_probe').checked=g.probe!==false;$('nt_auto').checked=g.auto_fix!==false;$('nt_dns2').checked=!!g.dns2;
 const ifs=(st.ifaces||[]).filter(x=>x.ip);$('nt_if').innerHTML=`<option value="">automatisch${ns.iface_eff?' ('+esc(ns.iface_eff)+')':''}</option>`+ifs.map(x=>`<option value="${esc(x.name)}" ${x.name==c.iface?'selected':''}>${esc(x.name)} · ${esc(x.ip)} (${esc(x.net||'')})</option>`).join('')+(c.iface&&!ifs.find(x=>x.name==c.iface)?`<option value="${esc(c.iface)}" selected>${esc(c.iface)} (fehlt)</option>`:'')}
-const t=v.technitium||{};if(!mine){$('nt_tu').value=t.url||'';$('nt_tt').placeholder=t.token_set?'gesetzt – leer = unverändert':'Token'}
-$('nt_tinfo').innerHTML=`Netz <b>${esc(N.name)}</b>${c.net?' ('+esc(c.net)+')':''}`+(N.tech_scope?' · Technitium-Bereich „'+esc(N.tech_scope)+'“':'')+(v.seed?` · ${v.seed} Leases übernommen`:'');
 $('nt_log').innerHTML=(v.log||[]).map(e=>`<div><span class="l">${dt(e[0])}</span> ${esc(e[1])}</div>`).join('')||'<span class="l">leer</span>';
 ntRows()}
 function ntRows(){const v=NT;if(!v||!v.rows)return;const only=$('nt_onlyfix')?.checked,all=$('nt_all')?.checked,now=Date.now()/1000,dom=v.domain,L=ntNets(),N=ntCur();
@@ -1869,21 +1860,18 @@ return `<tr><td><code>${esc(r.fixed||r.ip||'–')}</code>${r.fixed?' <span class
 <td>${r.dns.length?`<code>${esc(r.dns[0])}</code>${r.dns[1]?`<div class="l" style="font-size:12px">${esc(r.dns[1])}</div>`:''}`:'<span class="l">–</span>'}</td>
 <td>${r.dev?esc(r.dev_name)+(r.online?'':' <span class="l">(offline)</span>'):`<span class="l">${esc(r.host||r.vendor||'')}</span>`}</td><td style="white-space:nowrap"><code style="font-size:12px">${esc(r.mac_f)}</code></td><td>${st}${r.sid&&r.sid!=sip(r.scope||'')?`<div class="l" style="font-size:12px">fragt bei ${esc(r.sid)}</div>`:''}</td>
 <td style="white-space:nowrap"><a class="lk" onclick="ntEdit('${esc(r.rk||r.mac)}')">${r.fixed?'ändern':'fest …'}</a>${r.fixed?` <a class="lk" onclick="ntDel('${esc(r.rk||r.mac)}')">lösen</a>`:''}${r.move&&r.dev&&r.online?` <a class="lk" onclick="ntRe('${esc(r.dev)}')">neu verbinden</a>`:''}</td></tr>`}).join(''):'<tr><td class="l">Noch keine Geräte gesehen.</td></tr>'}
-function ntMode(m){const N=ntCur();if(m=='on'&&!confirm(`Pagurus vergibt jetzt Adressen im Netz ${N.name}${N.cfg&&N.cfg.net?' ('+N.cfg.net+')':''}. Antwortet dort noch ein anderer DHCP-Server (z. B. Technitium oder der Router), bleibt Pagurus stumm, bis er aus ist. Weiter?`))return;
+function ntMode(m){const N=ntCur();if(m=='on'&&!confirm(`Pagurus vergibt jetzt Adressen im Netz ${N.name}${N.cfg&&N.cfg.net?' ('+N.cfg.net+')':''}. Antwortet dort noch ein anderer DHCP-Server (z. B. der Router), bleibt Pagurus stumm, bis er aus ist. Weiter?`))return;
 run(async()=>{NT=await api('dhcp/config',{method:'POST',body:{scope:N.key,mode:m}});ntShow()},{off:'Aus',watch:'Liest nur mit',on:'Aktiv'}[m])}
 function ntSave(){const N=ntCur();const b={scope:N.key,name:$('nt_name').value,net:$('nt_net').value,iface:$('nt_if').value,gateway:$('nt_gw').value,pool:$('nt_pool').value,lease_h:$('nt_lease').value,dns:$('nt_dns').value,ntp_opt:$('nt_ntpo').checked,
 domain:$('nt_dom').value,upstream:$('nt_up').value,dns_on:$('nt_dnson').checked,probe:$('nt_probe').checked,auto_fix:$('nt_auto').checked,dns2:$('nt_dns2').checked};if(N.key)b.relay=$('nt_relay').checked;
 run(async()=>{NT=await api('dhcp/config',{method:'POST',body:b});ntShow()},'Gespeichert')}
 function ntNetAdd(){dlg(`<h2>Weiteres Netz</h2><div class="f"><label>Name</label><input id="nn_name" placeholder="z. B. VLAN 5"><label>Netz</label><input id="nn_net" placeholder="192.168.5.0/24"><label>Gateway</label><input id="nn_gw" placeholder="leer = .1 im Netz"></div>
-<p class="l">Startet mit Betriebsart <b>Aus</b>. Der Dienst braucht ein Bein im Netz (zweite Karte, <code>DHCP2_PARENT</code>/<code>DHCP2_IP</code> in der .env) oder ein DHCP-Relay im Router. Danach: Technitium übernehmen → Nur mitlesen → Aktiv.</p>
+<p class="l">Startet mit Betriebsart <b>Aus</b>. Der Dienst braucht ein Bein im Netz (zweite Karte, <code>DHCP2_PARENT</code>/<code>DHCP2_IP</code> in der .env) oder ein DHCP-Relay im Router. Danach: Nur mitlesen → Aktiv, im Router den DHCP für dieses Netz aus.</p>
 <div class="row sp" style="margin-top:12px"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="ntNetAddSave()">Anlegen</button></div>`)}
 function ntNetAddSave(){run(async()=>{const r=await api('dhcp/nets',{method:'POST',body:{name:$('nn_name').value,net:$('nn_net').value,gateway:$('nn_gw').value}});NT=r;closeDlg();ntSel(r.new_key||'')},'Netz angelegt')}
 function ntNetDel(){const N=ntCur();if(!N.key)return;if(!confirm(`Netz ${N.name} entfernen? Pagurus vergibt dort sofort keine Adressen mehr, die ${N.n_fixed||0} festen Adressen dieses Netzes werden gelöscht.`))return;
 run(async()=>{NT=await api('dhcp/nets/'+encodeURIComponent(N.key),{method:'DELETE'});ntSel('')},'Netz entfernt')}
 function ntProbe(){run(async()=>{await api('dhcp/probe',{method:'POST',body:{}});toast('Prüfung läuft …',1);await new Promise(r=>setTimeout(r,6000));await loadNt()})}
-function ntTech(a){const N=ntCur();if(a=='disable'&&!confirm(`DHCP-Bereich für ${N.name} im Technitium abschalten? Danach vergibt dort nur noch Pagurus Adressen (wenn „Aktiv“).`))return;
-run(async()=>{const r=await api('dhcp/technitium',{method:'POST',body:{url:$('nt_tu').value,token:$('nt_tt').value,action:a,scope:N.key}});$('nt_tt').value='';NT=r;ntShow();
-if(r.import){const x=r.import;toast(`Übernommen in ${x.name||N.name}: Bereich ${x.scope} (${x.enabled?'an':'aus'}), ${x.reserved} Reservierungen${x.skipped?' ('+x.skipped+' schon vorhanden)':''}, ${x.leases} Leases`,1)}else if(r.msg)toast(r.msg,1);else toast('Gespeichert',1)})}
 function ntRow(k){return (NT.rows||[]).find(x=>(x.rk||x.mac)==k)||{}}
 function ntEdit(k){const r=k?ntRow(k):{};const N=ntCur();
 dlg(`<h2>${k?'Feste Adresse – '+esc(r.dev_name||r.host||r.mac_f):'Neue feste Adresse'}</h2><div class="f"><label>MAC</label>${k?`<code>${esc(r.mac_f)}</code>`:'<input id="ne_mac" placeholder="AA:BB:CC:DD:EE:FF">'}

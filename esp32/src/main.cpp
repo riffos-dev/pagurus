@@ -5,6 +5,7 @@
 // Variante DEV_DISPLAY: Heizungsanzeige auf dem AZ-Touch MOD (disp_aztouch.h) statt Klimaanlage.
 // Variante DEV_IR: IR-Sender an GPIO4 (ir_send.h), optional mit IR-Empfaenger zum Anlernen.
 // Variante DEV_TUYA: Tuya-BLE-Gateway (tuya_ble.h) – Tuya-Bluetooth-Fuehler mit Original-Firmware auslesen.
+// Variante DEV_BLE: Bluetooth-Bruecke (ble_bridge.h) – Shelly BLU/BTHome und Victron wie ein Shelly-BLU-Gateway an die Cloud.
 // Variante DEV_BWWP: Brauchwasser-Waermepumpe (Vesttherm, Bosch/Buderus BW270 …) per Modbus RTU am RS485 (bwwp.h).
 // Variante DEV_GAST: Gaesteanzeige 7" auf dem ESP32-8048S070 (gast_8048s070.h, Anzeige in src/gast/).
 // Variante DEV_TUER: Tuerspion 7" auf dem ESP32-8048S070 (tuer_8048s070.h, Anzeige/Cloud in src/tuer/).
@@ -59,6 +60,8 @@ inline void updPrep() {}
 #include "webui_ir_gz.h"
 #elif defined(DEV_TUYA)
 #include "webui_tuya_gz.h"
+#elif defined(DEV_BLE)
+#include "webui_ble_gz.h"
 #elif defined(DEV_BWWP)
 #include "webui_bwwp_gz.h"
 #elif defined(DEV_GAST)
@@ -141,6 +144,14 @@ inline void updPrep() {}
 #define DEV_VARIANT "pagurus-tuyable-esp32"
 #define DEV_APP     "TuyaBleGw"
 #define DEF_BEEP    false
+#elif defined(DEV_BLE)
+// Bluetooth-Bruecke am ESP32 (DevKit, PICO-D4 …) – nur Bluetooth-Empfang, keine Anschluesse
+#define DEV_PREFIX  "pagurus-ble"
+#define DEV_MODEL   "PAGURUS-BLE-ESP32"
+#define DEV_VARIANT "pagurus-ble-esp32"
+#define DEV_APP     "BleBridge"
+#define DEF_BEEP    false
+#define MQ_BUF      4096                // Shelly.GetComponents per MQTT
 #elif defined(DEV_BWWP) && defined(CONFIG_IDF_TARGET_ESP32S3)
 // Brauchwasser-Waermepumpe am ESP32-S3 – RS485-Wandler an UART1 (Pins in der Weboberflaeche), Serial = USB
 #define DEV_PREFIX  "pagurus-bwwp"
@@ -190,8 +201,11 @@ inline void updPrep() {}
 #define DEF_BEEP    true
 #endif
 
-#if defined(DEV_DISPLAY) || defined(DEV_IR) || defined(DEV_TUYA) || defined(DEV_BWWP) || defined(DEV_GAST) || defined(DEV_TUER) || defined(DEV_SPRECH) || defined(DEV_SAT)
+#if defined(DEV_DISPLAY) || defined(DEV_IR) || defined(DEV_TUYA) || defined(DEV_BLE) || defined(DEV_BWWP) || defined(DEV_GAST) || defined(DEV_TUER) || defined(DEV_SPRECH) || defined(DEV_SAT)
 #define NO_CLIMATE 1                    // keine Klimaanlage: kein climate:0
+#endif
+#ifndef MQ_BUF
+#define MQ_BUF 2048
 #endif
 
 #ifdef HAS_DHT
@@ -308,6 +322,10 @@ int idxOf(const char* const* arr, int n, const String& s) { for (int i = 0; i < 
 void mqPub(const String& topic, JsonDocument& d, bool retain);   // weiter unten
 String mqPre();
 #include "tuya_ble.h"
+#elif defined(DEV_BLE)
+void mqPub(const String& topic, JsonDocument& d, bool retain);   // weiter unten
+String mqPre();
+#include "ble_bridge.h"
 #elif defined(DEV_BWWP)
 void mqPub(const String& topic, JsonDocument& d, bool retain);   // weiter unten
 String mqPre();
@@ -395,6 +413,8 @@ void fullStatus(JsonObject o) {
   irFullStatus(o);
 #elif defined(DEV_TUYA)
   tbFullStatus(o);
+#elif defined(DEV_BLE)
+  bbFullStatus(o);
 #elif defined(DEV_BWWP)
   bwFullStatus(o);
 #else
@@ -428,6 +448,8 @@ void fullConfig(JsonObject o) {
   irConfig(o["ir:0"].to<JsonObject>());
 #elif defined(DEV_TUYA)
   tbConfig(o["tuyable"].to<JsonObject>());
+#elif defined(DEV_BLE)
+  bbConfig(o["blebridge"].to<JsonObject>());
 #elif defined(DEV_BWWP)
   bwConfig(o["bwwp:0"].to<JsonObject>());
 #else
@@ -478,6 +500,8 @@ void mqStatusAll() {
   irMqStatus();
 #elif defined(DEV_TUYA)
   tbMqStatus();
+#elif defined(DEV_BLE)
+  bbMqStatus();
 #elif defined(DEV_BWWP)
   bwMqStatus();
 #else
@@ -505,6 +529,8 @@ void mqStatusAll() {
   irFullStatus(n["params"].as<JsonObject>());
 #elif defined(DEV_TUYA)
   tbFullStatus(n["params"].as<JsonObject>());
+#elif defined(DEV_BLE)
+  bbFullStatus(n["params"].as<JsonObject>());
 #elif defined(DEV_BWWP)
   bwFullStatus(n["params"].as<JsonObject>());
 #else
@@ -570,7 +596,7 @@ void handleMqtt() {
     if (c > 0) { port = host.substring(c + 1).toInt(); host = host.substring(0, c); }
     if (!host.length()) { mqNext = millis() + 30000; return; }
     mq.setServer(host.c_str(), port);
-    mq.setBufferSize(2048); mq.setKeepAlive(30); mq.setSocketTimeout(5);
+    mq.setBufferSize(MQ_BUF); mq.setKeepAlive(30); mq.setSocketTimeout(5);
     mq.setCallback(mqCallback);
     String will = mqPre() + "/online";
     bool ok = cfg.mqUser.length()
@@ -949,6 +975,8 @@ void setup() {
   axLoadCfg();
 #elif defined(DEV_TUYA)
   tbBegin();
+#elif defined(DEV_BLE)
+  bbBegin();
 #elif defined(DEV_BWWP)
   bwBegin();
 #else
@@ -980,7 +1008,7 @@ void setup() {
 #ifdef ESP8266
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
 #else
-#ifdef DEV_TUYA
+#if defined(DEV_TUYA) || defined(DEV_BLE)
   WiFi.setSleep(true);                      // WLAN + Bluetooth: Modem-Sleep ist Pflicht, sonst bricht der ESP32 ab
 #else
   WiFi.setSleep(false);                     // kein Modem-Sleep: sonst antwortet die Weboberflaeche traege
@@ -1050,6 +1078,8 @@ void loop() {
   alexaLoop();
 #elif defined(DEV_TUYA)
   tbLoop();
+#elif defined(DEV_BLE)
+  bbLoop();
 #elif defined(DEV_BWWP)
   bwLoop();
 #else

@@ -7,7 +7,7 @@
 #   DHCP2_SUBNET=192.168.5.0/24
 #   DHCP2_GATEWAY=192.168.5.1
 # Dann:  docker compose up -d --build dhcp
-# Danach in der Cloud: Einstellungen → Netz → „+ Netz“ (gleiches Netz eintragen), Technitium übernehmen,
+# Danach in der Cloud: Einstellungen → Netz → „+ Netz“ (gleiches Netz eintragen), feste Adressen,
 # Nur mitlesen, Aktiv. Ohne dieses Bein geht auch ein DHCP-Relay im Router auf DHCP_IP (Haken „per DHCP-Relay“).
 # Standardroute des Dienstes bleibt im ersten Netz (pagurus-iot, alphabetisch zuerst).
 services:

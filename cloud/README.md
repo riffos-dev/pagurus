@@ -425,9 +425,8 @@ damit per Name schalten statt per IP.
 - **Ohne Adresswechsel umsteigen:** Jedes Gerät behält die Adresse, die es anfragt, wenn sie frei ist. Neue Geräte
   bekommen eine freie Adresse aus dem Bereich (vorher Ping + ARP).
 - **DNS:** eigene Namen (auch ohne Domain, `licht-treppe`), Rückwärtssuche, alles andere geht an *DNS weiter an*
-  (z. B. Technitium). `cloud` bzw. `pagurus` zeigt auf `PUBLIC_BROKER`.
-- **Technitium:** übernimmt Bereich, Gateway, Lease-Dauer, Reservierungen und aktuelle Leases (API-Token aus
-  *Administration → Sessions → Create Token*) und schaltet dort auf Knopfdruck den DHCP-Bereich ab und wieder an.
+  (z. B. `1.1.1.1, 9.9.9.9`, leer = Gateway). `cloud` bzw. `pagurus` zeigt auf `PUBLIC_BROKER`. Der Cloud-Rechner
+  selbst darf nicht `DHCP_IP` als DNS nehmen (macvlan lässt den eigenen Host nicht an den Container).
 - **Feste IPs an den Geräten:** findet Geräte mit statischer IP im WLAN und stellt sie auf DHCP um. Vorher Sicherung,
   und die bisherige Adresse wird als feste Adresse eingetragen – die IP bleibt gleich. Nur bei aktivem Pagurus-DHCP.
 - **Aktionen per Name:** liest die Webhooks aller Pagurus-/Shelly-Geräte, stellt IP-URLs auf Namen um und ordnet
@@ -475,10 +474,10 @@ Karte mit VLAN-Tag, Firewall aus, ohne IP:
 - im Container bzw. in der VM in `/etc/network/interfaces`: `auto eth1` und `iface eth1 inet manual`, dann `ifup eth1`.
 Danach wie oben ab Schritt 2 (Schritt 3 entfällt).
 
-**Umstieg:** Cloud → **Einstellungen → Netz**: Technitium eintragen → **Übernehmen** → **Nur mitlesen** (Liste
-prüfen) → **Aktiv** → **DHCP im Technitium aus**. Läuft der DHCP (auch) im Router, z. B. Omada *Netzwerk → DHCP-Server*,
-dort ebenfalls aus – *Jetzt prüfen* zeigt, welcher Server noch antwortet. Pagurus übernimmt innerhalb einer Minute,
-nachdem kein anderer mehr antwortet. Zurück: *wieder an* und *Aus*.
+**Umstieg:** Cloud → **Einstellungen → Netz**: Bereich, Gateway und Lease-Dauer wie beim bisherigen DHCP eintragen,
+Reservierungen unter *Adressen* anlegen → **Nur mitlesen** (Liste prüfen) → **Aktiv** → den bisherigen DHCP-Server aus,
+z. B. Omada *Netzwerk → DHCP-Server*. *Jetzt prüfen* zeigt, welcher Server noch antwortet. Pagurus übernimmt innerhalb
+einer Minute, nachdem kein anderer mehr antwortet. Zurück: bisherigen DHCP wieder an und hier *Aus*.
 
 ### Weiteres Netz einrichten (z. B. VLAN 5)
 
@@ -487,7 +486,8 @@ nachdem kein anderer mehr antwortet. Zurück: *wieder an* und *Aus*.
    hängt das VLAN an einer eigenen Brücke, die nehmen und `tag` weglassen. Im Container in
    `/etc/network/interfaces`: `auto eth2` und `iface eth2 inet manual`, dann `ifup eth2`; `ip -br link` zeigt sie
    *UP*. Ist die vorhandene Karte ein Trunk, geht statt einer neuen Karte auch
-   `DHCP2_PARENT=eth1.5` (Docker legt das VLAN-Unterinterface selbst an).
+   `DHCP2_PARENT=eth1.5` (Docker legt das VLAN-Unterinterface selbst an). Fehlt nach dem Hinzufügen im
+   laufenden Container die Standardroute (`ip route` ohne `default`), den Container neu starten.
 2. `.env` ergänzen (Adresse frei und außerhalb jedes Bereichs):
    ```
    COMPOSE_FILE=docker-compose.yml:docker-compose.dhcp.yml:docker-compose.dhcp2.yml
@@ -499,9 +499,9 @@ nachdem kein anderer mehr antwortet. Zurück: *wieder an* und *Aus*.
    dann `docker compose up -d --build dhcp`. Die Standardroute des Dienstes bleibt im Gerätenetz.
 3. Cloud → *Einstellungen → Netz* → **+ Netz** (Name, `192.168.5.0/24`). Das Netz zeigt dann seine Karte und
    „Adresse 192.168.5.3“.
-4. Umstieg wie oben, mit dem neuen Netz oben ausgewählt: **Übernehmen** (Technitium-Bereich des Netzes) →
-   **Nur mitlesen** → *Jetzt prüfen* zeigt alle DHCP-Server im VLAN (Technitium, Router) → **Aktiv** →
-   **DHCP im Technitium aus**, im Router für dieses VLAN DHCP aus. Feste Adressen im Netz unter *Adressen*.
+4. Umstieg wie oben, mit dem neuen Netz oben ausgewählt: Bereich/Gateway/Lease-Dauer prüfen, feste Adressen unter
+   *Adressen* → **Nur mitlesen** → *Jetzt prüfen* zeigt alle DHCP-Server im VLAN → **Aktiv** → bisherigen DHCP
+   für dieses VLAN aus (auch ein DHCP-Relay im Router, das noch auf den alten Server zeigt).
 
 Ohne zweite Karte: im Router für das VLAN ein DHCP-Relay auf `DHCP_IP` (z. B. 192.168.3.3) und beim Netz den Haken
 *Anfragen kommen per DHCP-Relay* setzen. Dann gibt es dort keine Prüfung auf fremde Server.
