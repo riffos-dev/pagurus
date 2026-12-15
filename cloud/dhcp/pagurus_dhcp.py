@@ -28,7 +28,15 @@ NTP (Zeitserver, NTP_PORT, Standard 123, 0 = aus)
 DNS
 - Antwortet fuer die Namen der festen Adressen und Leases (name und name.<domain>, dazu PTR), alles andere geht an
   den Upstream (z. B. Technitium). Nur Anfragen aus privaten Netzen.
+Werbefilter (ab 1.3.0, filter.json + filter/block.bin von der Cloud)
+- Sperrt Domains aus Filterlisten (Werbung, Tracking, Schadseiten) samt Unterdomains: Antwort 0.0.0.0/:: oder
+  NXDOMAIN. Listen liegen als sortierte 64-Bit-Hashes im Speicher (8 Byte je Eintrag, 500 000 Eintraege ≈ 4 MB).
+- Eigene Ausnahmen/Sperren, je Geraet (MAC/IP) oder Netz an/aus, Pause, CNAME-Pruefung, Firefox-DoH/iCloud
+  Private Relay abschalten. Statistik und Anfragen-Protokoll in filter_state.json.
 """
+import array
+import bisect
+import hashlib
 import ipaddress
 import json
 import os
@@ -44,7 +52,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CFG_F = DATA / "config.json"
 STATE_F = DATA / "state.json"
@@ -991,12 +999,12 @@ def _qname(b, i):
     return ".".join(labels), (end if end is not None else i)
 
 
-def _reply(q, qend, rcode, answers=(), aa=True):
+def _reply(q, qend, rcode, answers=(), aa=True, ttl=60):
     qid, flags = struct.unpack("!HH", q[:4])
     f = 0x8000 | (flags & 0x7900) | 0x0080 | rcode | (0x0400 if aa else 0)
     out = struct.pack("!HHHHHH", qid, f, 1, len(answers), 0, 0) + q[12:qend]
     for typ, data in answers:
-        out += b"\xc0\x0c" + struct.pack("!HHIH", typ, 1, 60, len(data)) + data
+        out += b"\xc0\x0c" + struct.pack("!HHIH", typ, 1, ttl, len(data)) + data
     return out
 
 
@@ -1108,15 +1116,37 @@ def _private(ip):
     return any(a in n for n in PRIVATE)
 
 
-def dns_answer(q, tcp=False):
+def dns_answer(q, tcp=False, client=None):
     S["dns"]["q"] += 1
+    t0 = time.time()
     try:
         r = dns_local(q)
     except Exception:
         r = None
+    F = FLT
+    if F is None:                                       # kein Werbefilter eingerichtet
+        if r is not None:
+            return r
+        return (dns_forward_tcp(q) if tcp else dns_forward_udp(q)) or _servfail(q)
+    qi = _qinfo(q)
     if r is not None:
+        if qi:
+            flt_note(client, qi, "l", "", t0)
         return r
-    return (dns_forward_tcp(q) if tcp else dns_forward_udp(q)) or _servfail(q)
+    v = flt_decide(F, q, qi, client) if qi else None       # (Antwort bei Sperre | None, Status, Regel, CNAME pruefen)
+    if v and v[0] is not None:
+        flt_note(client, qi, v[1], v[2], t0)
+        return v[0]
+    r = (dns_forward_tcp(q) if tcp else dns_forward_udp(q))
+    if r and v and v[3]:
+        for cn in _cnames(r)[:8]:
+            hit = flt_match(F, cn)
+            if hit[0] == "b":
+                flt_note(client, qi, "c", f"{hit[1]} (CNAME {cn})", t0)
+                return flt_reply(F, q, qi)
+    if qi:
+        flt_note(client, qi, (v[1] if v else "") or ("f" if r else "x"), v[2] if v else "", t0)
+    return r or _servfail(q)
 
 
 DNS_SOCKS = []
@@ -1139,7 +1169,7 @@ def _dns_udp_loop(s, gen, pool):
             continue
 
         def work(q=q, addr=addr):
-            r = dns_answer(q)
+            r = dns_answer(q, client=addr[0])
             if r:
                 try:
                     s.sendto(r, addr)
@@ -1157,7 +1187,7 @@ class _TcpHandler(socketserver.BaseRequestHandler):
             while True:
                 ln = struct.unpack("!H", _readn(self.request, 2))[0]
                 q = _readn(self.request, ln)
-                r = dns_answer(q, tcp=True)
+                r = dns_answer(q, tcp=True, client=self.client_address[0])
                 if not r:
                     return
                 self.request.sendall(struct.pack("!H", len(r)) + r)
@@ -1193,6 +1223,10 @@ def open_dns():
         try:
             u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             u.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                u.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)   # Spitzen (viele Anfragen auf einmal)
+            except OSError:
+                pass
             u.bind((a, DNS_PORT))
         except OSError as e:
             u.close()
@@ -1213,6 +1247,348 @@ def open_dns():
         S["dns"]["listen"].append(f"{a}:{DNS_PORT}")
     S["dns"]["err"] = "; ".join(errs)
     log(f"DNS lauscht auf {', '.join(S['dns']['listen']) or '–'}" + (f" ({S['dns']['err']})" if errs else ""))
+
+
+# ======================= Werbefilter (DNS) =======================
+FILTER_F = DATA / "filter.json"         # schreibt die Cloud (Einstellungen, eigene Regeln, Geraete)
+FBIN_F = DATA / "filter" / "block.bin"  # baut die Cloud aus den Filterlisten (cloud/app/dnsfilter_build.py)
+FSTATE_F = DATA / "filter_state.json"   # schreibt dieser Dienst (Statistik, Protokoll) – fuer die Anzeige
+FSTATS_F = DATA / "filter_stats.json"   # schreibt dieser Dienst (Stundenwerte) – ueberlebt einen Neustart
+FLT = None                    # aktuelle Filter-Konfiguration (wird als Ganzes ersetzt), None = nicht eingerichtet
+FBIN = {"key": None, "block": array.array("Q"), "allow": array.array("Q"), "ts": 0, "err": ""}
+FLOCK = threading.Lock()
+FST = {"hours": {}, "since": 0, "reset": None}   # hour -> {q, b, qd{}, bd{}, cl{ip: [q, b]}}
+FLOG = deque(maxlen=500)
+FDIRTY = threading.Event()
+TOP_CAP = 300                 # je Stunde hoechstens so viele verschiedene Domains/Clients zaehlen
+BYPASS = {"use-application-dns.net": "Firefox-DoH aus", "mask.icloud.com": "iCloud Private Relay aus",
+          "mask-h2.icloud.com": "iCloud Private Relay aus"}
+QTYPES = {1: "A", 2: "NS", 5: "CNAME", 6: "SOA", 12: "PTR", 15: "MX", 16: "TXT", 28: "AAAA", 33: "SRV", 64: "SVCB",
+          65: "HTTPS", 255: "ANY"}
+_ipmac = {"t": 0, "m": {}}
+
+
+def h64(name):
+    """64-Bit-Hash eines Namens – gleich wie in cloud/app/dnsfilter_build.py."""
+    return int.from_bytes(hashlib.blake2b(name.encode("ascii", "ignore"), digest_size=8).digest(), "little")
+
+
+def _has(arr, h):
+    i = bisect.bisect_left(arr, h)
+    return i < len(arr) and arr[i] == h
+
+
+def _dom(d):
+    d = str(d or "").strip().lower().rstrip(".")
+    for p in ("||", "@@||", "*.", "."):
+        if d.startswith(p):
+            d = d[len(p):]
+    return d.rstrip("^").strip()
+
+
+def load_filter_bin():
+    try:
+        st = FBIN_F.stat()
+        key = (st.st_size, st.st_mtime)
+    except OSError:
+        key = None
+    if key == FBIN["key"]:
+        return
+    blk, alw, err = array.array("Q"), array.array("Q"), ""
+    if key:
+        try:
+            with open(FBIN_F, "rb") as f:
+                head = f.read(12)
+                if head[:4] != b"PGF1":
+                    raise ValueError("unbekanntes Format")
+                nb, na = int.from_bytes(head[4:8], "little"), int.from_bytes(head[8:12], "little")
+                blk.fromfile(f, nb)
+                alw.fromfile(f, na)
+                if sys.byteorder != "little":
+                    blk.byteswap()
+                    alw.byteswap()
+        except (OSError, ValueError, EOFError) as e:
+            err = f"block.bin: {e}"
+            blk, alw = array.array("Q"), array.array("Q")
+    FBIN.update(key=key, block=blk, allow=alw, ts=round(time.time()), err=err)
+    log(f"Werbefilter: {len(blk)} gesperrte Domains geladen, {len(alw)} Ausnahmen" + (f" – {err}" if err else ""))
+    FDIRTY.set()
+
+
+def load_filter():
+    """filter.json lesen → FLT (None = Datei fehlt, Filter nicht eingerichtet)."""
+    global FLT
+    try:
+        raw = json.loads(FILTER_F.read_text())
+    except FileNotFoundError:
+        FLT = None
+        return
+    except (OSError, ValueError) as e:
+        log(f"filter.json unlesbar: {e}")
+        return
+    rules = []
+    for r in raw.get("clients") or []:
+        on = bool(r.get("on"))
+        if norm_mac(r.get("mac")):
+            rules.append(("mac", norm_mac(r["mac"]), on, 999))
+        elif _ip_ok(r.get("ip")):
+            rules.append(("ip", r["ip"], on, 998))
+        elif r.get("net"):
+            try:
+                n = ipaddress.ip_network(r["net"], strict=False)
+                rules.append(("net", n, on, n.prefixlen))
+            except ValueError:
+                pass
+    rules.sort(key=lambda x: -x[3])
+    f = {"rev": raw.get("rev"), "on": bool(raw.get("on")), "default": raw.get("default", True) is not False,
+         "resp": "nx" if raw.get("resp") == "nx" else "null", "cname": raw.get("cname", True) is not False,
+         "bypass": raw.get("bypass", True) is not False, "log": raw.get("log", True) is not False,
+         "pause": float(raw.get("pause_until") or 0), "rules": rules,
+         "allow": {d for d in map(_dom, raw.get("allow") or []) if d},
+         "block": {d for d in map(_dom, raw.get("block") or []) if d}}
+    if FST["reset"] is None:
+        FST["reset"] = raw.get("reset", 0)
+    elif raw.get("reset", 0) != FST["reset"]:
+        FST["reset"] = raw.get("reset", 0)
+        with FLOCK:
+            FST["hours"].clear()
+            FLOG.clear()
+            FST["since"] = round(time.time())
+        log("Werbefilter: Statistik zurückgesetzt")
+    old = FLT
+    FLT = f
+    load_filter_bin()
+    if not old or old.get("rev") != f["rev"]:
+        log(f"Werbefilter {'an' if f['on'] else 'aus'} (Konfiguration {f['rev']}, {len(f['allow'])} Ausnahmen, "
+            f"{len(f['block'])} eigene Sperren, {len(rules)} Geräte-/Netzregeln)")
+    FDIRTY.set()
+
+
+def _qinfo(q):
+    try:
+        if len(q) < 17 or struct.unpack("!H", q[4:6])[0] != 1 or q[2] & 0x80:
+            return None
+        name, i = _qname(q, 12)
+        qtype = struct.unpack("!H", q[i:i + 2])[0]
+        return name.lower().rstrip("."), qtype, i + 4
+    except (ValueError, struct.error, IndexError):
+        return None
+
+
+def flt_match(F, name):
+    """('a'|'b'|'', Regel): eigene Ausnahme > eigene Sperre > Ausnahme aus Liste > Liste. Mit Unterdomains."""
+    parts = name.split(".")
+    if len(parts) < 2:
+        return "", ""
+    suf = [".".join(parts[i:]) for i in range(len(parts) - 1)]
+    for d in suf:
+        if d in F["allow"]:
+            return "a", d
+    for d in suf:
+        if d in F["block"]:
+            return "b", d
+    blk, alw = FBIN["block"], FBIN["allow"]
+    if not blk:
+        return "", ""
+    hs = [h64(d) for d in suf]
+    if alw:
+        for d, h in zip(suf, hs):
+            if _has(alw, h):
+                return "a", d
+    for d, h in zip(suf, hs):
+        if _has(blk, h):
+            return "b", d
+    return "", ""
+
+
+def _client_mac(ip):
+    if time.time() - _ipmac["t"] > 30:
+        m = {}
+        with LOCK:
+            for k, l in S["leases"].items():
+                if l.get("ip") and l.get("state") == "bound":
+                    m[l["ip"]] = rk_mac(k)
+        _ipmac.update(t=time.time(), m=m)
+    return _ipmac["m"].get(ip)
+
+
+def flt_client_on(F, ip):
+    """Filter fuer diesen Client an? Regeln: MAC/IP vor Netz (kleinstes zuerst), sonst Standard."""
+    if not F["on"] or F["pause"] > time.time():
+        return False
+    if not ip or not F["rules"]:
+        return F["default"]
+    mac = None
+    try:
+        a = ipaddress.IPv4Address(ip)
+    except ValueError:
+        return F["default"]
+    for kind, v, on, _ in F["rules"]:
+        if kind == "mac":
+            mac = mac if mac is not None else (_client_mac(ip) or "")
+            if mac == v:
+                return on
+        elif kind == "ip":
+            if ip == v:
+                return on
+        elif a in v:
+            return on
+    return F["default"]
+
+
+def flt_reply(F, q, qi):
+    _, qtype, qend = qi
+    if F["resp"] == "nx":
+        return _reply(q, qend, 3, aa=False, ttl=10)
+    if qtype == 1:
+        return _reply(q, qend, 0, [(1, b"\0\0\0\0")], aa=False, ttl=10)
+    if qtype == 28:
+        return _reply(q, qend, 0, [(28, b"\0" * 16)], aa=False, ttl=10)
+    return _reply(q, qend, 0, aa=False, ttl=10)                # NODATA (HTTPS, TXT …)
+
+
+def flt_decide(F, q, qi, client):
+    """→ (Antwort | None, Status, Regel, CNAME pruefen). Status: b gesperrt, a erlaubt (Ausnahme), o Filter aus,
+    p Umgehung abgeschaltet (Firefox-DoH/iCloud Private Relay → NXDOMAIN)."""
+    name, qtype, qend = qi
+    if not flt_client_on(F, client):
+        return None, "o" if F["on"] else "", "", False
+    if F["bypass"] and name in BYPASS:
+        return _reply(q, qend, 3, aa=False, ttl=10), "p", BYPASS[name], False
+    if qtype == 12 or name.endswith(".arpa"):
+        return None, "", "", False
+    k, rule = flt_match(F, name)
+    if k == "b":
+        return flt_reply(F, q, qi), "b", rule, False
+    if k == "a":
+        return None, "a", rule, False
+    return None, "", "", F["cname"]
+
+
+def _cnames(r):
+    """CNAME-Ziele aus einer DNS-Antwort."""
+    out = []
+    try:
+        qd, an = struct.unpack("!HH", r[4:8])
+        i = 12
+        for _ in range(qd):
+            _, i = _qname(r, i)
+            i += 4
+        for _ in range(min(an, 30)):
+            _, i = _qname(r, i)
+            typ, _, _, rdl = struct.unpack("!HHIH", r[i:i + 10])
+            i += 10
+            if typ == 5:
+                out.append(_qname(r, i)[0].lower().rstrip("."))
+            i += rdl
+    except (ValueError, struct.error, IndexError):
+        pass
+    return out
+
+
+def flt_note(client, qi, status, rule, t0):
+    """Zaehlen + Protokoll. status: b gesperrt, c gesperrt per CNAME, a Ausnahme, f weitergeleitet, l eigener Name,
+    x Fehler, o Filter fuer dieses Geraet aus, p Umgehung abgeschaltet."""
+    F = FLT
+    if F is None:
+        return
+    t = time.time()
+    name, qtype = qi[0], qi[1]
+    blocked = status in ("b", "c", "p")
+    hr = int(t // 3600) * 3600
+    with FLOCK:
+        H = FST["hours"].get(hr)
+        if H is None:
+            H = FST["hours"][hr] = {"q": 0, "b": 0, "qd": {}, "bd": {}, "cl": {}}
+            _flt_trim(hr)
+        H["q"] += 1
+        if blocked:
+            H["b"] += 1
+            if name in H["bd"] or len(H["bd"]) < TOP_CAP:
+                H["bd"][name] = H["bd"].get(name, 0) + 1
+        if name in H["qd"] or len(H["qd"]) < TOP_CAP:
+            H["qd"][name] = H["qd"].get(name, 0) + 1
+        if client:
+            c = H["cl"].get(client)
+            if c is None and len(H["cl"]) < TOP_CAP:
+                c = H["cl"][client] = [0, 0]
+            if c is not None:
+                c[0] += 1
+                c[1] += 1 if blocked else 0
+        if F["log"]:
+            FLOG.append([round(t, 1), client or "", name, QTYPES.get(qtype, str(qtype)), status, rule,
+                         round((t - t0) * 1000)])
+    FDIRTY.set()
+
+
+def _flt_trim(hr):
+    """Stunden aelter als 7 Tage weg, Top-Listen nur fuer die letzten 24 h behalten."""
+    for h in list(FST["hours"]):
+        if h < hr - 7 * 86400:
+            del FST["hours"][h]
+        elif h <= hr - 86400 and FST["hours"][h].get("qd"):
+            FST["hours"][h].update(qd={}, bd={}, cl={})
+
+
+def _top(d, n=25):
+    return sorted(d.items(), key=lambda x: -x[1])[:n]
+
+
+def flt_save(full=False):
+    """filter_state.json (Anzeige) und – mit full – filter_stats.json (Stundenwerte fuer einen Neustart)."""
+    F = FLT
+    t = time.time()
+    with FLOCK:
+        hrs = dict(FST["hours"])
+        day = [H for h, H in hrs.items() if h > t - 86400]
+        qd, bd, cl = {}, {}, {}
+        for H in day:
+            for k, v in H["qd"].items():
+                qd[k] = qd.get(k, 0) + v
+            for k, v in H["bd"].items():
+                bd[k] = bd.get(k, 0) + v
+            for k, v in H["cl"].items():
+                x = cl.setdefault(k, [0, 0])
+                x[0] += v[0]
+                x[1] += v[1]
+        out = {"ver": VERSION, "ts": round(t), "since": FST["since"], "rev": (F or {}).get("rev"),
+               "on": bool(F and F["on"]), "pause": (F or {}).get("pause", 0),
+               "loaded": {"block": len(FBIN["block"]), "allow": len(FBIN["allow"]), "ts": FBIN["ts"],
+                          "err": FBIN["err"], "bytes": 8 * (len(FBIN["block"]) + len(FBIN["allow"]))},
+               "q24": sum(H["q"] for H in day), "b24": sum(H["b"] for H in day),
+               "series": sorted([h, H["q"], H["b"]] for h, H in hrs.items()),
+               "top_q": _top(qd), "top_b": _top(bd),
+               "top_c": sorted(([k, v[0], v[1]] for k, v in cl.items()), key=lambda x: -x[1])[:25],
+               "log": list(FLOG)[-300:]}
+        keep = {str(h): H for h, H in hrs.items()} if full else None
+        lg = list(FLOG) if full else None
+    for path, data in ((FSTATE_F, out), (FSTATS_F, {"since": FST["since"], "hours": keep, "log": lg} if full else None)):
+        if data is None:
+            continue
+        tmp = path.with_suffix(".tmp")
+        try:
+            tmp.write_text(json.dumps(data, separators=(",", ":")))
+            os.replace(tmp, path)
+        except OSError as e:
+            print(f"{path.name}:", e, flush=True)
+
+
+def flt_load_stats():
+    try:
+        st = json.loads(FSTATS_F.read_text())
+    except (OSError, ValueError):
+        FST["since"] = round(time.time())
+        return
+    FST["since"] = st.get("since") or round(time.time())
+    for h, H in (st.get("hours") or {}).items():
+        try:
+            FST["hours"][int(h)] = {"q": int(H.get("q", 0)), "b": int(H.get("b", 0)), "qd": dict(H.get("qd") or {}),
+                                    "bd": dict(H.get("bd") or {}), "cl": dict(H.get("cl") or {})}
+        except (ValueError, TypeError, AttributeError):
+            continue
+    for e in st.get("log") or []:
+        FLOG.append(e)
+    _flt_trim(int(time.time() // 3600) * 3600)
 
 
 # ======================= NTP (Zeitserver) =======================
@@ -1351,12 +1727,15 @@ def main():
     load_state()
     log(f"Pagurus DHCP/DNS {VERSION} startet")
     load_cfg()
+    flt_load_stats()
+    load_filter()
     open_dhcp()
     open_dns()
     open_ntp()
     dhcp_key = _dhcp_key()
     dns_key = C.get("dns_on")
     last_m, last_save, last_retry = None, 0, _now()
+    last_fm, last_fsave, last_fstats, last_fbin = _mtime(FILTER_F), 0, _now(), _now()
     last_probe = {}
     last_probe_req = C.get("probe_req")
     while True:
@@ -1392,13 +1771,42 @@ def main():
             DIRTY.clear()
             last_save = t
             save_state()
+        fm = _mtime(FILTER_F)
+        if fm != last_fm:
+            last_fm = fm
+            load_filter()
+        elif FLT is not None and t - last_fbin > 10:
+            last_fbin = t
+            load_filter_bin()                                # neue Listen ohne neue filter.json
+        if FLT is not None and (FDIRTY.is_set() and t - last_fsave > 5 or t - last_fsave > 60):
+            FDIRTY.clear()
+            last_fsave = t
+            full = t - last_fstats > 300
+            if full:
+                last_fstats = t
+            flt_save(full)
+
+
+def _mtime(p):
+    try:
+        return p.stat().st_mtime
+    except OSError:
+        return None
 
 
 def _dhcp_key():
     return tuple((sc["key"], sc["mode"] == "off", sc["iface"], str(sc["net"])) for sc in SCOPES)
 
 
+def _term(*_):
+    if FLT is not None:
+        flt_save(True)                                   # Stundenwerte beim Stoppen des Containers sichern
+    sys.exit(0)
+
+
 if __name__ == "__main__":
+    import signal
+    signal.signal(signal.SIGTERM, _term)
     try:
         main()
     except KeyboardInterrupt:

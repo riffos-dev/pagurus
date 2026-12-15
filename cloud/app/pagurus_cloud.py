@@ -36,6 +36,7 @@ import coverq
 import demo
 import devsched
 import dhcp
+import dnsfilter
 import energy_view
 import engine
 import fridge
@@ -340,6 +341,7 @@ def startup():
     cameras.start()
     adopt.start()
     dhcp.start(BUS)                             # nur mit DHCP=1: Adressen und Namen selbst verwalten
+    dnsfilter.start(BUS)                        # Werbefilter im DNS (mit DHCP=1, DNSFILTER=0 = aus)
     matter.start(BUS)
     vision.start()
     scripts.start(BUS)
@@ -364,6 +366,7 @@ app.include_router(cameras.router)
 app.include_router(scripts.router)
 app.include_router(adopt.router)
 app.include_router(dhcp.router)
+app.include_router(dnsfilter.router)
 app.include_router(matter.router)
 app.include_router(vision.router)
 app.include_router(fritz.router)
@@ -2296,7 +2299,7 @@ def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
-            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "dhcp": dhcp.ENABLED,
+            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED,
                        "history": history.ENABLED, "voice": voice.ENABLED,
                        "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED,
                        "rtl433": rtl433.ENABLED},

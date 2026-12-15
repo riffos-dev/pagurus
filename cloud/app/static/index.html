@@ -256,7 +256,7 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 </section>
 
 <section class="tab" id="se">
-<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funk</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
+<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funk</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="flt" id="se_flt" style="display:none">Werbefilter</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
 <div class="row"><span class="l" id="me"></span><button class="bt g s" id="lo" onclick="logout()" style="display:none">Abmelden</button></div></div>
 <div data-sg="allg" class="card admin-only"><h2>Ansicht</h2><label class="ck"><input type="checkbox" id="s_navall" style="width:auto" onchange="saveNavAll()"> Alle Bereiche anzeigen, auch ungenutzte</label><p class="l" style="margin:6px 0 0">Sonst blendet die Cloud Bereiche ohne Geräte aus (z. B. Kameras, Warmwasser, Beschattung) – zum Einrichten hier einschalten.</p>
 <label class="ck" style="margin-top:10px;display:block"><input type="checkbox" id="s_cvdev" style="width:auto" onchange="saveCvDev()"> Rollos auch unter „Geräte“ zeigen</label><p class="l" style="margin:6px 0 0">Aus: Rollos stehen nur in der Rubrik „Rollos“.</p></div>
@@ -377,6 +377,41 @@ Beispiele: „Licht Küche an“, „Stehlampe auf 40 Prozent“, „Rollos im W
 <div data-sg="net" class="card admin-only"><div class="row sp"><h2 style="margin:0">Feste IPs an den Geräten</h2><button class="bt" onclick="ntIpm()">Geräte prüfen</button></div>
 <p class="l">Findet Pagurus- und Shelly-Geräte mit statischer IP im WLAN und stellt sie auf DHCP um. Vorher wird jedes Gerät gesichert und seine bisherige Adresse hier als feste Adresse eingetragen – es bekommt also dieselbe IP wieder. Nur bei aktivem Pagurus-DHCP.</p>
 <div id="nt_ipm"></div></div>
+
+<div data-sg="flt" class="card admin-only"><div class="row sp"><h2 style="margin:0">Werbefilter (DNS)</h2><span id="fl_st" class="l"></span></div>
+<p class="l">Sperrt Werbung, Tracking und Schadseiten für alle Geräte, die den Pagurus-DNS nutzen (per DHCP automatisch) – auch Fernseher, Handys und Apps, wo kein Werbeblocker läuft. Die Listen lädt die Cloud, der DNS-Dienst hält sie kompakt im Speicher (8 Byte je Domain). Eine gesperrte Domain sperrt auch ihre Unterdomains.</p>
+<div class="row" style="gap:6px;margin:6px 0 10px;flex-wrap:wrap" id="fl_mode"><button class="bt g s" data-m="0" onclick="flOn(false)">Aus</button><button class="bt g s" data-m="1" onclick="flOn(true)">An</button><span style="width:10px"></span><button class="bt g s" onclick="flPause(10)">Pause 10 min</button><button class="bt g s" onclick="flPause(60)">Pause 1 h</button><button class="bt g s" id="fl_resume" onclick="flPause(0)" style="display:none">Weiter filtern</button></div>
+<div id="fl_info"></div>
+<div class="f" style="margin-top:10px"><label>Antwort bei Sperre</label><select id="fl_resp"><option value="null">0.0.0.0 / :: (Standard)</option><option value="nx">NXDOMAIN (Name gibt es nicht)</option></select>
+<label>Listen laden alle</label><div class="row"><input id="fl_upd" style="width:90px" inputmode="numeric"> <span class="l">Stunden</span></div>
+<label>Optionen</label><div><label class="ck" style="display:block"><input type="checkbox" id="fl_cname" style="width:auto"> CNAME prüfen (getarnte Tracker hinter eigenen Subdomains)</label>
+<label class="ck" style="display:block"><input type="checkbox" id="fl_bypass" style="width:auto"> Umgehung abschalten (Firefox-DoH, iCloud Private Relay)</label>
+<label class="ck" style="display:block"><input type="checkbox" id="fl_logon" style="width:auto"> Anfragen protokollieren (letzte 500)</label>
+<label class="ck" style="display:block"><input type="checkbox" id="fl_def" style="width:auto"> Geräte ohne eigene Einstellung filtern</label></div></div>
+<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="bt" onclick="flSave()">Speichern</button><button class="bt g s" onclick="run(loadFl)">Neu laden</button></div></div>
+
+<div data-sg="flt" class="card admin-only"><div class="row sp"><h2 style="margin:0">Statistik <span class="l" style="font-size:14px;font-weight:400">letzte 24 Stunden</span></h2><button class="bt g s" onclick="flReset()">Leeren</button></div>
+<div id="fl_kpi" class="row" style="gap:22px;flex-wrap:wrap;margin:6px 0 4px"></div>
+<div id="fl_chart" style="position:relative;margin-top:6px"></div>
+<div id="fl_tops" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:12px"></div></div>
+
+<div data-sg="flt" class="card admin-only"><div class="row sp"><h2 style="margin:0">Filterlisten</h2><div class="row" style="flex-wrap:wrap"><button class="bt g s" onclick="flListDlg()">Eigene Liste …</button><button class="bt s" id="fl_updb" onclick="flUpdate()">Jetzt aktualisieren</button></div></div>
+<p class="l">Formate: AdGuard/Adblock (<code>||domain^</code>, Ausnahmen <code>@@||domain^</code>), Hosts (<code>0.0.0.0 domain</code>) oder eine Domain je Zeile. Regex und Platzhalter mitten im Namen werden übersprungen.</p>
+<div class="scroll"><table id="fl_lists" style="margin-top:6px"></table></div><div id="fl_build" class="l" style="margin-top:6px"></div></div>
+
+<div data-sg="flt" class="card admin-only"><h2>Eigene Regeln</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">
+<div><label class="l">Immer erlauben (Ausnahmen) – eine Domain je Zeile</label><textarea id="fl_allow" rows="7" style="width:100%" placeholder="z. B. ad.doubleclick.net"></textarea></div>
+<div><label class="l">Zusätzlich sperren – eine Domain je Zeile</label><textarea id="fl_block" rows="7" style="width:100%" placeholder="z. B. tiktok.com"></textarea></div></div>
+<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="bt" onclick="flRulesSave()">Speichern</button><span style="flex:1"></span><input id="fl_chk" placeholder="Domain prüfen, z. B. ads.example.com" style="min-width:220px" onkeydown="if(event.key=='Enter')flCheck()"><button class="bt g s" onclick="flCheck()">Prüfen</button></div>
+<div id="fl_chkr" style="margin-top:8px"></div></div>
+
+<div data-sg="flt" class="card admin-only"><div class="row sp"><h2 style="margin:0">Geräte und Netze</h2><button class="bt s" onclick="flCliDlg()">+ Gerät/Netz</button></div>
+<p class="l">Eigene Einstellung je Gerät (MAC oder IP) oder Netz, z. B. Filter aus für einen Arbeitsrechner oder nur im Kindernetz an. Gerät vor Netz, kleineres Netz vor größerem; alle anderen folgen „Geräte ohne eigene Einstellung filtern“.</p>
+<div class="scroll"><table id="fl_cli" style="margin-top:6px"></table></div></div>
+
+<div data-sg="flt" class="card admin-only"><div class="row sp"><h2 style="margin:0">Anfragen</h2><div class="row" style="flex-wrap:wrap;gap:6px"><select id="fl_lf" onchange="flLog()"><option value="">alle</option><option value="b">gesperrt</option><option value="a">Ausnahmen</option><option value="f">weitergeleitet</option></select><select id="fl_lc" onchange="flLog()"></select><input id="fl_lq" placeholder="Suche" style="width:140px" oninput="flLog()"><button class="bt g s" onclick="run(loadFl)">Neu laden</button></div></div>
+<div class="scroll" style="max-height:520px"><table id="fl_log" style="margin-top:8px;font-size:13px"></table></div></div>
 
 <div data-sg="wd" class="card admin-only"><h2>Wandtafeln (Wall Display)</h2>
 <p class="l">Eigene Bedienseite für das Shelly Wall Display oder ein Tablet: große Kacheln, nach Räumen sortiert, mit Szenen.
@@ -1619,7 +1654,7 @@ const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.to
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
 if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadDn(),loadNt(),loadBn(),loadVo(),loadZb(),loadRf()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadDn(),loadNt(),loadFl(),loadBn(),loadVo(),loadZb(),loadRf()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -1889,6 +1924,105 @@ if(!sel.length)return toast('Nichts ausgewählt');if(!confirm(`${sel.length} URL
 run(async()=>{const r=await api('dhcp/hooks',{method:'POST',body:{items:sel}});const ok=r.log.filter(x=>x.ok).length,bad=r.log.filter(x=>!x.ok);
 toast(`${ok} Aktion(en) umgestellt`+(bad.length?`, Fehler: ${bad.map(x=>x.name+': '+x.err).join('; ')}`:''),!bad.length);NTH=await api('dhcp/hooks');ntHooksShow()})}
 
+// ---------- Einstellungen: Werbefilter (DNS, mit Add-on DHCP) ----------
+let FL=null,FL_T=null;
+const FLS={b:['gesperrt','r'],c:['gesperrt (CNAME)','r'],p:['Umgehung aus','y'],a:['Ausnahme','g'],f:['weitergeleitet',''],l:['eigener Name','b'],x:['Fehler','r'],o:['Filter aus','']};
+async function loadFl(){if(!ADDONS.dnsfilter){if($('se_flt'))$('se_flt').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='flt')seTab('allg');return}$('se_flt').style.display='';FL=await api('dnsfilter');flShow()}
+function flNm(ip){return ((FL&&FL.names)||{})[ip]||''}
+function flMB(b){return b>=1048576?num(b/1048576,1)+' MB':num((b||0)/1024,0)+' kB'}
+function flAgo(t){const a=ago(t);return /^(gerade|nie)/.test(a)?a:'vor '+a}
+function flMac(m){return (String(m||'').match(/../g)||[]).join(':').toUpperCase()}
+function flShow(){const v=FL;if(!v||!v.enabled)return;const c=v.cfg,s=v.svc||{},mine=(document.activeElement?.id||'').startsWith('fl_'),now=Date.now()/1000,paused=c.pause_until>now;
+document.querySelectorAll('#fl_mode button[data-m]').forEach(b=>b.className='bt s '+((b.dataset.m=='1')==!!c.on?'':'g'));
+$('fl_resume').style.display=paused?'':'none';
+$('fl_st').innerHTML=!c.on?'aus':v.svc_old||!v.alive?'<span style="color:var(--e)">Dienst meldet sich nicht</span>':paused?`<span style="color:var(--w)">Pause bis ${hm(c.pause_until)}</span>`:'<span style="color:var(--on)">filtert</span>';
+const ld=s.loaded||{},b=v.build||{};let h='<div class="l" style="line-height:1.7">';
+if(v.svc_old)h+=`<div style="color:var(--e)">Der DNS-Dienst ist zu alt (${esc(v.svc_ver)}) – in PuTTY im Ordner <code>cloud</code>: <code>docker compose up -d --build dhcp</code></div>`;
+else if(!v.dhcp_alive)h+=`<div style="color:var(--e)">Der Container <code>pagurus-dhcp</code> meldet sich nicht. In PuTTY im Ordner <code>cloud</code>: <code>docker compose up -d --build dhcp</code></div>`;
+else if(!v.alive)h+=`<div style="color:var(--w)">Der DNS-Dienst hat den Filter noch nicht gemeldet (ab Dienst 1.3.0) – <code>docker compose up -d --build dhcp</code></div>`;
+if(v.alive)h+=`<div>DNS-Dienst${v.server_ip?' <b>'+esc(v.server_ip)+'</b>':''} ${esc(v.svc_ver||'')}: ${num(ld.block||0,0)} gesperrte Domains${ld.allow?', '+num(ld.allow,0)+' Ausnahmen aus Listen':''} · Speicher ${flMB(ld.bytes||0)}${ld.ts?' · geladen '+flAgo(ld.ts):''}${ld.err?' · <span style="color:var(--e)">'+esc(ld.err)+'</span>':''}</div>`;
+if(v.job&&v.job.running)h+=`<div style="color:var(--a)">Listen werden geladen …${v.job.why?' ('+esc(v.job.why)+')':''}</div>`;
+if(b.err)h+=`<div style="color:var(--e)">Listen bauen: ${esc(b.err)}</div>`;
+(v.warn||[]).forEach(w=>h+=`<div style="color:var(--w)">${esc(w)}</div>`);
+$('fl_info').innerHTML=h+'</div>';
+if(!mine){$('fl_resp').value=c.resp||'null';$('fl_upd').value=c.update_h||24;$('fl_cname').checked=c.cname!==false;$('fl_bypass').checked=c.bypass!==false;$('fl_logon').checked=c.log!==false;$('fl_def').checked=c.default!==false;
+$('fl_allow').value=(c.allow||[]).join('\n');$('fl_block').value=(c.block||[]).join('\n')}
+flStats();flLists();flCli();
+const cl=[...new Set((s.log||[]).map(e=>e[1]).filter(Boolean))].sort((a,b)=>(flNm(a)||a).localeCompare(flNm(b)||b)),cur=$('fl_lc').value;
+$('fl_lc').innerHTML='<option value="">alle Geräte</option>'+cl.map(ip=>`<option value="${esc(ip)}"${ip==cur?' selected':''}>${esc(flNm(ip)?flNm(ip)+' ('+ip+')':ip)}</option>`).join('');
+flLog();clearTimeout(FL_T);if(v.job&&v.job.running)FL_T=setTimeout(()=>loadFl().catch(()=>{}),3000)}
+function flStats(){const s=FL.svc||{},q=s.q24||0,b=s.b24||0,now=Date.now()/1000,ncl=(s.top_c||[]).length;
+$('fl_kpi').innerHTML=[[num(q,0),'Anfragen'],[num(b,0),'gesperrt'],[q?num(b*100/q,1)+' %':'–','Anteil gesperrt'],[ncl>=25?'25+':ncl,'Geräte']].map(x=>`<div><div style="font-size:26px;font-weight:600">${x[0]}</div><div class="l" style="font-size:13px">${x[1]}</div></div>`).join('');
+const H=3600,end=Math.floor(now/H)*H,ser={};(s.series||[]).forEach(r=>ser[r[0]]=r);const bars=[];for(let i=23;i>=0;i--){const t=end-i*H;bars.push(ser[t]||[t,0,0])}
+const mx=Math.max(1,...bars.map(r=>r[1])),W=Math.max(300,Math.min(1200,$('fl_chart').clientWidth||720)),Hh=W<600?150:170,base=Hh-16,bw=W/24,lev=W<600?6:3;let g=`<line x1="0" x2="${W}" y1="${base+.5}" y2="${base+.5}" stroke="#3a4654"/>`;
+bars.forEach((r,i)=>{const x=i*bw+2,w=bw-4,hb=r[2]/mx*(base-6),ha=Math.max(0,(r[1]-r[2])/mx*(base-6));
+if(hb>0)g+=`<rect x="${x}" y="${base-hb}" width="${w}" height="${hb}" rx="2" fill="#f85149"/>`;
+if(ha>0)g+=`<rect x="${x}" y="${base-hb-ha-(hb>0?2:0)}" width="${w}" height="${ha}" rx="2" fill="#2f9be0"/>`;
+if(i%lev==0&&i<23-lev/2||i==23)g+=`<text x="${x+w/2}" y="${Hh-3}" font-size="10" fill="#b0bac5" text-anchor="middle">${i==23?'jetzt':new Date(r[0]*1000).getHours()+' Uhr'}</text>`});
+bars.forEach((r,i)=>g+=`<rect x="${i*bw}" y="0" width="${bw}" height="${base}" fill="transparent" data-i="${i}"/>`);
+const sw=c=>`<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};vertical-align:-1px"></span>`;
+$('fl_chart').innerHTML=`<div class="row" style="gap:14px;font-size:12px;color:var(--m)"><span>${sw('#2f9be0')} erlaubt</span><span>${sw('#f85149')} gesperrt</span><span style="margin-left:auto">höchstens ${num(mx,0)} Anfragen je Stunde</span></div><svg id="fl_svg" viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block;margin-top:4px">${g}</svg><div id="fl_tip" style="display:none;position:absolute;pointer-events:none;background:var(--c2);border:1px solid var(--b);border-radius:6px;padding:5px 8px;font-size:12px;white-space:nowrap;z-index:5"></div>`;
+const sv=$('fl_svg'),tip=$('fl_tip');sv.onmousemove=e=>{const i=e.target.dataset?e.target.dataset.i:null;if(i==null){tip.style.display='none';return}const r=bars[+i],d=new Date(r[0]*1000).getHours();
+tip.innerHTML=`<b>${d}–${(d+1)%24} Uhr</b><br>${num(r[1],0)} Anfragen · ${num(r[2],0)} gesperrt${r[1]?' ('+num(r[2]*100/r[1],0)+' %)':''}`;tip.style.display='block';
+const bx=$('fl_chart').getBoundingClientRect();let x=e.clientX-bx.left+12;if(x+tip.offsetWidth>bx.width)x=e.clientX-bx.left-tip.offsetWidth-12;tip.style.left=x+'px';tip.style.top=(e.clientY-bx.top-10)+'px'};
+sv.onmouseleave=()=>tip.style.display='none';
+const top=(t,rows)=>`<div><div class="l" style="font-size:13px;margin-bottom:4px">${t}</div><table style="font-size:13px;width:100%">${rows.length?rows.join(''):'<tr><td class="l">–</td></tr>'}</table></div>`;
+const tb=(s.top_b||[]).slice(0,12).map(([d,n])=>`<tr><td style="word-break:break-all"><a class="lk" onclick="flWhy('${esc(d)}')">${esc(d)}</a></td><td style="text-align:right">${num(n,0)}</td></tr>`);
+const tq=(s.top_q||[]).slice(0,12).map(([d,n])=>`<tr><td style="word-break:break-all">${esc(d)}</td><td style="text-align:right">${num(n,0)}</td></tr>`);
+const tc=(s.top_c||[]).slice(0,12).map(([ip,n,k])=>`<tr><td><a class="lk" onclick="flLogCli('${esc(ip)}')">${esc(flNm(ip)||ip)}</a>${flNm(ip)?`<div class="l" style="font-size:11px">${esc(ip)}</div>`:''}</td><td style="text-align:right">${num(n,0)}<div class="l" style="font-size:11px">${num(k,0)} gesperrt</div></td></tr>`);
+$('fl_tops').innerHTML=top('Am häufigsten gesperrt',tb)+top('Am häufigsten angefragt',tq)+top('Geräte (Anfragen)',tc)}
+function flLists(){const v=FL,L=v.lists||[],b=v.build||{};
+$('fl_lists').innerHTML='<tr><th></th><th>Liste</th><th style="text-align:right">Domains</th><th>Stand</th><th></th></tr>'+L.map(x=>`<tr><td><input type="checkbox" style="width:auto" ${x.on?'checked':''} onchange="flListOn('${esc(x.id)}',this.checked)"></td>
+<td><b>${esc(x.name)}</b>${x.custom?' <span class="tag b">eigene</span>':''}<div class="l" style="font-size:12px;word-break:break-all">${esc(x.desc||x.url)}</div>${x.err?`<div style="color:var(--e);font-size:12px">${esc(x.err)}${x.tried?' ('+flAgo(x.tried)+')':''}</div>`:''}</td>
+<td style="text-align:right">${x.count!=null?num(x.count,0):'–'}${x.allow?`<div class="l" style="font-size:12px">+${num(x.allow,0)} Ausnahmen</div>`:''}${x.skipped?`<div class="l" style="font-size:12px" title="Regex, Platzhalter mitten im Namen oder Modifikatoren">${num(x.skipped,0)} übersprungen</div>`:''}</td>
+<td class="l" style="font-size:12px;white-space:nowrap">${x.fetched?'geprüft '+flAgo(x.fetched):x.on?'noch nicht geladen':''}${x.changed&&x.fetched&&x.fetched-x.changed>60?'<div>neu '+flAgo(x.changed)+'</div>':''}</td>
+<td style="white-space:nowrap">${x.custom?`<a class="lk" onclick="flListDlg('${esc(x.id)}')">ändern</a> <a class="lk" onclick="flListDel('${esc(x.id)}')">entfernen</a>`:`<a class="lk" href="${esc(x.url)}" target="_blank" rel="noopener">Quelle</a>`}</td></tr>`).join('');
+$('fl_build').innerHTML=b.total!=null?`Zusammen <b>${num(b.total,0)}</b> verschiedene Domains aus ${(b.used||[]).length} Listen (doppelte zählen einmal) · ${flMB(b.bytes||0)} im DNS-Dienst · gebaut ${flAgo(b.built)}`:'Noch nichts geladen – Filter einschalten oder „Jetzt aktualisieren“.';
+$('fl_updb').disabled=!!(v.job&&v.job.running)}
+function flCli(){const C=FL.cfg.clients||[],kn=FL.known||[];
+$('fl_cli').innerHTML=C.length?'<tr><th>Gerät/Netz</th><th>Werbefilter</th><th></th></tr>'+C.map((r,i)=>{const k=r.mac?(kn.find(x=>x.mac==r.mac)||{}):{},id=r.mac?flMac(r.mac):(r.ip||r.net);
+return `<tr><td><b>${esc(r.name||k.name||flNm(r.ip)||id)}</b><div class="l" style="font-size:12px">${esc(id)}${r.mac&&k.ip?' · '+esc(k.ip):''}${r.net?' (Netz)':''}</div></td><td style="white-space:nowrap"><button class="bt s ${r.on?'':'g'}" onclick="flCliSet(${i},true)">an</button> <button class="bt s ${r.on?'g':''}" onclick="flCliSet(${i},false)">aus</button></td><td><a class="lk" onclick="flCliDel(${i})">entfernen</a></td></tr>`}).join(''):'<tr><td class="l">Keine – alle Geräte folgen „Geräte ohne eigene Einstellung filtern“.</td></tr>'}
+function flLog(){if(!FL)return;const s=FL.svc||{},f=$('fl_lf').value,cl=$('fl_lc').value,qq=$('fl_lq').value.trim().toLowerCase();
+let L=(s.log||[]).slice().reverse();if(f=='b')L=L.filter(e=>'bcp'.includes(e[4]));else if(f)L=L.filter(e=>e[4]==f);
+if(cl)L=L.filter(e=>e[1]==cl);if(qq)L=L.filter(e=>e[2].includes(qq)||(flNm(e[1])||'').toLowerCase().includes(qq)||e[1].startsWith(qq));L=L.slice(0,300);
+$('fl_log').innerHTML=L.length?'<tr><th>Zeit</th><th>Gerät</th><th>Domain</th><th>Ergebnis</th><th></th></tr>'+L.map(e=>{const st=FLS[e[4]]||[e[4]||'?',''],blk='bc'.includes(e[4]);
+return `<tr><td class="l" style="white-space:nowrap">${new Date(e[0]*1000).toLocaleTimeString('de-DE')}</td><td>${esc(flNm(e[1])||e[1])}${flNm(e[1])?`<div class="l" style="font-size:11px">${esc(e[1])}</div>`:''}</td><td style="word-break:break-all">${esc(e[2])} <span class="l" style="font-size:11px">${esc(e[3])}</span>${e[5]&&e[5]!=e[2]?`<div class="l" style="font-size:11px">Regel: ${esc(e[5])}</div>`:''}</td><td style="white-space:nowrap"><span class="tag ${st[1]}">${st[0]}</span>${e[6]>=2?` <span class="l" style="font-size:11px">${e[6]} ms</span>`:''}</td>
+<td style="white-space:nowrap">${blk?`<a class="lk" onclick="flQuick('${esc(e[2])}','allow')">erlauben</a> `:e[4]=='f'?`<a class="lk" onclick="flQuick('${esc(e[2])}','block')">sperren</a> `:''}${e[4]!='l'?`<a class="lk" onclick="flWhy('${esc(e[2])}')">warum?</a>`:''}</td></tr>`}).join(''):`<tr><td class="l">${FL.cfg.log===false?'Protokoll ist aus.':'Noch keine Anfragen.'}</td></tr>`}
+function flLogCli(ip){$('fl_lc').value=ip;$('fl_lf').value='';flLog();$('fl_log').scrollIntoView({behavior:'smooth',block:'start'})}
+function flOn(on){if(!!FL.cfg.on==on)return;run(async()=>{FL=await api('dnsfilter/config',{method:'POST',body:{on}});flShow()},on?'Werbefilter an – Listen werden geladen':'Werbefilter aus')}
+function flPause(m){run(async()=>{FL=await api('dnsfilter/pause',{method:'POST',body:{min:m}});flShow()},m?`Pause ${m<60?m+' min':m/60+' h'}`:'Filtert wieder')}
+function flSave(){run(async()=>{FL=await api('dnsfilter/config',{method:'POST',body:{resp:$('fl_resp').value,update_h:$('fl_upd').value,cname:$('fl_cname').checked,bypass:$('fl_bypass').checked,log:$('fl_logon').checked,default:$('fl_def').checked}});document.activeElement?.blur();flShow()},'Gespeichert')}
+function flRulesSave(){run(async()=>{FL=await api('dnsfilter/config',{method:'POST',body:{allow:$('fl_allow').value,block:$('fl_block').value}});document.activeElement?.blur();flShow()},'Gespeichert')}
+function flUpdate(){run(async()=>{FL=await api('dnsfilter/update',{method:'POST',body:{}});flShow()},'Listen werden geladen …')}
+function flReset(){if(!confirm('Statistik und Protokoll im DNS-Dienst leeren?'))return;run(async()=>{FL=await api('dnsfilter/reset',{method:'POST',body:{}});flShow();setTimeout(()=>loadFl().catch(()=>{}),6000)},'Wird geleert')}
+function flListOn(id,on){run(async()=>{FL=await api('dnsfilter/lists/'+encodeURIComponent(id),{method:'POST',body:{on}});flShow()},on?'Liste an':'Liste aus')}
+function flListDlg(id){const x=id?(FL.lists||[]).find(l=>l.id==id)||{}:{};
+dlg(`<h2>${id?'Eigene Liste ändern':'Eigene Filterliste'}</h2><div class="f"><label>Name</label><input id="flx_n" value="${esc(x.name||'')}" placeholder="z. B. Meine Sperrliste"><label>Adresse</label><input id="flx_u" value="${esc(x.url||'')}" placeholder="https://…/liste.txt"></div>
+<p class="l">Adblock/AdGuard, Hosts oder eine Domain je Zeile. Wird gleich geladen und danach so oft wie die anderen Listen.</p>
+<div class="row sp" style="margin-top:12px"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="flListSave('${esc(id||'')}')">${id?'Speichern':'Hinzufügen'}</button></div>`)}
+function flListSave(id){const b={name:$('flx_n').value,url:$('flx_u').value};run(async()=>{FL=await api(id?'dnsfilter/lists/'+encodeURIComponent(id):'dnsfilter/lists',{method:'POST',body:b});closeDlg();flShow()},'Gespeichert – wird geladen')}
+function flListDel(id){const x=(FL.lists||[]).find(l=>l.id==id)||{};if(!confirm(`Liste „${x.name}“ entfernen?`))return;run(async()=>{FL=await api('dnsfilter/lists/'+encodeURIComponent(id),{method:'DELETE'});flShow()},'Entfernt')}
+function flCliItems(){return (FL.cfg.clients||[]).map(r=>({...r}))}
+function flCliPost(items,msg,close){run(async()=>{FL=await api('dnsfilter/clients',{method:'POST',body:{items}});if(close)closeDlg();flShow()},msg)}
+function flCliDlg(){const kn=FL.known||[],nets=FL.nets||[];
+dlg(`<h2>Gerät oder Netz</h2><div class="f"><label>Auswahl</label><select id="fc_sel" onchange="flCliPick(this)"><option value="">– selbst eintragen –</option>${nets.length?`<optgroup label="Netze">${nets.map(n=>`<option value="${esc(n.net)}" data-n="${esc(n.name)}">${esc(n.name)} · ${esc(n.net)}</option>`).join('')}</optgroup>`:''}${kn.length?`<optgroup label="Geräte">${kn.map(k=>`<option value="${esc(k.mac_f)}" data-n="${esc(k.name)}">${esc(k.name||k.mac_f)}${k.ip?' · '+esc(k.ip):''}</option>`).join('')}</optgroup>`:''}</select>
+<label>MAC, IP oder Netz</label><input id="fc_who" placeholder="AA:BB:CC:DD:EE:FF, 192.168.3.50 oder 192.168.5.0/24">
+<label>Name</label><input id="fc_name" placeholder="z. B. Arbeitsrechner">
+<label>Werbefilter</label><select id="fc_on"><option value="0">aus</option><option value="1">an</option></select></div>
+<p class="l">Per MAC wirkt die Einstellung, solange das Gerät seine Adresse vom Pagurus-DHCP hat – sonst die IP nehmen.</p>
+<div class="row sp" style="margin-top:12px"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="flCliAdd()">Hinzufügen</button></div>`)}
+function flCliPick(sel){const o=sel.selectedOptions[0];$('fc_who').value=sel.value;if(o&&o.dataset.n!==undefined)$('fc_name').value=o.dataset.n||''}
+function flCliAdd(){const w=$('fc_who').value.trim();if(!w)return toast('MAC, IP oder Netz eintragen');const it=flCliItems();it.push({who:w,name:$('fc_name').value,on:$('fc_on').value=='1'});flCliPost(it,'Gespeichert',1)}
+function flCliSet(i,on){const it=flCliItems();it[i].on=on;flCliPost(it,on?'Filter an':'Filter aus')}
+function flCliDel(i){const it=flCliItems();it.splice(i,1);flCliPost(it,'Entfernt')}
+function flQuick(d,a){run(async()=>{FL=await api('dnsfilter/rule',{method:'POST',body:{domain:d,action:a}});flShow()},{allow:d+' wird erlaubt',block:d+' wird gesperrt',unallow:'Ausnahme entfernt',unblock:'Sperre entfernt'}[a])}
+function flWhyHtml(r){const own=(r.own_allow||[]).length||(r.own_block||[]).length;
+return `<div><b style="color:${r.blocked?'var(--e)':'var(--on)'}">${esc(r.domain)}: ${esc(r.result)}</b></div>`+((r.lists||[]).length?`<div class="l" style="margin-top:4px">In Listen: ${r.lists.map(x=>esc(x.name)+(x.on?'':' (aus)')+' – '+x.rule.map(esc).join(', ')).join('; ')}</div>`:'')+((r.list_allow||[]).length?`<div class="l">Ausnahme in: ${r.list_allow.map(x=>esc(x.name)+(x.on?'':' (aus)')).join(', ')}</div>`:'')+
+`<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${(r.own_allow||[]).length?`<button class="bt g s" onclick="flQuick('${esc(r.own_allow[0])}','unallow');closeDlg()">Ausnahme ${esc(r.own_allow[0])} entfernen</button>`:r.blocked?`<button class="bt s" onclick="flQuick('${esc(r.domain)}','allow');closeDlg()">${esc(r.domain)} erlauben</button>`:''}${(r.own_block||[]).length?`<button class="bt g s" onclick="flQuick('${esc(r.own_block[0])}','unblock');closeDlg()">Sperre ${esc(r.own_block[0])} entfernen</button>`:!r.blocked&&!own?`<button class="bt r s" onclick="flQuick('${esc(r.domain)}','block');closeDlg()">${esc(r.domain)} sperren</button>`:''}</div>`}
+function flWhy(d){run(async()=>{const r=await api('dnsfilter/check?d='+encodeURIComponent(d));dlg(`<h2>Werbefilter</h2>${flWhyHtml(r)}<div class="row sp" style="margin-top:14px"><span></span><button class="bt g" onclick="closeDlg()">Schließen</button></div>`)})}
+function flCheck(){const d=$('fl_chk').value.trim();if(!d)return;run(async()=>{const r=await api('dnsfilter/check?d='+encodeURIComponent(d));$('fl_chkr').innerHTML=flWhyHtml(r).replace(/;closeDlg\(\)/g,'')})}
+setInterval(()=>{if(!FL||!ADDONS.dnsfilter||document.visibilityState!='visible'||!$('fl_log')||$('fl_log').offsetParent===null||$('dlg').open)return;loadFl().catch(()=>{})},15000);
+
 // ---------- Einstellungen: Sprache (Add-on VOICE=1) ----------
 let VO=null;
 const VOK={light:'Licht',switch:'Schalter',cover:'Rollo',climate:'Klima',fan:'Ventilator',fanlight:'Ventilator-Licht',lock:'Schloss',door:'Taster/Tür',sensor:'Fühler',meter:'Messgerät'};
@@ -1959,6 +2093,7 @@ setTimeout(()=>{R.pr.disconnect();R.st.getTracks().forEach(t=>t.stop());const sr
 function seTab(g){if(!isAdmin())g='dev';try{localStorage.setItem('seTab',g)}catch(e){}
 document.querySelectorAll('#se_nav a').forEach(a=>a.classList.toggle('a',a.dataset.g==g));
 document.querySelectorAll('#se [data-sg]').forEach(c=>c.classList.toggle('sg-off',c.dataset.sg!=g));
+if(g=='flt'&&typeof FL!='undefined'&&FL&&FL.enabled)flStats();
 $('se_nav').style.display=isAdmin()?'':'none'}
 document.querySelectorAll('#se_nav a').forEach(a=>a.onclick=()=>seTab(a.dataset.g));
 {let g='allg';try{g=localStorage.getItem('seTab')||g}catch(e){}seTab(g)}
