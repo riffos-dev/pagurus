@@ -211,6 +211,46 @@ Einstellungen liegen im LittleFS. Die Datei `pagurus-ir-d1mini.bin` ist schon da
 
 Danach mit `pagurus-ir-xxxxxx` verbinden → `http://192.168.33.1` → *WLAN*.
 
+## Bluetooth-Brücke (`pagurus-ble-esp32`)
+
+Hört Bluetooth-Werbung mit und gibt sie an die Pagurus Cloud weiter – genau so, wie es ein Shelly Gen2+/Gen3 als
+BLU-Gateway tut. Die Cloud braucht dafür nichts Neues: BLU-Geräte erscheinen wie gewohnt als `blu-<adresse>`
+(hören mehrere Gateways dasselbe Gerät, bleibt es ein Gerät), Victron-Geräte als `victron-<adresse>`.
+
+- **BTHome v2:** Shelly BLU Button1, RC Button 4, Wall Switch 4, H&T, H&T Display, Door/Window, Motion,
+  Weather Station … sowie Fühler mit BTHome-Firmware (ATC/PVVX). Je Gerät eine Komponente
+  `bthomedevice:<200+platz>` (Empfang, Batterie, Paketnummer) und je Messwert `bthomesensor:<id>` mit `addr`,
+  `obj_id`, `idx` – abrufbar mit `Shelly.GetComponents` (seitenweise, `offset`), Werte als
+  `<prefix>/status/bthomesensor:<id>` mit `last_updated_ts`. Tasten kommen als `NotifyEvent` der
+  `bthomedevice`-Komponente (`single_push`, `double_push`, `triple_push`, `long_push` … mit `idx` = Taste ab 0).
+  Bis zu 32 Geräte mit je 10 Werten. **Verschlüsselte** Geräte (AES-CCM) mit eingetragenem BTHome-Schlüssel.
+- **Victron Instant Readout** (Hersteller 0x02E1): Ereignis `victron` `{addr, rssi, data}` wie das Shelly-Script
+  `pagurus-victron`, je Gerät höchstens alle 5 s. Entschlüsselt wird in der Cloud – den Schlüssel dort unter
+  *Victron* eintragen (VictronConnect → Gerät → Zahnrad → ⋮ → Produktinfo → Instant Readout).
+- **Übernehmen:** Unverschlüsselte BTHome-Geräte mit Empfang ab −85 dBm übernimmt die Brücke selbst (abschaltbar,
+  Schwelle einstellbar). Reiter *Gefunden* listet die übrigen mit *Übernehmen* / *Ignorieren*; *Entfernen* an
+  einem Gerät setzt es auf die Ignorieren-Liste.
+- **Empfang:** passiv (die Brücke sendet nichts, schont die Batterien der Fühler). Weil Name und Modell oft nur in
+  der Scan-Antwort stehen, fragt sie 20 s nach dem Start und danach alle 10 min für 8 s aktiv nach, solange ein
+  Gerät noch ohne Modell ist (*Namen abfragen* von Hand). Das Modell (z. B. `SBHT-003C`) geht als
+  `attrs.model_idname` an die Cloud.
+- **Chip:** jeder ESP32 mit Bluetooth (DevKit, WROOM-32, PICO-D4-USB-Stick), keine Anschlüsse – nur USB-Strom,
+  in Funkreichweite der Geräte. Programm 1,9 MB (`min_spiffs`).
+- **Erstes Aufspielen per Kabel:** `bin/pagurus-ble-esp32-factory.bin` ab 0x0
+  (`esptool --chip esp32 write-flash 0x0 pagurus-ble-esp32-factory.bin`), danach Updates über update.json.
+- **Einrichten:** WLAN `pagurus-ble-xxxxxx` → 192.168.33.1 → *MQTT* (Server der Pagurus Cloud, Benutzer/Passwort
+  aus der `.env`) und *WLAN*. Alternativ per USB (115200 Baud): eine Zeile JSON-RPC wie
+  `{"id":1,"method":"MQTT.SetConfig","params":{"config":{"enable":true,"server":"192.168.4.102:1883"}}}`, die
+  Antwort kommt als eine Zeile zurück.
+
+RPC: `Shelly.GetComponents`, `BleBridge.GetStatus` (Geräte mit Werten, Gefundene, Victron, Zähler),
+`BleBridge.GetConfig`, `BleBridge.SetConfig` (`{"config":{"auto_add","min_rssi","victron"}}`),
+`BleBridge.SetDevice` (`{"addr","add":true,"name","key"}`; `"key":""` löscht den Schlüssel;
+`"delete":true,"ignore":true` entfernt und ignoriert; `"unignore":true`), `BleBridge.Scan` (`{"duration":8}`).
+
+Formate nach [bthome.io](https://bthome.io) und der Shelly-BLE-Dokumentation (Herstellerdaten 0x0BA9,
+Modell-IDs); Bluetooth über [h2zero/NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) (Apache-2.0).
+
 ## Tuya-BLE-Gateway (`pagurus-tuyable-esp32`)
 
 > **Nicht mehr im Release** (ab Pagurus Cloud 1.44.0 / nächster Firmware): keine fertigen Dateien und keine
