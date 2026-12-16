@@ -19,6 +19,8 @@
     auf und nimmt den schnellsten Weg (WebSocket > MQTT > HTTP). MQTT bleibt unverändert erhalten, auch auf den
     1-MB-Geräten (RF Bridge, Plug 1M, SP112 – passt in den Speicher).
   - Nicht beim Shelly H&T (schläft fast immer).
+- WLAN-Suche (`WiFi.Scan`) liefert BSSID und Kanal – der Shelly-Konfigurator der Cloud zeigt damit, welcher AP
+  stärker ist (ESP8266 + ESP32).
 
 ## Pagurus Cloud 1.91.1
 - **Shelly-Konfigurator, WLAN-Suche:** Der Hinweis auf einen stärkeren AP kommt jetzt auch bei RiffOS-Geräten, deren
