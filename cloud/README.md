@@ -302,6 +302,16 @@ eigenes Gerät. Temperatur-, Feuchte- und Helligkeitsfühler stehen unter *Besch
 
 Die Geräte erscheinen automatisch, sobald sie verbunden sind.
 
+## Shelly-Konfigurator
+
+*Einstellungen → Shelly* (nur Admins): Einstellungen der Shellys an einer Stelle – Name, WLAN 1/2, Roaming, Access
+Point und Range-Extender, MQTT, Shelly Cloud, ausgehender WebSocket an die Cloud, Zeit, Gerätepasswort, Firmware,
+Neustart. Geräte der Cloud über ihren schnellsten Weg, andere über ihre Adresse (auch `IP:Port` einer
+Range-Extender-Weiterleitung, Gen1 per `/settings`). Mehrere Geräte auf einmal über die Auswahl in der Liste.
+*Empfang prüfen* listet dBm und Access Point aller Geräte und die schwachen zuerst, *WLAN-Suche* am Gerät zeigt,
+welcher AP an seinem Platz stärker wäre. AP-Namen (je BSSID) lassen sich eintragen (Setting `shellycfg`).
+API: `GET /api/shellycfg`, `GET /api/shellycfg/signal`, `POST /api/shellycfg/read|apply|scan|scanwifi|apname`.
+
 ## Rollos
 
 Die Rubrik **Rollos** sammelt alle Rollläden (Pagurus OS auf Shelly 2.5 im Rollladenbetrieb, Shelly Plus/Pro 2PM

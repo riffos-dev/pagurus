@@ -1,5 +1,25 @@
 # Änderungen
 
+## Pagurus Cloud 1.91.0
+- **Neu: Shelly-Konfigurator** (*Einstellungen → Shelly*). Einstellungen der Shellys an einer Stelle lesen und setzen:
+  Name, WLAN 1 und 2 (DHCP/statisch), Roaming, Access Point mit Range-Extender, MQTT (Broker der Cloud und
+  Präfix = Geräte-ID per Knopf), Shelly Cloud an/aus, ausgehender WebSocket an diese Cloud, Zeitzone/SNTP,
+  Gerätepasswort setzen/entfernen, Firmware prüfen/aktualisieren (stabil/Beta), Neustart. Geändert wird nur, was
+  im Formular geändert wurde; leeres Passwortfeld = bleibt. Passwörter werden nicht gespeichert (außer dem
+  Gerätepasswort, das sich die Cloud für ihre eigene Verbindung merkt).
+- Geräte der Cloud gehen über ihren schnellsten Weg (WebSocket > MQTT > HTTP), auch Geräte hinter dem Range-Extender
+  eines anderen Shelly. Andere Shellys über ihre Adresse, auch `IP:Port` einer Range-Extender-Weiterleitung
+  (z. B. `192.168.3.81:10708`) – Gen2/3/4 und RiffOS per `/rpc`, Gen1 mit Original-Firmware per `/settings`.
+- **Range-Extender:** Am Eltern-Shelly stehen die Geräte an seinem AP mit Adresse und Weiterleitung, per Klick öffnen.
+- **Mehrere Geräte auf einmal:** Auswahl in der Liste, angehakte Bereiche (MQTT, Shelly Cloud, WebSocket, Roaming,
+  Ersatz-WLAN, Zeit, danach Neustart/Firmware) werden je Gerät gesetzt, Ergebnis je Schritt. Was ein Gerät nicht
+  kennt (z. B. Shelly Cloud bei RiffOS), wird übersprungen.
+- **Empfang prüfen:** fragt alle Geräte ab (dBm, AP/BSSID, Kanal), Einstufung gut/mittel/schwach/kritisch, Liste der
+  schwachen Geräte, Übersicht je Access Point (Anzahl, schwache, Durchschnitt) mit eigenen AP-Namen.
+  **WLAN-Suche am Gerät** zeigt, welche Netze es an seinem Platz wie stark sieht, und meldet einen stärkeren AP im
+  selben Netz.
+- **Netz durchsuchen:** findet Shellys (Gen1 und Gen2+) auch außerhalb der Cloud, mit Hinweis, ob schon eingebunden.
+
 ## Pagurus Cloud 1.90.0
 - **„Gerät öffnen“ für Geräte hinter einem Shelly-Range-Extender.** Hängt ein Gerät im WLAN eines anderen Shelly
   (z. B. 192.168.33.80 am AP „Fichero1“), führte der Link ins Leere. Die Cloud fragt jetzt alle 5 Minuten bei allen

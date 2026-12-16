@@ -53,6 +53,7 @@ import history
 import scripts
 import panel
 import elevate
+import shellycfg
 import fritz
 import tafelpost
 import denon
@@ -341,6 +342,7 @@ def startup():
     zigbee.start(BUS)                           # nur mit ZIGBEE=1: Zigbee-Geraete ueber Zigbee2MQTT
     rtl433.start(BUS)                           # Funkfuehler 433/868 MHz (rtl_433), RTL433=0 schaltet ab
     elevate.start(BUS)
+    shellycfg.start(BUS)                        # Shelly-Konfigurator (Einstellungen → Shelly)
     heizung.start()
     cameras.start()
     adopt.start()
@@ -382,6 +384,7 @@ app.include_router(denon.router)
 app.include_router(zigbee.router)
 app.include_router(rtl433.router)
 app.include_router(elevate.router)
+app.include_router(shellycfg.router)
 app.include_router(notify.router)
 app.include_router(history.router)
 app.include_router(voice.router)
