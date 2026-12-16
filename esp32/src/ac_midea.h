@@ -99,7 +99,7 @@ void acBegin() {
   ac.setNumAttempts(3);
   ac.setAutoconf(true);
   ac.setBeeper(cfg.beep);
-  ac.addOnStateCallback([]() { acSeen = true; mqDirty = true; });
+  ac.addOnStateCallback([]() { acSeen = true; mqDirty = wsDirty = true; });
   ac.setup();
 }
 
@@ -108,7 +108,7 @@ void acLoop() {
   static bool lastLink = false;
   static uint8_t lastAuto = 255;
   if (acLinkOk() != lastLink || ac.getAutoconfStatus() != lastAuto) {
-    lastLink = acLinkOk(); lastAuto = ac.getAutoconfStatus(); mqDirty = true;
+    lastLink = acLinkOk(); lastAuto = ac.getAutoconfStatus(); mqDirty = wsDirty = true;
   }
 }
 
@@ -244,7 +244,7 @@ String acSet(JsonVariantConst p) {
   if (!acWaitIdle(1500)) return "Klimaanlage antwortet nicht (voriger Befehl läuft noch)";
   ac.control(c);
   acWaitIdle(2500);                                      // Antwort abwarten: der Status danach ist der echte
-  mqDirty = true;
+  mqDirty = wsDirty = true;
   return "";
 }
 

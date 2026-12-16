@@ -18,7 +18,7 @@ void acLoop() {
   ac.loop();
   static bool lastLink = false, lastPower = false; static uint8_t lastMode = 255; static float lastTarget = 0;
   if (ac.linkOk() != lastLink || ac.st.power != lastPower || ac.st.mode != lastMode || ac.st.target != lastTarget) {
-    lastLink = ac.linkOk(); lastPower = ac.st.power; lastMode = ac.st.mode; lastTarget = ac.st.target; mqDirty = true;
+    lastLink = ac.linkOk(); lastPower = ac.st.power; lastMode = ac.st.mode; lastTarget = ac.st.target; mqDirty = wsDirty = true;
   }
 }
 
@@ -69,7 +69,7 @@ String acSet(JsonVariantConst p) {
   ac.beep = cfg.beep;
   ac.set(w);
   ac.st = w;                                 // sofort anzeigen; die Antwort der Anlage bestaetigt
-  mqDirty = true;
+  mqDirty = wsDirty = true;
   return "";
 }
 

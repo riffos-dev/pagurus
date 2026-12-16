@@ -306,7 +306,7 @@ void spButtons() {
     if (r != sps.raw[i]) { sps.raw[i] = r; sps.chg[i] = now; continue; }
     if (r != sps.btn[i] && now - sps.chg[i] >= 30) {           // 30 ms entprellt
       sps.btn[i] = r;
-      mqDirty = true;
+      mqDirty = wsDirty = true;
       if (r && (!sps.ringAt[i] || now - sps.ringAt[i] > 1500)) { sps.ringAt[i] = now; spRingEvent(i); }
     }
   }
@@ -405,5 +405,5 @@ void spLoop() {
   spButtons();
   static bool lastSess = false;
   bool s = spSession();
-  if (s != lastSess) { lastSess = s; mqDirty = true; }
+  if (s != lastSess) { lastSess = s; mqDirty = wsDirty = true; }
 }

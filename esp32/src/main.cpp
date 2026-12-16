@@ -78,6 +78,7 @@ inline void updPrep() {}
 
 #include "../../src/netfallback.h"   // Ersatz-IP bei DHCP-Ausfall (gemeinsam mit der ESP8266-Firmware)
 #include "../../src/garp.h"         // Gratuitous ARP jede Minute (ESP8266, gemeinsam mit der Shelly-Firmware)
+#include "../../src/wsrpc.h"        // JSON-RPC per WebSocket wie Gen2 (gemeinsam mit der Shelly-Firmware)
 
 #ifdef FW_VERSION_OVR                   // einzelne Variante vorab mit eigener Version (platformio.ini)
 #undef FW_VERSION
@@ -238,7 +239,8 @@ struct Cfg {
 
 float dhtT = NAN, dhtH = NAN;
 uint32_t dhtAt = 0, dhtOk = 0, dhtFail = 0;
-bool mqDirty = false;
+bool mqDirty = false, wsDirty = false;    // wsDirty: NotifyStatus per WebSocket nachschieben
+const String wsPass;                      // ESP32-Firmware hat kein Geraetepasswort
 String updAvailVer, updAvailUrl, updAvailSha, updErr, updState = "idle";
 uint32_t updNextCheck = 120000;
 bool updPending = false;
@@ -263,6 +265,8 @@ void loadCfg() {
   cfg.beep = prefs.getBool("beep", DEF_BEEP);
   cfg.tOffset = prefs.getFloat("tOff", 0);
   cfg.swap = prefs.getBool("swap", false);
+  wsrpc::outEnable = prefs.getBool("wsEn", false);
+  wsrpc::outServer = prefs.getString("wsSrv", "");
   nf.mode = prefs.getString("fbMode", "last");
   nf.fixed.ip = prefs.getUInt("fbIp", 0); nf.fixed.mask = prefs.getUInt("fbMask", 0);
   nf.fixed.gw = prefs.getUInt("fbGw", 0); nf.fixed.dns = prefs.getUInt("fbDns", 0);
@@ -287,6 +291,8 @@ void saveCfg() {
   prefs.putBool("beep", cfg.beep);
   prefs.putFloat("tOff", cfg.tOffset);
   prefs.putBool("swap", cfg.swap);
+  prefs.putBool("wsEn", wsrpc::outEnable);
+  prefs.putString("wsSrv", wsrpc::outServer);
   prefs.putString("fbMode", nf.mode);
   prefs.putUInt("fbIp", nf.fixed.ip); prefs.putUInt("fbMask", nf.fixed.mask);
   prefs.putUInt("fbGw", nf.fixed.gw); prefs.putUInt("fbDns", nf.fixed.dns);
@@ -358,6 +364,7 @@ void deviceInfo(JsonObject o) {
   o["id"] = devId; o["mac"] = mac; o["model"] = DEV_MODEL; o["gen"] = 2;
   o["fw_id"] = String(FW_VERSION) + "-pagurus"; o["ver"] = FW_VERSION; o["app"] = DEV_APP;
   o["variant"] = DEV_VARIANT; o["auth_en"] = false;
+  o["ws"] = true;                       // /rpc per WebSocket
 }
 
 void sysStatus(JsonObject o) {
@@ -397,6 +404,7 @@ void fullStatus(JsonObject o) {
   sysStatus(o["sys"].to<JsonObject>());
   wifiStatus(o["wifi"].to<JsonObject>());
   mqttStatus(o["mqtt"].to<JsonObject>());
+  wsrpc::status(o["ws"].to<JsonObject>());
 #ifdef DEV_SAT
   satFullStatus(o);
 #elif defined(DEV_SPRECH)
@@ -429,6 +437,7 @@ void fullStatus(JsonObject o) {
 void fullConfig(JsonObject o) {
   o["sys"]["device"]["name"] = cfg.name;
   o["sys"]["device"]["mac"] = mac;
+  wsrpc::config(o["ws"].to<JsonObject>());
   JsonObject m = o["mqtt"].to<JsonObject>();
   m["enable"] = cfg.mqEnable; m["server"] = cfg.mqServer; m["user"] = cfg.mqUser;
   m["topic_prefix"] = cfg.mqPrefix.length() ? cfg.mqPrefix : devId;
@@ -477,9 +486,49 @@ void mqttStatus(JsonObject o) {
 String mqPre() { return cfg.mqPrefix.length() ? cfg.mqPrefix : devId; }
 
 void mqPub(const String& topic, JsonDocument& d, bool retain = false) {
-  if (!mq.connected()) return;
-  String s; serializeJson(d, s);
-  mq.publish(topic.c_str(), s.c_str(), retain);
+  if (mq.connected()) {
+    String s; serializeJson(d, s);
+    mq.publish(topic.c_str(), s.c_str(), retain);
+  }
+  // Tastendruck & Co. (NotifyEvent) auch per WebSocket; NotifyStatus schickt wsNtfLoop()
+  if (d["method"] == "NotifyEvent" && topic.endsWith("/events/rpc") && wsrpc::any()) { wsrpc::notify(d); wsDirty = true; }
+}
+
+// NotifyStatus mit dem Hauptkomponenten-Status (MQTT events/rpc und WebSocket)
+void ntfStatusDoc(JsonDocument& n) {
+  n["src"] = devId; n["dst"] = mqPre() + "/events"; n["method"] = "NotifyStatus";
+  n["params"]["ts"] = (double)time(nullptr);
+#ifdef DEV_SAT
+  satFullStatus(n["params"].as<JsonObject>());
+#elif defined(DEV_SPRECH)
+  spFullStatus(n["params"].as<JsonObject>());
+#elif defined(DEV_TUER)
+  tuerLightStatus(n["params"]["light:0"].to<JsonObject>());
+#elif defined(DEV_GAST)
+  gastLightStatus(n["params"]["light:0"].to<JsonObject>());
+#elif defined(DEV_DISPLAY)
+  dispStatus(n["params"]["display:0"].to<JsonObject>());
+#elif defined(DEV_IR)
+  irFullStatus(n["params"].as<JsonObject>());
+#elif defined(DEV_TUYA)
+  tbFullStatus(n["params"].as<JsonObject>());
+#elif defined(DEV_BLE)
+  bbFullStatus(n["params"].as<JsonObject>());
+#elif defined(DEV_BWWP)
+  bwFullStatus(n["params"].as<JsonObject>());
+#else
+  climateStatus(n["params"]["climate:0"].to<JsonObject>());
+#endif
+}
+
+// NotifyStatus per WebSocket: nach Aenderungen (hoechstens alle 100 ms) und alle 30 s wie bei MQTT
+void wsNtfLoop() {
+  static uint32_t last = 0;
+  if (!wsrpc::any()) { wsDirty = false; return; }
+  if ((wsDirty && millis() - last > 100) || millis() - last > 30000) {
+    wsDirty = false; last = millis();
+    JsonDocument n; ntfStatusDoc(n); wsrpc::notify(n);
+  }
 }
 
 void mqStatusAll() {
@@ -513,29 +562,7 @@ void mqStatusAll() {
 #endif
   JsonDocument d; sysStatus(d.to<JsonObject>());     mqPub(mqPre() + "/status/sys", d, true);
   JsonDocument n;
-  n["src"] = devId; n["dst"] = mqPre() + "/events"; n["method"] = "NotifyStatus";
-  n["params"]["ts"] = (double)time(nullptr);
-#ifdef DEV_SAT
-  satFullStatus(n["params"].as<JsonObject>());
-#elif defined(DEV_SPRECH)
-  spFullStatus(n["params"].as<JsonObject>());
-#elif defined(DEV_TUER)
-  tuerLightStatus(n["params"]["light:0"].to<JsonObject>());
-#elif defined(DEV_GAST)
-  gastLightStatus(n["params"]["light:0"].to<JsonObject>());
-#elif defined(DEV_DISPLAY)
-  dispStatus(n["params"]["display:0"].to<JsonObject>());
-#elif defined(DEV_IR)
-  irFullStatus(n["params"].as<JsonObject>());
-#elif defined(DEV_TUYA)
-  tbFullStatus(n["params"].as<JsonObject>());
-#elif defined(DEV_BLE)
-  bbFullStatus(n["params"].as<JsonObject>());
-#elif defined(DEV_BWWP)
-  bwFullStatus(n["params"].as<JsonObject>());
-#else
-  climateStatus(n["params"]["climate:0"].to<JsonObject>());
-#endif
+  ntfStatusDoc(n);
   mqPub(mqPre() + "/events/rpc", n);
   mqLast = millis();
 }
@@ -565,7 +592,7 @@ void mqCallback(char* topic, uint8_t* payload, unsigned int len) {
   res["id"] = req["id"]; res["src"] = devId; res["dst"] = src;
   if (code == 0) res["result"] = out; else { res["error"]["code"] = code; res["error"]["message"] = err; }
   mqPub(src + "/rpc", res);
-  mqDirty = true;
+  mqDirty = wsDirty = true;
 }
 
 // Broker seit 10 min nicht zu erreichen, obwohl das WLAN steht (Fehlversuche, Internet geht evtl. noch):
@@ -748,6 +775,7 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     for (const char* x : {"Shelly.GetDeviceInfo", "Shelly.GetStatus", "Shelly.GetConfig", "Shelly.Reboot",
                           "Shelly.CheckForUpdate", "Shelly.Update", "Sys.GetStatus", "Sys.SetConfig",
                           "WiFi.GetStatus", "WiFi.SetConfig", "WiFi.Scan", "MQTT.GetStatus", "MQTT.GetConfig", "MQTT.SetConfig",
+                          "Ws.GetStatus", "Ws.GetConfig", "Ws.SetConfig",
 #ifndef NO_CLIMATE
                           "Climate.GetStatus", "Climate.Set", "Climate.Toggle", "Climate.SetConfig",
 #endif
@@ -767,7 +795,7 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     if (p["config"]["device"]["name"].is<const char*>()) { cfg.name = p["config"]["device"]["name"].as<const char*>(); saveCfg(); }
     if (p["config"]["update"]["url"].is<const char*>()) cfg.updUrl = p["config"]["update"]["url"].as<const char*>();
     if (p["config"]["update"]["mode"].is<const char*>()) cfg.updMode = p["config"]["update"]["mode"].as<const char*>();
-    saveCfg(); mqDirty = true;
+    saveCfg(); mqDirty = wsDirty = true;
     o["restart_required"] = false; return 0;
   }
   if (m == "wifi.getstatus") { wifiStatus(o); return 0; }
@@ -789,6 +817,12 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     JsonArray a = o["results"].to<JsonArray>();
     for (int i = 0; i < n; i++) { JsonObject x = a.add<JsonObject>(); x["ssid"] = WiFi.SSID(i); x["rssi"] = WiFi.RSSI(i); }
     return 0;
+  }
+  if (m == "ws.getstatus") { wsrpc::status(o); return 0; }
+  if (m == "ws.getconfig") { wsrpc::config(o); return 0; }
+  if (m == "ws.setconfig") {
+    if (!wsrpc::setConfig(p["config"], err)) return -103;
+    saveCfg(); o["restart_required"] = false; return 0;
   }
   if (m == "mqtt.getstatus") { mqttStatus(o); return 0; }
   if (m == "mqtt.getconfig") { JsonDocument t; fullConfig(t.to<JsonObject>()); out.set(t["mqtt"]); return 0; }
@@ -821,7 +855,7 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
 #ifdef DEV_IR
   { String e; if (alexaRpc(m, p, o, e)) { if (e.length()) ERR(-103, e); return 0; } }
 #endif
-  { String e; if (acRpc(m, p, o, e)) { if (e.length()) ERR(-103, e); mqDirty = true; return 0; } }
+  { String e; if (acRpc(m, p, o, e)) { if (e.length()) ERR(-103, e); mqDirty = wsDirty = true; return 0; } }
 #ifdef HAS_DHT
   if (m == "temperature.getstatus") { tempStatus(o); return 0; }
   if (m == "temperature.setconfig") {
@@ -1022,6 +1056,8 @@ void setup() {
     server.send_P(200, "text/html; charset=utf-8", (const char*)INDEX_HTML_GZ, INDEX_HTML_GZ_LEN);
   });
   server.on("/rpc", HTTP_POST, handleRpcPost);
+  wsrpc::begin(devId, wsPass, rpcCall, fullStatus);
+  wsrpc::attach(server);                      // GET /rpc mit Upgrade: websocket
   // Firmware von Hand hochladen (System → Datei)
   server.on("/update", HTTP_POST, []() {
     bool ok = !Update.hasError();
@@ -1090,10 +1126,12 @@ void loop() {
     dhtAt = millis();
     float t = dht.readTemperature(), h = dht.readHumidity();
     if (!isnan(t) && !isnan(h)) { dhtT = t; dhtH = h; dhtOk++; } else dhtFail++;
-    mqDirty = true;
+    mqDirty = wsDirty = true;
   }
 #endif
   handleMqtt();
+  wsrpc::loop();
+  wsNtfLoop();
   handleUpdates();
   if (updPending) {
     updPending = false;

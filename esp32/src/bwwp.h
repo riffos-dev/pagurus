@@ -218,7 +218,7 @@ void bwPoll(bool withHold) {
   bwAt = millis();
   if (ok) { bwOkN++; bwLastOk = millis(); bwErr = ""; } else { bwFailN++; bwErr = err; }
   bool on = bwLastOk && millis() - bwLastOk < max<uint32_t>(30000, bwc.iv * 3000UL);
-  if (on != bwOnline || ok) mqDirty = true;
+  if (on != bwOnline || ok) mqDirty = wsDirty = true;
   bwOnline = on;
 }
 
@@ -282,7 +282,7 @@ String bwSetReg(const BwReg* r, long v, bool force) {
   if (v < r->mn || v > r->mx) return String(r->key) + ": " + r->mn + "–" + r->mx;
   String e = bwWrite(r->a, (uint16_t)v);
   if (e.length()) return String(r->key) + ": " + e;
-  bwH[r->a] = v; bwSetOk(bwHOk, r->a, true); bwHoldDirty = true; mqDirty = true;
+  bwH[r->a] = v; bwSetOk(bwHOk, r->a, true); bwHoldDirty = true; mqDirty = wsDirty = true;
   return "";
 }
 

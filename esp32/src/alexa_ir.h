@@ -41,7 +41,7 @@ static String axSet(AxDev& d, bool on) {
     e = irSend(fanCode(*d.e, "light"));
     if (!e.length()) { d.e->light = on; d.e->src = "alexa"; }
   } else e = d.fanLight ? fanLight(*d.e, on ? 1 : 0, "alexa") : irSwitch(*d.e, on, "alexa");
-  mqDirty = true;
+  mqDirty = wsDirty = true;
   return e;
 }
 
