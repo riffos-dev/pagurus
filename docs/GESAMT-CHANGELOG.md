@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 15. Dezember 2026 · 292 Einträge · 25 Tage (20. November 2026 bis 15. Dezember 2026)
+Stand: 16. Dezember 2026 · 293 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 15. Dezember 2026 · 292 Einträge · 25 Tage (20. November 2026 bis 15. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.39.0 | 15. Dezember 2026 |
-| Pagurus Cloud | 1.89.1 | 15. Dezember 2026 |
+| Pagurus Cloud | 1.90.0 | 16. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2511,3 +2511,13 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   `DRUCKER_HOSTNAME` in der `.env` bzw. beim Installieren des Plugins. Der Rechnername selbst bleibt unverändert.
 - Ein geänderter Druckername wird sofort neu angekündigt (Freigabe kurz aus/an), bisher erst nach Neustart von CUPS.
   Dienst `pagurus-drucker` 1.0.1.
+
+### 16. Dezember 2026
+
+#### Pagurus Cloud 1.90.0
+
+- **„Gerät öffnen“ für Geräte hinter einem Shelly-Range-Extender.** Hängt ein Gerät im WLAN eines anderen Shelly
+  (z. B. 192.168.33.80 am AP „Fichero1“), führte der Link ins Leere. Die Cloud fragt jetzt alle 5 Minuten bei allen
+  Shelly Gen2+ `WiFi.ListAPClients` ab und merkt sich je MAC die Portweiterleitung. Karte und Rollo-Dialog öffnen
+  dann `http://<IP des Extenders>:<Port>/`, der Tooltip nennt den Extender. Der Port wird laufend erneuert, weil er
+  sich nach einem Neustart ändern kann. Abschalten mit `APCLIENTS=0`.
