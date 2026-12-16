@@ -151,7 +151,6 @@ body.hm.nav1 #nav{display:none}body.hm.nav1 #hs{bottom:0}
 .hst{text-align:center;font-size:1.3rem;font-weight:700;min-height:1.6rem}
 .hst.red{color:var(--e)}.hst.blue{color:#7fc8f8}.hst.orange{color:#f0a35e}.hst.teal{color:#5fd4bd}.hst.dim{color:var(--m)}
 .hzc.busy .hk,.hzc.busy .hsoll{opacity:.6}
-<<<<<<< HEAD
 /* Radio (Tafel-Einstellung Radio, spielt über die Türspion-App / Bluetooth-Lautsprecher) */
 #rnow{display:flex;align-items:center;gap:1rem;background:var(--c);border-radius:1rem;padding:1rem 1.2rem;margin-bottom:.8rem}
 #rnow .ri{width:4.4rem;height:4.4rem;border-radius:.8rem;background:var(--c2);display:flex;align-items:center;justify-content:center;font-size:2.4rem;overflow:hidden;flex:none}
@@ -174,8 +173,6 @@ body.hm.nav1 #nav{display:none}body.hm.nav1 #hs{bottom:0}
 #rsl .rh2 .ri{width:2.6rem;height:2.6rem;border-radius:.5rem;background:var(--c2);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}#rsl .rh2 .ri img{width:100%;height:100%;object-fit:contain}
 #rsl .rh2 .x{flex:1;min-width:0}#rsl .rh2 .x b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rsl .rh2 .x small{color:var(--m)}
 #rsl .rh2 .b{padding:.6rem .9rem;font-size:1rem;flex:none}
-=======
->>>>>>> origin/main
 @media (orientation:portrait){#app{grid-template-columns:1fr;grid-template-rows:auto 42vh 1fr}header{grid-column:1}}
 </style></head><body>
 <div id="app">
@@ -228,11 +225,7 @@ const hm=ts=>new Date(ts*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute
 
 // ---- Bildschirm: gedimmt nach DIM_S ohne Beruehrung, hell bei Klingel/Beruehrung
 function wake(){LAST=Date.now();if(DIMMED){DIMMED=false;$('dim').classList.remove('on');try{APP&&APP.hell()}catch(e){}}}
-<<<<<<< HEAD
 function idle(){if(D&&D.awake)LAST=Date.now();if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&!$('bov').style.display.includes('flex')&&!$('rsr').style.display.includes('flex')&&!POST.length&&Date.now()-LAST>DIM_S*1000){
-=======
-function idle(){if(D&&D.awake)LAST=Date.now();if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&!$('bov').style.display.includes('flex')&&!POST.length&&Date.now()-LAST>DIM_S*1000){
->>>>>>> origin/main
  DIMMED=true;if(HAUS&&PAGE!=HP[0][0]){go(HP[0][0]);DIMMED=true}$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
 ['touchstart','mousedown','keydown'].forEach(e=>document.addEventListener(e,()=>{if(!DIMMED)LAST=Date.now()},{passive:true,capture:true}));
 let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=5){taps=[];
@@ -242,11 +235,7 @@ let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);t
 async function poll(){for(;;){
  try{const r=await fetch(`/wd/${TOK}/door?after=${SEQ}&h=${H}&timeout=20`,{cache:'no-store'});
   if(!r.ok)throw new Error(r.status==404?'Tafel unbekannt – in der Cloud eine Wandtafel anlegen und an dieses Gerät binden':'Cloud: HTTP '+r.status);
-<<<<<<< HEAD
   const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;RSND=j.radio||[];hausSet(j);
-=======
-  const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;hausSet(j);
->>>>>>> origin/main
   if(j.wake!=null){if(WK!=null&&j.wake>WK)wake();WK=j.wake}
   if(first)REC=j.recent||[];
   for(const e of j.events||[]){REC.push(e);if(e.kind=='ring'&&e.age<30)ring(e)}
@@ -457,26 +446,15 @@ const tcol=t=>t==null?'var(--m)':t<16?'#4ea8ff':t<19?'#7fc8f8':t<=23.5?'#6fd99a'
 const CST={open:'offen',closed:'zu',opening:'öffnet …',closing:'schließt …',stopped:'gestoppt'};
 const MODE={cool:'Kühlen',heat:'Heizen',dry:'Entfeuchten',fan:'Lüften',auto:'Auto'};
 // Seiten nach Tafel-Einstellung: bad = Heizung & Bad (wie AZ-Touch), haus = Haussteuerung, notuer = ohne Tür/Klingel
-<<<<<<< HEAD
 function hausSet(d){const rad=!!(d.radio&&APP&&APP.radio),k=[!!d.bad,!!d.haus,!!d.notuer,rad].join();if(k==HAUSK)return;HAUSK=k;
  HP=[...(d.bad?[['bad','🛁','Heizung & Bad','Bad']]:[]),...(d.haus?HP_ALL.slice(0,4):[]),...(rad?[['radio','📻','Radio','Radio']]:[]),...(d.notuer?[]:HP_ALL.slice(4))];
  const on=HP.some(x=>x[0]!='tuer'),was=HAUS;HAUS=on;document.body.classList.toggle('hm',on);document.body.classList.toggle('nav1',HP.length<2);
-=======
-function hausSet(d){const k=[!!d.bad,!!d.haus,!!d.notuer].join();if(k==HAUSK)return;HAUSK=k;
- HP=[...(d.bad?[['bad','🛁','Heizung & Bad','Bad']]:[]),...(d.haus?HP_ALL.slice(0,4):[]),...(d.notuer?[]:HP_ALL.slice(4))];
- const on=HP.some(x=>x[0]!='tuer');HAUS=on;document.body.classList.toggle('hm',on);document.body.classList.toggle('nav1',HP.length<2);
->>>>>>> origin/main
  $('nav').innerHTML=on?HP.map(([k,i,l,n])=>`<div class="n" id="nv_${k}" onclick="go('${k}')"><span>${i}</span><b>${n}</b></div>`).join(''):'';
  if(was!=on||!HP.some(x=>x[0]==PAGE))go(on?HP[0][0]:'tuer');else go(PAGE)}
 function go(p){if(!DIMMED)LAST=Date.now();PAGE=p;$('hs').style.display=HAUS&&p!='tuer'?'flex':'none';
  document.querySelectorAll('#nav .n').forEach(n=>n.classList.toggle('a',n.id=='nv_'+p));
-<<<<<<< HEAD
  $('hb').scrollTop=0;HKEY='';RKEY='';hRender();if(p!='tuer')hLoad()}
 async function hLoad(){if(!HAUS||Date.now()<HHOLD||PAGE=='radio')return;hLoad.l=Date.now();
-=======
- $('hb').scrollTop=0;HKEY='';hRender();if(p!='tuer')hLoad()}
-async function hLoad(){if(!HAUS||Date.now()<HHOLD)return;hLoad.l=Date.now();
->>>>>>> origin/main
  if(PAGE=='bad')return bLoad();
  try{const r=await fetch(`/wd/${TOK}/haus`,{cache:'no-store'});const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(j.detail||'Cloud: HTTP '+r.status);delete j.ts;HS=j;HERR=''}catch(e){HERR=e.message||'keine Verbindung zur Cloud'}
@@ -510,11 +488,7 @@ function heat(t){const id=esc(t.id),tg=t.target,st=t.step||1,th=t.k=='thermo',a=
  const cur=tg??22;
  return `<div class="${cls(t,'hz',t.on?(th||t.mode=='heat'?'heat':'cool'):'')}"><div class="hn">${th||t.mode=='heat'?'🔥':'❄'} ${esc(t.name)}<small>${sub}</small></div>
  <div class="hc">${B('−',set(Math.max(t.min,cur-st)))}<div class="ct">${tg!=null?n1(tg,st<1?1:0)+'°':'aus'}</div>${B('+',set(Math.min(t.max,cur+st)))}${B('⏻',th?`hAct('${id}','set',${!t.on})`:`hAct('${id}','climate',{on:${!t.on}})`,t.on?'red':'')}</div></div>`}
-<<<<<<< HEAD
 function hRender(){if(!HAUS||PAGE=='tuer')return;if(PAGE=='radio')return rRender();
-=======
-function hRender(){if(!HAUS||PAGE=='tuer')return;
->>>>>>> origin/main
  const key=JSON.stringify([PAGE,PAGE=='bad'?[BS,BERR,BBUSY,BSOLL]:[HS,HERR,HBUSY]]);if(key==HKEY)return;HKEY=key;
  $('hout').innerHTML=HS&&HS.outdoor!=null?`<small>außen</small>${n1(HS.outdoor,1)} °C`:'';
  const R=HS?HS.rooms:[],pg=HP.find(x=>x[0]==PAGE);let acts='',body='';
@@ -589,7 +563,6 @@ function badHtml(){if(!BS)return `<div class="he">${esc(BERR||'Lade …')}</div>
   <div class="hk">${B(`Betrieb<small>${b.on?'ein':'aus'}</small>`,`bAct('bad_on',${!b.on})`,b.on?'zirk':'')}
    ${fault?B('Störung<small>quittieren</small>',"bAct('bad_boost')",'amber'):B(`Boost<small>${b.boost?(b.rest>0?b.rest+' min':'an'):'aus'}</small>`,"bAct('bad_boost')",b.boost?'boost':'')}</div></div>`)}
  return `<div class="hzb">${out.join('')}</div>`+(BERR?`<div class="he" style="color:var(--e)">${esc(BERR)}</div>`:'')}
-<<<<<<< HEAD
 
 // ---- Radio: Senderliste aus der Cloud (Tafel-Einstellung), Abspielen nativ in der Türspion-App (APP.radio …)
 let RSND=[],REDIT=false,RST={},RKEY='',RRES=[];
@@ -633,8 +606,6 @@ async function rSearch(){const t=$('rsq').value.trim();if(t.length<2)return;LAST
  catch(e){$('rsl').innerHTML=`<div class="he" style="color:var(--e)">${esc(e.message)}</div>`}}
 function rTry(i){const x=RRES[i];if(x){LAST=Date.now();APP.radio(x.u,x.n);toast('Spielt: '+x.n)}}
 async function rAdd(i){const x=RRES[i];if(!x)return;await rSave([...RSND,{n:x.n,u:x.u,i:x.i}]);toast('„'+x.n+'“ hinzugefügt');rSearch()}
-=======
->>>>>>> origin/main
 
 // ---- Telegram-Nachrichten (Tafel-Einstellung „Telegram-Nachrichten anzeigen“): groß anzeigen, hell + Gong,
 // Erinnerung alle 2 min, „Gelesen“ meldet es dem Absender in Telegram.
