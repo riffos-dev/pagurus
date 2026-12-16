@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 16. Dezember 2026 · 296 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
+Stand: 16. Dezember 2026 · 297 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 16. Dezember 2026 · 296 Einträge · 26 Tage (20. November 2026 bis 16. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.0 | 16. Dezember 2026 |
-| Pagurus Cloud | 1.91.1 | 16. Dezember 2026 |
+| Pagurus Cloud | 1.92.0 | 16. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2572,3 +2572,19 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   - Nicht beim Shelly H&T (schläft fast immer).
 - WLAN-Suche (`WiFi.Scan`) liefert BSSID und Kanal – der Shelly-Konfigurator der Cloud zeigt damit, welcher AP
   stärker ist (ESP8266 + ESP32).
+
+#### Pagurus Cloud 1.92.0
+
+- **Neu: Seite „Heizung & Bad“ für Tablets** (Türspion-App/Haussteuerung, `heizbad.py`). Dieselbe Anzeige und
+  Bedienung wie das AZ-Touch-Display: Speicher (Soll, Pumpe), Kessel (Rücklauf, Brenner, Fühlerstörung), Öl heute,
+  Leitungstemperatur, Tasten Boost und Zirkulation; daneben der Heizlüfter Bad mit Raumtemperatur, Lüfter/Heizt/
+  Fenster, Status, Soll −/+ (schreibt erst 1,5 s nach der letzten Taste), Betrieb und Boost bzw. „Störung
+  quittieren“. Die Cloud fragt Warmwasser-Logik, Zirkulation und Heizlüfter-KVS ab (alle Tablets teilen sich eine
+  Abfrage) und schreibt nur `hl_cfg`/`hl_cmd` – die Regelung bleibt im Script.
+  Einschalten bei der Tafel: *Einstellungen → Wandtafeln → Bearbeiten → Heizung & Bad*, Adressen per
+  „vom AZ-Touch übernehmen“.
+- **Ohne Tür und Klingel:** Tafel-Einstellung für Tablets, die kein Türspion sind (z. B. im Bad) – keine
+  Tür-Seite, keine Klingel, keine Kamera-Abfrage.
+- **Hell bei Bewegung:** Bei der Tafel Eingänge wählen (z. B. Bewegungsmelder am Dimmer, Eingang 1). Meldet der
+  Eingang „an“, wird das Tablet sofort hell und bleibt hell, solange er an ist; danach dimmt es wie gewohnt.
+  Test: `POST /api/panels/<id>/wake`.
