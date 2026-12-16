@@ -79,7 +79,7 @@ var
   PluginPage: TInputOptionWizardPage;
 
 const
-  PluginCount = 6;
+  PluginCount = 7;
 
 function PluginFlag(i: Integer): String;
 begin
@@ -89,8 +89,9 @@ begin
     2: Result := 'FRITZ';
     3: Result := 'VICTRON';
     4: Result := 'ANWESENHEIT';
+    5: Result := 'HISTORY';
   else
-    Result := 'HISTORY';
+    Result := 'MESHCORE';
   end;
 end;
 
@@ -106,6 +107,7 @@ begin
   PluginPage.Add('Victron per Bluetooth');
   PluginPage.Add('Anwesenheit (wer ist zuhause)');
   PluginPage.Add('Verlauf (Messwerte langfristig, Diagramme)');
+  PluginPage.Add('MeshCore-Proxy (Zustände und Befehle übers Funknetz)');
   PluginPage.Values[5] := True;
 end;
 

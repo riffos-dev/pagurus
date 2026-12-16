@@ -794,6 +794,11 @@ def set_status(dev, comp, st, merge=False, live=True):
         rolloauto.on_status(dev, comp, new, old)      # Tuer-/Fensterkontakt: Aussperrschutz sofort
     except Exception as e:
         print("Rollo-Automatik:", e, flush=True)
+    try:
+        import meshcore
+        meshcore.on_status(dev, comp, new, old)       # Zustaende ins MeshCore-Funknetz melden (Plugin)
+    except Exception as e:
+        print("MeshCore:", e, flush=True)
 
 
 # ======================= Benachrichtigungen (MQTT, WebSocket, HTTP-Abfrage) =======================

@@ -46,7 +46,7 @@ from core import DATA, alert, dev_name, fmt_dur, now_local, q, set_setting, sett
 router = APIRouter()
 TG_API = os.environ.get("TELEGRAM_API", "https://api.telegram.org").rstrip("/")   # anders nur zum Testen
 IMG_DIR = DATA / "notify"
-TYPES = {"telegram": "Telegram", "ntfy": "ntfy", "email": "E-Mail", "app": "Pagurus-App"}
+TYPES = {"telegram": "Telegram", "ntfy": "ntfy", "email": "E-Mail", "app": "Pagurus-App", "meshcore": "MeshCore"}
 ALARM_KINDS = ("smoke", "water")
 APP_SILENT = ("online", "reset", "update", "info", "smoke_test", "presence")   # nicht klingeln (presence: kommt/geht)
 QUIET_ALLOW = ["smoke", "water", "alarm"]                # in der Ruhezeit trotzdem (Standard)
@@ -183,6 +183,9 @@ def _ready(r, c):
         return bool((c.get("smtp") or {}).get("host") and r.get("to"))
     if t == "ntfy":
         return bool(r.get("to"))
+    if t == "meshcore":
+        import meshcore
+        return meshcore.notify_ready(r)
     return False
 
 
@@ -305,7 +308,12 @@ def send_email(c, r, title, text, img, prio, kind, alarm):
             pass
 
 
-SENDERS = {"telegram": send_telegram, "ntfy": send_ntfy, "email": send_email}
+def send_meshcore(c, r, title, text, img, prio, kind, alarm):
+    import meshcore
+    meshcore.notify_send(r, (_icon(kind, alarm) + " " + (title or "")).strip(), text, kind, alarm)
+
+
+SENDERS = {"telegram": send_telegram, "ntfy": send_ntfy, "email": send_email, "meshcore": send_meshcore}
 
 
 def _send_one(item):
@@ -511,6 +519,11 @@ def _clean_rec(d, old=None):
     r["to"] = str(d.get("to") or "").strip()[:300] if typ != "app" else ""
     if typ == "ntfy" and r["to"] and not r["to"].startswith(("http://", "https://")):
         r["to"] = "https://ntfy.sh/" + r["to"].lstrip("/")
+    if typ == "meshcore" and r["to"]:
+        import re
+        r["to"] = r["to"].lower()
+        if not re.fullmatch(r"ch:\d{1,2}|c:[0-9a-f]{12}", r["to"]):
+            raise HTTPException(400, "MeshCore-Ziel: ch:<Kanal-Nr.> oder c:<Kontakt> (unter Einstellungen → MeshCore wählen)")
     if typ == "email" and r["to"] and "@" not in r["to"]:
         raise HTTPException(400, "E-Mail-Adresse prüfen")
     if typ == "ntfy" and d.get("token") is not None:

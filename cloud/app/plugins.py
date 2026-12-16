@@ -88,6 +88,11 @@ CATALOG = [
     {"id": "denon", "name": "Denon-/Marantz-Receiver", "group": "Geräte und Hersteller", "kind": "modul",
      "flag": "DENON", "default": "1", "size": "–", "ram": "≈ 2 MB", "platforms": ["docker", "native", "windows"],
      "desc": "AV-Receiver im Netz: Ein/Aus, Lautstärke, Quelle, Klangmodus."},
+    {"id": "meshcore", "name": "MeshCore-Proxy (Funknetz)", "group": "Geräte und Hersteller", "kind": "modul",
+     "flag": "MESHCORE", "default": "1", "size": "–", "ram": "≈ 2 MB", "platforms": ["docker", "native", "windows"],
+     "desc": "Zustände über das MeshCore-Funknetz (LoRa) melden und Befehle von dort empfangen – über einen "
+             "Companion-Knoten mit WLAN (TCP), Umfang, Kanal und Kontakte einstellbar.",
+     "note": "Einrichten unter Einstellungen → MeshCore."},
     {"id": "fritz", "name": "FRITZ!DECT", "group": "Geräte und Hersteller", "kind": "modul", "flag": "FRITZ",
      "default": "1", "size": "–", "ram": "≈ 2 MB", "platforms": ["docker", "native", "windows"],
      "desc": "Steckdosen, Heizkörperregler und Fühler über die FRITZ!Box."},
