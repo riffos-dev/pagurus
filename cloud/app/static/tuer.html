@@ -113,7 +113,7 @@ body.hm.nav1 #nav{display:none}body.hm.nav1 #hs{bottom:0}
 .hz.off{opacity:.45}.hz.busy{animation:p .8s ease-in-out infinite}
 .tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.7rem}
 .tt div{background:var(--c);border-radius:1rem;padding:.8rem 1rem;display:flex;flex-direction:column}.tt div.off{opacity:.45}
-.tt span{font-weight:600;font-size:1.05rem}.tt b{font-size:2.3rem;line-height:1.2}.tt em{font-style:normal;color:var(--m);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt span{font-weight:600;font-size:1.05rem}.tt2{margin-bottom:.7rem}.tt2 div{background:#13202c}.tt b{font-size:2.3rem;line-height:1.2}.tt em{font-style:normal;color:var(--m);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #nav .n b{font-weight:600;white-space:nowrap}
 @media (max-width:900px){#nav .n b{display:none}#nav .n span{font-size:1.9rem}}
 /* Telegram-Nachricht mit Quittung (tafelpost) */
@@ -456,6 +456,8 @@ function go(p){if(!DIMMED)LAST=Date.now();PAGE=p;$('hs').style.display=HAUS&&p!=
  $('hb').scrollTop=0;HKEY='';RKEY='';hRender();if(p!='tuer')hLoad()}
 async function hLoad(){if(!HAUS||Date.now()<HHOLD||PAGE=='radio')return;hLoad.l=Date.now();
  if(PAGE=='bad')return bLoad();
+ if(PAGE=='temp'&&D&&D.ww&&!BBUSY)fetch(`/wd/${TOK}/heiz`,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status)))
+  .then(j=>{delete j.ts;BS=j;hRender()}).catch(e=>{BS={ww:{ok:false,err:e.message}};hRender()});
  try{const r=await fetch(`/wd/${TOK}/haus`,{cache:'no-store'});const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(j.detail||'Cloud: HTTP '+r.status);delete j.ts;HS=j;HERR=''}catch(e){HERR=e.message||'keine Verbindung zur Cloud'}
  hRender()}
@@ -489,7 +491,7 @@ function heat(t){const id=esc(t.id),tg=t.target,st=t.step||1,th=t.k=='thermo',a=
  return `<div class="${cls(t,'hz',t.on?(th||t.mode=='heat'?'heat':'cool'):'')}"><div class="hn">${th||t.mode=='heat'?'🔥':'❄'} ${esc(t.name)}<small>${sub}</small></div>
  <div class="hc">${B('−',set(Math.max(t.min,cur-st)))}<div class="ct">${tg!=null?n1(tg,st<1?1:0)+'°':'aus'}</div>${B('+',set(Math.min(t.max,cur+st)))}${B('⏻',th?`hAct('${id}','set',${!t.on})`:`hAct('${id}','climate',{on:${!t.on}})`,t.on?'red':'')}</div></div>`}
 function hRender(){if(!HAUS||PAGE=='tuer')return;if(PAGE=='radio')return rRender();
- const key=JSON.stringify([PAGE,PAGE=='bad'?[BS,BERR,BBUSY,BSOLL]:[HS,HERR,HBUSY]]);if(key==HKEY)return;HKEY=key;
+ const key=JSON.stringify([PAGE,PAGE=='bad'?[BS,BERR,BBUSY,BSOLL]:PAGE=='temp'?[HS,HERR,BS&&BS.ww]:[HS,HERR,HBUSY]]);if(key==HKEY)return;HKEY=key;
  $('hout').innerHTML=HS&&HS.outdoor!=null?`<small>außen</small>${n1(HS.outdoor,1)} °C`:'';
  const R=HS?HS.rooms:[],pg=HP.find(x=>x[0]==PAGE);let acts='',body='';
  if(PAGE=='bad'){$('hout').innerHTML='';$('htitle').textContent=pg?pg[2]:'';$('hacts').innerHTML='';$('hb').innerHTML=badHtml();return}
@@ -500,9 +502,16 @@ function hRender(){if(!HAUS||PAGE=='tuer')return;if(PAGE=='radio')return rRender
  else if(PAGE=='rollos'){acts=all('covers').length?B('Alle ▲',"allCovers('open')")+B('Alle ■',"allCovers('stop')")+B('Alle ▼',"allCovers('close')"):'';
   body=rooms('covers',r=>r.covers.map(cover).join(''))||'<div class="he">Keine Rollos mit Raum.</div>'}
  else if(PAGE=='heizung')body=rooms('climate',r=>r.climate.map(heat).join(''))||'<div class="he">Keine Heizkörperregler oder Klimageräte mit Raum.</div>';
- else if(PAGE=='temp'){const T=R.flatMap(r=>r.temps.map(x=>({...x,room:r.name})));
-  body=T.length?`<div class="tt">${T.map(x=>`<div class="${x.on?'':'off'}"><span>${esc(x.room)}</span><b style="color:${tcol(x.t)}">${n1(x.t,1)} °C</b><em>${x.rh!=null?n1(x.rh,0)+' % · ':''}${esc(x.name)}${x.on?'':' · offline'}</em></div>`).join('')}</div>`
-   :'<div class="he">Keine Temperaturfühler mit Raum.</div>'}
+ else if(PAGE=='temp'){
+  // Außen, Warmwasser (Speicher der Warmwasser-Logik, wenn an der Tafel eingetragen) und je Raum eine Kachel
+  const L=R.filter(r=>r.temps.length).map(r=>{const on=r.temps.filter(x=>x.on),rh=on.find(x=>x.rh!=null);
+   return {n:r.name,t:r.t??(on[0]||r.temps[0]).t,rh:r.rh??(rh?rh.rh:null),on:on.length>0}});
+  const w=BS&&BS.ww||{},top=[];
+  if(HS.outdoor!=null)top.push(`<div class="tx"><span>🌤 Außen</span><b style="color:${tcol(HS.outdoor)}">${n1(HS.outdoor,1)} °C</b></div>`);
+  if(D&&D.ww)top.push(w.ok?`<div class="tx"><span>🚿 Warmwasser</span><b style="color:${w.s>=45?'#f0a35e':w.s>=38?'#e0c040':'#7fc8f8'}">${n1(w.s,1)} °C</b><em>${[w.k!=null?'Kessel '+n1(w.k,1)+' °C':'',w.burn?'Brenner an':'',w.boost?'Boost':'',w.fault||''].filter(Boolean).join(' · ')}</em></div>`
+   :`<div class="tx off"><span>🚿 Warmwasser</span><b>–</b><em>${esc(w.err||'lade …')}</em></div>`);
+  body=(top.length?`<div class="tt tt2">${top.join('')}</div>`:'')+(L.length?`<div class="tt">${L.map(x=>`<div class="${x.on?'':'off'}"><span>${esc(x.n)}</span><b style="color:${tcol(x.t)}">${n1(x.t,1)} °C</b>${x.rh!=null?`<em>${n1(x.rh,0)} % Luftfeuchte</em>`:x.on?'':'<em>offline</em>'}</div>`).join('')}</div>`
+   :'<div class="he">Keine Temperaturfühler mit Raum.</div>')}
  $('htitle').textContent=pg?pg[2]:'';$('hacts').innerHTML=acts;
  const sc=$('hb').scrollTop;$('hb').innerHTML=body+(HERR&&HS?`<div class="he" style="color:var(--e)">${esc(HERR)}</div>`:'');$('hb').scrollTop=sc;hBindHold()}
 // Tippen schaltet, Halten (Dimmer) öffnet den Helligkeitsregler

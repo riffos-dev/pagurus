@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.94.0
+- **Tablet, Seite Temperatur aufgeräumt:** oben Außentemperatur und **Warmwasser** (Speicher, dazu Kessel/Brenner/Boost
+  aus der Warmwasser-Logik), darunter je Raum eine Kachel mit der Raumtemperatur (und Luftfeuchte) statt jedem
+  einzelnen Fühler. Warmwasser erscheint, wenn an der Tafel die *Warmwasser-Logik IP* eingetragen ist – das Feld
+  steht jetzt auch bei Haussteuerung (nicht nur bei Heizung & Bad); `GET /wd/<tafel>/heiz` darf dann lesen.
+
 ## Pagurus Cloud 1.93.0
 - **Neu: Radio auf den Tablets.** Neue Tafel-Einstellung *Radio* (bei Wandtafeln mit Haussteuerung): die Leiste
   unten bekommt die Seite **📻 Radio** mit Senderkacheln, laufendem Sender samt Liedtitel, Lautstärke und Stopp.
