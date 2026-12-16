@@ -59,6 +59,12 @@
 #define HAS_ALEXA (!IS_COVER && !IS_METER && !HAS_RF && !LITE && !NO_OUTPUT)
 // Regeln im Geraet (src/rules.h) – nicht beim H&T (schlaeft fast immer)
 #define HAS_RULES (!HAS_HT)
+// JSON-RPC per WebSocket wie Gen2 (src/wsrpc.h) – nicht beim H&T (schlaeft fast immer)
+#define HAS_WS (!HAS_HT)
+#if HAS_WS
+#include "wsrpc.h"
+bool wsDirty = false;                       // Zustand geaendert: NotifyStatus per WebSocket nachschieben
+#endif
 
 // ======================= Konfiguration =======================
 struct Hook {
@@ -256,6 +262,9 @@ static const char* METHODS[] = {
   "Webhook.DeleteAll", "Webhook.ListSupported",
 #endif
   "MQTT.GetStatus", "MQTT.GetConfig", "MQTT.SetConfig",
+#if HAS_WS
+  "Ws.GetStatus", "Ws.GetConfig", "Ws.SetConfig",
+#endif
 #if HAS_ALEXA
   "Alexa.GetStatus", "Alexa.GetConfig", "Alexa.SetConfig",
 #endif
@@ -458,6 +467,9 @@ void saveCfg() {
   { JsonObject q = d["mq"].to<JsonObject>();
     q["en"] = cfg.mqEnable; q["srv"] = cfg.mqServer; q["u"] = cfg.mqUser; q["p"] = cfg.mqPass;
     q["cid"] = cfg.mqClientId; q["pre"] = cfg.mqPrefix; q["rn"] = cfg.mqRpcNtf; q["sn"] = cfg.mqStatusNtf; }
+#if HAS_WS
+  { JsonObject w = d["ws"].to<JsonObject>(); w["en"] = wsrpc::outEnable; w["srv"] = wsrpc::outServer; }
+#endif
   d["alexa"] = cfg.alexa;
 #if HAS_HT
   { JsonObject h = d["ht"].to<JsonObject>();
@@ -567,6 +579,9 @@ void loadCfg() {
     cfg.mqEnable = q["en"] | false; cfg.mqServer = jstr(q["srv"], ""); cfg.mqUser = jstr(q["u"], ""); cfg.mqPass = jstr(q["p"], "");
     cfg.mqClientId = jstr(q["cid"], ""); cfg.mqPrefix = jstr(q["pre"], "");
     cfg.mqRpcNtf = q["rn"] | true; cfg.mqStatusNtf = q["sn"] | true; }
+#if HAS_WS
+  { JsonObjectConst w = d["ws"]; wsrpc::outEnable = w["en"] | false; wsrpc::outServer = jstr(w["srv"], ""); }
+#endif
   cfg.alexa = jstr(d["alexa"], "off");
 #if HAS_HT
   { JsonObjectConst h = d["ht"];
@@ -2530,6 +2545,9 @@ void deviceInfo(JsonObject o) {
   o["auth_en"] = cfg.authPass.length() > 0;
   if (cfg.authPass.length()) o["auth_domain"] = devId; else o["auth_domain"] = nullptr;
   o["type"] = GEN1_TYPE;   // fuer Gen1-Clients
+#if HAS_WS
+  o["ws"] = true;          // /rpc per WebSocket (Cloud nutzt dann den schnellsten Weg)
+#endif
 #if HAS_RULES
   rulesInfo(o);            // Regeln im Geraet: Hoechstzahl + Stand (rules_rev) fuer die Cloud
 #endif
@@ -3170,8 +3188,21 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     htStatus(o["ht"].to<JsonObject>());
 #endif
     mqttStatus(o["mqtt"].to<JsonObject>());
+#if HAS_WS
+    wsrpc::status(o["ws"].to<JsonObject>());
+#endif
     return 0;
   }
+#if HAS_WS
+  if (m == "ws.getstatus") { wsrpc::status(out.to<JsonObject>()); return 0; }
+  if (m == "ws.getconfig") { wsrpc::config(out.to<JsonObject>()); return 0; }
+  if (m == "ws.setconfig") {
+    if (!wsrpc::setConfig(p["config"], err)) return -103;
+    saveCfg();
+    out["restart_required"] = false;
+    return 0;
+  }
+#endif
   if (m == "mqtt.getstatus") { mqttStatus(out.to<JsonObject>()); return 0; }
 #if HAS_ALEXA
   if (m == "alexa.getstatus") { alexaStatus(out.to<JsonObject>()); return 0; }
@@ -3250,6 +3281,9 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     htConfig(o["ht"].to<JsonObject>());
 #endif
     mqttConfig(o["mqtt"].to<JsonObject>());
+#if HAS_WS
+    wsrpc::config(o["ws"].to<JsonObject>());
+#endif
     return 0;
   }
   if (m == "shelly.listmethods") {
@@ -4737,6 +4771,12 @@ void setupServer() {
     return ESP8266WebServer::CLIENT_REQUEST_CAN_CONTINUE;
   });
 #endif
+#if HAS_WS
+  wsrpc::begin(devId, cfg.authPass,
+    [](const String& m, JsonVariantConst p, JsonDocument& o, String& e) { return rpcCall(m, p, o, e, "ws"); },
+    [](JsonObject o) { JsonDocument t; String e; if (!rpcCall("Shelly.GetStatus", JsonVariantConst(), t, e, "ws")) o.set(t.as<JsonObjectConst>()); });
+  wsrpc::attach(server);                    // GET /rpc mit Upgrade: websocket
+#endif
   updater.setup(&server, "/update", "admin", cfg.authPass);
   server.begin();
 }
@@ -5155,9 +5195,15 @@ void mqStatusComp(const String& comp) {
 
 // Eine Komponente sofort melden: status/<komp> und NotifyStatus (Fuehlerwerte bei Aenderung)
 void mqNotifyComp(const String& comp) {
-  if (!cfg.mqEnable || !mq.connected()) return;
-  mqStatusComp(comp);
-  if (!cfg.mqRpcNtf) return;
+  bool toMq = cfg.mqEnable && mq.connected();
+  if (toMq) mqStatusComp(comp);
+  toMq = toMq && cfg.mqRpcNtf;
+#if HAS_WS
+  bool toWs = wsrpc::any();
+#else
+  const bool toWs = false;
+#endif
+  if (!toMq && !toWs) return;
   JsonDocument d;
   d["src"] = devId; d["dst"] = mqPre() + "/events"; d["method"] = "NotifyStatus";
   JsonObject p = d["params"].to<JsonObject>();
@@ -5167,7 +5213,40 @@ void mqNotifyComp(const String& comp) {
 #else
   return;
 #endif
-  mqPub(mqPre() + "/events/rpc", d);
+  if (toMq) mqPub(mqPre() + "/events/rpc", d);
+#if HAS_WS
+  if (toWs) wsrpc::notify(d);
+#endif
+}
+
+// NotifyStatus mit dem Hauptkomponenten-Status (MQTT events/rpc und WebSocket)
+void ntfStatusDoc(JsonDocument& d) {
+  d["src"] = devId; d["dst"] = mqPre() + "/events"; d["method"] = "NotifyStatus";
+  JsonObject p = d["params"].to<JsonObject>();
+  p["ts"] = validTime() ? (double)time(nullptr) : (double)(millis() / 1000);
+#if HAS_LIGHT
+  cctStatus(p[COMP ":0"].to<JsonObject>());
+#elif HAS_DIM
+  lightStatus(p["light:0"].to<JsonObject>());
+#elif IS_COVER
+  coverStatus(p["cover:0"].to<JsonObject>());
+#elif HAS_RF
+  for (auto& e : rfList) if (e.type == "switch") rfSwitchStatus(p[String("switch:") + e.id].to<JsonObject>(), e);
+#elif HAS_HT
+  htTempStatus(p["temperature:0"].to<JsonObject>());   // Shelly H&T: Fuehler sind die Hauptkomponenten
+  htHumStatus(p["humidity:0"].to<JsonObject>());
+  htPowerStatus(p["devicepower:0"].to<JsonObject>());
+#elif NO_OUTPUT
+  inputStatus(p["input:0"].to<JsonObject>());   // Shelly i3: Eingaenge sind die Hauptkomponenten
+  input2Status(p["input:1"].to<JsonObject>());
+  input3Status(p["input:2"].to<JsonObject>());
+#else
+  for (int c = 0; c < NCH; c++) switchStatus(p[String("switch:") + c].to<JsonObject>(), c);
+#endif
+#if HAS_EM
+  emStatus(p["em:0"].to<JsonObject>());
+  emDataStatus(p["emdata:0"].to<JsonObject>());
+#endif
 }
 
 void mqStatusAll() {
@@ -5215,32 +5294,7 @@ void mqStatusAll() {
 #endif
   if (cfg.mqRpcNtf) {                       // NotifyStatus mit dem Hauptkomponenten-Status
     JsonDocument d;
-    d["src"] = devId; d["dst"] = mqPre() + "/events"; d["method"] = "NotifyStatus";
-    JsonObject p = d["params"].to<JsonObject>();
-    p["ts"] = validTime() ? (double)time(nullptr) : (double)(millis() / 1000);
-#if HAS_LIGHT
-    cctStatus(p[COMP ":0"].to<JsonObject>());
-#elif HAS_DIM
-    lightStatus(p["light:0"].to<JsonObject>());
-#elif IS_COVER
-    coverStatus(p["cover:0"].to<JsonObject>());
-#elif HAS_RF
-    for (auto& e : rfList) if (e.type == "switch") rfSwitchStatus(p[String("switch:") + e.id].to<JsonObject>(), e);
-#elif HAS_HT
-    htTempStatus(p["temperature:0"].to<JsonObject>());   // Shelly H&T: Fuehler sind die Hauptkomponenten
-    htHumStatus(p["humidity:0"].to<JsonObject>());
-    htPowerStatus(p["devicepower:0"].to<JsonObject>());
-#elif NO_OUTPUT
-    inputStatus(p["input:0"].to<JsonObject>());   // Shelly i3: Eingaenge sind die Hauptkomponenten
-    input2Status(p["input:1"].to<JsonObject>());
-    input3Status(p["input:2"].to<JsonObject>());
-#else
-    for (int c = 0; c < NCH; c++) switchStatus(p[String("switch:") + c].to<JsonObject>(), c);
-#endif
-#if HAS_EM
-    emStatus(p["em:0"].to<JsonObject>());
-    emDataStatus(p["emdata:0"].to<JsonObject>());
-#endif
+    ntfStatusDoc(d);
     mqPub(mqPre() + "/events/rpc", d);
   }
   mqLastStatus = millis();
@@ -5255,8 +5309,14 @@ void mqInfo() {
 }
 
 void mqttEvent(const String& ev, int cid) {
-  if (!cfg.mqEnable || !mq.connected()) return;
-  if (cfg.mqRpcNtf) {
+  bool toMq = cfg.mqEnable && mq.connected() && cfg.mqRpcNtf;
+#if HAS_WS
+  bool toWs = wsrpc::any();
+  wsDirty = true;
+#else
+  const bool toWs = false;
+#endif
+  if (toMq || toWs) {
     int dot = ev.indexOf('.');
     String comp = dot > 0 ? ev.substring(0, dot) : ev;
     String evn = dot > 0 ? ev.substring(dot + 1) : ev;
@@ -5274,7 +5334,10 @@ void mqttEvent(const String& ev, int cid) {
     JsonObject e = d["params"]["events"].to<JsonArray>().add<JsonObject>();
     e["component"] = comp == "sys" ? comp : comp + ":" + String(cid);
     e["id"] = cid; e["event"] = evn; e["ts"] = ts;
-    mqPub(mqPre() + "/events/rpc", d);
+    if (toMq) mqPub(mqPre() + "/events/rpc", d);
+#if HAS_WS
+    if (toWs) wsrpc::notify(d);
+#endif
   }
   mqDirty = true;                           // Status zeitnah nachschieben
 }
@@ -5296,6 +5359,9 @@ void mqCallback(char* topic, uint8_t* payload, unsigned int len) {
   else { res["error"]["code"] = code; res["error"]["message"] = err; }
   mqPub(src + "/rpc", res);
   mqDirty = true;
+#if HAS_WS
+  wsDirty = true;
+#endif
 }
 
 void handleMqtt() {
@@ -5440,6 +5506,25 @@ void htLoop() {
 }
 #endif
 
+#if HAS_WS
+// NotifyStatus per WebSocket: nach Aenderungen (hoechstens alle 100 ms) und regelmaessig wie bei MQTT
+void wsNtfLoop() {
+  static uint32_t last = 0;
+  if (!wsrpc::any()) { wsDirty = false; return; }
+#if HAS_PM || HAS_EM
+  const uint32_t iv = 15000;
+#else
+  const uint32_t iv = 60000;
+#endif
+  if ((wsDirty && millis() - last > 100) || millis() - last > iv) {
+    wsDirty = false; last = millis();
+    JsonDocument d;
+    ntfStatusDoc(d);
+    wsrpc::notify(d);
+  }
+}
+#endif
+
 void loop() {
   static bool bootOk = false;
   if (!bootOk && millis() > 60000) {        // eine Minute stabil: Absturzzaehler zuruecksetzen
@@ -5475,6 +5560,10 @@ void loop() {
   handleLed();
   processQueue();
   handleMqtt();
+#if HAS_WS
+  wsrpc::loop();
+  wsNtfLoop();
+#endif
 #if HAS_RULES
   rulesLoop();
 #endif

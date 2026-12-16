@@ -542,7 +542,7 @@ void tbBegin() {
 }
 
 void tbLoop() {
-  if (tbChanged) { tbChanged = false; mqDirty = true; }
+  if (tbChanged) { tbChanged = false; mqDirty = wsDirty = true; }
 }
 
 bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {

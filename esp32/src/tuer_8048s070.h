@@ -134,7 +134,7 @@ void tuerMotionLoop() {
   bool m = tst.pir || tst.mqMotion;
   if (m) tst.lastMotion = millis();
   if (m && !tst.motion) tst.manualOff = false;
-  if (m != tst.motion) { tst.motion = m; tuerMotionEvent(m); mqDirty = true; }
+  if (m != tst.motion) { tst.motion = m; tuerMotionEvent(m); mqDirty = wsDirty = true; }
 }
 
 void tuerScreenLoop() {
@@ -142,7 +142,7 @@ void tuerScreenLoop() {
   if ((int32_t)(millis() - tst.blFrom) < 0 && !gs.updating) return;
   if (gs.touchWake) { gs.touchWake = false; tst.manualOff = false; gs.lastTouch = millis(); }
   int t = tuerTarget();
-  if ((t > 0) != (tst.target > 0)) mqDirty = true;
+  if ((t > 0) != (tst.target > 0)) mqDirty = wsDirty = true;
   tst.target = t;
   if (tst.cur != t && millis() - tst.fadeAt >= 12) {
     tst.fadeAt = millis();
@@ -242,7 +242,7 @@ String tuerSetConfig(JsonVariantConst c, bool& restart) {
   tuerSaveCfg();
   if (net) tuerNetRefresh();
   if (topic) { mq.disconnect(); mqNext = 0; }
-  mqDirty = true;
+  mqDirty = wsDirty = true;
   return "";
 }
 
@@ -358,7 +358,7 @@ void tuerLoop() {
   tuerScreenLoop();
   static uint32_t verSeen = 0;            // Schloss/Klingeln geaendert -> Status an die Cloud
   uint32_t v; tuerDataLock(); v = tuerData().ver; tuerDataUnlock();
-  if (v != verSeen) { verSeen = v; mqDirty = true; }
+  if (v != verSeen) { verSeen = v; mqDirty = wsDirty = true; }
   static uint32_t hbAt = 0;
   if (millis() - hbAt >= (millis() < 600000 ? 10000UL : 60000UL)) {
     hbAt = millis();

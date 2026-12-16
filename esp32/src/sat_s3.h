@@ -215,7 +215,7 @@ void satHello() {
   ss.helloAt = millis();
 }
 
-void satSetState(uint8_t st) { if (ss.st != st) { ss.st = st; ss.stAt = millis(); mqDirty = true; } }
+void satSetState(uint8_t st) { if (ss.st != st) { ss.st = st; ss.stAt = millis(); mqDirty = wsDirty = true; } }
 
 void satApplyPvc(JsonVariantConst c) {
   if (c["vol"].is<int>()) sc.vol = constrain(c["vol"].as<int>(), 0, 100);
@@ -369,7 +369,7 @@ void satButtons() {
       longDone[k] = true;
       sc.muted = !sc.muted;
       ss.beepReq = sc.muted ? BP_MUTE : BP_UNMUTE;
-      ss.saveReq = true; mqDirty = true;
+      ss.saveReq = true; mqDirty = wsDirty = true;
     }
   }
 }
@@ -505,5 +505,5 @@ void satLoop() {
   if (ss.saveReq) { ss.saveReq = false; satSaveCfg(); }
   static bool lastConn = false;
   bool c = satConnected();
-  if (c != lastConn) { lastConn = c; mqDirty = true; }
+  if (c != lastConn) { lastConn = c; mqDirty = wsDirty = true; }
 }

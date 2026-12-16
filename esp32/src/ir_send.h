@@ -196,7 +196,7 @@ String irSendCode(String code, int repOverride = -1) {
 String irSend(const String& code, int rep = -1) {
   String e = irSendCode(code, rep);
   if (e.length()) { irFailed++; irLastErr = e; }
-  mqDirty = true;
+  mqDirty = wsDirty = true;
   return e;
 }
 
@@ -411,7 +411,7 @@ void irLoop() {
   if (!irRx || !irRx->decode(&irRes)) return;
   if (!irRes.repeat) {                                    // NEC-Wiederholrahmen nicht als eigenen Code
     String c = irResultCode(irRes);
-    if (irTrack(c)) mqDirty = true;
+    if (irTrack(c)) mqDirty = wsDirty = true;
     if (irRecent.empty() || irRecent.back().code != c || millis() - irRecent.back().at > 1500) {
       irRecent.push_back({c, millis()});
       if (irRecent.size() > IR_RECENT) irRecent.erase(irRecent.begin());

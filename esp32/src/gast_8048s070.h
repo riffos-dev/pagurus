@@ -140,7 +140,7 @@ void gastMotionLoop() {
   bool m = gst.pir || gst.mqMotion;
   if (m) gst.lastMotion = millis();
   if (m && !gst.motion) gst.manualOff = false;
-  if (m != gst.motion) { gst.motion = m; gastMotionEvent(m); mqDirty = true; }
+  if (m != gst.motion) { gst.motion = m; gastMotionEvent(m); mqDirty = wsDirty = true; }
 }
 
 void gastScreenLoop() {
@@ -148,7 +148,7 @@ void gastScreenLoop() {
   if ((int32_t)(millis() - gst.blFrom) < 0 && !gs.updating) return;
   if (gs.touchWake) { gs.touchWake = false; gst.manualOff = false; gs.lastTouch = millis(); }
   int t = gastTarget();
-  if ((t > 0) != (gst.target > 0)) mqDirty = true;
+  if ((t > 0) != (gst.target > 0)) mqDirty = wsDirty = true;
   gst.target = t;
   if (gst.cur != t && millis() - gst.fadeAt >= 12) {
     gst.fadeAt = millis();
@@ -264,7 +264,7 @@ String gastSetConfig(JsonVariantConst c, bool& restart) {
     gs.refresh = true;
   }
   if (topic) { mq.disconnect(); mqNext = 0; }
-  mqDirty = true;
+  mqDirty = wsDirty = true;
   return "";
 }
 
