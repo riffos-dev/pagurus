@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.95.1
+- **MeshCore:** Nachrichten-Abruf mit neuerer Knoten-Firmware (v1.18) repariert. Der Knoten liefert beim Abruf auch
+  Arten, die die Cloud nicht auswertet (z. B. Binärdaten in Kanälen); die Cloud wartete dann vergeblich und trennte
+  die Verbindung. Jetzt zählt jede Antwort, unbekannte Arten werden übersprungen (Zähler in `/api/meshcore`).
+
 ## Pagurus Cloud 1.95.0
 - **Neu: Plugin MeshCore-Proxy** (`meshcore.py`, Schalter `MESHCORE`, Standard an – verbindet erst, wenn unter
   *Einstellungen → MeshCore* ein Knoten eingetragen und „Verbindung halten“ gesetzt ist). Die Cloud spricht per TCP

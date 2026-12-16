@@ -253,11 +253,27 @@ def _load_channels():
 
 
 def _sync_msgs():
-    for _ in range(50):
-        f = _cmd(bytes([CMD_SYNC_NEXT]), (R_NO_MORE, R_CONTACT_MSG, R_CHANNEL_MSG, R_CONTACT_MSG3, R_CHANNEL_MSG3), 6)
-        if f[0] == R_NO_MORE:
+    """Wartende Nachrichten abholen. Jede Antwort (< 0x80) auf SYNC_NEXT_MESSAGE zaehlt – neuere Firmware liefert
+    auch Arten, die wir nicht auswerten (z. B. CHANNEL_DATA_RECV 27, Binaerdaten in Kanaelen)."""
+    s = _sock
+    for _ in range(100):
+        s.sendall(_frame(bytes([CMD_SYNC_NEXT])))
+        deadline = time.time() + 8
+        while True:
+            f = _read_frame(s, deadline)
+            if f is None:
+                STATE["err"] = "Knoten antwortet nicht auf Nachrichten-Abruf"
+                return
+            if f[0] >= 0x80:
+                _handle(f)
+                continue
+            break
+        if f[0] in (R_NO_MORE, R_ERR):
             return
-        _handle(f)
+        if f[0] in (R_CONTACT_MSG, R_CHANNEL_MSG, R_CONTACT_MSG3, R_CHANNEL_MSG3):
+            _handle(f)
+        else:
+            STATE.setdefault("unk", {})[f[0]] = STATE.get("unk", {}).get(f[0], 0) + 1
 
 
 # ======================= Eingang =======================
@@ -267,6 +283,9 @@ _need_contacts = threading.Event()
 
 def _handle(f):
     code = f[0]
+    if code not in (P_MSG_WAITING, P_ADVERT, P_NEW_ADVERT, P_ACK, R_CONTACT_MSG, R_CONTACT_MSG3, R_CHANNEL_MSG,
+                    R_CHANNEL_MSG3):
+        STATE.setdefault("unk", {})[code] = STATE.get("unk", {}).get(code, 0) + 1
     if code == P_MSG_WAITING:
         _need_sync.set()
     elif code in (P_ADVERT, P_NEW_ADVERT):
@@ -796,7 +815,7 @@ def _view():
             "contacts": sorted(STATE["contacts"].values(), key=lambda x: (x["type"] != 1, x["name"].lower())),
             "channels": STATE["channels"], "queue": _out.qsize(), "pending": len(_pend),
             "sent_hour": len([t for t in STATE["sent_hour"] if now - t < 3600]),
-            "log": list(LOG)[:80], "preview": summary(c) if c["report"]["items"] else ""}
+            "log": list(LOG)[:80], "unknown": {str(k): v for k, v in (STATE.get("unk") or {}).items()}, "preview": summary(c) if c["report"]["items"] else ""}
 
 
 def _on():
