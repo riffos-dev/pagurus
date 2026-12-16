@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private var fehlgeschlagen = false   // Ladefehler der aktuellen Seite (Fehlerseite zaehlt nicht als geladen)
     private var wake: PowerManager.WakeLock? = null
     lateinit var sprech: Sprech
+    lateinit var radio: Radio
     private var proxy: LokalProxy? = null      // 127.0.0.1 -> Cloud, damit Kamera/Mikrofon (Video-Sprechen) erlaubt sind
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,6 +59,7 @@ class MainActivity : Activity() {
         cfg = Config(this)
         cfg.ausIntent(intent)
         sprech = Sprech(this, cfg)
+        radio = Radio(this)
         mikro()
         WebView.setWebContentsDebuggingEnabled(false)
         web = WebView(this).apply {
@@ -138,6 +140,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         sprech.stop()
+        radio.freigeben()
         proxy?.stop()
         anruf(false)
         super.onDestroy()
@@ -162,6 +165,7 @@ class MainActivity : Activity() {
     fun anruf(an: Boolean) {
         try {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            radio.gespraech(an)
             if (an) {
                 if (altModus < 0) altModus = am.mode
                 am.mode = AudioManager.MODE_IN_COMMUNICATION
@@ -224,6 +228,7 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     fun klingel() {
         helligkeit(cfg.hell)
+        radio.ducken()
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             if (!pm.isInteractive) {
@@ -308,6 +313,8 @@ class MainActivity : Activity() {
             .show()
     }
 
+    fun btKoppeln() = BtKoppeln(this).zeigen()
+
     fun adminFragen() {
         val p = feld("PIN", "", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
         AlertDialog.Builder(this).setTitle("Admin-PIN").setView(spalte(p))
@@ -323,6 +330,8 @@ class MainActivity : Activity() {
             "Klingelton testen",
             if (kioskPause || !cfg.kiosk) "Kiosk wieder einschalten" else "Kiosk beenden",
             "Android-Einstellungen öffnen",
+            "Bluetooth-Lautsprecher koppeln (Radio)",
+            "Bluetooth-Einstellungen (Android)",
             "Kiosk dauerhaft aus (Device Owner entfernen)",
             "Info")
         AlertDialog.Builder(this).setTitle("Türspion ${BuildConfig.VERSION_NAME}" + if (owner) "" else " · kein Device Owner")
@@ -335,12 +344,16 @@ class MainActivity : Activity() {
                          else { kioskPause = true; Kiosk.aus(this) }
                     4 -> { kioskPause = true; Kiosk.aus(this)
                            try { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { } }
-                    5 -> { cfg.kiosk = false; kioskPause = true; Kiosk.ownerEntfernen(this) }
-                    6 -> AlertDialog.Builder(this).setTitle("Info").setMessage(
+                    5 -> btKoppeln()
+                    6 -> { kioskPause = true; Kiosk.aus(this)
+                           try { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { } }
+                    7 -> { cfg.kiosk = false; kioskPause = true; Kiosk.ownerEntfernen(this) }
+                    8 -> AlertDialog.Builder(this).setTitle("Info").setMessage(
                         "Version ${BuildConfig.VERSION_NAME}\nSeite: ${cfg.url()}\nDevice Owner: ${if (owner) "ja" else "nein"}\n" +
                         "Mikrofon (Gegensprechen): ${if (sprech.mikroErlaubt()) "erlaubt" else "nicht erlaubt"}\n" +
                         "Kamera (Video-Sprechen): ${if (kameraErlaubt()) "erlaubt" else "nicht erlaubt"}\n" +
-                        "Weiterleiter: ${proxy?.basis() ?: "aus"}\n\n" +
+                        "Weiterleiter: ${proxy?.basis() ?: "aus"}\n" +
+                        "Radio: ${radio.name.ifEmpty { "–" }} · Ausgang: ${radio.btAusgang().ifEmpty { "Tablet-Lautsprecher" }}\n\n" +
                         "Kiosk einrichten (einmalig, ohne Google-Konto auf dem Tablet):\n" +
                         "adb shell dpm set-device-owner de.pagurus.tuer/.AdminReceiver").setPositiveButton("OK", null).show()
                 }
@@ -359,6 +372,7 @@ class JsBridge(private val a: MainActivity) {
     /** Gegensprechen: Verbindung zur Sprechstelle auf/zu (on = false beendet) */
     @JavascriptInterface fun talk(ip: String, port: Int, on: Boolean) {
         if (on && ip.isNotEmpty()) { try { a.sprech.start(ip, port) } catch (_: Exception) { } } else a.sprech.stop()
+        a.runOnUiThread { a.radio.gespraech(on && ip.isNotEmpty()) }
     }
     /** Sprechtaste gedrueckt/losgelassen */
     @JavascriptInterface fun ptt(down: Boolean) {
@@ -368,4 +382,11 @@ class JsBridge(private val a: MainActivity) {
     @JavascriptInterface fun talkState(): String = a.sprech.zustand()
     /** Video-Gegensprechen laeuft (true) / beendet (false) */
     @JavascriptInterface fun anruf(on: Boolean) = a.runOnUiThread { a.anruf(on) }
+    /** Internetradio: Sender abspielen / stoppen, Lautstaerke 0..100, Zustand als JSON (state,name,url,title,err,vol,bt) */
+    @JavascriptInterface fun radio(url: String, name: String) = a.runOnUiThread { a.radio.spielen(url, name) }
+    @JavascriptInterface fun radioStop() = a.runOnUiThread { a.radio.stopp() }
+    @JavascriptInterface fun radioVol(pct: Int) = a.runOnUiThread { a.radio.laut(pct) }
+    @JavascriptInterface fun radioState(): String = a.radio.json()
+    /** Bluetooth-Lautsprecher koppeln (Dialog der App, Kiosk bleibt an) */
+    @JavascriptInterface fun bt() = a.runOnUiThread { a.btKoppeln() }
 }
