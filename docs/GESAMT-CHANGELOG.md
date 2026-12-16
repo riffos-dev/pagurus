@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 16. Dezember 2026 · 297 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
+Stand: 16. Dezember 2026 · 299 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,11 +11,11 @@ Stand: 16. Dezember 2026 · 297 Einträge · 26 Tage (20. November 2026 bis 16. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.0 | 16. Dezember 2026 |
-| Pagurus Cloud | 1.92.0 | 16. Dezember 2026 |
+| Pagurus Cloud | 1.93.0 | 16. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
-| Türspion-App | 1.2.0 | 12. Dezember 2026 |
+| Türspion-App | 1.3.0 | 16. Dezember 2026 |
 | Pagurus Werkzeug | 1.0.12 | 15. Dezember 2026 |
 | Scanner | 1.1.0 | 26. November 2026 |
 
@@ -2588,3 +2588,25 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - **Hell bei Bewegung:** Bei der Tafel Eingänge wählen (z. B. Bewegungsmelder am Dimmer, Eingang 1). Meldet der
   Eingang „an“, wird das Tablet sofort hell und bleibt hell, solange er an ist; danach dimmt es wie gewohnt.
   Test: `POST /api/panels/<id>/wake`.
+
+#### Türspion-App 1.3.0
+
+- **Internetradio** für die Radio-Seite (Cloud ab 1.93.0): spielt MP3/AAC/HLS-Streams (Media3/ExoPlayer) über den
+  Medien-Kanal, also auf einem verbundenen Bluetooth-Lautsprecher; zeigt den Liedtitel, wenn der Sender ihn schickt.
+  Bei Abbruch bis zu 5 neue Versuche. Klingel: Radio 30 s leiser; Gegensprechen/Video-Anruf: Radio pausiert und
+  läuft danach weiter. `window.TuerApp`: `radio(url, name)`, `radioStop()`, `radioVol(0…100)`, `radioState()`, `bt()`.
+- **Bluetooth-Lautsprecher koppeln im Kiosk:** Dialog mit gekoppelten und gefundenen Geräten (Antippen = koppeln bzw.
+  verbinden), Rechte erteilt sich die App als Device Owner selbst. Im Admin-Menü zusätzlich „Bluetooth-Lautsprecher
+  koppeln“ und „Bluetooth-Einstellungen (Android)“.
+
+#### Pagurus Cloud 1.93.0
+
+- **Neu: Radio auf den Tablets.** Neue Tafel-Einstellung *Radio* (bei Wandtafeln mit Haussteuerung): die Leiste
+  unten bekommt die Seite **📻 Radio** mit Senderkacheln, laufendem Sender samt Liedtitel, Lautstärke und Stopp.
+  Abgespielt wird in der Türspion-App (ab 1.3.0) – ist ein Bluetooth-Lautsprecher verbunden, kommt der Ton dort heraus.
+  - Senderliste je Tafel: leer = Grundliste (NDR 2, NDR 1, NDR Info, N-JOY, ffn, Antenne Niedersachsen, Radio Hamburg,
+    Bremen Eins/Vier, Deutschlandfunk, 1LIVE, delta radio, RADIO BOB!, Klassik Radio, Schlagerparadies). In der Cloud
+    als Textfeld „Name | Stream-Adresse“, am Tablet mit **＋ Sender** (Suche im freien Verzeichnis radio-browser.info,
+    Probehören, Hinzufügen mit Senderlogo) und **✎ Bearbeiten** (verschieben, entfernen).
+  - **🔵 Bluetooth** öffnet am Tablet das Koppeln eines Lautsprechers, ohne den Kiosk zu verlassen.
+  - Neue Endpunkte `GET /wd/<tafel>/radio/search?q=` und `POST /wd/<tafel>/radio` (Senderliste); `door` liefert `radio`.
