@@ -61,6 +61,7 @@ import denon
 import victron
 import wiz
 import rtl433
+import radio
 import zigbee
 import notify
 import nuki
@@ -915,6 +916,31 @@ def wd_post_ok(tok: str, mid: int, request: Request):
         return tafelpost.ack(p["id"], mid)
     except LookupError as e:
         raise HTTPException(404, str(e))
+
+
+@app.get("/wd/{tok}/radio/search")
+async def wd_radio_search(tok: str, request: Request, q: str = ""):
+    """Radio-Seite: Sender im Verzeichnis radio-browser.info suchen."""
+    p = _panel(tok, request)
+    if not (panel.inner_cfg(p) or {}).get("radio"):
+        raise HTTPException(403, "Radio ist an dieser Tafel nicht eingeschaltet")
+    try:
+        return {"list": await asyncio.to_thread(radio.search, q)}
+    except Exception as e:
+        raise HTTPException(502, f"Senderverzeichnis nicht erreichbar: {e}")
+
+
+@app.post("/wd/{tok}/radio")
+async def wd_radio_save(tok: str, request: Request):
+    """Radio-Seite: Senderliste der Tafel speichern {sender: [{n, u, i?}]}."""
+    p = _panel(tok, request)
+    d = await request.json()
+    try:
+        return {"sender": radio.save_sender(p["id"], d.get("sender"))}
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
 
 
 @app.post("/wd/{tok}/say")

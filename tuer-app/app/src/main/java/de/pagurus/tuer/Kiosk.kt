@@ -60,6 +60,16 @@ object Kiosk {
         } catch (_: Exception) { false }
     }
 
+    /** Bluetooth (Geraete in der Naehe) fuers Koppeln des Radio-Lautsprechers: als Device Owner still erlauben. */
+    fun btErlauben(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 23 || !istOwner(ctx)) return
+        val rechte = if (Build.VERSION.SDK_INT >= 31) arrayOf(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+                     else arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION)     // bis Android 11 braucht die Suche den Standort
+        for (r in rechte) try {
+            dpm(ctx).setPermissionGrantState(admin(ctx), ctx.packageName, r, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+        } catch (_: Exception) { }
+    }
+
     /** Kiosk verlassen (Admin-Menue): Lock Task aus, Startbildschirm wieder frei waehlbar. */
     fun aus(a: Activity) {
         try { a.stopLockTask() } catch (_: Exception) { }

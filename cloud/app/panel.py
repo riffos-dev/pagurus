@@ -81,6 +81,14 @@ def save(d):
     else:
         kind = "aussen" if d.get("kind") == "aussen" else ""
         cfg = _clean_cfg(d.get("cfg") or {}) if kind else _clean_haus(d.get("cfg") or {})
+        if cfg and cfg.get("sender") and old and old["cfg"]:   # Senderlogos (vom Tablet gesucht) behalten
+            try:
+                icons = {x.get("u"): x.get("i") for x in (json.loads(old["cfg"]).get("sender") or []) if x.get("i")}
+            except (ValueError, AttributeError):
+                icons = {}
+            for x in cfg["sender"]:
+                if not x.get("i") and icons.get(x["u"]):
+                    x["i"] = icons[x["u"]]
     if d.get("id"):
         pid = int(d["id"])
         q("UPDATE panels SET name=?, tiles=?, control=?, bind=? WHERE id=?", (name, json.dumps(tiles), ctl, bind, pid))
@@ -284,6 +292,9 @@ def door_state(p, tok):
             import heizbad
             st["wake"] = heizbad.WAKE.get(p["id"], 0)
             st["awake"] = heizbad.awake(ic["wake"])
+        if ic.get("radio"):                              # Internetradio-Seite (Abspielen macht die Tuerspion-App)
+            import radio
+            st["radio"] = radio.sender(ic)
         if (inner_cfg(p) or {}).get("post"):            # Telegram-Nachrichten mit Quittung (tafelpost.py)
             try:
                 import tafelpost
@@ -430,15 +441,26 @@ LIGHT_NAME = re.compile(r"licht|lampe|leuchte|led|spot|strahler|beleuchtung|ligh
 def _clean_haus(c):
     """Einstellungen einer Station drinnen: haus = Haussteuerung, post = Telegram-Nachrichten anzeigen (tafelpost),
     bad = Seite Heizung & Bad wie das AZ-Touch (heizbad.py) mit Quellen heiz, notuer = keine Tuer-Seite und keine
-    Klingel, wake = Eingaenge ("Geraet|input:N", z. B. Bewegungsmelder), die das Tablet hell machen."""
+    Klingel, wake = Eingaenge ("Geraet|input:N", z. B. Bewegungsmelder), die das Tablet hell machen,
+    radio = Internetradio-Seite (radio.py) mit eigener Senderliste sender [{n, u, i?}]."""
     import heizbad
-    out = {k: True for k in ("haus", "post", "bad", "notuer") if c.get(k)}
+    out = {k: True for k in ("haus", "post", "bad", "notuer", "radio") if c.get(k)}
     h = heizbad.clean(c.get("heiz"))
     if h:
         out["heiz"] = h
     w = heizbad.clean_wake(c.get("wake"))
     if w:
         out["wake"] = w
+    if "sender_text" in c:                       # Textfeld der Tafel-Einstellung („Name | Adresse“ je Zeile)
+        import radio
+        lst = radio.parse_text(c.get("sender_text"))
+        if lst:
+            out["sender"] = lst
+    elif c.get("sender"):
+        import radio
+        lst = radio.clean_sender(c.get("sender"))
+        if lst:
+            out["sender"] = lst
     return out or None
 
 

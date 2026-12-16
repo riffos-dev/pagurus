@@ -1,5 +1,16 @@
 # Änderungen
 
+## Pagurus Cloud 1.93.0
+- **Neu: Radio auf den Tablets.** Neue Tafel-Einstellung *Radio* (bei Wandtafeln mit Haussteuerung): die Leiste
+  unten bekommt die Seite **📻 Radio** mit Senderkacheln, laufendem Sender samt Liedtitel, Lautstärke und Stopp.
+  Abgespielt wird in der Türspion-App (ab 1.3.0) – ist ein Bluetooth-Lautsprecher verbunden, kommt der Ton dort heraus.
+  - Senderliste je Tafel: leer = Grundliste (NDR 2, NDR 1, NDR Info, N-JOY, ffn, Antenne Niedersachsen, Radio Hamburg,
+    Bremen Eins/Vier, Deutschlandfunk, 1LIVE, delta radio, RADIO BOB!, Klassik Radio, Schlagerparadies). In der Cloud
+    als Textfeld „Name | Stream-Adresse“, am Tablet mit **＋ Sender** (Suche im freien Verzeichnis radio-browser.info,
+    Probehören, Hinzufügen mit Senderlogo) und **✎ Bearbeiten** (verschieben, entfernen).
+  - **🔵 Bluetooth** öffnet am Tablet das Koppeln eines Lautsprechers, ohne den Kiosk zu verlassen.
+  - Neue Endpunkte `GET /wd/<tafel>/radio/search?q=` und `POST /wd/<tafel>/radio` (Senderliste); `door` liefert `radio`.
+
 ## Pagurus Cloud 1.92.0
 - **Neu: Seite „Heizung & Bad“ für Tablets** (Türspion-App/Haussteuerung, `heizbad.py`). Dieselbe Anzeige und
   Bedienung wie das AZ-Touch-Display: Speicher (Soll, Pumpe), Kessel (Rücklauf, Brenner, Fühlerstörung), Öl heute,
@@ -402,6 +413,15 @@
 - Bestehende Anlagen mit Geräten in 192.168.3.x behalten beim Update 192.168.3.0/24 und Vorlage .240, sofern dort
   nichts Eigenes eingetragen war. Was schon eingetragen ist, bleibt unverändert.
 - DHCP-Add-on und WiZ-Suche nehmen bei leerem Netz ebenfalls dieses Netz.
+
+## Türspion-App 1.3.0
+- **Internetradio** für die Radio-Seite (Cloud ab 1.93.0): spielt MP3/AAC/HLS-Streams (Media3/ExoPlayer) über den
+  Medien-Kanal, also auf einem verbundenen Bluetooth-Lautsprecher; zeigt den Liedtitel, wenn der Sender ihn schickt.
+  Bei Abbruch bis zu 5 neue Versuche. Klingel: Radio 30 s leiser; Gegensprechen/Video-Anruf: Radio pausiert und
+  läuft danach weiter. `window.TuerApp`: `radio(url, name)`, `radioStop()`, `radioVol(0…100)`, `radioState()`, `bt()`.
+- **Bluetooth-Lautsprecher koppeln im Kiosk:** Dialog mit gekoppelten und gefundenen Geräten (Antippen = koppeln bzw.
+  verbinden), Rechte erteilt sich die App als Device Owner selbst. Im Admin-Menü zusätzlich „Bluetooth-Lautsprecher
+  koppeln“ und „Bluetooth-Einstellungen (Android)“.
 
 ## Türspion-App 1.1.2
 - **Noch nicht gebundenes Tablet blieb auf „Unbekannte Wandtafel“ (schwarze Schrift auf schwarz) stehen.** Eine
