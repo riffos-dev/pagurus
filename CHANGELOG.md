@@ -1,5 +1,23 @@
 # Änderungen
 
+## Pagurus Cloud 1.95.0
+- **Neu: Plugin MeshCore-Proxy** (`meshcore.py`, Schalter `MESHCORE`, Standard an – verbindet erst, wenn unter
+  *Einstellungen → MeshCore* ein Knoten eingetragen und „Verbindung halten“ gesetzt ist). Die Cloud spricht per TCP
+  mit einem MeshCore-Companion-Knoten mit WLAN-Firmware (Companion-Protokoll wie die MeshCore-App, Port 5000).
+  - **Melden:** gewählte Geräte mit Kurzname schicken ihren Zustand an einen Kanal oder Kontakt – bei Wechsel
+    (an/aus, auf/zu, offen/zu, Schloss, offline) und/oder Messwert-Sprung (z. B. Temperatur ≥ 0,5 °C), gesammelt,
+    mit Mindestabstand je Gerät, Höchstzahl je Stunde und optionaler Übersicht alle n Minuten. Fühlerwerte aus
+    H&T, BLU, Funkfühlern und Add-on-Fühlern werden mitgenommen.
+  - **Befehle aus dem Mesh:** von freigegebenen Kontakten (Direktnachricht) und/oder Kanälen (nur mit Vorzeichen,
+    z. B. `!`), optional mit PIN. Verstanden wird, was die Sprachsteuerung versteht („Licht Küche an“, „Wie warm ist
+    es im Bad?“, „Szene Gute Nacht“), dazu `status`, `status <Name>`, `hilfe`; Antwort an den Absender. Schalten nur
+    für freigegebene Geräte und Szenen, Abfragen sehen nur gemeldete und schaltbare Geräte (`voice.handle` mit Scope).
+  - **Benachrichtigungen:** neuer Empfänger-Weg „MeshCore“ (Ziel `ch:<Nr>` oder `c:<Kontakt>`) – Meldungen und
+    Regel-Nachrichten gehen damit auch ins Mesh.
+  - Oberfläche: Verbindung mit Knotenangaben (Funkparameter, Kontakte, Kanäle), Geräteauswahl, Befehl ausprobieren,
+    Nachricht senden, Protokoll mit Eingang/Ausgang, SNR und Zustellbestätigung. Wiederverbinden automatisch.
+  - Hinweis: Der Knoten lässt nur eine WLAN-Verbindung zu – solange die Cloud verbunden ist, die App per Bluetooth/USB.
+
 ## Pagurus Cloud 1.94.0
 - **Tablet, Seite Temperatur aufgeräumt:** oben Außentemperatur und **Warmwasser** (Speicher, dazu Kessel/Brenner/Boost
   aus der Warmwasser-Logik), darunter je Raum eine Kachel mit der Raumtemperatur (und Luftfeuchte) statt jedem

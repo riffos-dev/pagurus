@@ -131,6 +131,11 @@ def sensor(dev, comp, st, live=True):
             rolloauto.on_value(dev, comp, v)     # Sturmschutz je Rollo sofort pruefen
         except Exception as e:
             print("Rollo-Automatik Messwert:", e, flush=True)
+        try:
+            import meshcore
+            meshcore.on_status(dev, comp, None, None)   # Messwert ins MeshCore-Funknetz (Sprung)
+        except Exception as e:
+            print("MeshCore Messwert:", e, flush=True)
 
 
 def comp_label(comp):

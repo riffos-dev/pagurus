@@ -178,8 +178,10 @@ def _aliases(c, key):
     return [a.strip() for a in re.split(r"[,;]", str(c["alias"].get(key) or "")) if a.strip()]
 
 
-def entities(c=None):
-    """Alle Geraete, Raeume und Szenen mit Namen, Art und Freigabe fuer die Sprache."""
+def entities(c=None, scope=None):
+    """Alle Geraete, Raeume und Szenen mit Namen, Art und Freigabe fuer die Sprache.
+    scope (z. B. MeshCore): {"read": Geraete-IDs, "ctl": Geraete-IDs, "scenes": Szenen-IDs, "why": Text} – nur diese
+    Geraete sind sichtbar, nur ctl/scenes schaltbar, unabhaengig von den Spracheinstellungen."""
     c = c or cfg()
     off = set(c["off"])
     try:
@@ -231,6 +233,11 @@ def entities(c=None):
             e["alias"] = _aliases(c, e["key"])
             e["names"] = [_toks(n) for n in [e["name"]] + e["alias"]]
             e["voice"] = e["key"] not in off and e["k"] not in ("camera",) and (not e["door"] or bool(c["doors"]))
+            if scope is not None:
+                if r["id"] not in scope["read"] and r["id"] not in scope["ctl"]:
+                    continue
+                e["voice"] = r["id"] in scope["ctl"] and e["k"] != "camera"
+                e["nope"] = scope.get("why")
             devs.append(e)
     rooms = {}
     for d in devs:
@@ -243,7 +250,8 @@ def entities(c=None):
         key = f"scene:{r['id']}"
         al = _aliases(c, key)
         scenes.append({"key": key, "id": r["id"], "name": clean(r["name"]), "alias": al,
-                       "names": [_toks(n) for n in [r["name"]] + al], "voice": key not in off})
+                       "names": [_toks(n) for n in [r["name"]] + al],
+                       "voice": key not in off if scope is None else str(r["id"]) in scope["scenes"]})
     return devs, rooms, scenes
 
 
@@ -307,7 +315,7 @@ def specific(utt, devs, rooms):
 # ======================= Ausfuehren =======================
 def _check(d, online=True):
     if not d["voice"]:
-        raise RuntimeError(f"{d['name']} ist für die Sprache gesperrt")
+        raise RuntimeError(f"{d['name']} ist {d.get('nope') or 'für die Sprache gesperrt'}")
     if d["locked"]:
         raise RuntimeError(f"{d['name']} ist auf „nur Anzeige“ gestellt")
     if online and not d["online"]:
@@ -402,9 +410,11 @@ def _in(room):
     return f"im {room}" if room else ""
 
 
-def _temps(devs, room, hum=False):
-    """Werte aus der Fuehler-Tabelle (alle Fuehler der Cloud) und von Klimaanlagen des Raums."""
-    ids = {d["id"].split("~")[0] for d in devs if d["room"] == room} if room else None
+def _temps(devs, room, hum=False, scoped=False):
+    """Werte aus der Fuehler-Tabelle (alle Fuehler der Cloud) und von Klimaanlagen des Raums.
+    scoped: nur Fuehler der uebergebenen Geraete (MeshCore-Freigabe)."""
+    ids = {d["id"].split("~")[0] for d in devs if d["room"] == room} if room else \
+        ({d["id"].split("~")[0] for d in devs} if scoped else None)
     lim = time.time() - 6 * 3600
     vals = []
     for r in q("SELECT dev, comp, value, ts FROM sensors WHERE comp LIKE ?", ("humidity:%" if hum else "temperature:%",)):
@@ -421,11 +431,11 @@ def _temps(devs, room, hum=False):
 
 
 # ======================= Befehl verstehen =======================
-def handle(text, room=None, execute=True):
+def handle(text, room=None, execute=True, scope=None):
     """-> {"ok", "reply", "intent", "done": [...], "text"}. room = Raum des Mikrofons (Vorgabe, wenn keiner genannt)."""
     t0 = time.time()
     c = cfg()
-    devs, rooms, scenes = entities(c)
+    devs, rooms, scenes = entities(c, scope)
     res = {"ok": False, "reply": "", "intent": "", "done": [], "text": text, "room": room or ""}
 
     def out(ok, reply, intent, done=()):
@@ -479,7 +489,7 @@ def handle(text, room=None, execute=True):
             o = panel._outdoor()
             return out(o is not None, f"Draußen sind es {_num_de(o)} Grad." if o is not None else
                        "Für draußen habe ich keinen Wert.", "temperatur")
-        vals = _temps(devs, ctx_room, hum)
+        vals = _temps(devs, ctx_room, hum, scope is not None)
         if (not vals or not ctx_room) and not said_room and not hum:
             import panel
             o = panel._outdoor()
@@ -581,7 +591,7 @@ def handle(text, room=None, execute=True):
                                                                                 "start", "aktivieren", "los")]
         if (bs >= 0.99 and len(rest) <= 1 and not (rest and find_room(rest, rooms))) or (scene_kw and bs >= 0.6):
             if not best["voice"]:
-                return out(False, f"Die Szene {best['name']} ist für die Sprache gesperrt.", "szene")
+                return out(False, f"Die Szene {best['name']} ist {'hier nicht freigegeben' if scope else 'für die Sprache gesperrt'}.", "szene")
             if execute:
                 import engine
                 errs = engine.run_scene(best["id"])

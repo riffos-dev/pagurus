@@ -140,7 +140,7 @@ inklusive Starttest auf Windows.
 
 Den Demo-Modus gibt es auch unter Linux: `DEMO=1` in der `.env` (bzw. `install.sh --demo`).
 
-Plugins unter Windows: nur die ohne eigenen Dienst (WiZ, Denon/Marantz, FRITZ!DECT, Victron, Anwesenheit, Verlauf).
+Plugins unter Windows: nur die ohne eigenen Dienst (WiZ, Denon/Marantz, MeshCore, FRITZ!DECT, Victron, Anwesenheit, Verlauf).
 Das Setup fragt sie bei der Erstinstallation ab; danach *Einstellungen → Plugins*, die Cloud startet dabei neu.
 
 ## Plugins (Grundversion + Erweiterungen)
@@ -159,6 +159,7 @@ Sicherungen, Benutzer und Fernzugang. Alles Weitere ist ein **Plugin** – insta
 | Tuya-BLE-Gateway (`TUYA`) | Bibliotheken im Cloud-Image | ≈ 40 MB | ✓ | ✓ | – |
 | Funkfühler 433/868 MHz (`RTL433`) | rtl_433 im Cloud-Image | ≈ 5 MB | ✓ | ✓ | – |
 | WiZ (`WIZ`), Denon/Marantz (`DENON`), FRITZ!DECT (`FRITZ`), Victron (`VICTRON`) | Funktion | – | ✓ | ✓ | ✓ |
+| MeshCore-Proxy (`MESHCORE`, Companion-Knoten per TCP) | Funktion | – | ✓ | ✓ | ✓ |
 | DHCP + DNS (`DHCP`) | Dienst `dhcp`, `docker-compose.dhcp.yml` | ≈ 60 MB | ✓ | ✓ | – |
 | Werbefilter im DNS (`DNSFILTER`, braucht DHCP + DNS) | Funktion | ≈ 5–10 MB Listen | ✓ | ✓ | – |
 | Drucker-Warteschlange (`DRUCKER`, CUPS, AirPrint) | Dienst `drucker` | ≈ 330 MB | ✓ | – | – |
@@ -174,7 +175,7 @@ Einstellungen bleiben, auf Wunsch werden auch die Daten des Plugins gelöscht (`
 (`.env.vor-plugin`), die Cloud läuft weiter wie vorher. Protokoll: `data/plugins.log`, auch in der Oberfläche.
 
 **Bestehende Installationen bleiben, wie sie sind:** Fehlt ein Schalter in der `.env`, gilt der bisherige Standard
-(an: Matter, Erkennung, Funkfühler, WiZ, Denon, FRITZ!DECT, Victron, Anwesenheit, Verlauf, Werbefilter mit DHCP;
+(an: Matter, Erkennung, Funkfühler, WiZ, Denon, MeshCore (verbindet erst nach Einrichtung), FRITZ!DECT, Victron, Anwesenheit, Verlauf, Werbefilter mit DHCP;
 aus: Sprache, Zigbee, Tuya, DHCP, Drucker, ntfy). Erst ein Klick auf *Löschen* nimmt etwas weg. Matter ist abschaltbar über `MATTER=0`
 (`scale: 0` in `docker-compose.yml`), ohne Docker über den Dienst `pagurus-matter`.
 

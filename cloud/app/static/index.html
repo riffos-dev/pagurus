@@ -257,7 +257,7 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 </section>
 
 <section class="tab" id="se">
-<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="pl">Plugins</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="sk">Shelly</a><a data-g="mt" id="se_mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funk</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="flt" id="se_flt" style="display:none">Werbefilter</a><a data-g="dr" id="se_dr" style="display:none">Drucker</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
+<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="pl">Plugins</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="sk">Shelly</a><a data-g="mt" id="se_mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funk</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="flt" id="se_flt" style="display:none">Werbefilter</a><a data-g="dr" id="se_dr" style="display:none">Drucker</a><a data-g="mc" id="se_mc" style="display:none">MeshCore</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
 <div class="row"><span class="l" id="me"></span><button class="bt g s" id="lo" onclick="logout()" style="display:none">Abmelden</button></div></div>
 <div data-sg="allg" class="card admin-only"><h2>Ansicht</h2><label class="ck"><input type="checkbox" id="s_navall" style="width:auto" onchange="saveNavAll()"> Alle Bereiche anzeigen, auch ungenutzte</label><p class="l" style="margin:6px 0 0">Sonst blendet die Cloud Bereiche ohne Geräte aus (z. B. Kameras, Warmwasser, Beschattung) – zum Einrichten hier einschalten.</p>
 <label class="ck" style="margin-top:10px;display:block"><input type="checkbox" id="s_cvdev" style="width:auto" onchange="saveCvDev()"> Rollos auch unter „Geräte“ zeigen</label><p class="l" style="margin:6px 0 0">Aus: Rollos stehen nur in der Rubrik „Rollos“.</p></div>
@@ -379,6 +379,48 @@ Beispiele: „Licht Küche an“, „Stehlampe auf 40 Prozent“, „Rollos im W
 <div class="scroll"><table id="sk_list" style="margin-top:8px"></table></div></div>
 <div data-sg="sk" class="card admin-only" id="sk_sigc" style="display:none"><div class="row sp"><h2 style="margin:0">Empfang</h2><span id="sk_sigt" class="l"></span></div><div id="sk_sig"></div></div>
 <div data-sg="sk" class="card admin-only"><h2>Netz nach Shellys durchsuchen</h2><p class="l">Findet auch Shellys, die (noch) nicht in der Cloud sind, mit Original-Firmware Gen1 und Gen2+.</p><div class="row" style="gap:6px;flex-wrap:wrap"><input id="sk_net" placeholder="192.168.3.0/24 oder 192.168.3.10-80" style="width:230px"><button class="bt g s" onclick="skScan()">Suchen</button></div><div class="scroll"><table id="sk_scan" style="margin-top:8px"></table></div></div>
+<div data-sg="mc" class="card admin-only"><div class="row sp"><h2 style="margin:0">MeshCore – Verbindung</h2><span id="mc_st" class="l"></span></div>
+<p class="l">Zustände über das MeshCore-Funknetz (LoRa) melden und Befehle von dort annehmen – über einen Companion-Knoten mit WLAN-Firmware (TCP, wie „Über WLAN verbinden“ in der MeshCore-App). Der Knoten lässt nur <b>eine</b> WLAN-Verbindung zu: Solange die Cloud verbunden ist, nutzt die App ihn per Bluetooth oder USB. Nachrichten an den Knoten holt die Cloud ab – sie stehen unten im Protokoll.</p>
+<div class="f"><label>Knoten</label><div class="row"><input id="mc_h" placeholder="z. B. 192.168.5.124" style="flex:1"><span class="l">Port</span><input id="mc_p" type="number" min="1" max="65535" style="width:90px"></div>
+<label>Ein</label><label class="ck"><input type="checkbox" id="mc_a" style="width:auto"> Verbindung halten</label>
+<label>Uhr</label><label class="ck"><input type="checkbox" id="mc_t" style="width:auto"> Uhrzeit des Knotens beim Verbinden stellen</label></div>
+<div id="mc_info" class="l" style="margin-top:6px"></div>
+<div class="row" style="margin-top:8px"><button class="bt" onclick="mcSaveConn()">Speichern</button><button class="bt g s" onclick="mcReconnect()">Neu verbinden</button><button class="bt g s" onclick="run(loadMc)">Neu laden</button></div></div>
+
+<div data-sg="mc" class="card admin-only"><div class="row sp"><h2 style="margin:0">Melden</h2><span id="mc_rst" class="l"></span></div>
+<p class="l">Gewählte Geräte schicken ihren Zustand ins Mesh – bei Wechsel (an/aus, auf/zu, offen/zu, offline …) und/oder wenn sich ein Messwert um den Sprung ändert. Änderungen werden gesammelt und kurz zusammengefasst; Funkzeit ist knapp, darum Mindestabstand und Höchstzahl je Stunde.</p>
+<div class="f"><label>Ein</label><label class="ck"><input type="checkbox" id="mc_ro" style="width:auto"> Zustände melden</label>
+<label>An</label><select id="mc_rt"></select>
+<label>Sammeln</label><div class="row"><input id="mc_rb" type="number" min="0" max="3600" style="width:90px"> <span class="l">s – Änderungen so lange sammeln, dann eine Nachricht</span></div>
+<label>Abstand je Gerät</label><div class="row"><input id="mc_rg" type="number" min="0" max="86400" style="width:90px"> <span class="l">s – schneller nicht noch einmal</span></div>
+<label>Höchstens</label><div class="row"><input id="mc_rm" type="number" min="0" max="600" style="width:90px"> <span class="l">Nachrichten je Stunde (Meldungen, Übersicht, Benachrichtigungen; 0 = unbegrenzt)</span></div>
+<label>Übersicht alle</label><div class="row"><input id="mc_rs" type="number" min="0" max="10080" style="width:90px"> <span class="l">Minuten (0 = aus)</span></div>
+<label>Vorsatz</label><input id="mc_rp" maxlength="20" placeholder="optional, z. B. Haus"></div>
+<div class="scroll"><table id="mc_items" style="margin-top:8px"></table></div>
+<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><select id="mc_add" style="max-width:320px"></select><button class="bt g s" onclick="mcAddItem()">Gerät hinzufügen</button></div>
+<p class="l" style="margin-top:8px">Vorschau Übersicht: <code id="mc_prev"></code></p>
+<div class="row" style="margin-top:8px"><button class="bt" onclick="mcSaveReport()">Speichern</button><button class="bt g s" onclick="mcSummary()">Übersicht jetzt senden</button></div></div>
+
+<div data-sg="mc" class="card admin-only"><div class="row sp"><h2 style="margin:0">Befehle aus dem Mesh</h2></div>
+<p class="l">Verstanden wird, was die Sprachsteuerung versteht – „Licht Küche an“, „Rollo Terrasse runter“, „Wie warm ist es im Bad?“, „Szene Gute Nacht“ – dazu <code>status</code>, <code>status &lt;Name&gt;</code> und <code>hilfe</code>. Die Antwort geht an den Absender zurück. Direktnachrichten sind verschlüsselt und sicher einem Kontakt zugeordnet; in Kanälen kann jeder mit dem Kanalschlüssel schreiben und Namen fälschen – dort nur mit Vorzeichen und am besten mit PIN.</p>
+<div class="f"><label>Ein</label><label class="ck"><input type="checkbox" id="mc_co" style="width:auto"> Befehle annehmen</label>
+<label>Von Kontakten</label><div id="mc_cc" class="days"></div>
+<label>In Kanälen</label><div id="mc_ch" class="days"></div>
+<label>Vorzeichen</label><div class="row"><input id="mc_tr" maxlength="8" style="width:90px"> <span class="l">nur in Kanälen, z. B. „!“ → „!licht küche an“</span></div>
+<label>PIN</label><div class="row"><input id="mc_pin" maxlength="16" style="width:120px" autocomplete="off"> <span class="l">optional, als erstes Wort: „1234 rollo hoch“</span></div>
+<label>Schalten erlaubt</label><div><input id="mc_cf" placeholder="Filter" style="width:200px;margin-bottom:4px" oninput="mcCtlShow()"><div id="mc_ctl" class="days" style="max-height:220px;overflow:auto"></div></div>
+<label>Szenen erlaubt</label><div id="mc_sc" class="days"></div>
+<label>Glocke</label><label class="ck"><input type="checkbox" id="mc_la" style="width:auto"> eingehende Nachrichten auch unter Meldungen ablegen</label></div>
+<p class="l">Abfragen sehen nur die gemeldeten und die schaltbaren Geräte. Türen und Schlösser nur, wenn hier ausdrücklich freigegeben.</p>
+<div class="row" style="margin-top:8px"><button class="bt" onclick="mcSaveCmd()">Speichern</button></div>
+<div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><input id="mc_tt" placeholder="Befehl ausprobieren (schaltet nicht)" style="flex:1;min-width:220px"><button class="bt g s" onclick="mcTest()">Prüfen</button></div><div id="mc_tres" class="l" style="margin-top:4px"></div></div>
+
+<div data-sg="mc" class="card admin-only"><h2>Nachricht senden</h2>
+<div class="row" style="gap:6px;flex-wrap:wrap"><select id="mc_st2"></select><input id="mc_tx" placeholder="Text" style="flex:1;min-width:200px" maxlength="600"><button class="bt g s" onclick="mcSend()">Senden</button></div>
+<p class="l">Als Benachrichtigungs-Weg: unter Benachrichtigungen einen Empfänger „MeshCore“ anlegen, Ziel <code id="mc_hint">ch:0</code> – dann gehen gewählte Meldungen (z. B. Rauch, Wasser, Regel-Alarm) auch ins Mesh.</p></div>
+
+<div data-sg="mc" class="card admin-only"><div class="row sp"><h2 style="margin:0">Protokoll</h2><span id="mc_lst" class="l"></span></div><div class="scroll"><table id="mc_log"></table></div></div>
+
 <div data-sg="dr" class="card admin-only"><div class="row sp"><h2 style="margin:0">Drucker</h2><span id="dr_st" class="l"></span></div>
 <p class="l">Druckwarteschlange vor den Netzwerkdruckern: Handys, PCs und Tablets drucken an die Cloud, die Aufträge warten hier, bis der Drucker wach und erreichbar ist, und gehen dann raus – kein „Drucker offline“ mehr, wenn er schläft oder kurz weg ist. Störungen (Papierstau, Toner, Klappe offen, nicht erreichbar) kommen als Meldung.</p>
 <div id="dr_info"></div><div id="dr_list"></div>
@@ -1613,7 +1655,7 @@ function clrAl(){if(confirm('Alle Meldungen löschen?'))run(async()=>{await api(
 
 // ---------- Benachrichtigungen ----------
 let BN=null,BNR=[];
-const BNT={telegram:'Telegram',ntfy:'ntfy',email:'E-Mail',app:'Pagurus-App'};
+const BNT={telegram:'Telegram',ntfy:'ntfy',email:'E-Mail',app:'Pagurus-App',meshcore:'MeshCore'};
 function bnQuietTxt(r){const q=r.quiet||{};return q.on?`${esc(q.from)}–${esc(q.to)}${(q.days&127)!=127?' · '+daysTxt(q.days):''}`:'–'}
 async function loadBn(){BN=await api('notify');BNR=BN.recipients.map(r=>({id:r.id,name:r.name,type:r.type}));
 $('bn_en').checked=BN.enabled;$('bn_wa').checked=BN.water;
@@ -1632,7 +1674,7 @@ function bnSmtp(){const sm={host:$('bn_sh').value,port:$('bn_sp').value,sec:$('b
 function bnRecDlg(id){const r=id?BN.recipients.find(x=>x.id==id):{id:'',name:'',type:BN.recipients.some(x=>x.type=='app')?'telegram':'app',to:'',enabled:true,img:true,kinds:null,quiet:{on:false,from:'22:00',to:'07:00',days:127,allow:BN.quiet_allow}};
 const ks=Object.entries(BN.kinds),def=r.kinds;
 dlg(`<h2>${id?'Empfänger bearbeiten':'Neuer Empfänger'}</h2><div class="f">
-<label>Weg</label><select id="br_t" ${id?'disabled':''} onchange="bnRecType()">${Object.entries(BNT).filter(([k])=>k!='app'||id&&r.type=='app'||!BN.recipients.some(x=>x.type=='app')).map(([k,v])=>`<option value="${k}" ${r.type==k?'selected':''}>${v}</option>`).join('')}</select>
+<label>Weg</label><select id="br_t" ${id?'disabled':''} onchange="bnRecType()">${Object.entries(BNT).filter(([k])=>(k!='app'||id&&r.type=='app'||!BN.recipients.some(x=>x.type=='app'))&&(k!='meshcore'||ADDONS.meshcore||r.type=='meshcore')).map(([k,v])=>`<option value="${k}" ${r.type==k?'selected':''}>${v}</option>`).join('')}</select>
 <label>Name</label><input id="br_n" value="${esc(r.name)}" placeholder="z. B. Daniel, Familie">
 <label id="br_tol">Ziel</label><div id="br_tow"><div class="row"><input id="br_to" value="${esc(r.to||'')}" style="flex:1"><button class="bt g s" id="br_chb" onclick="bnChats()">Chats suchen</button></div><div id="br_ch" class="l" style="font-size:12px;margin-top:3px"></div></div>
 <label id="br_tkl">ntfy-Token</label><input id="br_tk" type="password" autocomplete="new-password" placeholder="${r.token_set?'gesetzt – leer = unverändert':'optional'}">
@@ -1644,11 +1686,11 @@ dlg(`<h2>${id?'Empfänger bearbeiten':'Neuer Empfänger'}</h2><div class="f">
 <label>In der Ruhezeit trotzdem</label><div class="days" id="br_qa">${Object.entries(BN.quiet_kinds).map(([k,v])=>`<label style="display:inline-block;min-width:46%"><input type="checkbox" value="${k}" ${(r.quiet.allow||[]).includes(k)?'checked':''}>${esc(v)}</label>`).join('')}</div></div>
 <p class="l" id="br_hint"></p>
 <div class="row sp" style="margin-top:14px"><div>${id?`<button class="bt r" onclick="bnRecDel('${id}')">Löschen</button>`:''}</div><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="bnRecSave('${id}')">Speichern</button></div></div>`);bnRecType()}
-function bnRecType(){const t=$('br_t').value;const L={telegram:'Chat-ID',ntfy:'ntfy-Adresse',email:'E-Mail-Adresse'};
+function bnRecType(){const t=$('br_t').value;const L={telegram:'Chat-ID',ntfy:'ntfy-Adresse',email:'E-Mail-Adresse',meshcore:'Ziel im Mesh'};
 $('br_tol').style.display=$('br_tow').style.display=t=='app'?'none':'';$('br_tol').textContent=L[t]||'Ziel';$('br_chb').style.display=t=='telegram'?'':'none';
-$('br_tkl').style.display=$('br_tk').style.display=t=='ntfy'?'':'none';$('br_iml').style.display=$('br_imw').style.display=t=='app'?'none':'';
-$('br_to').placeholder={telegram:'z. B. 123456789 – oder „Chats suchen“',ntfy:'https://ntfy.sh/pagurus-langes-zufaelliges-thema',email:'name@example.de'}[t]||'';
-$('br_hint').innerHTML={telegram:BN.tg_token_set?'Dem Bot '+esc(BN.tg_bot||'')+' vorher eine Nachricht schreiben, dann „Chats suchen“.':'Zuerst unten unter „Telegram-Bot“ den Bot-Token eintragen.',ntfy:'App „ntfy“ installieren und das gleiche Thema abonnieren. Das Thema wirkt wie ein Passwort – lang und zufällig wählen oder einen eigenen ntfy-Server nutzen.',email:(BN.smtp||{}).host?'':'Zuerst unten den SMTP-Zugang eintragen.',app:'Gilt für alle Handys mit der Pagurus-App (ab App 1.8.0; ältere Apps melden wie bisher alles außer online/Reset/Update). Bilder zeigt die App zu Hause.'}[t]||''}
+$('br_tkl').style.display=$('br_tk').style.display=t=='ntfy'?'':'none';$('br_iml').style.display=$('br_imw').style.display=t=='app'||t=='meshcore'?'none':'';
+$('br_to').placeholder={telegram:'z. B. 123456789 – oder „Chats suchen“',ntfy:'https://ntfy.sh/pagurus-langes-zufaelliges-thema',email:'name@example.de',meshcore:'ch:0 = Kanal 0, c:<12 Zeichen> = Kontakt'}[t]||'';
+$('br_hint').innerHTML={telegram:BN.tg_token_set?'Dem Bot '+esc(BN.tg_bot||'')+' vorher eine Nachricht schreiben, dann „Chats suchen“.':'Zuerst unten unter „Telegram-Bot“ den Bot-Token eintragen.',ntfy:'App „ntfy“ installieren und das gleiche Thema abonnieren. Das Thema wirkt wie ein Passwort – lang und zufällig wählen oder einen eigenen ntfy-Server nutzen.',email:(BN.smtp||{}).host?'':'Zuerst unten den SMTP-Zugang eintragen.',meshcore:'Kanal-Nummern und Kontakte stehen unter Einstellungen → MeshCore (Ziel-Auswahl „An“, z. B. ch:0 oder c:1a2b3c4d5e6f). Funkzeit ist knapp: nur wenige Arten wählen, z. B. Rauch, Wasser, Regel-Alarm; die Höchstzahl je Stunde gilt auch hier.',app:'Gilt für alle Handys mit der Pagurus-App (ab App 1.8.0; ältere Apps melden wie bisher alles außer online/Reset/Update). Bilder zeigt die App zu Hause.'}[t]||''}
 function bnChats(){$('br_ch').textContent='suche …';run(async()=>{const r=await api('notify/tg_chats',{method:'POST',body:{}});
 $('br_ch').innerHTML=r.chats.length?'Gefunden: '+r.chats.map(c=>`<a class="lk" onclick="$('br_to').value='${esc(c.id)}';if(!$('br_n').value)$('br_n').value='${esc(c.name).replace(/'/g,'')}'">${esc(c.name)} (${esc(c.id)})</a>`).join(' · '):'Keine Chats – dem Bot erst eine Nachricht schreiben und noch einmal suchen.'})}
 function bnRecSave(id){const vals=sel=>[...document.querySelectorAll(sel+' input:checked')].map(c=>c.value);
@@ -1672,7 +1714,7 @@ const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.to
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
 if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadDn(),loadNt(),loadFl(),loadDr(),loadBn(),loadVo(),loadZb(),loadRf()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadDn(),loadNt(),loadFl(),loadDr(),loadMc(),loadBn(),loadVo(),loadZb(),loadRf()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -2815,6 +2857,48 @@ const ac=$('skb_ac').value;if(!Object.keys(ch).length&&!ac){toast('Keinen Bereic
 if(!confirm(`Änderungen an ${SK_SEL.size} Geräten übernehmen?`))return;
 run(async()=>{$('skb_res').innerHTML='<p class="l">übernehme …</p>';const r=await api('shellycfg/apply',{method:'POST',body:{targets:[...SK_SEL].map(dev=>({dev})),changes:ch,action:ac||null}});const bad=r.results.filter(x=>!x.ok).length,rs=r.results.filter(x=>x.restart_required).length;
 $('skb_res').innerHTML=`<p><b>${r.results.length-bad} ok</b>${bad?`, <b style="color:var(--e)">${bad} mit Fehler</b>`:''}${rs?`, ${rs} brauchen einen Neustart`:''}</p>`+skResHtml(r.results)},'Übernommen')}
+// ======================= MeshCore (Plugin) =======================
+let MC=null;
+async function loadMc(){if(!ADDONS.meshcore){if($('se_mc'))$('se_mc').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='mc')seTab('allg');return}$('se_mc').style.display='';if(!SCN.length)SCN=await api('scenes').catch(()=>[]);MC=await api('meshcore');mcShow()}
+function mcTargets(sel){const v=MC,o=[];(v.channels||[]).forEach(c=>o.push([`ch:${c.idx}`,`Kanal #${c.name} (${c.idx})`]));(v.contacts||[]).filter(c=>c.type==1||c.type==3).forEach(c=>o.push([`c:${c.id}`,`${c.name} (${c.kind})`]));
+if(sel&&!o.some(x=>x[0]==sel))o.unshift([sel,sel]);return o.map(([k,n])=>`<option value="${esc(k)}" ${k==sel?'selected':''}>${esc(n)}</option>`).join('')}
+let MC_IT=[];
+function mcShow(){const v=MC;if(!v||!v.enabled||!$('mc_h'))return;const c=v.cfg,r=c.report,m=c.cmd;
+$('mc_h').value=c.host||'';$('mc_p').value=c.port||5000;$('mc_a').checked=!!c.active;$('mc_t').checked=c.sync_time!==false;
+const s=v.self||{},d=v.device||{};
+$('mc_st').innerHTML=v.connected?`<span style="color:var(--on)">● verbunden</span> seit ${dt(v.since)}`:c.active?`<span style="color:var(--e)">● nicht verbunden</span>`:'<span class="l">aus</span>';
+$('mc_info').innerHTML=v.connected?`Knoten <b>${esc(s.name||'?')}</b>${d.model?' · '+esc(d.model):''}${d.ver?' · Firmware '+esc(d.ver):''} · ${s.freq} MHz, BW ${s.bw} kHz, SF ${s.sf}, CR ${s.cr}, ${s.tx_power} dBm · ${(v.contacts||[]).length} Kontakte · ${(v.channels||[]).length} Kanäle · Warteschlange ${v.queue}, gesendet letzte Stunde ${v.sent_hour}`:(v.err?`<div class="warn">${esc(v.err)}</div>`:'');
+$('mc_ro').checked=!!r.on;$('mc_rt').innerHTML=mcTargets(r.target);$('mc_rb').value=r.batch_s;$('mc_rg').value=r.gap_s;$('mc_rm').value=r.max_hour;$('mc_rs').value=r.summary_min;$('mc_rp').value=r.prefix||'';
+$('mc_rst').textContent=r.on?(r.items.length+' Geräte'):'aus';
+MC_IT=r.items.map(x=>({...x}));mcItems();
+$('mc_prev').textContent=v.preview||'–';
+$('mc_co').checked=!!m.on;$('mc_tr').value=m.trigger||'';$('mc_pin').value=m.pin||'';$('mc_la').checked=!!m.log_alert;
+const cs=(v.contacts||[]).filter(x=>x.type==1||m.contacts.includes(x.id));const known=new Set(cs.map(x=>x.id));
+$('mc_cc').innerHTML=(cs.map(x=>`<label style="display:inline-block;min-width:46%"><input type="checkbox" value="${esc(x.id)}" ${m.contacts.includes(x.id)?'checked':''}>${esc(x.name)} <span class="l">${esc(x.id.slice(0,6))}</span></label>`).join('')+m.contacts.filter(x=>!known.has(x)).map(x=>`<label style="display:inline-block;min-width:46%"><input type="checkbox" value="${esc(x)}" checked>${esc(x)} <span class="l">(nicht im Knoten)</span></label>`).join(''))||'<span class="l">keine Kontakte im Knoten</span>';
+$('mc_ch').innerHTML=(v.channels||[]).map(x=>`<label style="display:inline-block;min-width:46%"><input type="checkbox" value="${x.idx}" ${m.channels.includes(x.idx)?'checked':''}>#${esc(x.name)} (${x.idx})</label>`).join('')||'<span class="l">keine Kanäle (nicht verbunden?)</span>';
+MC_CTL=new Set(m.ctl);mcCtlShow();
+const scs=SCN.length?SCN:[];$('mc_sc').innerHTML=scs.map(x=>`<label style="display:inline-block;min-width:46%"><input type="checkbox" value="${x.id}" ${m.scenes.includes(String(x.id))?'checked':''}>${esc(x.name)}</label>`).join('')||'<span class="l">keine Szenen</span>';
+$('mc_st2').innerHTML=mcTargets(r.target);$('mc_hint').textContent=r.target||'ch:0';
+mcLog()}
+function mcLog(){const v=MC;$('mc_lst').textContent=v.log.length?`${v.log.length} Einträge`:'';
+$('mc_log').innerHTML=v.log.length?'<tr><th>Zeit</th><th></th><th>Mit</th><th>Text</th><th></th></tr>'+v.log.map(x=>`<tr><td>${dt(x.ts)}</td><td>${x.dir=='in'?'⬇':'⬆'}</td><td>${esc(x.peer)}${x.snr!=null?` <span class="l">SNR ${x.snr}</span>`:''}</td><td>${esc(x.text)}${x.reply?`<div class="l">↳ ${esc(x.reply)}</div>`:''}</td><td>${x.ok?(x.dir=='out'?(x.ack?'<span class="tag g">bestätigt</span>':x.kind?`<span class="tag">${esc({report:'Meldung',summary:'Übersicht',notify:'Benachr.',reply:'Antwort',manual:'von Hand'}[x.kind]||x.kind)}</span>`:''):''):`<span class="tag r" title="${esc(x.err)}">${esc(x.err).slice(0,60)}</span>`}</td></tr>`).join(''):'<tr><td class="empty">Noch nichts gesendet oder empfangen.</td></tr>'}
+function mcItems(){const opts=DEVS.filter(d=>!MC_IT.some(i=>i.dev==d.id)).sort((a,b)=>(a.name||a.id).localeCompare(b.name||b.id));
+$('mc_add').innerHTML='<option value="">Gerät wählen …</option>'+opts.map(d=>`<option value="${esc(d.id)}">${esc(d.name||d.id)}${d.room?' · '+esc(d.room):''}</option>`).join('');
+$('mc_items').innerHTML=MC_IT.length?'<tr><th>Gerät</th><th>Kurzname im Mesh</th><th>bei Wechsel</th><th>Sprung</th><th></th></tr>'+MC_IT.map((x,i)=>`<tr><td>${esc(devName(x.dev))}</td><td><input value="${esc(x.alias||'')}" maxlength="20" style="width:130px" placeholder="${esc(devName(x.dev)).slice(0,20)}" onchange="MC_IT[${i}].alias=this.value"></td><td><input type="checkbox" style="width:auto" ${x.change!==false?'checked':''} onchange="MC_IT[${i}].change=this.checked"></td><td><input type="number" step="0.1" min="0" style="width:80px" value="${x.delta??''}" placeholder="–" title="Messwert (°C bzw. W): ab dieser Änderung melden" onchange="MC_IT[${i}].delta=this.value"></td><td><a class="lk" onclick="MC_IT.splice(${i},1);mcItems()">entfernen</a></td></tr>`).join(''):'<tr><td class="empty">Noch kein Gerät gewählt.</td></tr>'}
+function mcAddItem(){const id=$('mc_add').value;if(!id)return;MC_IT.push({dev:id,alias:'',change:true,delta:null});mcItems()}
+let MC_CTL=new Set();
+function mcCtlShow(){const f=($('mc_cf').value||'').toLowerCase();const L=DEVS.filter(d=>MC_CTL.has(d.id)||!f||(d.name||d.id).toLowerCase().includes(f)||(d.room||'').toLowerCase().includes(f)).sort((a,b)=>(MC_CTL.has(b.id)-MC_CTL.has(a.id))||(a.name||a.id).localeCompare(b.name||b.id));
+$('mc_ctl').innerHTML=L.map(d=>`<label style="display:inline-block;min-width:46%"><input type="checkbox" value="${esc(d.id)}" ${MC_CTL.has(d.id)?'checked':''} onchange="this.checked?MC_CTL.add(this.value):MC_CTL.delete(this.value)">${esc(d.name||d.id)}${d.room?' <span class="l">'+esc(d.room)+'</span>':''}</label>`).join('')}
+function mcPost(body,ok){return run(async()=>{MC=await api('meshcore/config',{method:'POST',body});mcShow()},ok||'Gespeichert')}
+function mcSaveConn(){mcPost({host:$('mc_h').value.trim(),port:+$('mc_p').value||5000,active:$('mc_a').checked,sync_time:$('mc_t').checked})}
+function mcSaveReport(){mcPost({report:{on:$('mc_ro').checked,target:$('mc_rt').value,batch_s:+$('mc_rb').value||0,gap_s:+$('mc_rg').value||0,max_hour:+$('mc_rm').value||0,summary_min:+$('mc_rs').value||0,prefix:$('mc_rp').value,items:MC_IT.map(x=>({...x,delta:x.delta===''?null:x.delta}))}})}
+function mcSaveCmd(){const vals=id=>[...document.querySelectorAll('#'+id+' input:checked')].map(c=>c.value);
+mcPost({cmd:{on:$('mc_co').checked,contacts:vals('mc_cc'),channels:vals('mc_ch').map(Number),trigger:$('mc_tr').value,pin:$('mc_pin').value,ctl:[...MC_CTL],scenes:vals('mc_sc'),log_alert:$('mc_la').checked}})}
+function mcReconnect(){run(async()=>{await api('meshcore/reconnect',{method:'POST',body:{}});setTimeout(()=>run(loadMc),3000)},'Verbindet neu …')}
+function mcSummary(){run(async()=>{MC=await api('meshcore/summary',{method:'POST',body:{}});mcLog()},'Übersicht in der Warteschlange')}
+function mcSend(){const t=$('mc_tx').value.trim();if(!t)return;run(async()=>{MC=await api('meshcore/send',{method:'POST',body:{target:$('mc_st2').value,text:t}});$('mc_tx').value='';setTimeout(()=>run(async()=>{MC=await api('meshcore');mcLog()}),4000)},'Wird gesendet')}
+function mcTest(){const t=$('mc_tt').value.trim();if(!t)return;run(async()=>{const r=await api('meshcore/test_cmd',{method:'POST',body:{text:t}});$('mc_tres').innerHTML='Antwort: <b>'+esc(r.reply)+'</b>'})}
+setInterval(()=>{if(!MC||!ADDONS.meshcore||document.visibilityState!='visible'||!$('mc_log')||$('mc_log').offsetParent===null||$('dlg').open)return;api('meshcore').then(v=>{MC=v;const s=v.self||{};$('mc_st').innerHTML=v.connected?`<span style="color:var(--on)">● verbunden</span> seit ${dt(v.since)}`:v.cfg.active?`<span style="color:var(--e)">● nicht verbunden</span>`:'<span class="l">aus</span>';mcLog()}).catch(()=>{})},5000);
 // ======================= Drucker (Plugin) =======================
 let DR=null;
 async function loadDr(){if(!ADDONS.drucker){if($('se_dr'))$('se_dr').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='dr')seTab('allg');return}$('se_dr').style.display='';DR=await api('drucker');drShow()}
