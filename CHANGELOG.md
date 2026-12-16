@@ -414,6 +414,12 @@
   nichts Eigenes eingetragen war. Was schon eingetragen ist, bleibt unverändert.
 - DHCP-Add-on und WiZ-Suche nehmen bei leerem Netz ebenfalls dieses Netz.
 
+## Türspion-App 1.3.1
+- **Bluetooth-Lautsprecher koppeln repariert:** Im Kiosk konnte Android den Koppel-Dialog nicht anzeigen, das Koppeln
+  aus der App-Liste schlug deshalb fehl. Radio → 🔵 Bluetooth öffnet jetzt die Bluetooth-Einstellungen von Android
+  im Kiosk (deren Paket ist dafür kurz freigegeben). Zurück mit der Zurück-Taste, nach 5 Minuten kommt die
+  Tür-Seite von selbst wieder. Die bisherige App-Liste bleibt als Ersatz im Admin-Menü.
+
 ## Türspion-App 1.3.0
 - **Internetradio** für die Radio-Seite (Cloud ab 1.93.0): spielt MP3/AAC/HLS-Streams (Media3/ExoPlayer) über den
   Medien-Kanal, also auf einem verbundenen Bluetooth-Lautsprecher; zeigt den Liedtitel, wenn der Sender ihn schickt.

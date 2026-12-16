@@ -70,6 +70,23 @@ object Kiosk {
         } catch (_: Exception) { }
     }
 
+    /**
+     * Bluetooth-Einstellungen von Android im Kiosk oeffnen: deren Paket (und das Bluetooth-Paket mit dem
+     * Koppel-Dialog) kurz fuer Lock Task freigeben. Beim Zurueckkehren setzt an() die Liste wieder auf die App allein.
+     * Eigenes Koppeln aus der App scheitert, weil Android den Bestaetigungsdialog im Kiosk nicht zeigen kann.
+     */
+    fun btEinstellungen(a: Activity): Boolean {
+        val i = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pkg = try { i.resolveActivity(a.packageManager)?.packageName } catch (_: Exception) { null } ?: return false
+        if (istOwner(a)) try {
+            val pm = a.packageManager
+            val frei = listOf(a.packageName, pkg, "com.android.settings", "com.android.bluetooth", "com.google.android.bluetooth")
+                .distinct().filter { it == a.packageName || try { pm.getPackageInfo(it, 0); true } catch (_: Exception) { false } }
+            dpm(a).setLockTaskPackages(admin(a), frei.toTypedArray())
+        } catch (_: Exception) { }
+        return try { a.startActivity(i); true } catch (_: Exception) { false }
+    }
+
     /** Kiosk verlassen (Admin-Menue): Lock Task aus, Startbildschirm wieder frei waehlbar. */
     fun aus(a: Activity) {
         try { a.stopLockTask() } catch (_: Exception) { }
