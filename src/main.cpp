@@ -4367,7 +4367,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     JsonArray a = out["results"].to<JsonArray>();
     for (int i = 0; i < n; i++) {
       JsonObject o = a.add<JsonObject>();
-      o["ssid"] = WiFi.SSID(i); o["rssi"] = WiFi.RSSI(i); o["channel"] = WiFi.channel(i);
+      o["ssid"] = WiFi.SSID(i); o["rssi"] = WiFi.RSSI(i); o["channel"] = WiFi.channel(i); o["bssid"] = WiFi.BSSIDstr(i);
       o["auth"] = WiFi.encryptionType(i) == ENC_TYPE_NONE ? 0 : 1;
     }
     WiFi.scanDelete();

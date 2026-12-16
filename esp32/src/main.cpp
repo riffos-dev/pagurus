@@ -815,7 +815,9 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
   if (m == "wifi.scan") {
     int n = WiFi.scanNetworks();
     JsonArray a = o["results"].to<JsonArray>();
-    for (int i = 0; i < n; i++) { JsonObject x = a.add<JsonObject>(); x["ssid"] = WiFi.SSID(i); x["rssi"] = WiFi.RSSI(i); }
+    for (int i = 0; i < n; i++) { JsonObject x = a.add<JsonObject>(); x["ssid"] = WiFi.SSID(i); x["rssi"] = WiFi.RSSI(i);
+      x["channel"] = WiFi.channel(i); x["bssid"] = WiFi.BSSIDstr(i); x["auth"] = WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? 0 : 1; }
+    WiFi.scanDelete();
     return 0;
   }
   if (m == "ws.getstatus") { wsrpc::status(o); return 0; }
