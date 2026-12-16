@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 16. Dezember 2026 · 294 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
+Stand: 16. Dezember 2026 · 295 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 16. Dezember 2026 · 294 Einträge · 26 Tage (20. November 2026 bis 16. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.39.0 | 15. Dezember 2026 |
-| Pagurus Cloud | 1.91.0 | 16. Dezember 2026 |
+| Pagurus Cloud | 1.91.1 | 16. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2542,3 +2542,9 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   **WLAN-Suche am Gerät** zeigt, welche Netze es an seinem Platz wie stark sieht, und meldet einen stärkeren AP im
   selben Netz.
 - **Netz durchsuchen:** findet Shellys (Gen1 und Gen2+) auch außerhalb der Cloud, mit Hinweis, ob schon eingebunden.
+
+#### Pagurus Cloud 1.91.1
+
+- **Shelly-Konfigurator, WLAN-Suche:** Der Hinweis auf einen stärkeren AP kommt jetzt auch bei RiffOS-Geräten, deren
+  Suche keine BSSID liefert (Vergleich mit dem stärksten Signal desselben Netzes). Beispiel: Display Bad hängt mit
+  −80 dBm am AP, sieht aber „SHA“ mit −53 dBm.
