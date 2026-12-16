@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 16. Dezember 2026 · 295 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
+Stand: 16. Dezember 2026 · 296 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -10,7 +10,7 @@ Stand: 16. Dezember 2026 · 295 Einträge · 26 Tage (20. November 2026 bis 16. 
 
 | Produkt | Version | seit |
 |---|---|---|
-| RiffOS-Firmware (Pagurus OS) | 1.39.0 | 15. Dezember 2026 |
+| RiffOS-Firmware (Pagurus OS) | 1.40.0 | 16. Dezember 2026 |
 | Pagurus Cloud | 1.91.1 | 16. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
@@ -2548,3 +2548,26 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - **Shelly-Konfigurator, WLAN-Suche:** Der Hinweis auf einen stärkeren AP kommt jetzt auch bei RiffOS-Geräten, deren
   Suche keine BSSID liefert (Vergleich mit dem stärksten Signal desselben Netzes). Beispiel: Display Bad hängt mit
   −80 dBm am AP, sieht aber „SHA“ mit −53 dBm.
+
+#### Pagurus OS 1.40.0
+
+- **Neu: JSON-RPC per WebSocket wie Shelly Gen2+** (`src/wsrpc.h`, gemeinsam für ESP8266 und ESP32). Shellys mit
+  RiffOS reagieren damit so schnell wie Original-Shellys: Befehl und Rückmeldung laufen über eine offene
+  Verbindung statt über MQTT oder je Befehl eine neue HTTP-Anfrage.
+  - **Eingehend** `ws://<IP>/rpc`: Anfragen `{id, src, method, params}` wie per HTTP/MQTT. Wer einmal mit `src`
+    gefragt hat, bekommt auf dieser Verbindung `NotifyStatus` (sofort nach jeder Änderung, sonst alle 15 s bei
+    Messgeräten bzw. 60 s/30 s) und `NotifyEvent` (Tasten, Schaltvorgänge). Ping/Pong, bis zu 3 Verbindungen
+    (ESP32: 4), Nachrichten bis 4 KB (ESP32: 16 KB).
+  - **Ausgehend** `Ws.SetConfig {"config":{"enable":true,"server":"ws://host:port/pfad"}}`: das Gerät verbindet
+    sich selbst (z. B. mit der Pagurus Cloud `/shelly/ws/<schlüssel>`), meldet sich mit `NotifyFullStatus` und
+    beantwortet Befehle auf derselben Verbindung. Neuer Versuch nach 5 s … 60 s, Lebenszeichen alle 30 s. Nur
+    `ws://` (kein TLS, spart RAM). `Ws.GetConfig`, `Ws.GetStatus` (Verbindung, Zähler, letzter Fehler); beides
+    auch in `Shelly.GetStatus`/`GetConfig` unter `ws`.
+  - **Anmeldung** bei gesetztem Gerätepasswort wie Shelly: Digest SHA-256 im Feld `auth` jeder Anfrage, sonst
+    Fehler 401 mit Aufforderung (nonce, realm = Geräte-ID). `Shelly.GetDeviceInfo` geht ohne.
+  - `Shelly.GetDeviceInfo` meldet `ws: true` – die Cloud (ab 1.82.0) baut dann von selbst die WebSocket-Verbindung
+    auf und nimmt den schnellsten Weg (WebSocket > MQTT > HTTP). MQTT bleibt unverändert erhalten, auch auf den
+    1-MB-Geräten (RF Bridge, Plug 1M, SP112 – passt in den Speicher).
+  - Nicht beim Shelly H&T (schläft fast immer).
+- WLAN-Suche (`WiFi.Scan`) liefert BSSID und Kanal – der Shelly-Konfigurator der Cloud zeigt damit, welcher AP
+  stärker ist (ESP8266 + ESP32).
