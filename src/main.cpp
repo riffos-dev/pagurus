@@ -62,6 +62,9 @@
 // JSON-RPC per WebSocket wie Gen2 (src/wsrpc.h) – nicht beim H&T (schlaeft fast immer)
 #define HAS_WS (!HAS_HT)
 #if HAS_WS
+#if FLASH_1M
+#define WS_NO_OUT                       // 1 MB: nur eingehend (Platz fuer Loader + Update)
+#endif
 #include "wsrpc.h"
 bool wsDirty = false;                       // Zustand geaendert: NotifyStatus per WebSocket nachschieben
 #endif
