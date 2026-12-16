@@ -798,9 +798,10 @@ def _haus_ok(p, tid):
 async def wd_heiz(tok: str, request: Request):
     """Seite Heizung & Bad (wie AZ-Touch): Warmwasser-Logik, Zirkulation, Heizluefter Bad."""
     p = _panel(tok, request)
-    if not panel.bad_on(p):
+    heiz = (panel.inner_cfg(p) or {}).get("heiz")
+    if not panel.bad_on(p) and not (heiz or {}).get("ww_ip"):     # Lesen auch fuer die Warmwasser-Kachel (Temperatur-Seite)
         raise HTTPException(403, "Heizung & Bad ist für diese Tafel nicht eingeschaltet")
-    return await asyncio.to_thread(heizbad.state, (panel.inner_cfg(p) or {}).get("heiz"))
+    return await asyncio.to_thread(heizbad.state, heiz)
 
 
 @app.post("/wd/{tok}/heiz")

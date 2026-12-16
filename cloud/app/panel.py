@@ -288,6 +288,7 @@ def door_state(p, tok):
         st["haus"] = bool(ic.get("haus"))
         st["bad"] = bool(ic.get("bad"))
         st["notuer"] = bool(ic.get("notuer"))
+        st["ww"] = bool((ic.get("heiz") or {}).get("ww_ip"))   # Warmwasser auf der Temperatur-Seite
         if ic.get("wake"):
             import heizbad
             st["wake"] = heizbad.WAKE.get(p["id"], 0)
