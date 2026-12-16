@@ -194,6 +194,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        ui.removeCallbacks(btZurueck)
         vollbild()
         web.onResume()
         if (cfg.kiosk && !kioskPause && cfg.eingerichtet) Kiosk.an(this)
@@ -315,6 +316,17 @@ class MainActivity : Activity() {
 
     fun btKoppeln() = BtKoppeln(this).zeigen()
 
+    /** Lautsprecher koppeln ueber die Bluetooth-Einstellungen von Android (Koppel-Dialog funktioniert dort);
+     *  nach 5 Minuten kommt die Tuer-Seite von selbst zurueck. */
+    private val btZurueck = Runnable {
+        try { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+    }
+    fun btEinstellungen() {
+        Kiosk.btErlauben(this)
+        if (Kiosk.btEinstellungen(this)) { ui.removeCallbacks(btZurueck); ui.postDelayed(btZurueck, 5 * 60_000L) }
+        else btKoppeln()
+    }
+
     fun adminFragen() {
         val p = feld("PIN", "", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
         AlertDialog.Builder(this).setTitle("Admin-PIN").setView(spalte(p))
@@ -331,7 +343,7 @@ class MainActivity : Activity() {
             if (kioskPause || !cfg.kiosk) "Kiosk wieder einschalten" else "Kiosk beenden",
             "Android-Einstellungen öffnen",
             "Bluetooth-Lautsprecher koppeln (Radio)",
-            "Bluetooth-Einstellungen (Android)",
+            "Bluetooth-Liste der App (Ersatz)",
             "Kiosk dauerhaft aus (Device Owner entfernen)",
             "Info")
         AlertDialog.Builder(this).setTitle("Türspion ${BuildConfig.VERSION_NAME}" + if (owner) "" else " · kein Device Owner")
@@ -344,9 +356,8 @@ class MainActivity : Activity() {
                          else { kioskPause = true; Kiosk.aus(this) }
                     4 -> { kioskPause = true; Kiosk.aus(this)
                            try { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { } }
-                    5 -> btKoppeln()
-                    6 -> { kioskPause = true; Kiosk.aus(this)
-                           try { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { } }
+                    5 -> btEinstellungen()
+                    6 -> btKoppeln()
                     7 -> { cfg.kiosk = false; kioskPause = true; Kiosk.ownerEntfernen(this) }
                     8 -> AlertDialog.Builder(this).setTitle("Info").setMessage(
                         "Version ${BuildConfig.VERSION_NAME}\nSeite: ${cfg.url()}\nDevice Owner: ${if (owner) "ja" else "nein"}\n" +
@@ -388,5 +399,5 @@ class JsBridge(private val a: MainActivity) {
     @JavascriptInterface fun radioVol(pct: Int) = a.runOnUiThread { a.radio.laut(pct) }
     @JavascriptInterface fun radioState(): String = a.radio.json()
     /** Bluetooth-Lautsprecher koppeln (Dialog der App, Kiosk bleibt an) */
-    @JavascriptInterface fun bt() = a.runOnUiThread { a.btKoppeln() }
+    @JavascriptInterface fun bt() = a.runOnUiThread { a.btEinstellungen() }
 }
