@@ -38,6 +38,11 @@ typedef BearSSL::WiFiClientSecure WiFiClientSecure;
 #include <mbedtls/sha256.h>
 #endif
 #include <DNSServer.h>
+#ifdef ESP8266
+#define SCAN_AUTH_OPEN ENC_TYPE_NONE
+#else
+#define SCAN_AUTH_OPEN WIFI_AUTH_OPEN
+#endif
 #include <Preferences.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
@@ -816,7 +821,7 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     int n = WiFi.scanNetworks();
     JsonArray a = o["results"].to<JsonArray>();
     for (int i = 0; i < n; i++) { JsonObject x = a.add<JsonObject>(); x["ssid"] = WiFi.SSID(i); x["rssi"] = WiFi.RSSI(i);
-      x["channel"] = WiFi.channel(i); x["bssid"] = WiFi.BSSIDstr(i); x["auth"] = WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? 0 : 1; }
+      x["channel"] = WiFi.channel(i); x["bssid"] = WiFi.BSSIDstr(i); x["auth"] = WiFi.encryptionType(i) == SCAN_AUTH_OPEN ? 0 : 1; }
     WiFi.scanDelete();
     return 0;
   }
