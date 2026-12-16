@@ -30,7 +30,9 @@ DEFAULT_SENDER = [
     {"n": "Klassik Radio", "u": "https://live.streams.klassikradio.de/klassikradio-deutschland/stream/mp3"},
     {"n": "Schlagerparadies", "u": "https://webstream.schlagerparadies.de/schlagerparadies128.mp3"},
 ]
-SEARCH_URL = "https://de1.api.radio-browser.info/json/stations/search"
+# Spiegel des Verzeichnisses – der Reihe nach, falls einer gerade nicht antwortet
+SEARCH_HOSTS = ("de1.api.radio-browser.info", "de2.api.radio-browser.info", "fi1.api.radio-browser.info",
+                "all.api.radio-browser.info")
 UA = "RiffOS-Cloud/1.0"
 
 
@@ -91,9 +93,17 @@ def search(text, limit=40):
         return []
     qs = urllib.parse.urlencode({"name": text, "limit": limit, "hidebroken": "true", "order": "clickcount",
                                  "reverse": "true"})
-    req = urllib.request.Request(f"{SEARCH_URL}?{qs}", headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        data = json.load(r)
+    data, err = None, None
+    for host in SEARCH_HOSTS:
+        req = urllib.request.Request(f"https://{host}/json/stations/search?{qs}", headers={"User-Agent": UA})
+        try:
+            with urllib.request.urlopen(req, timeout=8) as r:
+                data = json.load(r)
+            break
+        except Exception as e:          # naechsten Spiegel versuchen
+            err = e
+    if data is None:
+        raise err
     out = []
     for s in data:
         u = s.get("url_resolved") or s.get("url") or ""
