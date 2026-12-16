@@ -1,5 +1,16 @@
 # Änderungen
 
+## Pagurus Cloud 1.93.0
+- **Neu: Radio auf den Tablets.** Neue Tafel-Einstellung *Radio* (bei Wandtafeln mit Haussteuerung): die Leiste
+  unten bekommt die Seite **📻 Radio** mit Senderkacheln, laufendem Sender samt Liedtitel, Lautstärke und Stopp.
+  Abgespielt wird in der Türspion-App (ab 1.3.0) – ist ein Bluetooth-Lautsprecher verbunden, kommt der Ton dort heraus.
+  - Senderliste je Tafel: leer = Grundliste (NDR 2, NDR 1, NDR Info, N-JOY, ffn, Antenne Niedersachsen, Radio Hamburg,
+    Bremen Eins/Vier, Deutschlandfunk, 1LIVE, delta radio, RADIO BOB!, Klassik Radio, Schlagerparadies). In der Cloud
+    als Textfeld „Name | Stream-Adresse“, am Tablet mit **＋ Sender** (Suche im freien Verzeichnis radio-browser.info,
+    Probehören, Hinzufügen mit Senderlogo) und **✎ Bearbeiten** (verschieben, entfernen).
+  - **🔵 Bluetooth** öffnet am Tablet das Koppeln eines Lautsprechers, ohne den Kiosk zu verlassen.
+  - Neue Endpunkte `GET /wd/<tafel>/radio/search?q=` und `POST /wd/<tafel>/radio` (Senderliste); `door` liefert `radio`.
+
 ## Pagurus Cloud 1.92.0
 - **Neu: Seite „Heizung & Bad“ für Tablets** (Türspion-App/Haussteuerung, `heizbad.py`). Dieselbe Anzeige und
   Bedienung wie das AZ-Touch-Display: Speicher (Soll, Pumpe), Kessel (Rücklauf, Brenner, Fühlerstörung), Öl heute,
@@ -37,17 +48,6 @@
   - Nicht beim Shelly H&T (schläft fast immer).
 - WLAN-Suche (`WiFi.Scan`) liefert BSSID und Kanal – der Shelly-Konfigurator der Cloud zeigt damit, welcher AP
   stärker ist (ESP8266 + ESP32).
-
-## Pagurus Cloud 1.93.0
-- **Neu: Radio auf den Tablets.** Neue Tafel-Einstellung *Radio* (bei Wandtafeln mit Haussteuerung): die Leiste
-  unten bekommt die Seite **📻 Radio** mit Senderkacheln, laufendem Sender samt Liedtitel, Lautstärke und Stopp.
-  Abgespielt wird in der Türspion-App (ab 1.3.0) – ist ein Bluetooth-Lautsprecher verbunden, kommt der Ton dort heraus.
-  - Senderliste je Tafel: leer = Grundliste (NDR 2, NDR 1, NDR Info, N-JOY, ffn, Antenne Niedersachsen, Radio Hamburg,
-    Bremen Eins/Vier, Deutschlandfunk, 1LIVE, delta radio, RADIO BOB!, Klassik Radio, Schlagerparadies). In der Cloud
-    als Textfeld „Name | Stream-Adresse“, am Tablet mit **＋ Sender** (Suche im freien Verzeichnis radio-browser.info,
-    Probehören, Hinzufügen mit Senderlogo) und **✎ Bearbeiten** (verschieben, entfernen).
-  - **🔵 Bluetooth** öffnet am Tablet das Koppeln eines Lautsprechers, ohne den Kiosk zu verlassen.
-  - Neue Endpunkte `GET /wd/<tafel>/radio/search?q=` und `POST /wd/<tafel>/radio` (Senderliste); `door` liefert `radio`.
 
 ## Pagurus Cloud 1.91.1
 - **Shelly-Konfigurator, WLAN-Suche:** Der Hinweis auf einen stärkeren AP kommt jetzt auch bei RiffOS-Geräten, deren
