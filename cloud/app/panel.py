@@ -292,9 +292,12 @@ def door_state(p, tok):
             import heizbad
             st["wake"] = heizbad.WAKE.get(p["id"], 0)
             st["awake"] = heizbad.awake(ic["wake"])
+<<<<<<< HEAD
         if ic.get("radio"):                              # Internetradio-Seite (Abspielen macht die Tuerspion-App)
             import radio
             st["radio"] = radio.sender(ic)
+=======
+>>>>>>> origin/main
         if (inner_cfg(p) or {}).get("post"):            # Telegram-Nachrichten mit Quittung (tafelpost.py)
             try:
                 import tafelpost
@@ -441,16 +444,23 @@ LIGHT_NAME = re.compile(r"licht|lampe|leuchte|led|spot|strahler|beleuchtung|ligh
 def _clean_haus(c):
     """Einstellungen einer Station drinnen: haus = Haussteuerung, post = Telegram-Nachrichten anzeigen (tafelpost),
     bad = Seite Heizung & Bad wie das AZ-Touch (heizbad.py) mit Quellen heiz, notuer = keine Tuer-Seite und keine
+<<<<<<< HEAD
     Klingel, wake = Eingaenge ("Geraet|input:N", z. B. Bewegungsmelder), die das Tablet hell machen,
     radio = Internetradio-Seite (radio.py) mit eigener Senderliste sender [{n, u, i?}]."""
     import heizbad
     out = {k: True for k in ("haus", "post", "bad", "notuer", "radio") if c.get(k)}
+=======
+    Klingel, wake = Eingaenge ("Geraet|input:N", z. B. Bewegungsmelder), die das Tablet hell machen."""
+    import heizbad
+    out = {k: True for k in ("haus", "post", "bad", "notuer") if c.get(k)}
+>>>>>>> origin/main
     h = heizbad.clean(c.get("heiz"))
     if h:
         out["heiz"] = h
     w = heizbad.clean_wake(c.get("wake"))
     if w:
         out["wake"] = w
+<<<<<<< HEAD
     if "sender_text" in c:                       # Textfeld der Tafel-Einstellung („Name | Adresse“ je Zeile)
         import radio
         lst = radio.parse_text(c.get("sender_text"))
@@ -461,6 +471,8 @@ def _clean_haus(c):
         lst = radio.clean_sender(c.get("sender"))
         if lst:
             out["sender"] = lst
+=======
+>>>>>>> origin/main
     return out or None
 
 

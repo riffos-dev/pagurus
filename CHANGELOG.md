@@ -32,7 +32,8 @@
     Fehler 401 mit Aufforderung (nonce, realm = Geräte-ID). `Shelly.GetDeviceInfo` geht ohne.
   - `Shelly.GetDeviceInfo` meldet `ws: true` – die Cloud (ab 1.82.0) baut dann von selbst die WebSocket-Verbindung
     auf und nimmt den schnellsten Weg (WebSocket > MQTT > HTTP). MQTT bleibt unverändert erhalten, auch auf den
-    1-MB-Geräten (RF Bridge, Plug 1M, SP112 – passt in den Speicher).
+    1-MB-Geräten (RF Bridge, Plug 1M, SP112). Dort gibt es nur den eingehenden WebSocket, sonst passen Firmware und
+    Loader beim Update nicht mehr nebeneinander.
   - Nicht beim Shelly H&T (schläft fast immer).
 - WLAN-Suche (`WiFi.Scan`) liefert BSSID und Kanal – der Shelly-Konfigurator der Cloud zeigt damit, welcher AP
   stärker ist (ESP8266 + ESP32).

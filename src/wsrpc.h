@@ -366,6 +366,7 @@ inline void attach(WebServer& server) {
 #endif
 
 // ---------- ausgehend ----------
+#ifndef WS_NO_OUT
 static bool parseUrl(const String& u, String& host, uint16_t& port, String& path) {
   if (!u.startsWith("ws://")) return false;
   String r = u.substring(5);
@@ -443,6 +444,12 @@ static void outLoop() {
   if (millis() - k->lastRx > 95000) { closeConn(*k); outFail("Gegenstelle antwortet nicht mehr"); }
 }
 
+#else
+static Conn* outConn() { return nullptr; }
+static void outLoop() {}
+static void outFail(const String&) {}
+#endif
+
 // ---------- oeffentlich ----------
 inline void begin(const String& devId, const String& pass, RpcFn rpc, FullFn full) {
   devIdP = &devId; passP = &pass; rpcFn = rpc; fullFn = full;
@@ -496,6 +503,10 @@ inline void status(JsonObject o) {
 
 // Ws.SetConfig: true = uebernommen (Hauptprogramm speichert), sonst err
 inline bool setConfig(JsonVariantConst c, String& err) {
+#ifdef WS_NO_OUT
+  (void)c; err = "Ausgehender WebSocket fehlt auf diesem Gerät (1 MB Flash) – eingehend ws://<IP>/rpc geht";
+  return false;
+#else
   if (!c.is<JsonObjectConst>()) { err = "config fehlt"; return false; }
   bool en = c["enable"].is<bool>() ? c["enable"].as<bool>() : outEnable;
   String srv = c["server"].is<const char*>() ? String(c["server"].as<const char*>()) : outServer;
@@ -507,6 +518,7 @@ inline bool setConfig(JsonVariantConst c, String& err) {
   outEnable = en; outServer = srv;
   if (ch) restartOut();
   return true;
+#endif
 }
 
 }  // namespace wsrpc
