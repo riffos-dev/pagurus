@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 16. Dezember 2026 · 293 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
+Stand: 16. Dezember 2026 · 294 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 16. Dezember 2026 · 293 Einträge · 26 Tage (20. November 2026 bis 16. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.39.0 | 15. Dezember 2026 |
-| Pagurus Cloud | 1.90.0 | 16. Dezember 2026 |
+| Pagurus Cloud | 1.91.0 | 16. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2521,3 +2521,24 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Shelly Gen2+ `WiFi.ListAPClients` ab und merkt sich je MAC die Portweiterleitung. Karte und Rollo-Dialog öffnen
   dann `http://<IP des Extenders>:<Port>/`, der Tooltip nennt den Extender. Der Port wird laufend erneuert, weil er
   sich nach einem Neustart ändern kann. Abschalten mit `APCLIENTS=0`.
+
+#### Pagurus Cloud 1.91.0
+
+- **Neu: Shelly-Konfigurator** (*Einstellungen → Shelly*). Einstellungen der Shellys an einer Stelle lesen und setzen:
+  Name, WLAN 1 und 2 (DHCP/statisch), Roaming, Access Point mit Range-Extender, MQTT (Broker der Cloud und
+  Präfix = Geräte-ID per Knopf), Shelly Cloud an/aus, ausgehender WebSocket an diese Cloud, Zeitzone/SNTP,
+  Gerätepasswort setzen/entfernen, Firmware prüfen/aktualisieren (stabil/Beta), Neustart. Geändert wird nur, was
+  im Formular geändert wurde; leeres Passwortfeld = bleibt. Passwörter werden nicht gespeichert (außer dem
+  Gerätepasswort, das sich die Cloud für ihre eigene Verbindung merkt).
+- Geräte der Cloud gehen über ihren schnellsten Weg (WebSocket > MQTT > HTTP), auch Geräte hinter dem Range-Extender
+  eines anderen Shelly. Andere Shellys über ihre Adresse, auch `IP:Port` einer Range-Extender-Weiterleitung
+  (z. B. `192.168.3.81:10708`) – Gen2/3/4 und RiffOS per `/rpc`, Gen1 mit Original-Firmware per `/settings`.
+- **Range-Extender:** Am Eltern-Shelly stehen die Geräte an seinem AP mit Adresse und Weiterleitung, per Klick öffnen.
+- **Mehrere Geräte auf einmal:** Auswahl in der Liste, angehakte Bereiche (MQTT, Shelly Cloud, WebSocket, Roaming,
+  Ersatz-WLAN, Zeit, danach Neustart/Firmware) werden je Gerät gesetzt, Ergebnis je Schritt. Was ein Gerät nicht
+  kennt (z. B. Shelly Cloud bei RiffOS), wird übersprungen.
+- **Empfang prüfen:** fragt alle Geräte ab (dBm, AP/BSSID, Kanal), Einstufung gut/mittel/schwach/kritisch, Liste der
+  schwachen Geräte, Übersicht je Access Point (Anzahl, schwache, Durchschnitt) mit eigenen AP-Namen.
+  **WLAN-Suche am Gerät** zeigt, welche Netze es an seinem Platz wie stark sieht, und meldet einen stärkeren AP im
+  selben Netz.
+- **Netz durchsuchen:** findet Shellys (Gen1 und Gen2+) auch außerhalb der Cloud, mit Hinweis, ob schon eingebunden.
