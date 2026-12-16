@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.91.1
+- **Shelly-Konfigurator, WLAN-Suche:** Der Hinweis auf einen stärkeren AP kommt jetzt auch bei RiffOS-Geräten, deren
+  Suche keine BSSID liefert (Vergleich mit dem stärksten Signal desselben Netzes). Beispiel: Display Bad hängt mit
+  −80 dBm am AP, sieht aber „SHA“ mit −53 dBm.
+
 ## Pagurus Cloud 1.91.0
 - **Neu: Shelly-Konfigurator** (*Einstellungen → Shelly*). Einstellungen der Shellys an einer Stelle lesen und setzen:
   Name, WLAN 1 und 2 (DHCP/statisch), Roaming, Access Point mit Range-Extender, MQTT (Broker der Cloud und
