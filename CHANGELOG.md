@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.90.0
+- **„Gerät öffnen“ für Geräte hinter einem Shelly-Range-Extender.** Hängt ein Gerät im WLAN eines anderen Shelly
+  (z. B. 192.168.33.80 am AP „Fichero1“), führte der Link ins Leere. Die Cloud fragt jetzt alle 5 Minuten bei allen
+  Shelly Gen2+ `WiFi.ListAPClients` ab und merkt sich je MAC die Portweiterleitung. Karte und Rollo-Dialog öffnen
+  dann `http://<IP des Extenders>:<Port>/`, der Tooltip nennt den Extender. Der Port wird laufend erneuert, weil er
+  sich nach einem Neustart ändern kann. Abschalten mit `APCLIENTS=0`.
+
 ## Pagurus Cloud 1.89.1
 - **Drucker: Name im Netz „RiffOS“ statt Rechnername.** AirPrint/mDNS zeigt den Drucker jetzt als
   „<Druckername> @ RiffOS“ mit Adresse `RiffOS.local` (bisher „brother @ hermitcloud“). Einstellbar über

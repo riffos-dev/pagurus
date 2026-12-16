@@ -26,6 +26,7 @@ from fastapi.responses import RedirectResponse, FileResponse, JSONResponse, Plai
 
 import addon_tuya
 import adopt
+import apclients
 import anwesenheit
 import blu
 import cameras
@@ -322,6 +323,7 @@ def startup():
     tafelpost.start()                           # Telegram-Nachrichten an die Tafeln, mit „Gelesen“
     BUS.start()
     shellyws.start(BUS, on_frame)               # Shelly Gen2+ per WebSocket (schnellster Weg), HTTP-Abfrage als Reserve
+    apclients.start(BUS)                        # Geraete hinter Shelly-Range-Extender: Adresse fuer „Geraet oeffnen“
     engine.start(BUS)
     localrules.start(BUS)                       # Regeln/Zeitplaene im RiffOS-Geraet (Cloud = Editor)
     shade.start(BUS)
@@ -433,6 +435,10 @@ def dev_row(r, latest=None):
         "locked": bool(r["locked"]),
         "via": shellyws.via(r["id"]),               # Weg der Meldungen: ws, wso, mqtt, http
     }
+    ap = apclients.lookup(r["mac"]) if r["mac"] else None
+    if ap:                                        # hinter Shelly-Range-Extender: nur ueber Portweiterleitung erreichbar
+        out["web"] = ap["url"]
+        out["ap_via"] = ap["via"]
     if r["push"]:                                 # Taster/Tueroeffner: Knopf statt An/Aus
         out["push"] = r["push"]
         out["push_label"] = r["push_label"] or "Öffnen"

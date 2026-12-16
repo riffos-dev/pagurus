@@ -47,6 +47,10 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
 - **Immer der schnellste Weg:** zu jedem Shelly Gen2+ hält die Cloud einen **WebSocket** offen (Meldungen und Tasten
   sofort, Befehle direkt, ohne MQTT-Einrichtung). Fällt er aus, übernehmen MQTT und zuletzt HTTP – automatisch.
   Geräte in anderen Netzen/VLANs verbinden sich auf Wunsch selbst mit der Cloud (ausgehender WebSocket)
+- **Hinter einem Shelly-Range-Extender:** Geräte im WLAN eines anderen Shelly (192.168.33.x …) sind nur über die
+  Portweiterleitung des Extenders erreichbar. Die Cloud fragt alle 5 Minuten `WiFi.ListAPClients` ab, „Gerät öffnen“
+  führt dann auf `http://<IP des Extenders>:<Port>/`. Am besten verbinden sich solche Geräte per ausgehendem
+  WebSocket mit der Cloud. `APCLIENTS=0` schaltet die Abfrage ab
 - **Automatik:** Zeitpläne (Uhrzeit oder Sonnenauf-/untergang ± Minuten, Wochentage, Gerät oder Raum) und
   **Regeln** (Wenn Leistung/Schalter/Ereignis/offline/fertig/URL-Aufruf → schalten, verzögert, automatisch
   wieder aus, Push), mit Zeitfenster; Rollläden: öffnen, schließen oder auf Position; Dimmer und Lampen:
