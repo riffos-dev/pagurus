@@ -1,5 +1,20 @@
 # Änderungen
 
+## Pagurus Cloud 1.92.0
+- **Neu: Seite „Heizung & Bad“ für Tablets** (Türspion-App/Haussteuerung, `heizbad.py`). Dieselbe Anzeige und
+  Bedienung wie das AZ-Touch-Display: Speicher (Soll, Pumpe), Kessel (Rücklauf, Brenner, Fühlerstörung), Öl heute,
+  Leitungstemperatur, Tasten Boost und Zirkulation; daneben der Heizlüfter Bad mit Raumtemperatur, Lüfter/Heizt/
+  Fenster, Status, Soll −/+ (schreibt erst 1,5 s nach der letzten Taste), Betrieb und Boost bzw. „Störung
+  quittieren“. Die Cloud fragt Warmwasser-Logik, Zirkulation und Heizlüfter-KVS ab (alle Tablets teilen sich eine
+  Abfrage) und schreibt nur `hl_cfg`/`hl_cmd` – die Regelung bleibt im Script.
+  Einschalten bei der Tafel: *Einstellungen → Wandtafeln → Bearbeiten → Heizung & Bad*, Adressen per
+  „vom AZ-Touch übernehmen“.
+- **Ohne Tür und Klingel:** Tafel-Einstellung für Tablets, die kein Türspion sind (z. B. im Bad) – keine
+  Tür-Seite, keine Klingel, keine Kamera-Abfrage.
+- **Hell bei Bewegung:** Bei der Tafel Eingänge wählen (z. B. Bewegungsmelder am Dimmer, Eingang 1). Meldet der
+  Eingang „an“, wird das Tablet sofort hell und bleibt hell, solange er an ist; danach dimmt es wie gewohnt.
+  Test: `POST /api/panels/<id>/wake`.
+
 ## Pagurus OS 1.40.0
 - **Neu: JSON-RPC per WebSocket wie Shelly Gen2+** (`src/wsrpc.h`, gemeinsam für ESP8266 und ESP32). Shellys mit
   RiffOS reagieren damit so schnell wie Original-Shellys: Befehl und Rückmeldung laufen über eine offene

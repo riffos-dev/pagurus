@@ -16,6 +16,7 @@ import blu
 import cameras
 import denon
 import elevate
+import heizbad
 import fritz
 import history
 import matter
@@ -337,6 +338,7 @@ class Bus:
             elif comp.startswith("input:"):
                 if live:
                     history.on_input(dev, comp, d)       # Eingang im Schaltermodus (Kontakt) fuer den Verlauf
+                    heizbad.on_input(dev, comp, d)       # Bewegungsmelder o. Ae.: Tablets aufwecken
                     seen(dev)
             elif live:
                 seen(dev)
@@ -904,6 +906,7 @@ def on_frame(dev, m, p, via="mqtt"):
                 roomctl.on_number(dev, k, v)
             elif isinstance(v, dict) and k.startswith("input:"):
                 history.on_input(dev, k, v)
+                heizbad.on_input(dev, k, v)
         seen(dev)
 
 

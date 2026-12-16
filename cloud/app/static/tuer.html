@@ -79,6 +79,7 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
 /* Haussteuerung (Tafel-Einstellung): Leiste unten, Seiten Räume/Licht/Rollos über dem Türspion */
 #nav{display:none;position:fixed;left:0;right:0;bottom:0;height:4.4rem;padding:.45rem .8rem;gap:.6rem;background:#0d1318;border-top:1px solid #1e2730;z-index:4}
 body.hm #nav{display:flex}body.hm #app{height:calc(100vh - 4.4rem)}
+body.hm.nav1 #nav{display:none}body.hm.nav1 #hs{bottom:0}
 #nav .n{flex:1;display:flex;align-items:center;justify-content:center;gap:.5rem;border-radius:.8rem;font-size:1.2rem;font-weight:600;color:var(--m)}
 #nav .n span{font-size:1.5rem}#nav .n.a{background:var(--c2);color:var(--fg)}
 #nav .n.ring{background:var(--e);color:#fff;animation:p 1s ease-in-out infinite}
@@ -123,6 +124,33 @@ body.hm #nav{display:flex}body.hm #app{height:calc(100vh - 4.4rem)}
 #pok{background:#2a8a4a;color:#fff;font-size:1.8rem;padding:1.1rem}#pok.dis{opacity:.5;pointer-events:none}
 #bov{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;flex-direction:column;gap:1.2rem;z-index:6}
 #bov .n{font-size:1.4rem;font-weight:600}#bov .v{font-size:3rem;font-weight:700}#bov input{width:70vw;height:3rem;accent-color:#f2c94c}
+/* Heizung & Bad (Tafel-Einstellung „bad“, wie das AZ-Touch-Display) */
+.hzb{display:grid;grid-template-columns:repeat(auto-fit,minmax(22rem,1fr));gap:.8rem;height:100%}
+.hzc{background:var(--c);border-radius:1rem;padding:.9rem 1rem;display:flex;flex-direction:column;gap:.7rem;min-height:0}
+.hzc h3{margin:0;font-size:.85rem;letter-spacing:.08em;color:var(--m);font-weight:600;display:flex;justify-content:space-between}
+.hzc h3 span{letter-spacing:0;font-weight:500}
+.hv{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+.hv>div{background:var(--c2);border-radius:.8rem;padding:.7rem .8rem;position:relative}
+.hv .l{color:var(--m);font-size:1rem}.hv .v{font-size:2.6rem;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}.hv .v small{font-size:1.2rem;color:var(--m);font-weight:400;margin-left:.15rem}
+.hv .s{color:var(--m);font-size:.95rem}.hv .s.e{color:var(--e)}
+.hv .fl{position:absolute;right:.7rem;top:.7rem;font-size:.85rem;padding:.15rem .5rem;border-radius:.4rem;background:#0004;color:var(--m)}
+.hv .fl.on{background:#1b3247;color:#7fc8f8}.hv .fl.burn{background:#47301d;color:#f0a35e}
+.bar{height:.35rem;background:#0006;border-radius:.2rem;margin-top:.4rem;position:relative}.bar i{display:block;height:100%;border-radius:.2rem}
+.bar b{position:absolute;top:-.25rem;width:.18rem;height:.85rem;background:var(--fg)}
+.hl{display:flex;justify-content:space-between;align-items:baseline;background:var(--c2);border-radius:.8rem;padding:.6rem .8rem;font-size:1.05rem}.hl b{font-size:1.4rem}
+.hk{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:auto}
+.hk .b{padding:1rem .4rem;font-size:1.35rem;line-height:1.2}.hk .b small{display:block;font-size:1rem;font-weight:400;opacity:.85}
+.hk .b.boost{background:#8a2a24;color:#fff}.hk .b.zirk{background:#1f6b5c;color:#fff}.hk .b.amber{background:#8a6a12;color:#fff}
+.bt{display:flex;align-items:center;gap:1rem}
+.bt .big{font-size:4.2rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.bt .big small{font-size:2rem;color:var(--m)}
+.bt .side{display:flex;flex-direction:column;gap:.3rem;font-size:1.05rem;margin-left:auto}
+.bt .side span{display:flex;align-items:center;gap:.45rem;color:var(--m)}.bt .side span i{width:.7rem;height:.7rem;border-radius:50%;background:#2a3540}
+.bt .side span.on{color:var(--fg)}.bt .side span.on i{background:var(--c-on,#7fc8f8)}
+.hsoll{display:grid;grid-template-columns:4.5rem 1fr 4.5rem;gap:.6rem;align-items:center}
+.hsoll .b{font-size:2.2rem;padding:.55rem 0}.hsoll .t{text-align:center;font-size:1.7rem;font-weight:700}.hsoll .t small{display:block;color:var(--m);font-size:.9rem;font-weight:400}.hsoll .t.pend{color:var(--w)}
+.hst{text-align:center;font-size:1.3rem;font-weight:700;min-height:1.6rem}
+.hst.red{color:var(--e)}.hst.blue{color:#7fc8f8}.hst.orange{color:#f0a35e}.hst.teal{color:#5fd4bd}.hst.dim{color:var(--m)}
+.hzc.busy .hk,.hzc.busy .hsoll{opacity:.6}
 @media (orientation:portrait){#app{grid-template-columns:1fr;grid-template-rows:auto 42vh 1fr}header{grid-column:1}}
 </style></head><body>
 <div id="app">
@@ -165,7 +193,7 @@ const Q=new URLSearchParams(location.search),APP=window.TuerApp||null;
 const DIM_S=+(Q.get('dim')||90),RING_S=+(Q.get('ring')||90),FRAME_MS=+(Q.get('frame')||600);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let TALK=false,TALK_UNTIL=0,PTT=false,CALL=null;
-let D=null,H='',SEQ=-1,REC=[],CAM='',RING=null,LAST=Date.now(),DIMMED=false,PIN='',PV='',BUSY=false,LIVE=false,ERR='';
+let WK=null,D=null,H='',SEQ=-1,REC=[],CAM='',RING=null,LAST=Date.now(),DIMMED=false,PIN='',PV='',BUSY=false,LIVE=false,ERR='';
 
 function clock(){const t=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});$('clock').textContent=t;$('hclock').textContent=t}
 function toast(t,ms){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').style.display='none',ms||4000)}
@@ -173,7 +201,7 @@ const hm=ts=>new Date(ts*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute
 
 // ---- Bildschirm: gedimmt nach DIM_S ohne Beruehrung, hell bei Klingel/Beruehrung
 function wake(){LAST=Date.now();if(DIMMED){DIMMED=false;$('dim').classList.remove('on');try{APP&&APP.hell()}catch(e){}}}
-function idle(){if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&!$('bov').style.display.includes('flex')&&!POST.length&&Date.now()-LAST>DIM_S*1000){
+function idle(){if(D&&D.awake)LAST=Date.now();if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&!$('bov').style.display.includes('flex')&&!POST.length&&Date.now()-LAST>DIM_S*1000){
  DIMMED=true;if(HAUS&&PAGE!=HP[0][0]){go(HP[0][0]);DIMMED=true}$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
 ['touchstart','mousedown','keydown'].forEach(e=>document.addEventListener(e,()=>{if(!DIMMED)LAST=Date.now()},{passive:true,capture:true}));
 let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=5){taps=[];
@@ -183,15 +211,16 @@ let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);t
 async function poll(){for(;;){
  try{const r=await fetch(`/wd/${TOK}/door?after=${SEQ}&h=${H}&timeout=20`,{cache:'no-store'});
   if(!r.ok)throw new Error(r.status==404?'Tafel unbekannt – in der Cloud eine Wandtafel anlegen und an dieses Gerät binden':'Cloud: HTTP '+r.status);
-  const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;hausSet(!!j.haus);
+  const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;hausSet(j);
+  if(j.wake!=null){if(WK!=null&&j.wake>WK)wake();WK=j.wake}
   if(first)REC=j.recent||[];
   for(const e of j.events||[]){REC.push(e);if(e.kind=='ring'&&e.age<30)ring(e)}
   REC=REC.slice(-8);
   if(!CAM||!D.cams.some(c=>c.id==CAM))CAM=(D.cams[0]||{}).id||'';
   render()}catch(e){ERR=e.message||'keine Verbindung zur Cloud';render();await new Promise(r=>setTimeout(r,3000))}}}
 
-function ring(e){const cs=e.cams||[];if(cs.length&&D.cams.some(c=>c.id==cs[0]))CAM=cs[0];
- RING={at:Date.now(),name:e.name||'Klingel',ts:e.ts};wake();LAST=Date.now();if(HAUS)go('tuer');
+function ring(e){if(D&&D.notuer)return;const cs=e.cams||[];if(cs.length&&D.cams.some(c=>c.id==cs[0]))CAM=cs[0];
+ RING={at:Date.now(),name:e.name||'Klingel',ts:e.ts};wake();LAST=Date.now();if(HAUS&&HP.some(x=>x[0]=='tuer'))go('tuer');
  try{APP&&APP.klingel?APP.klingel(e.name||''):gong()}catch(x){}
  talkOn(RING_S);
  render();setTimeout(()=>{if(RING&&Date.now()-RING.at>=RING_S*1000-100){RING=null;render()}},RING_S*1000)}
@@ -386,18 +415,23 @@ async function act(v,pin){if(!D||!D.lock)return;BUSY=true;render();
 // Temperaturen und Tür – jede Seite zeigt alles ihrer Art, nach Räumen. Klingel/Anruf springt zur Tür, beim Dimmen
 // geht es zurück zur ersten Seite.
 let HAUS=false,PAGE='tuer',HS=null,HERR='',HBUSY={},HHOLD=0,HKEY='';
-const HP=[['licht','💡','Licht & Schalter','Licht'],['rollos','▤','Rollos','Rollos'],['heizung','🔥','Heizung','Heizung'],['temp','🌡','Temperaturen','Temperatur'],['tuer','🚪','Tür','Tür']];
+const HP_ALL=[['licht','💡','Licht & Schalter','Licht'],['rollos','▤','Rollos','Rollos'],['heizung','🔥','Heizung','Heizung'],['temp','🌡','Temperaturen','Temperatur'],['tuer','🚪','Tür','Tür']];
+let HP=HP_ALL,HAUSK='';
 const n1=(v,d)=>v==null||isNaN(v)?'–':(+v).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const tcol=t=>t==null?'var(--m)':t<16?'#4ea8ff':t<19?'#7fc8f8':t<=23.5?'#6fd99a':t<=26?'#e0c040':'#e5534b';
 const CST={open:'offen',closed:'zu',opening:'öffnet …',closing:'schließt …',stopped:'gestoppt'};
 const MODE={cool:'Kühlen',heat:'Heizen',dry:'Entfeuchten',fan:'Lüften',auto:'Auto'};
-function hausSet(on){if(on==HAUS)return;HAUS=on;document.body.classList.toggle('hm',on);
+// Seiten nach Tafel-Einstellung: bad = Heizung & Bad (wie AZ-Touch), haus = Haussteuerung, notuer = ohne Tür/Klingel
+function hausSet(d){const k=[!!d.bad,!!d.haus,!!d.notuer].join();if(k==HAUSK)return;HAUSK=k;
+ HP=[...(d.bad?[['bad','🛁','Heizung & Bad','Bad']]:[]),...(d.haus?HP_ALL.slice(0,4):[]),...(d.notuer?[]:HP_ALL.slice(4))];
+ const on=HP.some(x=>x[0]!='tuer');HAUS=on;document.body.classList.toggle('hm',on);document.body.classList.toggle('nav1',HP.length<2);
  $('nav').innerHTML=on?HP.map(([k,i,l,n])=>`<div class="n" id="nv_${k}" onclick="go('${k}')"><span>${i}</span><b>${n}</b></div>`).join(''):'';
  go(on?HP[0][0]:'tuer')}
 function go(p){if(!DIMMED)LAST=Date.now();PAGE=p;$('hs').style.display=HAUS&&p!='tuer'?'flex':'none';
  document.querySelectorAll('#nav .n').forEach(n=>n.classList.toggle('a',n.id=='nv_'+p));
  $('hb').scrollTop=0;HKEY='';hRender();if(p!='tuer')hLoad()}
 async function hLoad(){if(!HAUS||Date.now()<HHOLD)return;hLoad.l=Date.now();
+ if(PAGE=='bad')return bLoad();
  try{const r=await fetch(`/wd/${TOK}/haus`,{cache:'no-store'});const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(j.detail||'Cloud: HTTP '+r.status);delete j.ts;HS=j;HERR=''}catch(e){HERR=e.message||'keine Verbindung zur Cloud'}
  hRender()}
@@ -431,9 +465,10 @@ function heat(t){const id=esc(t.id),tg=t.target,st=t.step||1,th=t.k=='thermo',a=
  return `<div class="${cls(t,'hz',t.on?(th||t.mode=='heat'?'heat':'cool'):'')}"><div class="hn">${th||t.mode=='heat'?'🔥':'❄'} ${esc(t.name)}<small>${sub}</small></div>
  <div class="hc">${B('−',set(Math.max(t.min,cur-st)))}<div class="ct">${tg!=null?n1(tg,st<1?1:0)+'°':'aus'}</div>${B('+',set(Math.min(t.max,cur+st)))}${B('⏻',th?`hAct('${id}','set',${!t.on})`:`hAct('${id}','climate',{on:${!t.on}})`,t.on?'red':'')}</div></div>`}
 function hRender(){if(!HAUS||PAGE=='tuer')return;
- const key=JSON.stringify([PAGE,HS,HERR,HBUSY]);if(key==HKEY)return;HKEY=key;
+ const key=JSON.stringify([PAGE,PAGE=='bad'?[BS,BERR,BBUSY,BSOLL]:[HS,HERR,HBUSY]]);if(key==HKEY)return;HKEY=key;
  $('hout').innerHTML=HS&&HS.outdoor!=null?`<small>außen</small>${n1(HS.outdoor,1)} °C`:'';
  const R=HS?HS.rooms:[],pg=HP.find(x=>x[0]==PAGE);let acts='',body='';
+ if(PAGE=='bad'){$('hout').innerHTML='';$('htitle').textContent=pg?pg[2]:'';$('hacts').innerHTML='';$('hb').innerHTML=badHtml();return}
  const rooms=(k,f)=>{const L=R.filter(r=>r[k].length);return L.length?`<div class="cols">${L.map(r=>card(r,f(r))).join('')}</div>`:''};
  if(!HS)body=`<div class="he">${esc(HERR||'Lade …')}</div>`;
  else if(PAGE=='licht'){const on=all('lights').filter(t=>t.lamp&&t.on).length;acts=on?B(`💡 Alle Lichter aus (${on})`,'allLightsOff()'):'';
@@ -459,6 +494,51 @@ function bovOpen(id,a){const t=tile(id);if(!t)return;const v=a=='bri'?(t.bri||50
 function posOpen(id){bovOpen(id,'pos')}
 function bovClose(){$('bov').style.display='none';LAST=Date.now();hLoad()}
 
+// ---- Heizung & Bad (wie AZ-Touch): Warmwasser-Logik, Zirkulation, Heizlüfter Bad – die Cloud fragt die Shellys ab
+let BS=null,BERR='',BBUSY=0,BSOLL=null,BSOLLT=null;
+async function bLoad(){if(BBUSY)return;
+ try{const r=await fetch(`/wd/${TOK}/heiz`,{cache:'no-store'});const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.detail||'Cloud: HTTP '+r.status);delete j.ts;BS=j;BERR=''}catch(e){BERR=e.message||'keine Verbindung zur Cloud'}
+ hRender()}
+async function bAct(a,v){if(!DIMMED)LAST=Date.now();
+ if(D&&!D.control){toast('Nur Anzeige – in der Cloud bei der Tafel „Schalten erlaubt“ einschalten',5000);return}
+ BBUSY=1;hRender();
+ try{const r=await fetch(`/wd/${TOK}/heiz`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,v})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||'HTTP '+r.status);delete j.ts;BS=j;BERR=''}catch(e){toast(e.message,5000)}
+ BBUSY=0;hRender();setTimeout(bLoad,2500)}
+// Soll +/-: erst 1,5 s nach der letzten Taste schreiben (wie am AZ-Touch)
+function bSoll(d){if(!DIMMED)LAST=Date.now();const b=BS&&BS.bad||{};let v=BSOLL!=null?BSOLL:(b.soll!=null?b.soll:20);
+ BSOLL=Math.max(5,Math.min(28,Math.round((v+d)*2)/2));hRender();clearTimeout(BSOLLT);
+ BSOLLT=setTimeout(async()=>{const x=BSOLL;await bAct('soll',x);BSOLL=null;hRender()},1500)}
+const n1c=(v,d=1)=>v==null?'--':n1(v,d);
+function bar(v,lo,hi,col,mark){const f=v==null?0:Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
+ const m=mark==null?'':`<b style="left:calc(${Math.max(0,Math.min(1,(mark-lo)/(hi-lo)))*100}% - .09rem)"></b>`;
+ return `<div class="bar"><i style="width:${f*100}%;background:${col}"></i>${m}</div>`}
+function badHtml(){if(!BS)return `<div class="he">${esc(BERR||'Lade …')}</div>`;
+ if(!BS.configured)return '<div class="he">Keine Quellen eingestellt – in der Cloud bei der Tafel unter „Heizung &amp; Bad“ eintragen.</div>';
+ const w=BS.ww||{},z=BS.zirk||{},b=BS.bad||{},out=[];
+ if(w.configured||z.configured){const ok=w.ok;
+  out.push(`<div class="hzc ${BBUSY?'busy':''}"><h3>HEIZUNG <span style="color:${ok?'var(--m)':'var(--e)'}">${ok?'':'Logik: '+esc(w.err||'keine Verbindung')}</span></h3>
+  <div class="hv"><div><div class="l">Speicher</div><span class="fl ${w.pump?'on':''}">Pumpe</span>
+    <div class="v">${n1c(w.s)}<small>°C</small></div><div class="s">${w.soll!=null?'Soll '+Math.round(w.soll)+' °C':'&nbsp;'}</div>${bar(w.s,20,70,'#4ea8ff',w.soll)}</div>
+   <div><div class="l">Kessel</div><span class="fl ${w.burn?'burn':''}">Brenner</span>
+    <div class="v" style="color:${ok?'#f0a35e':'var(--m)'}">${n1c(w.k)}<small>°C</small></div>
+    <div class="s ${w.fault?'e':''}">${w.fault?'Fühlerstörung':w.r!=null?'Rücklauf '+Math.round(w.r)+' °C':'&nbsp;'}</div>${bar(w.k,20,80,'#f0a35e')}</div></div>
+  <div class="hv"><div class="hl"><span>Öl heute</span><b>${ok?n1(w.cons,1):'--'} L</b></div>
+   <div class="hl"><span>Leitung</span><b>${z.t!=null?n1(z.t,1)+' °C':'--'}</b></div></div>
+  <div class="hk">${w.configured?B(`Boost<small>${w.boost?'läuft':'aus'}</small>`,"bAct('boost')",w.boost?'boost':''):''}
+   ${z.configured?B(`Zirkulation<small>${z.ok?(z.on?'an':'aus'):'keine Verbindung'}</small>`,"bAct('zirk')",z.on?'zirk':''):''}</div></div>`)}
+ if(b.configured){const on=b.ok,fault=on&&b.err,sv=BSOLL!=null?BSOLL:b.soll;
+  const F=[['Lüfter',on&&b.fan,'#7fc8f8'],['Heizt',on&&b.heat,'#f0a35e'],['Fenster',on&&b.win,'#7fc8f8']];
+  out.push(`<div class="hzc ${BBUSY?'busy':''}"><h3>${esc((b.name||'Bad').toUpperCase())} <span>${on?`jetzt ${b.pwr} W · heute ${b.today!=null?n1(b.today,2)+' kWh':'--'}`:''}</span></h3>
+  <div class="bt"><div class="big" style="color:${on&&b.temp!=null?(b.heat?'#f0a35e':'var(--fg)'):'var(--m)'}">${on?n1c(b.temp):'--,-'}<small>°</small></div>
+   <div class="side">${F.map(([l,v,c])=>`<span class="${v?'on':''}" style="--c-on:${c}"><i></i>${l}</span>`).join('')}</div></div>
+  ${bar(on?b.temp:null,10,30,b.heat?'#f0a35e':'#4ea8ff',sv)}
+  <div class="hst ${on?b.col:'red'}">${esc(on?b.status:'Heizlüfter: '+(b.err||'keine Verbindung'))}</div>
+  <div class="hsoll">${B('−','bSoll(-0.5)')}<div class="t ${BSOLL!=null?'pend':''}">${sv!=null?n1(sv,1)+' °C':'--'}<small>Soll</small></div>${B('+','bSoll(0.5)')}</div>
+  <div class="hk">${B(`Betrieb<small>${b.on?'ein':'aus'}</small>`,`bAct('bad_on',${!b.on})`,b.on?'zirk':'')}
+   ${fault?B('Störung<small>quittieren</small>',"bAct('bad_boost')",'amber'):B(`Boost<small>${b.boost?(b.rest>0?b.rest+' min':'an'):'aus'}</small>`,"bAct('bad_boost')",b.boost?'boost':'')}</div></div>`)}
+ return `<div class="hzb">${out.join('')}</div>`+(BERR?`<div class="he" style="color:var(--e)">${esc(BERR)}</div>`:'')}
 
 // ---- Telegram-Nachrichten (Tafel-Einstellung „Telegram-Nachrichten anzeigen“): groß anzeigen, hell + Gong,
 // Erinnerung alle 2 min, „Gelesen“ meldet es dem Absender in Telegram.

@@ -53,6 +53,7 @@ import history
 import scripts
 import panel
 import elevate
+import heizbad
 import shellycfg
 import fritz
 import tafelpost
@@ -704,6 +705,24 @@ async def panels_save(request: Request):
     return {"id": pid}
 
 
+@app.get("/api/panels/heiz-aztouch")
+async def panels_heiz_aztouch(request: Request):
+    """Quellen fuer die Seite Heizung & Bad aus einem RiffOS-AZ-Touch-Display lesen (Vorbelegung im Tafel-Dialog)."""
+    need(request, "admin")
+    try:
+        return await asyncio.to_thread(heizbad.from_aztouch)
+    except RuntimeError as e:
+        raise HTTPException(404, str(e))
+
+
+@app.post("/api/panels/{pid}/wake")
+def panels_wake(pid: int, request: Request):
+    """Tafel/Tablet hell machen (Test des Aufweckens)."""
+    need(request, "user")
+    heizbad.wake(pid)
+    return {"ok": True}
+
+
 @app.get("/api/panels/log")
 def panels_log(request: Request):
     """Letzte Anfragen von Displays an die Home-Assistant-Pruefung – zeigt, mit welcher IP das Display kommt."""
@@ -772,6 +791,30 @@ def _haus_ok(p, tid):
     if q("SELECT 1 FROM devices WHERE meter=? AND meter_hide=1", (ref,), one=True):
         d["meter_hidden"] = True
     return panel.haus_dev_ok(d)
+
+
+@app.get("/wd/{tok}/heiz")
+async def wd_heiz(tok: str, request: Request):
+    """Seite Heizung & Bad (wie AZ-Touch): Warmwasser-Logik, Zirkulation, Heizluefter Bad."""
+    p = _panel(tok, request)
+    if not panel.bad_on(p):
+        raise HTTPException(403, "Heizung & Bad ist für diese Tafel nicht eingeschaltet")
+    return await asyncio.to_thread(heizbad.state, (panel.inner_cfg(p) or {}).get("heiz"))
+
+
+@app.post("/wd/{tok}/heiz")
+async def wd_heiz_act(tok: str, request: Request):
+    p = _panel(tok, request)
+    if not panel.bad_on(p) or not p["control"]:
+        raise HTTPException(403, "Nicht erlaubt")
+    d = await request.json()
+    try:
+        await asyncio.to_thread(heizbad.act, (panel.inner_cfg(p) or {}).get("heiz"), d.get("a"), d.get("v"))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:
+        raise HTTPException(502, str(e))
+    return await asyncio.to_thread(heizbad.state, (panel.inner_cfg(p) or {}).get("heiz"), 0)
 
 
 @app.post("/wd/{tok}/act")
@@ -856,7 +899,8 @@ async def wd_door(tok: str, request: Request, after: int = -1, h: str = "", time
         st = await asyncio.to_thread(panel.door_state, p, tok)
         hs = panel.door_hash(st)
         evs, seq = cameras.events_after(max(after, 0))
-        mine = panel.door_events(evs, st["cams"], p["id"], all_rings=st.get("kind") == "aussen")
+        mine = [] if st.get("notuer") else panel.door_events(evs, st["cams"], p["id"],
+                                                             all_rings=st.get("kind") == "aussen")
         new = [] if first else mine
         if first or new or hs != h or time.time() >= end or await request.is_disconnected():
             return {**st, "h": hs, "seq": seq, "events": new, "recent": mine[-8:] if first else [], "ts": time.time()}

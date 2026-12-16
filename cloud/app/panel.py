@@ -276,7 +276,14 @@ def door_state(p, tok):
         st.update(kind="aussen", cfg=aussen_cfg(p), say=say_view(p["id"]))
     else:
         st["aussen"] = [{**a, "say": say_view(a["id"])} for a in aussen_list()]
-        st["haus"] = haus_on(p)
+        ic = inner_cfg(p) or {}
+        st["haus"] = bool(ic.get("haus"))
+        st["bad"] = bool(ic.get("bad"))
+        st["notuer"] = bool(ic.get("notuer"))
+        if ic.get("wake"):
+            import heizbad
+            st["wake"] = heizbad.WAKE.get(p["id"], 0)
+            st["awake"] = heizbad.awake(ic["wake"])
         if (inner_cfg(p) or {}).get("post"):            # Telegram-Nachrichten mit Quittung (tafelpost.py)
             try:
                 import tafelpost
@@ -421,8 +428,17 @@ LIGHT_NAME = re.compile(r"licht|lampe|leuchte|led|spot|strahler|beleuchtung|ligh
 
 
 def _clean_haus(c):
-    """Einstellungen einer Station drinnen: haus = Haussteuerung, post = Telegram-Nachrichten anzeigen (tafelpost)."""
-    out = {k: True for k in ("haus", "post") if c.get(k)}
+    """Einstellungen einer Station drinnen: haus = Haussteuerung, post = Telegram-Nachrichten anzeigen (tafelpost),
+    bad = Seite Heizung & Bad wie das AZ-Touch (heizbad.py) mit Quellen heiz, notuer = keine Tuer-Seite und keine
+    Klingel, wake = Eingaenge ("Geraet|input:N", z. B. Bewegungsmelder), die das Tablet hell machen."""
+    import heizbad
+    out = {k: True for k in ("haus", "post", "bad", "notuer") if c.get(k)}
+    h = heizbad.clean(c.get("heiz"))
+    if h:
+        out["heiz"] = h
+    w = heizbad.clean_wake(c.get("wake"))
+    if w:
+        out["wake"] = w
     return out or None
 
 
@@ -441,6 +457,10 @@ haus_cfg = inner_cfg
 
 def haus_on(p):
     return bool((inner_cfg(p) or {}).get("haus"))
+
+
+def bad_on(p):
+    return bool((inner_cfg(p) or {}).get("bad"))
 
 
 def haus_dev_ok(d):
