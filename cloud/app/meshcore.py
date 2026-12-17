@@ -50,6 +50,7 @@ _pend = {}                     # dev -> Text, der noch raus soll (gesammelt)
 _pend_t = {}                   # dev -> Zeit der ersten Aenderung
 _last = {}                     # dev -> {"key", "val", "ts"} zuletzt gemeldet
 _acks = {}                     # erwarteter ACK (hex) -> Log-Eintrag
+_ack_cb = {}                   # erwarteter ACK (hex) -> Rueckmeldung (Telegram)
 _sock = None
 _rbuf = {"b": b""}             # angefangener Rahmen vom Knoten
 
@@ -109,6 +110,10 @@ def _cfg():
     m.setdefault("ctl", [])                    # schaltbare Geraete
     m.setdefault("scenes", [])                 # ausfuehrbare Szenen (IDs als Text)
     m.setdefault("log_alert", False)           # eingehende Nachrichten als Meldung (Glocke)
+    t = c.setdefault("tg", {})
+    t.setdefault("on", False)
+    t.setdefault("token", "")                  # eigener Bot nur fuer das Mesh (leer = Bot der Benachrichtigungen)
+    t.setdefault("links", [])                  # [{mesh: "ch:N"|"c:<12hex>"|"dm", chat, send, names}]
     return c
 
 
@@ -291,6 +296,9 @@ def _handle(f):
     elif code in (P_ADVERT, P_NEW_ADVERT):
         _need_contacts.set()
     elif code == P_ACK and len(f) >= 5:
+        cb = _ack_cb.pop(f[1:5].hex(), None)
+        if cb:
+            threading.Thread(target=cb, args=("ack", ""), daemon=True).start()
         e = _acks.pop(f[1:5].hex(), None)
         if e is not None:
             e["ack"] = True
@@ -332,6 +340,10 @@ def _on_text(src, sender, text, snr):
     who = peer_name(src) + (f" · {sender}" if sender else "")
     e = log("in", who, text, extra={"snr": snr, "src": src})
     c = cfg()
+    try:
+        tg_from_mesh(src, sender, text, snr, c)
+    except Exception as ex:
+        print("MeshCore → Telegram:", ex, flush=True)
     if c["cmd"].get("log_alert"):
         try:
             alert("meshcore", "info", f"MeshCore {who}: {text}"[:300], push=False)
@@ -394,7 +406,14 @@ def command(src, text, c=None):
         return _fit(" · ".join(f"{it.get('alias') or dev_name(it['dev'])}: {state_text(it['dev'])}" for it in hits))
     import voice
     res = voice.handle(t, None, True, _scope(c))
+    if not res.get("ok") and res.get("intent") in ("unbekannt", "") and _bridged(src, c):
+        return None                              # normaler Chat, geht nach Telegram – keine „nicht verstanden“-Antwort
     return _fit(res.get("reply") or ("Erledigt." if res.get("ok") else "Nicht verstanden – „hilfe“ schicken."))
+
+
+def _bridged(src, c):
+    return any(ln["mesh"] == src or (ln["mesh"] == "dm" and src.startswith("c:"))
+               for ln in (c["tg"]["links"] if c.get("tg", {}).get("on") else []))
 
 
 def _items_all(c):
@@ -645,18 +664,20 @@ def _split(text):
     return out[:6]
 
 
-def send(target, text, kind="manual"):
-    """In die Warteschlange (Versand im Verbindungs-Thread, mit Pausen und Stundenhoechstzahl)."""
+def send(target, text, kind="manual", cb=None):
+    """In die Warteschlange (Versand im Verbindungs-Thread, mit Pausen und Stundenhoechstzahl).
+    cb(state, err): "sent" | "ack" | "error" – nur fuer das letzte Stueck."""
     if not ENABLED:
         raise MeshError("MeshCore ist abgeschaltet (MESHCORE=0)")
     if not re.fullmatch(r"ch:\d{1,2}|c:[0-9a-f]{12}", str(target or "")):
         raise MeshError("Ziel ungültig (Kanal oder Kontakt wählen)")
-    for p in _split(" ".join(str(text).split())):
-        _out.put((target, p, kind))
+    parts = _split(" ".join(str(text).split()))
+    for i, p in enumerate(parts):
+        _out.put((target, p, kind, cb if i == len(parts) - 1 else None))
     _wake.set()
 
 
-def _tx(target, text, kind):
+def _tx(target, text, kind, cb=None):
     ts = int(time.time()).to_bytes(4, "little")
     if target.startswith("ch:"):
         _cmd(bytes([CMD_SEND_CHAN, 0, int(target[3:])]) + ts + text.encode("utf-8"), (R_OK,), 8)
@@ -669,6 +690,10 @@ def _tx(target, text, kind):
             _acks[f[2:6].hex()] = e
             while len(_acks) > 50:
                 _acks.pop(next(iter(_acks)))
+            if cb:
+                _ack_cb[f[2:6].hex()] = cb
+                while len(_ack_cb) > 50:
+                    _ack_cb.pop(next(iter(_ack_cb)))
     STATE["last_tx"] = time.time()
     STATE["sent_hour"].append(time.time())
 
@@ -680,7 +705,7 @@ def _drain(c):
     now = time.time()
     hour = [t for t in STATE["sent_hour"] if now - t < 3600]
     lim = int(c["report"].get("max_hour") or 0)
-    target, text, kind = _out.queue[0]
+    target, text, kind, cb = _out.queue[0]
     if kind in ("report", "summary", "notify") and lim and len(hour) >= lim:
         if not STATE.get("limit_logged"):
             log("out", peer_name(target), text, ok=False, err=f"Höchstzahl {lim}/h erreicht – verworfen")
@@ -692,10 +717,14 @@ def _drain(c):
         return                                   # Pause zwischen Funk-Nachrichten
     _out.get()
     try:
-        _tx(target, text, kind)
+        _tx(target, text, kind, cb)
     except MeshError as e:
         log("out", peer_name(target), text, ok=False, err=str(e))
+        if cb:
+            threading.Thread(target=cb, args=("error", str(e)), daemon=True).start()
         raise
+    if cb:
+        threading.Thread(target=cb, args=("sent", ""), daemon=True).start()
 
 
 # ======================= Verbindung =======================
@@ -792,6 +821,7 @@ def start(bus_obj):
     BUS = bus_obj
     if ENABLED:
         threading.Thread(target=_loop, daemon=True, name="meshcore").start()
+        threading.Thread(target=_tg_loop, daemon=True, name="meshcore-tg").start()
 
 
 # ======================= Benachrichtigungen (notify.py) =======================
@@ -806,11 +836,224 @@ def notify_send(r, title, text, kind, alarm):
     send(r["to"], f"{head}: {text}" if head.strip() else text, "notify")
 
 
+# ======================= Telegram-Bruecke =======================
+# Je Verknuepfung: ein Mesh-Kanal (ch:N), ein Kontakt (c:…) oder alle Direktnachrichten (dm) <-> ein Telegram-Chat
+# (meist eine eigene Gruppe, der Bot ist Mitglied und Admin, damit er alle Nachrichten sieht). Mesh -> Telegram als
+# „Absender: Text“; Telegram -> Mesh vom Knoten aus, auf Wunsch mit Namen davor. Antworten (Telegram-„Antworten“ auf
+# eine weitergeleitete Nachricht) gehen an deren Absender bzw. Kanal zurueck. Ohne eigenen Bot-Token laeuft der
+# Empfang ueber den Abruf der Tafelpost (Telegram erlaubt je Bot nur einen getUpdates-Abrufer).
+from collections import OrderedDict
+
+_tgmap = OrderedDict()         # (chat, message_id) -> Mesh-Quelle (ch:N / c:…)
+_tg_seen = {}                  # eigener Bot: gesehene Chats (fuer „Chats suchen“)
+TG = {"on": False, "err": "", "last": 0, "bot": ""}
+
+
+def _tg_token(c=None):
+    c = c or cfg()
+    if c["tg"].get("token"):
+        return c["tg"]["token"]
+    try:
+        import notify
+        return notify.cfg().get("tg_token") or ""
+    except Exception:
+        return ""
+
+
+def _tg(method, data, c=None, timeout=15):
+    import notify
+    tok = _tg_token(c)
+    if not tok:
+        raise MeshError("Kein Telegram-Bot eingetragen")
+    return notify._tg_api(tok, method, data, timeout=timeout)
+
+
+def _links(c):
+    t = c["tg"]
+    return t["links"] if t.get("on") else []
+
+
+def _remember(chat, mid, src):
+    _tgmap[(str(chat), int(mid))] = src
+    while len(_tgmap) > 3000:
+        _tgmap.popitem(last=False)
+
+
+def tg_from_mesh(src, sender, text, snr, c=None):
+    c = c or cfg()
+    for ln in _links(c):
+        mk = ln["mesh"]
+        if not (mk == src or (mk == "dm" and src.startswith("c:"))):
+            continue
+        if src.startswith("c:"):
+            body = f"✉️ {peer_name(src)}: {text}" if mk == "dm" else f"{peer_name(src)}: {text}"
+        else:
+            body = f"{sender or '?'}: {text}"
+        try:
+            r = _tg("sendMessage", {"chat_id": ln["chat"], "text": body[:4000], "disable_notification": "false"}, c)
+            if r and r.get("message_id"):
+                _remember(ln["chat"], r["message_id"], src)
+        except Exception as e:
+            TG["err"] = f"Senden an Telegram: {e}"
+            print("MeshCore → Telegram:", e, flush=True)
+
+
+def _tg_react(chat, mid, emoji, c=None):
+    try:
+        _tg("setMessageReaction", {"chat_id": chat, "message_id": mid,
+                                   "reaction": json.dumps([{"type": "emoji", "emoji": emoji}])}, c)
+    except Exception:
+        pass
+
+
+def _tg_reply(chat, mid, text, c=None):
+    try:
+        _tg("sendMessage", {"chat_id": chat, "text": text,
+                            "reply_parameters": json.dumps({"message_id": mid, "allow_sending_without_reply": True})}, c)
+    except Exception as e:
+        print("MeshCore Telegram-Antwort:", e, flush=True)
+
+
+def _find_contact(text):
+    """„@Name Text“ -> (c:…, Text) – laengster passender Kontaktname (nur Chat-Knoten)."""
+    if not text.startswith("@"):
+        return None, text
+    low = text[1:].lower()
+    best = None
+    for ct in STATE["contacts"].values():
+        n = ct["name"].lower()
+        if low.startswith(n) and (len(low) == len(n) or low[len(n)] in " :,") and (best is None or len(n) > len(best[1])):
+            best = (ct, n)
+    if not best:
+        return None, text
+    return "c:" + best[0]["id"], text[1 + len(best[1]):].lstrip(" :,")
+
+
+def tg_handle(m, own=False):
+    """Telegram-Nachricht. True = gehoert zu einer MeshCore-Verknuepfung (erledigt)."""
+    if not ENABLED:
+        return False
+    c = cfg()
+    ch = m.get("chat") or {}
+    chat = str(ch.get("id", ""))
+    if own:
+        _tg_seen[chat] = {"id": chat, "type": ch.get("type", ""),
+                          "name": ch.get("title") or " ".join(x for x in (ch.get("first_name"), ch.get("last_name"))
+                                                              if x) or ch.get("username") or chat}
+    lns = [ln for ln in _links(c) if str(ln["chat"]) == chat]
+    if not lns:
+        return False
+    fr = m.get("from") or {}
+    if fr.get("is_bot"):
+        return True
+    text = (m.get("text") or m.get("caption") or "").strip()
+    mid = m.get("message_id")
+    if not text:
+        return True
+    if text.split()[0].lower().split("@")[0] in ("/start", "/hilfe", "/help", "/mesh"):
+        _tg_reply(chat, mid, "Diese Gruppe ist mit MeshCore verbunden: " +
+                  ", ".join("Direktnachrichten" if ln["mesh"] == "dm" else peer_name(ln["mesh"]) for ln in lns) +
+                  ". Einfach schreiben – geht ins Mesh. „Antworten“ auf eine Nachricht aus dem Mesh geht an deren "
+                  "Absender. In der Direktnachrichten-Gruppe neue Nachricht mit „@Kontaktname Text“." +
+                  ("" if STATE["connected"] else " ⚠ Knoten gerade nicht verbunden."), c)
+        return True
+    ln = lns[0]
+    target = None
+    rt = m.get("reply_to_message") or {}
+    if rt.get("message_id"):
+        target = _tgmap.get((chat, int(rt["message_id"])))
+    if target is None:
+        t2, rest = _find_contact(text)
+        if t2:
+            target, text = t2, rest
+    if target is None:
+        target = ln["mesh"] if ln["mesh"] != "dm" else None
+    if target is None:
+        _tg_reply(chat, mid, "An wen? Auf eine Nachricht antworten oder „@Kontaktname Text“ schreiben.", c)
+        return True
+    if not any(x["mesh"] == target or (x["mesh"] == "dm" and target.startswith("c:")) for x in lns if x.get("send", True)):
+        _tg_reply(chat, mid, "Senden ins Mesh ist für diese Gruppe aus.", c)
+        return True
+    if not text:
+        return True
+    name = " ".join(x for x in (fr.get("first_name"), fr.get("last_name")) if x) or fr.get("username") or ""
+    body = f"{name}: {text}" if ln.get("names") and name else text
+    if not STATE["connected"]:
+        _tg_reply(chat, mid, "⚠ Knoten nicht verbunden – nicht gesendet.", c)
+        return True
+
+    def cb(state, err, chat=chat, mid=mid, target=target):
+        if state == "sent":
+            _tg_react(chat, mid, "👀" if target.startswith("c:") else "👍", c)
+        elif state == "ack":
+            _tg_react(chat, mid, "👍", c)
+        else:
+            _tg_reply(chat, mid, f"⚠ Nicht ins Mesh gesendet: {err}", c)
+    try:
+        send(target, body, "telegram", cb)
+        _remember(chat, mid, target)
+    except MeshError as e:
+        _tg_reply(chat, mid, f"⚠ {e}", c)
+    return True
+
+
+def tg_wants_shared():
+    """Fuer tafelpost: Empfang mit dem Bot der Benachrichtigungen noetig?"""
+    if not ENABLED:
+        return False
+    c = cfg()
+    return bool(c["tg"].get("on") and c["tg"]["links"] and not c["tg"].get("token") and c["active"])
+
+
+def _tg_loop():
+    """Eigener Bot: eigener Abruf."""
+    off = 0
+    while True:
+        c = cfg()
+        tok = c["tg"].get("token")
+        if not (ENABLED and c["tg"].get("on") and tok):
+            TG["on"] = False
+            time.sleep(15)
+            continue
+        TG["on"] = True
+        try:
+            import notify
+            res = notify._tg_api(tok, "getUpdates", {"offset": off, "timeout": 25,
+                                                     "allowed_updates": json.dumps(["message"])}, timeout=35) or []
+            TG.update(err="", last=time.time())
+            for u in res:
+                off = max(off, u["update_id"] + 1)
+                if u.get("message"):
+                    try:
+                        tg_handle(u["message"], own=True)
+                    except Exception as e:
+                        print("MeshCore Telegram:", e, flush=True)
+        except Exception as e:
+            TG["err"] = str(e)
+            print("MeshCore Telegram-Empfang:", e, flush=True)
+            time.sleep(20)
+
+
+def _tg_view(c):
+    t = c["tg"]
+    try:
+        import tafelpost
+        shared = tafelpost.RUNNING
+    except Exception:
+        shared = {"on": False, "err": ""}
+    own = bool(t.get("token"))
+    return {"on": t.get("on"), "own": own, "token_set": own, "links": t["links"], "bot": TG.get("bot", ""),
+            "running": TG["on"] if own else bool(shared.get("on")),
+            "err": TG["err"] if own else (shared.get("err") or TG["err"]), "has_token": bool(_tg_token(c))}
+
+
 # ======================= API =======================
 def _view():
     c = cfg()
     now = time.time()
-    return {"enabled": ENABLED, "cfg": c, "connected": STATE["connected"], "since": STATE["since"],
+    cv = json.loads(json.dumps(c))
+    cv["tg"].pop("token", None)
+    return {"enabled": ENABLED, "cfg": cv, "tg": _tg_view(c), "connected": STATE["connected"], "since": STATE["since"],
             "err": STATE["err"], "self": STATE["self"], "device": STATE["device"],
             "contacts": sorted(STATE["contacts"].values(), key=lambda x: (x["type"] != 1, x["name"].lower())),
             "channels": STATE["channels"], "queue": _out.qsize(), "pending": len(_pend),
@@ -870,6 +1113,29 @@ def _clean(d, c):
             for dev in list(_last):
                 if dev not in seen:
                     _last.pop(dev, None)
+    if isinstance(d.get("tg"), dict):
+        t, x = c["tg"], d["tg"]
+        if "on" in x:
+            t["on"] = bool(x["on"])
+        if x.get("token_clear"):
+            t["token"] = ""
+        elif x.get("token"):
+            tok = str(x["token"]).strip()
+            if not re.fullmatch(r"\d{5,}:[A-Za-z0-9_-]{20,}", tok):
+                raise HTTPException(400, "Bot-Token sieht falsch aus (123456789:ABC… von @BotFather)")
+            t["token"] = tok
+        if "links" in x:
+            out = []
+            for ln in x["links"] or []:
+                mk = str(ln.get("mesh") or "")
+                chat = str(ln.get("chat") or "").strip()
+                if not re.fullmatch(r"ch:\d{1,2}|c:[0-9a-f]{12}|dm", mk):
+                    raise HTTPException(400, "Mesh-Ziel ungültig")
+                if not re.fullmatch(r"-?\d{3,20}|@[A-Za-z0-9_]{4,64}", chat):
+                    raise HTTPException(400, f"Telegram-Chat „{chat}“ ungültig (Chat-ID, z. B. -1001234567890)")
+                out.append({"mesh": mk, "chat": chat, "send": bool(ln.get("send", True)),
+                            "names": bool(ln.get("names", True))})
+            t["links"] = out
     if isinstance(d.get("cmd"), dict):
         m, x = c["cmd"], d["cmd"]
         for k in ("on", "log_alert"):
@@ -969,6 +1235,47 @@ async def api_test(request: Request):
     res = await asyncio.to_thread(voice.handle, t, None, False, _scope(c))
     return {"reply": _fit(res.get("reply") or ("würde ausgeführt" if res.get("ok") else "nicht verstanden")),
             "ok": res.get("ok")}
+
+
+@router.post("/api/meshcore/tg_chats")
+async def api_tg_chats(request: Request):
+    """Telegram-Chats, in denen der Bot Nachrichten gesehen hat (vorher in der Gruppe etwas schreiben)."""
+    import asyncio
+    need(request, "admin")
+    _on()
+    c = cfg()
+    if c["tg"].get("token"):
+        if TG["on"]:
+            return {"chats": list(_tg_seen.values())}
+        tok = c["tg"]["token"]
+    else:
+        tok = _tg_token(c)
+    if not tok:
+        raise HTTPException(400, "Kein Telegram-Bot – Token hier oder unter Benachrichtigungen eintragen")
+    import notify
+    try:
+        chats = await asyncio.to_thread(notify.tg_chats, tok)
+        try:
+            TG["bot"] = await asyncio.to_thread(notify.tg_check, tok)
+        except Exception:
+            pass
+    except Exception as e:
+        raise HTTPException(502, f"Telegram: {e}")
+    return {"chats": chats, "bot": TG.get("bot", "")}
+
+
+@router.post("/api/meshcore/tg_test")
+async def api_tg_test(request: Request):
+    import asyncio
+    need(request, "admin")
+    _on()
+    chat = str((await request.json()).get("chat") or "")
+    try:
+        await asyncio.to_thread(_tg, "sendMessage", {"chat_id": chat, "text": "📡 MeshCore-Brücke der RiffOS Cloud: "
+                                                     "Verbindung klappt. /mesh zeigt, was hier verbunden ist."})
+    except Exception as e:
+        raise HTTPException(502, f"Telegram: {e}")
+    return {"ok": True}
 
 
 @router.post("/api/meshcore/reconnect")
