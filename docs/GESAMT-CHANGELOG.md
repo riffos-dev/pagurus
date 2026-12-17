@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 17. Dezember 2026 · 311 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
+Stand: 17. Dezember 2026 · 312 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 17. Dezember 2026 · 311 Einträge · 27 Tage (20. November 2026 bis 17. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.101.0 | 17. Dezember 2026 |
+| Pagurus Cloud | 1.101.1 | 17. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2738,6 +2738,15 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   tv-servers übernehmen. Daten in `data/tvgruss/`. Docker-Image enthält jetzt `adb`, requirements um `icalendar`
   und `recurring-ical-events` ergänzt.
 - In Plugins, install.sh und Windows-Paket wählbar; ohne `TVGRUSS=1` ändert sich nichts.
+
+#### Pagurus Cloud 1.101.1
+
+- **Dialog „Wandtafel bearbeiten“ repariert:** der Dialog lief seitlich über (waagerechter Rollbalken, Beschriftungen
+  links abgeschnitten), weil lange Gerätenamen in der Auswahl „Hell bei Bewegung“ die Formularspalte aufgedrückt
+  haben. Formularspalten schrumpfen jetzt mit, Auswahlfelder bleiben in der Breite.
+- Die Felder für Heizung &amp; Bad haben jetzt sichtbare Beschriftungen (Warmwasser-Logik IP, Script-ID, Zirkulation
+  IP, Fühler-ID, Heizlüfter IP, Heizlüfter Name) in einem sauberen Raster; Haken stehen oben neben dem umbrechenden
+  Text, die Beschriftungen links („Art“, „Gerät“ …) stehen oben an ihrem Feld statt mittig im langen Block.
 
 #### RiffOS-Webseite und Pagurus App: Beta-Kennzeichnung
 
