@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 17. Dezember 2026 · 305 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
+Stand: 17. Dezember 2026 · 308 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -10,8 +10,8 @@ Stand: 17. Dezember 2026 · 305 Einträge · 27 Tage (20. November 2026 bis 17. 
 
 | Produkt | Version | seit |
 |---|---|---|
-| RiffOS-Firmware (Pagurus OS) | 1.40.0 | 16. Dezember 2026 |
-| Pagurus Cloud | 1.97.0 | 17. Dezember 2026 |
+| RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
+| Pagurus Cloud | 1.98.0 | 17. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2676,3 +2676,27 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Technik: `devrefs.py` sucht Verweise generisch in allen Tabellen und Einstellungen (ID, `dev:<id>`,
   `<id>|…`, `s:<id>|…`); API `GET /api/devices/{dev}/refs`, `DELETE /api/devices/{dev}` (bereinigt, `clean=0`
   wie früher), `GET /api/orphans`, `POST /api/orphans/clean`.
+
+#### Pagurus OS 1.40.1
+
+- **Beta-Kennzeichnung:** Die Weboberfläche aller RiffOS-Geräte (Shelly-Firmware und ESP32-Geräte wie Klima, IR,
+  Bluetooth-Brücke, Türspion, Gästeanzeige, Sprechstelle, Satellit) zeigt neben dem Namen ein **BETA**-Schild.
+  Sonst keine Änderungen – das Update ist optional.
+
+#### Pagurus Cloud 1.98.0
+
+- **RiffOS ist jetzt als Beta gekennzeichnet.** Die Weboberfläche zeigt neben dem Namen ein **BETA**-Schild (auch im
+  Browser-Tab), ebenso das Pagurus Portal, das Windows-Paket (Setup und LIESMICH) und die Ausgabe von `install.sh`.
+  Es ändert sich nichts an Funktionen oder Einstellungen.
+- GitHub-Releases aller RiffOS-Teile (Pagurus OS, Cloud, Türspion-, TV- und Gäste-App, Matter-Bridge) werden ab
+  jetzt als **Pre-release** mit „(Beta)“ im Titel veröffentlicht; die bisherigen Releases sind ebenfalls als
+  Pre-release markiert. Geräte und Apps holen Updates weiter wie bisher (über `update.json` bzw. feste Tags).
+- READMEs mit Beta-Hinweis; RiffOS Flasher, Pagurus Scanner und Pagurus Werkzeug zeigen „Beta“ im Fenstertitel bzw.
+  Kopf (ab dem nächsten Bau der Werkzeuge). Türspion- und TV-App zeigen „Beta“ bei der Version ab ihrem nächsten
+  Release.
+
+#### RiffOS-Webseite und Pagurus App: Beta-Kennzeichnung
+
+- Webseite (riffos-dev/riffos): „Beta“-Schild neben dem Logo, Beta im Seitentitel und in der Kopfzeile, Status
+  „Beta-Phase“ im Fahrplan; README mit Beta-Hinweis
+- Pagurus App (Handy): zeigt „RiffOS Beta“ neben der Version (ab der nächsten App-Version); README mit Beta-Hinweis
