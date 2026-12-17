@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 17. Dezember 2026 · 308 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
+Stand: 17. Dezember 2026 · 309 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 17. Dezember 2026 · 308 Einträge · 27 Tage (20. November 2026 bis 17. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.98.0 | 17. Dezember 2026 |
+| Pagurus Cloud | 1.99.0 | 17. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2694,6 +2694,20 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - READMEs mit Beta-Hinweis; RiffOS Flasher, Pagurus Scanner und Pagurus Werkzeug zeigen „Beta“ im Fenstertitel bzw.
   Kopf (ab dem nächsten Bau der Werkzeuge). Türspion- und TV-App zeigen „Beta“ bei der Version ab ihrem nächsten
   Release.
+
+#### Pagurus Cloud 1.99.0
+
+- **Haus-Abwesenheit („Haus leer“)** unter Anwesenheit: Das Haus gilt als leer, wenn kein gewählter Präsenz-/
+  Bewegungsmelder (z. B. Shelly Presence Gen4) in den letzten „ruhig“-Minuten (Standard 15) etwas gemeldet hat,
+  kein Gerät aus „Belegt solange an“ läuft (z. B. TV/Receiver, wahlweise ab x Watt) und seitdem nichts von Hand
+  betätigt wurde – **und** dazu entweder alle Handys weg sind **oder** tagsüber (Zeitfenster, Standard 07:00–22:00)
+  seit 120 min (einstellbar) nichts von Hand betätigt wurde (Handy liegt zuhause, niemand da).
+- „Von Hand“ = Taster (Shelly-Eingang, BLU, Zigbee, RF), Licht/Schalter direkt am Gerät oder per Alexa; Schalten
+  durch Cloud, App, Regeln, Zeitpläne, Timer und Geräte-Regeln zählt nicht. Heimkommen einer Person zählt wie eine
+  Betätigung.
+- Regeln: Auslöser „Anwesenheit“ → „Haus leer – Abwesenheit beginnt“ / „Haus wieder belegt“, Bedingung „Nur wenn
+  Haus leer“ bzw. „Haus belegt“. Verlauf, Meldungsart „Anwesenheit“ und MQTT `pagurus-cloud/anwesenheit/haus`
+  (neu: `house_away`, `house_why`). API `POST /api/anwesenheit/haus`.
 
 #### RiffOS-Webseite und Pagurus App: Beta-Kennzeichnung
 
