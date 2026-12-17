@@ -35,6 +35,7 @@ import core
 import covers
 import coverq
 import demo
+import devrefs
 import devsched
 import dhcp
 import dnsfilter
@@ -1201,11 +1202,24 @@ async def dev_rename(dev: str, request: Request):
     return await dev_meta(dev, request)
 
 
+@app.get("/api/devices/{dev}/refs")
+def dev_refs(dev: str, request: Request):
+    """Wo steckt das Geraet noch drin (Regeln, Zeitplaene, Szenen, Favoriten, Matter …)? Fuer die Warnung vor dem
+    Loeschen; geht auch fuer schon geloeschte Geraete (Reste)."""
+    need(request, "admin")
+    return {"dev": dev, "refs": devrefs.find(devrefs.ids_of(dev))}
+
+
 @app.delete("/api/devices/{dev}")
-def dev_delete(dev: str, request: Request):
+def dev_delete(dev: str, request: Request, clean: int = 1):
+    """Geraet entfernen – mit clean=1 (Standard) auch alle Bezuege: Zeitplaene/Regeln mit dem Geraet als Ziel bzw.
+    Ausloeser, Aktionen in Regeln/Szenen, Beschattung, Rollo-Automatik, Wandtafeln, Favoriten, Matter, Klingeln …"""
     need(request, "admin")
     get_dev(dev)
-    rows = [dev] + ([] if "~" in dev else [r["id"] for r in q("SELECT id FROM devices WHERE id LIKE ?", (dev + "~%",))])
+    rows = devrefs.ids_of(dev)
+    done = []
+    if clean:
+        done = devrefs.clean(rows)
     for d in rows:                               # mit zweitem Kanal (Shelly 2.5)
         for t in ("power", "energy", "energy_h", "appliances", "runs", "backups", "fridges", "fridge_cycles", "winopen", "climate_log", "climate_sched"):
             try:
@@ -1217,7 +1231,28 @@ def dev_delete(dev: str, request: Request):
         history.forget(d)
     if "~" not in dev:
         BUS.forget(dev)                          # sonst legt der Broker es beim naechsten Neustart wieder an
-    return {"ok": True}
+    return {"ok": True, "cleaned": done}
+
+
+@app.get("/api/orphans")
+def orphans_get(request: Request):
+    """Reste frueher geloeschter Geraete (Fuehlerwerte, Rollo-Automatik, Verweise in Regeln …)."""
+    need(request, "admin")
+    return {"orphans": devrefs.orphans()}
+
+
+@app.post("/api/orphans/clean")
+async def orphans_clean(request: Request):
+    """{"devs": [...]}: Reste dieser (nicht mehr vorhandenen) Geraete ueberall entfernen."""
+    need(request, "admin")
+    d = await request.json()
+    have = {r["id"] for r in q("SELECT id FROM devices")}
+    devs = [str(x) for x in d.get("devs") or [] if str(x) and str(x) not in have]
+    res = {}
+    for x in devs:
+        res[x] = await asyncio.to_thread(devrefs.clean, [x])
+        history.forget(x)
+    return {"cleaned": res, "orphans": await asyncio.to_thread(devrefs.orphans)}
 
 
 # ======================= Anordnung (Reihenfolge der Raeume, Favoriten) =======================

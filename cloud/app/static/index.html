@@ -551,6 +551,10 @@ Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → 
 <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="bt" onclick="swSave()">Speichern</button><button class="bt g" onclick="swOutAll()">Ausgehend bei allen Shellys einrichten</button><button class="bt g s" onclick="run(loadSw)">Neu laden</button><button class="bt r s" id="sw_pd" onclick="swPwDel()">Passwort löschen</button></div>
 <div class="scroll"><table id="swtab" style="margin-top:8px"></table></div></div>
 
+<div data-sg="dev" class="card admin-only" id="or_card"><div class="row sp"><h2 style="margin:0">Reste gelöschter Geräte</h2><div class="row"><button class="bt r s" id="or_all" style="display:none" onclick="orphClean(ORPH.map((_,i)=>i))">Alle entfernen</button><button class="bt g s" onclick="run(loadOrph)">Suchen</button></div></div>
+<p class="l">Geräte, die nicht mehr in der Cloud sind, aber noch Fühlerwerte, Automatiken oder Verweise in Regeln, Szenen, Favoriten oder der Matter-Bridge hinterlassen haben (z. B. aus Versionen vor 1.97, die beim Entfernen nicht alles bereinigt haben).</p>
+<div class="scroll"><table id="ortab" style="margin-top:8px"></table></div></div>
+
 <div data-sg="dev" class="card admin-only" id="lr_card"><div class="row sp"><h2 style="margin:0">Regeln im Gerät</h2><span id="lr_st" class="l"></span></div>
 <p class="l">Einfache Regeln und Zeitpläne laufen direkt in den RiffOS-Geräten (ab 1.38) – Taster, Uhrzeiten, Sonnenauf-/-untergang, Leistung und Add-on-Fühler schalten dann auch, wenn Cloud, Broker oder Router ausfallen, und ohne Umweg übers Netz. Andere RiffOS-Geräte schaltet ein Gerät direkt per UDP (mit Schlüssel signiert, quittiert), Original-Shellys ohne Passwort per HTTP. Die Cloud bleibt der Editor: sie entscheidet beim Speichern, wo etwas läuft, zeigt das an jeder Regel an und schickt Benachrichtigungen weiter selbst. Anwesenheit, Kameras, Nuki, WiZ, Zigbee, FRITZ!DECT, AV-Receiver und die Rollo-Automatik bleiben in der Cloud. Uhrzeit bekommen die Geräte per NTP (DHCP-Add-on oder Einstellungen → „Uhrzeit der Geräte“).</p>
 <div class="f"><label>Regeln im Gerät</label><label class="ck"><input type="checkbox" id="lr_en" style="width:auto" onchange="lrSet({enabled:this.checked})"> einschalten (sonst alles in der Cloud)</label>
@@ -996,7 +1000,19 @@ function saveDev(id){run(async()=>{if($('dd_cb')){const d=DEVS.find(x=>x.id==id)
 await api('devices/'+encodeURIComponent(id)+'/meta',{method:'POST',body:{combine:$('dd_cb').checked,ch_label:$('dd_c0').value}});
 if($('dd_cb').checked)for(const el of document.querySelectorAll('.dd_cx')){const v=el.value.trim(),x=DEVS.find(y=>y.id==el.dataset.id),cur=chLabel(x,d);
 if(v!=(cur.startsWith('Kanal ')?'':cur)||(v&&base!=(d.name||id)))await api('devices/'+encodeURIComponent(el.dataset.id)+'/meta',{method:'POST',body:{name:v?base+' · '+v:''}})}}await api('devices/'+encodeURIComponent(id)+'/meta',{method:'POST',body:Object.assign({name:$('dd_n').value,room:$('dd_r').value},$('dd_lk')?{locked:$('dd_lk').checked}:{},$('dd_pu')?{push:$('dd_pu').checked?(+$('dd_ps').value||3):0,push_label:$('dd_pl').value}:{},$('dd_m')?{meter:$('dd_m').value,meter_hide:$('dd_mh').checked}:{})});closeDlg();await loadDevs();if(TAB=='kl')await loadClimates(true)},'Gespeichert')}
-function delDev(id){if(!confirm('Gerät mit allen gespeicherten Werten, Läufen und Sicherungen entfernen? Verbindet es sich wieder, erscheint es neu.'))return;run(async()=>{await api('devices/'+encodeURIComponent(id),{method:'DELETE'});closeDlg();await loadDevs()})}
+function refsHtml(refs){if(!refs.length)return'<p class="l">Das Gerät steckt in keiner Regel, keinem Zeitplan, keiner Szene und keiner anderen Einstellung.</p>';
+return`<table><tr><th>Wo</th><th>Name</th><th>beim Löschen</th></tr>${refs.map(r=>`<tr><td>${esc(r.area)}</td><td>${esc(r.name||'')}</td><td style="color:${r.fate=='delete'?'var(--e)':'inherit'}">${esc(r.what)}</td></tr>`).join('')}</table>`}
+// Geraet entfernen: vorher zeigen, wo es noch drinsteckt (Regeln, Zeitplaene, Szenen, Favoriten, Matter …)
+function delDev(id){run(async()=>{const r=await api('devices/'+encodeURIComponent(id)+'/refs');const n=r.refs.length;
+dlg(`<h2>${esc(devName(id))} entfernen?</h2>${n?`<p style="color:var(--e)"><b>Das Gerät steckt noch in ${n} Regel${n==1?'':'n'}/Logik${n==1?'':'en'}.</b> Beim Löschen wird es überall mit entfernt:</p>`:''}
+<div class="scroll">${refsHtml(r.refs)}</div><p class="l">Gespeicherte Werte, Läufe und Sicherungen des Geräts werden ebenfalls gelöscht. Verbindet es sich wieder, erscheint es neu – ohne die alten Bezüge.</p>
+<div class="row" style="margin-top:12px;justify-content:flex-end"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt r" onclick="delDevGo('${esc(id)}')">${n?'Trotzdem löschen':'Entfernen'}</button></div>`)})}
+function delDevGo(id){run(async()=>{const r=await api('devices/'+encodeURIComponent(id),{method:'DELETE'});closeDlg();await loadDevs();await loadAuto().catch(()=>{});toast('Entfernt'+(r.cleaned&&r.cleaned.length?` – ${r.cleaned.length} Bezug/Bezüge bereinigt`:''),1)})}
+// Reste frueher geloeschter Geraete
+let ORPH=[];async function loadOrph(){if(!$('or_card'))return;ORPH=(await api('orphans').catch(()=>({orphans:[]}))).orphans||[];
+$('ortab').innerHTML=ORPH.length?`<tr><th>Gerät (gelöscht)</th><th>Reste</th><th></th></tr>`+ORPH.map((o,i)=>`<tr><td><code>${esc(o.dev)}</code></td><td>${esc([...o.where,...o.refs.map(r=>r.area+(r.name?' „'+r.name+'“':''))].join(', '))}</td><td><button class="bt r s" onclick="orphClean([${i}])">Entfernen</button></td></tr>`).join(''):'<tr><td class="l">Keine Reste gefunden.</td></tr>';$('or_all').style.display=ORPH.length>1?'':'none'}
+function orphClean(ix){const devs=ix.map(i=>ORPH[i].dev);const refs=ix.flatMap(i=>ORPH[i].refs);if(!confirm(`Reste von ${devs.length} gelöschten Gerät(en) entfernen?${refs.length?`\n\n${refs.map(r=>'• '+r.area+(r.name?' „'+r.name+'“':'')+': '+r.what).join('\n')}`:''}`))return;
+run(async()=>{const r=await api('orphans/clean',{method:'POST',body:{devs}});ORPH=r.orphans;await loadOrph()},'Aufgeräumt')}
 function showEn(id){goTab('en');setTimeout(()=>{$('esel').value=id;PZ=null;loadEn()},50)}
 
 // ---------- Waesche & Co. ----------
@@ -1715,7 +1731,7 @@ const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.to
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
 if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadDn(),loadNt(),loadFl(),loadDr(),loadMc(),loadBn(),loadVo(),loadZb(),loadRf()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadOrph(),loadDn(),loadNt(),loadFl(),loadDr(),loadMc(),loadBn(),loadVo(),loadZb(),loadRf()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
