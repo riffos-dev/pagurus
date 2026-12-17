@@ -599,6 +599,16 @@ def ring(b, why=""):
         return False
     _ring_last[b["id"]] = now
     name = b.get("name") or "Klingel"
+    if b.get("silent"):
+        # Kamera-Knopf: zaehlt nur fuer Regeln mit „Nur wenn geklingelt“ (z. B. Gesicht + Knopf -> Tuer auf),
+        # klingelt aber nirgends – kein Gong/Banner auf den Tablets, kein Fernseher, kein Push, kein Relais.
+        print(f"Kamera-Knopf „{name}“ gedrückt (klingelt nicht)", flush=True)
+        try:
+            import engine
+            engine.note_ring(b["id"], name)
+        except Exception as e:
+            print("Kamera-Knopf/Regeln:", e, flush=True)
+        return True
     ids = [x for x in (b.get("cams") or []) if cam(x)]
     for x in ids:
         _state.setdefault(x, {})["ring_ts"] = now
@@ -852,7 +862,7 @@ def _clean_bell(d, old):
              events=[e for e in (d.get("events") or ["single_push"]) if e in RING_EVENTS] or ["single_push"],
              cams=[x for x in (d.get("cams") or []) if cam(x)], push=bool(d.get("push", True)),
              debounce_s=_num(d.get("debounce_s"), 5, 1, 300), relay=str(d.get("relay") or "").strip(),
-             relay_s=_num(d.get("relay_s"), 2, 0, 3600),
+             relay_s=_num(d.get("relay_s"), 2, 0, 3600), silent=bool(d.get("silent")),
              panels=[int(x) for x in (d.get("panels") or []) if str(x).isdigit()])   # Stationen (Tafeln), leer = alle
     if not b.get("token"):
         b["token"] = secrets.token_urlsafe(12)

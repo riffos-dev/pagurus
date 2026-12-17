@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.96.0
+- **Kamera-Knopf klingelt nicht mehr:** Klingeln haben unter *Kameras → Klingel* die neue Einstellung **Art**:
+  „Klingel“ (wie bisher) oder „Kamera-Knopf – klingelt nicht“. Ein Kamera-Knopf zählt nur für Regeln mit
+  „Nur wenn geklingelt“ (z. B. Gesicht erkannt + Knopf → Tür auf), löst aber keinen Gong und kein Banner auf den
+  Türspion-Tablets aus, nichts am Fernseher, keinen Push und kein Relais. In der Liste steht der Hinweis
+  „Kamera-Knopf, klingelt nicht“.
+
 ## Pagurus Cloud 1.95.1
 - **MeshCore:** Nachrichten-Abruf mit neuerer Knoten-Firmware (v1.18) repariert. Der Knoten liefert beim Abruf auch
   Arten, die die Cloud nicht auswertet (z. B. Binärdaten in Kanälen); die Cloud wartete dann vergeblich und trennte
