@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 17. Dezember 2026 · 309 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
+Stand: 17. Dezember 2026 · 310 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 17. Dezember 2026 · 309 Einträge · 27 Tage (20. November 2026 bis 17. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.99.0 | 17. Dezember 2026 |
+| Pagurus Cloud | 1.100.0 | 17. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2708,6 +2708,23 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Regeln: Auslöser „Anwesenheit“ → „Haus leer – Abwesenheit beginnt“ / „Haus wieder belegt“, Bedingung „Nur wenn
   Haus leer“ bzw. „Haus belegt“. Verlauf, Meldungsart „Anwesenheit“ und MQTT `pagurus-cloud/anwesenheit/haus`
   (neu: `house_away`, `house_why`). API `POST /api/anwesenheit/haus`.
+
+#### Pagurus Cloud 1.100.0
+
+- **VPN mit WireGuard (Add-on, BETA, Standard aus):** eigener Dienst `pagurus-wg` (docker-compose.wg.yml, `WG=1`),
+  Einstellungen → VPN: Port (51820/UDP), VPN-Netz (10.66.0.0/24), Adresse von außen, DNS für Clients (Vorschlag
+  DHCP-DNS), erreichbare Netze oder „alles über VPN“, Keepalive. Clients anlegen mit **QR-Code** und **.conf**,
+  privater Client-Schlüssel nur direkt nach dem Anlegen (nicht gespeichert), „Neue Konfiguration“ tauscht die
+  Schlüssel, sperren/umbenennen/löschen, Zustand je Client (verbunden, letzter Kontakt, Datenmenge), Hinweis
+  „Konfiguration veraltet“. Kernel-WireGuard oder automatisch wireguard-go (Proxmox-LXC ohne Modul), NAT nur in
+  eigenen Ketten `PAGURUS-WG`, Änderungen ohne Neustart (`wg syncconf`), Prüfung ob der Client-DNS antwortet.
+  Meldungsart „VPN“ (verbunden/getrennt).
+- **UPnP-Portfreigaben (Add-on, BETA, Standard aus):** Dienst `pagurus-upnp` mit miniupnpd (docker-compose.upnp.yml,
+  `UPNP=1`) für ein eigenes LAN/VLAN, für das die Cloud der Router ist. Einstellungen → UPnP: LAN/VLAN, Uplink,
+  erlaubtes Subnetz, Portbereich, Höchstdauer, NAT-PMP/PCP, öffentliche Adresse (STUN). `secure_mode` immer an,
+  Liste der aktiven Freigaben mit Löschen, Meldungsart „UPnP“. Ohne LAN-Schnittstelle startet der Dienst nicht.
+- Beide in Plugins und install.sh wählbar; ohne `WG=1`/`UPNP=1` ändert sich nichts. Routing für MQTT und
+  Weboberfläche bleibt unberührt. Hinweisboxen (`.warn`) in den Einstellungen jetzt sichtbar abgesetzt.
 
 #### RiffOS-Webseite und Pagurus App: Beta-Kennzeichnung
 
