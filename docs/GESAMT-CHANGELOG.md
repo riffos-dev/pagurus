@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 16. Dezember 2026 · 303 Einträge · 26 Tage (20. November 2026 bis 16. Dezember 2026)
+Stand: 17. Dezember 2026 · 304 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 16. Dezember 2026 · 303 Einträge · 26 Tage (20. November 2026 bis 16. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.0 | 16. Dezember 2026 |
-| Pagurus Cloud | 1.95.1 | 16. Dezember 2026 |
+| Pagurus Cloud | 1.96.0 | 17. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2649,3 +2649,13 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - **MeshCore:** Nachrichten-Abruf mit neuerer Knoten-Firmware (v1.18) repariert. Der Knoten liefert beim Abruf auch
   Arten, die die Cloud nicht auswertet (z. B. Binärdaten in Kanälen); die Cloud wartete dann vergeblich und trennte
   die Verbindung. Jetzt zählt jede Antwort, unbekannte Arten werden übersprungen (Zähler in `/api/meshcore`).
+
+### 17. Dezember 2026
+
+#### Pagurus Cloud 1.96.0
+
+- **Kamera-Knopf klingelt nicht mehr:** Klingeln haben unter *Kameras → Klingel* die neue Einstellung **Art**:
+  „Klingel“ (wie bisher) oder „Kamera-Knopf – klingelt nicht“. Ein Kamera-Knopf zählt nur für Regeln mit
+  „Nur wenn geklingelt“ (z. B. Gesicht erkannt + Knopf → Tür auf), löst aber keinen Gong und kein Banner auf den
+  Türspion-Tablets aus, nichts am Fernseher, keinen Push und kein Relais. In der Liste steht der Hinweis
+  „Kamera-Knopf, klingelt nicht“.
