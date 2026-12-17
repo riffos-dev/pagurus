@@ -197,7 +197,9 @@ def _guarded_cover(dev):
 def compile_act(row, mode):
     """Aktion (Modus wie engine.do_switch) fuer eine Geraetezeile -> [(Methode, params, Verzoegerung s)]."""
     from engine import split_mode
+    from engine import LIGHT_PLAIN
     m, fade = split_mode(mode)
+    m = LIGHT_PLAIN.get(m, m)                    # Ventilator-Licht: Ventilatoren laufen nie lokal, sonst wie umschalten
     comp = row["comp"] or "switch:0"
     kind = comp.split(":")[0]
     cid = _chan(row["id"], comp) if kind == "switch" else int(comp.split(":")[1] or 0)

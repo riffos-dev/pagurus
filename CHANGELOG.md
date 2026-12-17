@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.103.0
+- **Licht am Deckenventilator per Taster, Regel und Szene schalten.** Für Ventilatoren am Pagurus-IR-Sender
+  (`fan:<n>`) gibt es jetzt die Aktionen *Licht umschalten*, *Licht an*, *Licht aus* (`light`, `light_on`,
+  `light_off` → `Fan.LightToggle` / `Fan.Set light`). Bisher ging „umschalten“ immer an den Motor
+  (`Fan.Toggle`), auch wenn das Gerät „Licht …“ heißt. Im Taster-Dialog (auch BLU-Taster) und bei Regel-Aktionen
+  wählbar; bei anderen Geräten wirken sie wie umschalten/an/aus.
+
 ## Pagurus Cloud 1.102.0
 - **Neu: MeshCore ↔ Telegram-Brücke** (Einstellungen → MeshCore → Telegram-Brücke). Je Verknüpfung ein Mesh-Kanal
   (z. B. #wetterau), ein Kontakt oder „alle Direktnachrichten“ mit einer Telegram-Gruppe:
