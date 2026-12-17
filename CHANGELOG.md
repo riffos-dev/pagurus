@@ -1,5 +1,8 @@
 # Änderungen
 
+## Pagurus Cloud 1.101.2
+- IP-Adressen und andere Links sind im dunklen Design jetzt gut lesbar: hellblau, schon besuchte hellviolett (vorher dunkelblau/dunkelviolett auf fast schwarzem Grund, z. B. im Shelly-Konfigurator).
+
 ## Pagurus Cloud 1.101.1
 - **Dialog „Wandtafel bearbeiten“ repariert:** der Dialog lief seitlich über (waagerechter Rollbalken, Beschriftungen
   links abgeschnitten), weil lange Gerätenamen in der Auswahl „Hell bei Bewegung“ die Formularspalte aufgedrückt
