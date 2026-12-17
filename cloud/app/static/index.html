@@ -3018,8 +3018,8 @@ function mcTgAdd(){MC_TG.push({mesh:(MC.channels||[]).length?`ch:${MC.channels[0
 function mcSaveTg(){const tg={on:$('mc_tgo').checked,links:MC_TG.filter(x=>x.chat)};if($('mc_tgt').value.trim())tg.token=$('mc_tgt').value.trim();mcPost({tg})}
 function mcTgTokClear(){if(!confirm('Eigenen Bot entfernen? Die Brücke nutzt dann den Bot der Benachrichtigungen.'))return;mcPost({tg:{token_clear:true}},'Entfernt')}
 function mcTgChats(){$('mc_tgc').textContent='suche …';run(async()=>{const r=await api('meshcore/tg_chats',{method:'POST',body:{}});
-$('mc_tgc').innerHTML=r.chats.length?(r.bot?esc(r.bot)+' · ':'')+'Gefunden (antippen = in die letzte leere Zeile): '+r.chats.map(c=>`<a class="lk" onclick="mcTgPick('${esc(c.id)}')">${esc(c.name)} (${esc(c.id)})</a>`).join(' · '):'Keine Chats – Bot in die Gruppe holen, zum Admin machen, dort etwas schreiben und noch einmal suchen.'})}
-function mcTgPick(id){let x=MC_TG.find(l=>!l.chat);if(!x){mcTgAdd();x=MC_TG[MC_TG.length-1]}x.chat=id;mcTgList()}
+$('mc_tgc').innerHTML=r.chats.length?(r.bot?esc(r.bot)+' · ':'')+'Gefunden (antippen = in die letzte leere Zeile): '+r.chats.map(c=>`<a class="lk" onclick="mcTgPick('${esc(c.id)}')">${esc(c.name)} (${esc(c.id)})</a>`).join(' · '):'Keine Chats – Bot aus der Gruppe entfernen und neu hinzufügen (oder zum Admin machen), dort etwas schreiben und noch einmal suchen. Sieht er trotzdem nichts: bei @BotFather /setprivacy → Disable.'})}
+function mcTgPick(id){let x=MC_TG.find(l=>!/^-?\d{5,}$/.test(String(l.chat||'').trim()));if(!x){mcTgAdd();x=MC_TG[MC_TG.length-1]}x.chat=id;mcTgList()}
 function mcTgTest(chat){run(async()=>{await api('meshcore/tg_test',{method:'POST',body:{chat}})},'Testnachricht an Telegram gesendet')}
 function mcItems(){const opts=DEVS.filter(d=>!MC_IT.some(i=>i.dev==d.id)).sort((a,b)=>(a.name||a.id).localeCompare(b.name||b.id));
 $('mc_add').innerHTML='<option value="">Gerät wählen …</option>'+opts.map(d=>`<option value="${esc(d.id)}">${esc(d.name||d.id)}${d.room?' · '+esc(d.room):''}</option>`).join('');
