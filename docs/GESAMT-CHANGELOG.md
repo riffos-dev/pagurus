@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 17. Dezember 2026 · 315 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
+Stand: 17. Dezember 2026 · 316 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 17. Dezember 2026 · 315 Einträge · 27 Tage (20. November 2026 bis 17. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.103.0 | 17. Dezember 2026 |
+| Pagurus Cloud | 1.103.1 | 17. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2773,6 +2773,14 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   `light_off` → `Fan.LightToggle` / `Fan.Set light`). Bisher ging „umschalten“ immer an den Motor
   (`Fan.Toggle`), auch wenn das Gerät „Licht …“ heißt. Im Taster-Dialog (auch BLU-Taster) und bei Regel-Aktionen
   wählbar; bei anderen Geräten wirken sie wie umschalten/an/aus.
+
+#### Pagurus Cloud 1.103.1
+
+- **MeshCore-Telegram-Brücke findet Gruppen zuverlässiger:** Mit eigenem Mesh-Bot merkt sich die Cloud jetzt die
+  Chat-ID, sobald der Bot in eine Gruppe aufgenommen wird (auch ohne Admin-Rechte und ohne Nachricht). Wird eine
+  Gruppe zur Supergruppe (neue Chat-ID -100…), stellt sich die Verknüpfung selbst um. „Chats suchen“ zeigt den
+  Namen des eigenen Bots, Antippen ersetzt auch eine unvollständige Chat-ID wie „-100“.
+- Kanalnamen, die schon mit # beginnen, erscheinen nicht mehr doppelt („##wetterau“).
 
 #### RiffOS-Webseite und Pagurus App: Beta-Kennzeichnung
 
