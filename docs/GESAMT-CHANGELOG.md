@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 17. Dezember 2026 · 316 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
+Stand: 17. Dezember 2026 · 317 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 17. Dezember 2026 · 316 Einträge · 27 Tage (20. November 2026 bis 17. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.103.1 | 17. Dezember 2026 |
+| Pagurus Cloud | 1.104.0 | 17. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2781,6 +2781,14 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Gruppe zur Supergruppe (neue Chat-ID -100…), stellt sich die Verknüpfung selbst um. „Chats suchen“ zeigt den
   Namen des eigenen Bots, Antippen ersetzt auch eine unvollständige Chat-ID wie „-100“.
 - Kanalnamen, die schon mit # beginnen, erscheinen nicht mehr doppelt („##wetterau“).
+
+#### Pagurus Cloud 1.104.0
+
+- **TV-Begrüßung zeigt MeshCore-Kanäle:** unter Einstellungen → TV-Begrüßung → „MeshCore-Nachrichten“ bis zu
+  3 Mesh-Kanäle wählen (z. B. #wetterau). Die Anzeige zeigt rechts einen Kasten mit den letzten Nachrichten je Kanal
+  (Uhrzeit, Absender, Text; eigene grün), neue Nachrichten leuchten kurz auf und kommen nach spätestens 20 Sekunden.
+  Anzahl je Kanal (1–10) und Höchstalter (1–168 Stunden) einstellbar. Direktnachrichten erscheinen nie.
+- MeshCore merkt sich die letzten 50 Nachrichten je Kanal (`data/meshcore_recent.json`), auch über Neustarts.
 
 #### RiffOS-Webseite und Pagurus App: Beta-Kennzeichnung
 
