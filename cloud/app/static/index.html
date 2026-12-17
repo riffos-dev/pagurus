@@ -1311,7 +1311,7 @@ const BEV={single_push:'kurz',double_push:'doppelt',long_push:'lang',triple_push
 async function btnDlg(id){const d=DEVS.find(x=>x.id==id),r=await api('buttons/'+encodeURIComponent(id));if(!SCN.length)SCN=await api('scenes');
 const n=nInputs(d),evs=['single_push','double_push','long_push'],get=(i,e)=>r.map.find(m=>m.input==i&&m.event==e)||{};
 const cell=(i,e)=>{const m=get(i,e);return `<td><select class="bt_t" data-i="${i}" data-e="${e}" style="width:100%"><option value="">–</option>${targetOpts(m.target||'',true)}</select>
-<select class="bt_m" data-i="${i}" data-e="${e}" style="width:100%;margin-top:3px"><option value="toggle">umschalten</option><option value="on" ${m.mode=='on'?'selected':''}>an</option><option value="off" ${m.mode=='off'?'selected':''}>aus</option></select></td>`};
+<select class="bt_m" data-i="${i}" data-e="${e}" style="width:100%;margin-top:3px"><option value="toggle">umschalten</option><option value="on" ${m.mode=='on'?'selected':''}>an</option><option value="off" ${m.mode=='off'?'selected':''}>aus</option>${Object.entries(LACT).map(([k,v])=>`<option value="${k}" ${m.mode==k?'selected':''} title="Licht am Deckenventilator (IR-Sender)">${v}</option>`).join('')}</select></td>`};
 dlg(`<h2>Taster – ${esc(d.name||d.id)}</h2><p class="l">Was beim Drücken passieren soll. ${bluBtn(d)?'Bluetooth-Taster: Ein Shelly Gen3/Gen4 in Reichweite muss ihn als BLU-Gerät gekoppelt haben (Empfang siehe Karte).':'Der Eingang muss am Gerät als <b>Taster</b> (button) eingestellt sein, nicht als Schalter.'}
 Szenen werden immer ausgeführt. Die Einträge erscheinen auch unter Automatik → Regeln.</p>
 <div class="scroll"><table><tr><th></th>${evs.map(e=>`<th>${BEV[e]}</th>`).join('')}</tr>
@@ -1549,20 +1549,21 @@ run(async()=>{await api('history/delete',{method:'POST',body:{all:true}});VLSEL=
 
 // ---------- Automatik ----------
 const ACT={on:'einschalten (Rollladen: öffnen)',off:'ausschalten (Rollladen: schließen)',toggle:'umschalten',pos:'Rollladen auf Position',unlatch:'Tür öffnen (Schloss/Falle)',unlock:'Schloss aufschließen',lock:'Schloss abschließen'};
+const LACT={light:'Licht umschalten',light_on:'Licht an',light_off:'Licht aus'};
 const isDim=d=>/^(light|cct|rgbw):/.test(d.comp||'');
 function tgtInfo(t){t=t||'';const c=d=>d.comp||'';if(t.startsWith('scene:'))return{k:'scene'};
 if(t.startsWith('room:')){const ds=DEVS.filter(d=>d.room==t.slice(5));return{k:'room',cv:ds.some(d=>c(d).startsWith('cover:')),lk:ds.some(d=>c(d).startsWith('lock:')),dim:ds.some(isDim)}}
-const d=DEVS.find(x=>'dev:'+x.id==t);if(!d)return{k:'?',dim:true};return{k:c(d).startsWith('cover:')?'cover':c(d).startsWith('lock:')?'lock':isDim(d)?'dim':'sw',dim:isDim(d)}}
+const d=DEVS.find(x=>'dev:'+x.id==t);if(!d)return{k:'?',dim:true};return{k:c(d).startsWith('cover:')?'cover':c(d).startsWith('lock:')?'lock':c(d).startsWith('fan:')?'fan':isDim(d)?'dim':'sw',dim:isDim(d)}}
 function actList(t){const i=tgtInfo(t),on=['on','einschalten'],off=['off','ausschalten'],tg=['toggle','umschalten'],dm=['dim','einschalten mit Helligkeit'];
 if(i.k=='scene')return[['on','ausführen']];if(i.k=='cover')return[['on','öffnen'],['off','schließen'],tg,['pos','auf Position']];
-if(i.k=='lock')return[['unlatch','Tür öffnen'],['unlock','aufschließen'],['lock','abschließen']];if(i.k=='dim')return[on,dm,off,tg];if(i.k=='sw')return[on,off,tg];
+if(i.k=='lock')return[['unlatch','Tür öffnen'],['unlock','aufschließen'],['lock','abschließen']];if(i.k=='fan')return[...Object.entries(LACT),['toggle','Ventilator umschalten'],['on','Ventilator an'],['off','Ventilator aus']];if(i.k=='dim')return[on,dm,off,tg];if(i.k=='sw')return[on,off,tg];
 if(i.k=='room'){const L=[['on','einschalten'+(i.cv?' (Rollläden: öffnen)':'')]];if(i.dim)L.push(['dim','einschalten, Lampen mit Helligkeit']);L.push(['off','ausschalten'+(i.cv?' (Rollläden: schließen)':'')],tg);
 if(i.cv)L.push(['pos','Rollläden auf Position']);if(i.lk)L.push(['unlatch',ACT.unlatch],['unlock',ACT.unlock],['lock',ACT.lock]);return L}
 const E=Object.entries(ACT);return[E[0],['dim','einschalten mit Helligkeit (Lampen)'],...E.slice(1)]}
 const mKey=m=>{m=(m||'on').split('~')[0];return m.startsWith('pos:')?'pos':m.startsWith('dim:')?'dim':m};
 function actName(a,t){a=a||'';if(a=='run')return'ausführen';const[b,f]=a.split('~'),k=mKey(b),v=b.split(':')[1],fm=f?' über '+dur(+f):'',room=(t||'').startsWith('room:');
 if(k=='dim')return f?`auf ${v} % eindimmen${fm}`:`mit ${v} % einschalten`;if(k=='off'&&f)return room?'ausschalten, Lampen ausdimmen'+fm:'ausdimmen'+fm;
-const it=actList(t).find(x=>x[0]==k);let s=it?it[1]:ACT[k]||b;return k=='pos'?s.replace('Position',v+' %'):s}
+const it=actList(t).find(x=>x[0]==k);let s=it?it[1]:ACT[k]||LACT[k]||b;return k=='pos'?s.replace('Position',v+' %'):s}
 const firstTgt=()=>{const d=DEVS.find(d=>!d.status.meter_only&&('output' in d.status||/^(cover|lock):/.test(d.comp||'')));return d?'dev:'+d.id:''};
 function actHtml(t,mode,strict){t=t||firstTgt();mode=mode||'on';let k=mKey(mode);const L=actList(t);if(!L.some(x=>x[0]==k)){if(strict)k=L[0][0];else L.push([k,ACT[k]||k])}
 const[b,f]=mode.split('~'),v=b.includes(':')&&mKey(b)==k?b.split(':')[1]:'',fm=+f>0?String(+(f/60).toFixed(2)).replace('.',','):'',dim=tgtInfo(t).dim,pv=k=='pos'||k=='dim';

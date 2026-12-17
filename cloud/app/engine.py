@@ -242,13 +242,19 @@ def split_mode(mode):
     return m, fs
 
 
+# Licht am Deckenventilator (Pagurus-IR-Sender, fan:<n>): Fan.LightToggle bzw. Fan.Set light. Bei anderen Geraeten
+# (z. B. Raum als Ziel) wie umschalten/an/aus.
+LIGHT_MODES = ("light", "light_on", "light_off")
+LIGHT_PLAIN = {"light": "toggle", "light_on": "on", "light_off": "off"}
+
+
 def mode_ok(mode, extra=()):
     """Gueltige Aktion: on/off/toggle/unlatch/unlock/lock, pos:0-100 (Rollladen), dim:1-100 (Helligkeit),
     bei dim:/off optional ~Sekunden fuer sanftes Dimmen."""
     m, _, f = str(mode or "").partition("~")
     if f and not (f.isdigit() and int(f) <= FADE_MAX and (m == "off" or m.startswith("dim:"))):
         return False
-    if m in ("on", "off", "toggle", "unlatch", "unlock", "lock") + tuple(extra):
+    if m in ("on", "off", "toggle", "unlatch", "unlock", "lock") + LIGHT_MODES + tuple(extra):
         return True
     return any(m.startswith(p) and m[4:].isdigit() and lo <= int(m[4:]) <= 100 for p, lo in (("pos:", 0), ("dim:", 1)))
 
@@ -365,6 +371,11 @@ def do_switch(target, mode, ttl=None, stagger=None, why=""):
                 if mode == "unlatch":                          # "Öffnen" bei Schalter (Tuerfalle): einschalten
                     BUS.switch(dev, True)
                 continue
+            if mode in LIGHT_MODES:
+                if r and (r["comp"] or "").startswith("fan:"):
+                    BUS.fan(dev, mode)                   # Licht am Deckenventilator, nicht der Motor
+                    continue
+                mode = LIGHT_PLAIN[mode]
             cover = bool(r and (r["comp"] or "").startswith("cover:"))
             if cover and mode.startswith("dim:"):
                 continue                                 # Helligkeit nur fuer Lampen/Schalter

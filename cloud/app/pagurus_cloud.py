@@ -689,8 +689,8 @@ async def buttons_save(dev: str, request: Request):
         mode = x.get("mode") or "toggle"
         if x["target"].startswith("scene:"):
             mode = "on"
-        elif mode not in ("on", "off", "toggle"):
-            raise HTTPException(400, "Aktion: an, aus oder umschalten")
+        elif mode not in ("on", "off", "toggle") + engine.LIGHT_MODES:
+            raise HTTPException(400, "Aktion: an, aus, umschalten oder Licht")
         rows.append((int(x.get("input", 0)), x["event"], x["target"], mode))
     for r, _ in _btn_rules(dev):
         q("DELETE FROM rules WHERE id=?", (r["id"],))
