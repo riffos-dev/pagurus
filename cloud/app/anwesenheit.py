@@ -26,6 +26,14 @@ Regel und jeder Zeitplan kann zusaetzlich „Nur wenn …“ haben (trig.presenc
 who: Personen-ID | anyone | all | guest, state: home | away.
 MQTT: pagurus-cloud/anwesenheit/<person-id> und …/haus (retain), Push-Art „presence“ (Standard aus).
 Abschaltbar: ANWESENHEIT=0 in der .env (Standard an, keine zusaetzlichen Pakete).
+
+Haus-Abwesenheit (who "house", ab Cloud 1.99.0): Das Haus gilt als leer, wenn
+  - kein Praesenz-/Bewegungsmelder aus der Liste in den letzten „ruhig“ Minuten etwas gemeldet hat,
+  - kein „Belegt solange an“-Geraet (z. B. TV/Receiver, optional ab x W) laeuft,
+  - seit „ruhig“ Minuten nichts von Hand betaetigt wurde (Taster, Lichtschalter am Geraet, Alexa – nicht Cloud,
+    Regeln, Zeitplaene, Timer),
+  und dazu entweder alle Handys weg sind oder tagsueber (Zeitfenster) seit „Betaetigung“ Minuten (Standard 120)
+  nichts von Hand betaetigt wurde. Ohne eingerichtete Haus-Abwesenheit ist „Haus leer“ = „alle weg“.
 """
 import concurrent.futures
 import errno
@@ -61,8 +69,15 @@ BLE_MIN_MS = 10000          # Script: ein Geraet hoechstens alle 10 s melden
 SCAN_MAX_S = 300
 TCP_PORTS = (62078, 8009, 7000, 80, 443, 5555)
 LOG_KEEP_DAYS = 180
-WHO_FIXED = ("anyone", "all", "guest")
-DEF = {"persons": [], "away_min": 10,
+WHO_FIXED = ("anyone", "all", "guest", "house")
+HAUS_DEF = {"on": False, "sensors": [], "quiet_min": 15, "act": True, "act_min": 120, "day_from": "07:00",
+            "day_to": "22:00", "busy": []}
+AUTO_SRC = {"init", "timer", "schedule", "sched", "rule", "rules", "loopback", "overpower", "overtemp", "overvoltage",
+            "undervoltage", "temperature", "reset", "auto", "shc", "cloud", "ws_in", "mqtt"}
+BUTTON_EVENTS = {"single_push", "double_push", "triple_push", "long_push", "long_double_push", "btn_down",
+                 "toggle_on", "toggle_off", "single", "double", "triple", "hold", "long", "press"}
+CMD_S = 30                  # s nach einem Schaltbefehl der Cloud zaehlt die Aenderung nicht als „von Hand“
+DEF = {"persons": [], "away_min": 10, "haus": HAUS_DEF,
        "omada": {"url": "", "cid": "", "client_id": "", "secret": "", "site": "", "verify": False, "poll": 30},
        "ble": {"gateways": [], "rssi": -100}}
 
@@ -72,6 +87,8 @@ SCAN = {}                   # BLE-Suche: adresse -> {"ts", "rssi", "name", "via"
 STATE = {"omada": {"ok": None, "err": "", "ts": 0, "clients": [], "api": None},
          "icmp": None, "scan_until": 0}
 _OM = {"tok": "", "exp": 0, "cid": ""}
+CMD = {}                    # Geraet -> Zeit des letzten Schaltbefehls aus der Cloud (Regel, Zeitplan, App, Automatik)
+ACT = {"ts": 0, "via": ""}  # letzte Betaetigung von Hand
 _started = time.time()
 _wake = threading.Event()
 
@@ -107,6 +124,7 @@ def cfg():
     out = {**DEF, **{k: v for k, v in c.items() if k in DEF}}
     out["omada"] = {**DEF["omada"], **(c.get("omada") or {})}
     out["ble"] = {**DEF["ble"], **(c.get("ble") or {})}
+    out["haus"] = {**HAUS_DEF, **(c.get("haus") or {})}
     out["persons"] = [p for p in (c.get("persons") or []) if isinstance(p, dict) and p.get("id")]
     for p in out["persons"]:
         p.setdefault("devices", [])
@@ -224,7 +242,15 @@ def snapshot(c=None, st=None):
             "since": {p["id"]: float((st["p"].get(p["id"]) or {}).get("since") or 0) for p in c["persons"]},
             "members": [p["id"] for p in c["persons"] if not p.get("guest")],
             "guests": [p["id"] for p in c["persons"] if p.get("guest")],
-            "gm": bool(g.get("on"))}
+            "gm": bool(g.get("on")),
+            "house": _house_home(c, st)}
+
+
+def _house_home(c, st):
+    hs = st.get("haus") or {}
+    if "away" in hs:
+        return not hs["away"]
+    return any((st["p"].get(p["id"]) or {}).get("home") for p in c["persons"]) or bool(st["guest"].get("on"))
 
 
 def pred(snap, who, state, win_min=None):
@@ -244,6 +270,8 @@ def pred(snap, who, state, win_min=None):
         v = bool(m) and all(m)
     elif who == "guest":
         v = snap["gm"] or any(p.get(i) for i in snap["guests"])
+    elif who == "house":
+        v = snap.get("house", any(p.values()) or snap["gm"])
     elif who in p:
         v = p[who]
     else:
@@ -294,6 +322,8 @@ def describe(who, state, c=None, win_min=None):
         return "alle Bewohner zuhause" if home else "nicht alle Bewohner zuhause"
     if who == "guest":
         return "Gäste da" if home else "keine Gäste"
+    if who == "house":
+        return "Haus belegt" if home else "Haus leer (Abwesenheit)"
     p = next((x for x in c["persons"] if x["id"] == who), None)
     return f"{p['name'] if p else '(gelöschte Person)'} {'zuhause' if home else 'weg'}"
 
@@ -353,6 +383,11 @@ def evaluate():
             elif home != ps["home"]:
                 ps.update(home=home, since=now, via=via)
                 changes.append((p["id"], p["name"], "home" if home else "away", via))
+                if home:
+                    ACT.update(ts=now, via=f"{p['name']} kommt")   # Heimkommen zaehlt wie eine Betaetigung
+        hc = _eval_house(c, st, now)
+        if hc:
+            changes.append(hc)
         new = snapshot(c, st)
         if json.dumps(st, sort_keys=True) != before:
             set_setting("anwesenheit_state", st)
@@ -366,6 +401,8 @@ def _after_change(c, st, old, new, changes):
         _log(who, name, state, via)
         if who == "guest":
             text = "Gäste-Modus " + ("an" if state == "home" else "aus") + (f" ({via})" if via else "")
+        elif who == "house":
+            text = ("Haus wieder belegt" if state == "home" else "Haus leer – Abwesenheit") + (f" ({via})" if via else "")
         else:
             text = f"{name} {'kommt nach Hause' if state == 'home' else 'ist weg'}" + (f" ({via})" if via else "")
         print("Anwesenheit:", text, flush=True)
@@ -375,8 +412,9 @@ def _after_change(c, st, old, new, changes):
         _log("haus", "Haus", "home" if pred(new, "anyone", "home") else "away",
              "jemand zuhause" if pred(new, "anyone", "home") else "alle weg")
     _publish(c, st, new)
-    why = "; ".join(f"{n} {'kommt' if s == 'home' else 'geht'}" if w != "guest" else
-                    f"Gäste-Modus {'an' if s == 'home' else 'aus'}" for w, n, s, _v in changes) or "Anwesenheit"
+    why = "; ".join(f"Gäste-Modus {'an' if s == 'home' else 'aus'}" if w == "guest" else
+                    (f"Haus {'belegt' if s == 'home' else 'leer'}" if w == "house" else
+                     f"{n} {'kommt' if s == 'home' else 'geht'}") for w, n, s, _v in changes) or "Anwesenheit"
     try:
         for r, t in engine._rules(None, "presence"):
             who, state = t.get("who") or "anyone", t.get("state") or "home"
@@ -411,10 +449,155 @@ def _publish(c, st, snap):
         BUS.c.publish(f"{MQTT_BASE}/haus", json.dumps(
             {"anyone_home": pred(snap, "anyone", "home"), "all_home": pred(snap, "all", "home"),
              "guests": pred(snap, "guest", "home"), "guest_mode": snap["gm"],
+             "house_away": not snap["house"], "house_why": (st.get("haus") or {}).get("why", ""),
              "home": [p["name"] for p in c["persons"] if snap["p"].get(p["id"])]}, ensure_ascii=False).encode(),
             retain=True)
     except Exception as e:
         print("Anwesenheit MQTT:", e, flush=True)
+
+
+# ======================= Haus-Abwesenheit =======================
+def mark_cmd(dev):
+    """Aus bus.switch: die Cloud schaltet gleich – die folgende Statusaenderung ist keine Betaetigung von Hand."""
+    CMD[str(dev).split("~")[0]] = time.time()
+
+
+def _activity(via):
+    ACT.update(ts=time.time(), via=via)
+    _wake.set()
+
+
+def on_status(dev, comp, new, old):
+    """Aus bus.set_status (nur live): Licht/Schalter am Geraet umgeschaltet = Betaetigung von Hand."""
+    if not ENABLED or not isinstance(new, dict) or not isinstance(old, dict):
+        return
+    if comp.split(":")[0] not in ("switch", "light", "cct", "rgbw"):
+        return
+    if "output" not in new or "output" not in old or bool(new["output"]) == bool(old["output"]):
+        return
+    if new.get("meter_only"):
+        return
+    src = str(new.get("source") or "").strip().lower()
+    if src in AUTO_SRC:
+        return
+    if time.time() - CMD.get(str(dev).split("~")[0], 0) < CMD_S:
+        return
+    from core import dev_name
+    _activity(f"{dev_name(dev)} {'an' if new['output'] else 'aus'}" + (f" ({src})" if src else ""))
+
+
+def on_event(dev, comp, ev):
+    """Aus engine.on_event: Tastendruck (Shelly-Eingang, BLU-, Zigbee-Taster, RF) = Betaetigung von Hand."""
+    if not ENABLED or ev not in BUTTON_EVENTS:
+        return
+    if comp.startswith(("face:", "rules:", "smoke:", "camera:")):
+        return
+    from core import dev_name
+    _activity(f"{dev_name(dev)}: Taster")
+
+
+def _hm(s, d):
+    try:
+        h, m = str(s or d).split(":")
+        return max(0, min(23, int(h))) * 60 + max(0, min(59, int(m)))
+    except (ValueError, TypeError):
+        h, m = d.split(":")
+        return int(h) * 60 + int(m)
+
+
+def _daytime(h):
+    n = core.now_local()
+    t = n.hour * 60 + n.minute
+    a, b = _hm(h.get("day_from"), "07:00"), _hm(h.get("day_to"), "22:00")
+    return a <= t < b if a <= b else (t >= a or t < b)
+
+
+def _dev_status(dev):
+    r = q("SELECT name, status, online FROM devices WHERE id=?", (dev,), one=True)
+    if not r:
+        return None, {}, False
+    try:
+        st = json.loads(r["status"] or "{}")
+    except ValueError:
+        st = {}
+    return r["name"] or dev, st, bool(r["online"])
+
+
+def _busy(h):
+    """„Belegt solange an“: erstes laufendes Geraet (Name) oder ''."""
+    for b in h.get("busy") or []:
+        name, st, online = _dev_status(b.get("dev"))
+        if not name or not online:
+            continue
+        w = float(b.get("w") or 0)
+        if w > 0:
+            if float(st.get("apower") or 0) >= w:
+                return name
+        elif st.get("output") and not st.get("meter_only"):
+            return name
+    return ""
+
+
+def _eval_house(c, st, now):
+    """Haus-Zustand neu bewerten (unter _lock). Rueckgabe: Aenderung fuer _after_change oder None."""
+    h = c["haus"]
+    hs = st.setdefault("haus", {})
+    persons_home = any((st["p"].get(p["id"]) or {}).get("home") for p in c["persons"]) or st["guest"].get("on")
+    if ACT["ts"] > (hs.get("act") or 0):
+        hs.update(act=ACT["ts"], act_via=ACT["via"])
+    elif not hs.get("act"):
+        hs["act"], hs["act_via"] = _started, "Neustart"
+    if not h.get("on"):
+        away, why = not persons_home, ("alle weg" if not persons_home else "jemand zuhause")
+    else:
+        quiet = max(1.0, float(h.get("quiet_min") or 15)) * 60
+        pres = ""
+        for dev in h.get("sensors") or []:
+            name, ds, online = _dev_status(dev)
+            if name and online and ds.get("motion"):
+                hs["pres"], hs["pres_via"] = now, name
+                pres = name
+        if not hs.get("pres"):
+            hs["pres"], hs["pres_via"] = _started, "Neustart"
+        busy = _busy(h)
+        since_act = now - float(hs.get("act") or 0)
+        since_pres = now - float(hs.get("pres") or 0)
+        act_lim = max(5.0, float(h.get("act_min") or 120)) * 60
+        if pres:
+            away, why = False, f"Präsenz {pres}"
+        elif since_pres < quiet:
+            away, why = False, f"Präsenz vor {int(since_pres // 60)} min ({hs.get('pres_via') or 'Melder'})"
+        elif busy:
+            away, why = False, f"{busy} an"
+        elif since_act < quiet:
+            away, why = False, f"von Hand: {hs.get('act_via') or 'Betätigung'}"
+        elif not persons_home:
+            away, why = True, "alle Handys weg, keine Präsenz"
+        elif h.get("act", True) and _daytime(h) and since_act >= act_lim:
+            away, why = True, f"tagsüber {int(since_act // 60)} min nichts betätigt, keine Präsenz"
+        else:
+            away, why = False, "Handy zuhause"
+    hs["why"] = why
+    if "away" not in hs:
+        hs.update(away=away, since=now)
+        return None
+    if away != hs["away"]:
+        hs.update(away=away, since=now)
+        return ("house", "Haus", "away" if away else "home", why)
+    return None
+
+
+def house_view(c, st):
+    h = c["haus"]
+    hs = st.get("haus") or {}
+    sens = [{"dev": r["id"], "name": r["name"] or r["id"]} for r in
+            q("SELECT id, name FROM devices WHERE hidden=0 AND (comp='presence' OR status LIKE '%\"motion\"%') ORDER BY name")]
+    busy = [{"dev": r["id"], "name": r["name"] or r["id"]} for r in
+            q("SELECT id, name FROM devices WHERE hidden=0 AND (comp LIKE 'switch:%' OR comp LIKE 'light:%' "
+              "OR comp LIKE 'cct:%' OR comp LIKE 'rgbw:%') ORDER BY name")]
+    return {**h, "away": bool(hs.get("away")), "since": hs.get("since"), "why": hs.get("why") or "",
+            "last_act": hs.get("act"), "act_via": hs.get("act_via") or "", "last_pres": hs.get("pres"),
+            "pres_via": hs.get("pres_via") or "", "day": _daytime(h), "cand_sensors": sens, "cand_busy": busy}
 
 
 def set_guest(on, until=0, src="von Hand"):
@@ -982,7 +1165,8 @@ def view(request):
         persons.append(e)
     out = {"enabled": ENABLED, "persons": persons, "guest": st["guest"],
            "house": {"anyone": pred(snap, "anyone", "home"), "all": pred(snap, "all", "home"),
-                     "guests": pred(snap, "guest", "home")},
+                     "guests": pred(snap, "guest", "home"), "house": snap["house"]},
+           "haus": house_view(c, st),
            "away_min": c["away_min"],
            "log": [dict(r) for r in q("SELECT ts, who, name, state, via FROM presence_log ORDER BY id DESC LIMIT 60")]}
     if admin:
@@ -1147,6 +1331,43 @@ async def api_settings(request: Request):
             await asyncio.to_thread(omada_poll, c)
         except Exception as e:
             raise HTTPException(502, f"Omada: {e}")
+    return view(request)
+
+
+@router.post("/api/anwesenheit/haus")
+async def api_haus(request: Request):
+    """{on, sensors:[dev], quiet_min, act, act_min, day_from, day_to, busy:[{dev, w}]} – Haus-Abwesenheit."""
+    _off()
+    need(request, "admin")
+    d = await request.json()
+
+    def num(k, lo, hi, dflt):
+        try:
+            return max(lo, min(hi, float(str(d.get(k) if d.get(k) not in (None, "") else dflt).replace(",", "."))))
+        except ValueError:
+            raise HTTPException(400, f"{k}: Zahl erwartet")
+
+    def hm(k, dflt):
+        v = str(d.get(k) or dflt).strip()
+        if not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", v):
+            raise HTTPException(400, f"Uhrzeit {v} ungültig (HH:MM)")
+        return v.zfill(5)
+    sensors = [str(x) for x in d.get("sensors") or [] if q("SELECT 1 FROM devices WHERE id=?", (str(x),), one=True)]
+    busy = []
+    for b in d.get("busy") or []:
+        if isinstance(b, dict) and q("SELECT 1 FROM devices WHERE id=?", (str(b.get("dev")),), one=True):
+            try:
+                w = max(0.0, min(5000.0, float(str(b.get("w") or 0).replace(",", "."))))
+            except ValueError:
+                raise HTTPException(400, "Watt: Zahl erwartet")
+            busy.append({"dev": str(b["dev"]), "w": w})
+    with _lock:
+        c = cfg()
+        c["haus"] = {"on": bool(d.get("on")), "sensors": sensors, "quiet_min": num("quiet_min", 1, 240, 15),
+                     "act": bool(d.get("act", True)), "act_min": num("act_min", 5, 1440, 120),
+                     "day_from": hm("day_from", "07:00"), "day_to": hm("day_to", "22:00"), "busy": busy}
+        _save(c)
+    evaluate()
     return view(request)
 
 

@@ -545,6 +545,11 @@ class Bus:
     def switch(self, dev, on=None, brightness=None, cover=None, pos=None, transition=None, fade=None):
         """transition: Ueberblendzeit in s (Lampen). fade: nur vom sanften Dimmen (engine._fade) – jedes andere
         Schalten beendet ein laufendes Dimmen des Geraets."""
+        try:
+            import anwesenheit
+            anwesenheit.mark_cmd(dev)             # Haus-Abwesenheit: das ist keine Betaetigung von Hand
+        except Exception:
+            pass
         if fade is None:
             engine.stop_fade(dev)
         elif engine.FADES.get(dev) is not fade:
@@ -787,6 +792,11 @@ def set_status(dev, comp, st, merge=False, live=True):
               (dev, now_local().strftime("%Y-%m-%d %H"), tot - last))
         q("UPDATE devices SET last_total=? WHERE id=?", (tot, dev))   # kleiner = Zaehler zurueckgesetzt
     history.on_status(dev, comp, st, new)
+    try:
+        import anwesenheit
+        anwesenheit.on_status(dev, comp, new, old)    # Licht/Schalter von Hand = jemand zuhause
+    except Exception as e:
+        print("Anwesenheit:", e, flush=True)
     engine.on_status(dev, comp, new, old)
     shade.on_status(dev, comp, new, old)
     try:

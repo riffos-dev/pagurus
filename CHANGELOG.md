@@ -1,5 +1,18 @@
 # Änderungen
 
+## Pagurus Cloud 1.99.0
+- **Haus-Abwesenheit („Haus leer“)** unter Anwesenheit: Das Haus gilt als leer, wenn kein gewählter Präsenz-/
+  Bewegungsmelder (z. B. Shelly Presence Gen4) in den letzten „ruhig“-Minuten (Standard 15) etwas gemeldet hat,
+  kein Gerät aus „Belegt solange an“ läuft (z. B. TV/Receiver, wahlweise ab x Watt) und seitdem nichts von Hand
+  betätigt wurde – **und** dazu entweder alle Handys weg sind **oder** tagsüber (Zeitfenster, Standard 07:00–22:00)
+  seit 120 min (einstellbar) nichts von Hand betätigt wurde (Handy liegt zuhause, niemand da).
+- „Von Hand“ = Taster (Shelly-Eingang, BLU, Zigbee, RF), Licht/Schalter direkt am Gerät oder per Alexa; Schalten
+  durch Cloud, App, Regeln, Zeitpläne, Timer und Geräte-Regeln zählt nicht. Heimkommen einer Person zählt wie eine
+  Betätigung.
+- Regeln: Auslöser „Anwesenheit“ → „Haus leer – Abwesenheit beginnt“ / „Haus wieder belegt“, Bedingung „Nur wenn
+  Haus leer“ bzw. „Haus belegt“. Verlauf, Meldungsart „Anwesenheit“ und MQTT `pagurus-cloud/anwesenheit/haus`
+  (neu: `house_away`, `house_why`). API `POST /api/anwesenheit/haus`.
+
 ## Pagurus Cloud 1.98.0
 - **RiffOS ist jetzt als Beta gekennzeichnet.** Die Weboberfläche zeigt neben dem Namen ein **BETA**-Schild (auch im
   Browser-Tab), ebenso das Pagurus Portal, das Windows-Paket (Setup und LIESMICH) und die Ausgabe von `install.sh`.

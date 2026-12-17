@@ -1045,6 +1045,15 @@ Einfahrt im WLAN ist.
 `pagurus-cloud/anwesenheit/haus` `{"anyone_home","all_home","guests","guest_mode","home":[…]}`. Push-Art
 *Anwesenheit* (Einstellungen → Benachrichtigungen, je Empfänger, Standard aus). Abschalten: `ANWESENHEIT=0`.
 
+**Haus-Abwesenheit („Haus leer“, ab 1.99.0):** Karte *Abwesenheit (Haus leer)*. Das Haus ist leer, wenn kein gewählter
+Präsenz-/Bewegungsmelder in den letzten *ruhig*-Minuten (Standard 15) etwas gemeldet hat, kein Gerät aus *Belegt
+solange an* läuft (z. B. TV/Receiver; mit Watt-Grenze für Messsteckdosen) und seitdem nichts von Hand betätigt wurde –
+**und** dazu alle Handys weg sind **oder** tagsüber (Standard 07:00–22:00) seit 120 min nichts von Hand betätigt wurde.
+*Von Hand* = Taster (Shelly-Eingang, BLU, Zigbee, RF), Licht/Schalter am Gerät, Alexa; Schalten durch Cloud, App,
+Regeln, Zeitpläne, Timer zählt nicht. Heimkommen einer Person zählt als Betätigung. Regeln: Auslöser *Haus leer –
+Abwesenheit beginnt* / *Haus wieder belegt*, Bedingung *Nur wenn Haus leer/belegt*; MQTT `…/haus` mit `house_away`,
+`house_why`. Ohne Einrichtung gilt *Haus leer* = *alle weg*.
+
 ## FRITZ!DECT (FRITZ!Box)
 
 Die Cloud fragt die FRITZ!Box über die AHA-HTTP-Schnittstelle ab (`/webservices/homeautoswitch.lua`, Anmeldung per
