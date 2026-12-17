@@ -63,7 +63,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.apk --clobber; exit 0
           fi
-          gh release create "$TAG" dist/*.apk --target "$GITHUB_SHA" --latest=false \
+          gh release create "$TAG" dist/*.apk --prerelease --target "$GITHUB_SHA" --latest=false \
             --title "Haus Elbstrom Gäste-Anzeige ${{ steps.ver.outputs.v }}" \
             --notes "Gäste-Anzeige für die Ferienwohnung (Android TV und Tablet, Kiosk per Device Owner). Einrichtung: gast-app/README.md"
           if [ -n "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then

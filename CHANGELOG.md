@@ -1,5 +1,20 @@
 # Änderungen
 
+## Pagurus Cloud 1.98.0
+- **RiffOS ist jetzt als Beta gekennzeichnet.** Die Weboberfläche zeigt neben dem Namen ein **BETA**-Schild (auch im
+  Browser-Tab), ebenso das Pagurus Portal, das Windows-Paket (Setup und LIESMICH) und die Ausgabe von `install.sh`.
+  Es ändert sich nichts an Funktionen oder Einstellungen.
+- GitHub-Releases aller RiffOS-Teile (Pagurus OS, Cloud, Türspion-, TV- und Gäste-App, Matter-Bridge) werden ab
+  jetzt als **Pre-release** mit „(Beta)“ im Titel veröffentlicht; die bisherigen Releases sind ebenfalls als
+  Pre-release markiert. Geräte und Apps holen Updates weiter wie bisher (über `update.json` bzw. feste Tags).
+- READMEs mit Beta-Hinweis; RiffOS Flasher, Pagurus Scanner und Pagurus Werkzeug zeigen „Beta“ im Fenstertitel bzw.
+  Kopf (ab dem nächsten Bau der Werkzeuge). Türspion- und TV-App zeigen „Beta“ bei der Version ab ihrem nächsten
+  Release.
+
+## Pagurus OS 1.40.1
+- **Beta-Kennzeichnung:** Die Weboberfläche aller RiffOS-Geräte (Shelly-Firmware und ESP32-Geräte wie Klima, IR,
+  Bluetooth-Brücke, Türspion, Gästeanzeige, Sprechstelle, Satellit) zeigt neben dem Namen ein **BETA**-Schild.
+  Sonst keine Änderungen – das Update ist optional.
 ## Pagurus Cloud 1.97.0
 - **Gerät entfernen räumt überall auf:** Vor dem Löschen zeigt die Cloud jetzt eine Warnung, in welchen Regeln,
   Zeitplänen, Szenen und anderen Logiken das Gerät noch steckt – mit **Abbrechen** oder **Trotzdem löschen**.

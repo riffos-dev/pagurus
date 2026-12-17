@@ -1,5 +1,9 @@
 # Pagurus OS 🐚
 
+> **Beta:** RiffOS (Pagurus OS, Pagurus Cloud, Apps und Werkzeuge) ist in der **Beta-Phase**. Es läuft im Alltag,
+> aber einzelne Funktionen sind noch nicht auf jeder Hardware getestet und können sich noch ändern.
+> Vor Updates eine Sicherung machen; Fehler bitte als Issue melden.
+
 **Teil von RiffOS** – der Dachmarke für Pagurus OS (Firmware), Pagurus Cloud, RiffOS Flasher und Pagurus Werkzeug.
 
 *Wie ein Einsiedlerkrebs, der in ein altes Schneckenhaus zieht: neues Leben für alte Shelly-Gehäuse.*

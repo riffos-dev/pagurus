@@ -26,7 +26,7 @@ label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}input,select
 table{width:100%;border-collapse:collapse}td{padding:6px 4px;border-top:1px solid var(--b);vertical-align:middle}td.c{font:12px ui-monospace,monospace;color:var(--m)}
 td input{width:90px;padding:6px}
 </style></head><body>
-<header><h1 id="ti">RiffOS Warmwasser-WP</h1><nav><a data-t="h" class="a">Wärmepumpe</a><a data-t="p">Parameter</a><a data-t="m">Modbus</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
+<header><div style="display:flex;align-items:center;gap:6px"><h1 id="ti">RiffOS Warmwasser-WP</h1><b style="font-size:10px;background:#d29922;color:#111;border-radius:4px;padding:1px 5px">BETA</b></div><nav><a data-t="h" class="a">Wärmepumpe</a><a data-t="p">Parameter</a><a data-t="m">Modbus</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
 <main>
 <section class="tab a" id="h">
 <div class="card"><h2 id="st_h">Speicher</h2>

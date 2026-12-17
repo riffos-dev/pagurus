@@ -1,5 +1,9 @@
 # Türspion-App (de.pagurus.tuer)
 
+> **Beta:** RiffOS (Pagurus OS, Pagurus Cloud, Apps und Werkzeuge) ist in der **Beta-Phase**. Es läuft im Alltag,
+> aber einzelne Funktionen sind noch nicht auf jeder Hardware getestet und können sich noch ändern.
+> Vor Updates eine Sicherung machen; Fehler bitte als Issue melden.
+
 Macht aus einem günstigen Android-Tablet (z. B. 7", ab Android 6) einen Türspion für die Pagurus Cloud:
 Kamerabild mit erkanntem Gesicht, Nuki öffnen/auf/zu mit Tür-PIN, Klingel mit Ton und hellem Bildschirm.
 Die App zeigt die Seite `/wd/<tafel>/tuer` der Cloud (ab Cloud 1.52.0) im Vollbild und steuert Helligkeit und Ton.

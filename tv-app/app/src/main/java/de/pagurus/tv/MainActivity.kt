@@ -531,7 +531,7 @@ fun UpdateBox(prefs: Prefs) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val u = Updater.available
-    Text("Version ${BuildConfig.VERSION_NAME}" + (u?.let { " · neu: ${it.version}" } ?: ""), color = if (u != null) LAMP else DIM, fontSize = 14.sp)
+    Text("Version ${BuildConfig.VERSION_NAME} Beta" + (u?.let { " · neu: ${it.version}" } ?: ""), color = if (u != null) LAMP else DIM, fontSize = 14.sp)
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (u != null) Btn("Jetzt aktualisieren", primary = true, icon = Icons.Rounded.SystemUpdate) {

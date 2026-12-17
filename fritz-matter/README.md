@@ -1,5 +1,9 @@
 # RiffOS Matter-Bridge für FRITZ!Box
 
+> **Beta:** RiffOS (Pagurus OS, Pagurus Cloud, Apps und Werkzeuge) ist in der **Beta-Phase**. Es läuft im Alltag,
+> aber einzelne Funktionen sind noch nicht auf jeder Hardware getestet und können sich noch ändern.
+> Vor Updates eine Sicherung machen; Fehler bitte als Issue melden.
+
 **Teil von RiffOS.** Eigenständige Matter-Bridge auf einem ESP32: Sie liest die FRITZ!DECT-Geräte einer
 FRITZ!Box über die AHA-HTTP-Schnittstelle und stellt sie als Matter-Geräte bereit – für Alexa, Google Home,
 Apple Home und jedes andere Matter-System. Ohne Pagurus Cloud, ohne Server, alles lokal im WLAN.

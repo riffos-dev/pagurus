@@ -138,7 +138,7 @@ jobs:
             gh release upload "cloud-$V" dist/* --clobber
             exit 0
           fi
-          gh release create "cloud-$V" dist/* --target "$GITHUB_SHA" --latest=false --title "Pagurus Cloud $V" \
+          gh release create "cloud-$V" dist/* --prerelease --target "$GITHUB_SHA" --latest=false --title "Pagurus Cloud $V (Beta)" \
             --notes "Pagurus Cloud $V.
 
           - **Linux** (Debian, Ubuntu, Mint, Raspberry Pi OS): \`curl -fsSL https://raw.githubusercontent.com/riffos-dev/pagurus/main/cloud/install.sh | sudo bash\`

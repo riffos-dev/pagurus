@@ -24,7 +24,7 @@ table{width:100%;border-collapse:collapse}td{padding:7px 4px;border-top:1px soli
 textarea{width:100%;padding:9px;border-radius:6px;border:1px solid var(--b);background:var(--bg);color:var(--fg);font:12px ui-monospace,monospace;min-height:60px}
 .g3{display:grid;grid-template-columns:2fr 3fr 1fr 1fr;gap:0 10px}@media(max-width:600px){.g3{grid-template-columns:1fr 1fr}}
 </style></head><body>
-<header><h1 id="ti">RiffOS IR</h1><nav><a data-t="h" class="a">IR</a><a data-t="d">Anschluss</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
+<header><div style="display:flex;align-items:center;gap:6px"><h1 id="ti">RiffOS IR</h1><b style="font-size:10px;background:#d29922;color:#111;border-radius:4px;padding:1px 5px">BETA</b></div><nav><a data-t="h" class="a">IR</a><a data-t="d">Anschluss</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
 <main>
 <section class="tab a" id="h">
 <div class="card"><h2>Senden</h2>

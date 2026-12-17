@@ -6,7 +6,7 @@ header('X-Frame-Options: DENY');
 header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:");
 header('Referrer-Policy: no-referrer');
 ?><!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pagurus Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pagurus Portal · RiffOS Beta</title>
 <meta name="theme-color" content="#1a2129"><meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Pagurus">
@@ -44,7 +44,7 @@ tr.ack{color:var(--m)}.kind{font-size:11px;padding:1px 6px;border-radius:4px;bac
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:6px;display:none;color:#fff;background:var(--e);z-index:30;max-width:90vw}
 #toast.ok{background:var(--on)}.empty{color:var(--m);padding:24px;text-align:center}
 </style></head><body>
-<div id="login"><div class="card"><h1 style="margin-bottom:14px">Pagurus Portal</h1>
+<div id="login"><div class="card"><h1 style="margin-bottom:14px">Pagurus Portal<b title="RiffOS ist in der Beta-Phase: Funktionen können sich noch ändern, Fehler sind möglich." style="font-size:10px;font-weight:700;letter-spacing:.05em;background:#d29922;color:#111;border-radius:4px;padding:1px 6px;margin-left:8px;vertical-align:middle">BETA</b></h1>
 <form id="lf"><input type="password" id="pw" placeholder="Passwort" autocomplete="current-password" autofocus>
 <button class="bt" type="submit">Anmelden</button></form></div></div>
 <header><h1>Pagurus</h1><nav><a data-t="dv" class="a">Geräte</a><a data-t="al">Meldungen<span class="badge" id="nb" style="display:none"></span></a><a id="lo">Abmelden</a></nav>

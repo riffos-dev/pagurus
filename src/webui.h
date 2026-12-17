@@ -34,7 +34,7 @@ input[type=range]{padding:0;height:28px;accent-color:var(--a)}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:6px;display:none;color:#fff}
 code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px}
 </style></head><body>
-<header><h1 id="t">RiffOS</h1><span class="l" id="ver"></span></header>
+<header><div style="display:flex;align-items:center;gap:6px"><h1 id="t">RiffOS</h1><b style="font-size:10px;background:#d29922;color:#111;border-radius:4px;padding:1px 5px">BETA</b></div><span class="l" id="ver"></span></header>
 <main>
 <nav><a data-t="st" class="a">Status</a><a data-t="sw" id="swtab">Schalter</a><a data-t="wh">Aktionen</a><a data-t="wf">WLAN</a><a data-t="sy">System</a><a data-t="rp">RPC</a></nav>
 
