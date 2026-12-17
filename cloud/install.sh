@@ -214,6 +214,7 @@ rtl433|RTL433|0|docker,native|Funkfühler 433/868 MHz (rtl_433)|≈ 5 MB
 wiz|WIZ|0|docker,native|WiZ-Lampen und -Steckdosen|klein
 denon|DENON|0|docker,native|Denon-/Marantz-Receiver|klein
 meshcore|MESHCORE|0|docker,native|MeshCore-Proxy (Zustände und Befehle übers Funknetz)|klein
+tvgruss|TVGRUSS|0|docker,native|TV-Begrüßung (Begrüßungsbild für Fernseher, Wetter, Termine)|klein
 fritz|FRITZ|0|docker,native|FRITZ!DECT über die FRITZ!Box|klein
 victron|VICTRON|0|docker,native|Victron per Bluetooth|klein
 dhcp|DHCP|0|docker,native|DHCP + DNS für die Geräte (braucht Netzwerkkarte im Gerätenetz)|≈ 60 MB
@@ -633,7 +634,7 @@ native_host_report() {   # data/plugins.host: was läuft wirklich (für die Plug
     done
     printf '},"env":{'
     n=0
-    for k in VISION TUYA RTL433 MATTER VOICE DHCP DNSFILTER DRUCKER WIZ DENON MESHCORE FRITZ VICTRON HISTORY ANWESENHEIT WHISPER_MODEL; do
+    for k in VISION TUYA RTL433 MATTER VOICE DHCP DNSFILTER DRUCKER WIZ DENON MESHCORE TVGRUSS FRITZ VICTRON HISTORY ANWESENHEIT WHISPER_MODEL; do
       v="$(env_get "$k" | sed 's/\\/\\\\/g; s/"/\\"/g')"; [ -n "$v" ] || continue
       [ $n -gt 0 ] && printf ','; printf '"%s":"%s"' "$k" "$v"; n=$((n + 1))
     done

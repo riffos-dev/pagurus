@@ -62,6 +62,7 @@ import fritz
 import tafelpost
 import denon
 import meshcore
+import tvgruss
 import victron
 import wiz
 import rtl433
@@ -393,6 +394,7 @@ app.include_router(victron.router)
 app.include_router(wiz.router)
 app.include_router(denon.router)
 app.include_router(meshcore.router)
+app.include_router(tvgruss.router)
 app.include_router(zigbee.router)
 app.include_router(rtl433.router)
 app.include_router(elevate.router)
@@ -2433,7 +2435,7 @@ def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
-            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "meshcore": meshcore.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
+            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "meshcore": meshcore.ENABLED, "tvgruss": tvgruss.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
                        "history": history.ENABLED, "voice": voice.ENABLED,
                        "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED,
                        "rtl433": rtl433.ENABLED},

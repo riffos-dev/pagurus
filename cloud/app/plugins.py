@@ -93,6 +93,12 @@ CATALOG = [
      "desc": "Zustände über das MeshCore-Funknetz (LoRa) melden und Befehle von dort empfangen – über einen "
              "Companion-Knoten mit WLAN (TCP), Umfang, Kanal und Kontakte einstellbar.",
      "note": "Einrichten unter Einstellungen → MeshCore."},
+    {"id": "tvgruss", "data_hint": "Einstellungen, Bilder und ADB-Schlüssel", "name": "TV-Begrüßung",
+     "group": "Geräte und Hersteller", "kind": "modul", "flag": "TVGRUSS", "default": "0", "size": "–", "ram": "≈ 3 MB",
+     "platforms": ["docker", "native", "windows"], "data": ["tvgruss"],
+     "desc": "Begrüßungsbild für Fernseher (Fire TV mit Fully Kiosk, Google TV): Uhr, Wetter, Termine, Geburtstage, "
+             "Müllabfuhr, Feiertage, WLAN-QR und Diashow – TVs per ADB ein-/ausschalten.",
+     "note": "Einrichten unter Einstellungen → TV-Begrüßung. TV-Steuerung braucht adb (im Docker-Image enthalten)."},
     {"id": "fritz", "name": "FRITZ!DECT", "group": "Geräte und Hersteller", "kind": "modul", "flag": "FRITZ",
      "default": "1", "size": "–", "ram": "≈ 2 MB", "platforms": ["docker", "native", "windows"],
      "desc": "Steckdosen, Heizkörperregler und Fühler über die FRITZ!Box."},

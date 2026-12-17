@@ -1,5 +1,17 @@
 # Änderungen
 
+## Pagurus Cloud 1.101.0
+- **TV-Begrüßung (Plugin, Standard aus, `TVGRUSS=1`):** die frühere TV-Begrüßung vom eigenen tv-server (Flask-App,
+  LXC) ist jetzt Teil der Cloud. Anzeige für Fernseher (Fire TV mit Fully Kiosk, Google TV, Tablet) unter
+  `/tvg/<Schlüssel>/` ohne Anmeldung: Uhr, Gruß nach Tageszeit mit Tageszeile morgens, Wetter (Open-Meteo) mit
+  Regenwarnung, Termine und Geburtstage aus iCal-Links, Müllabfuhr-Banner, Feiertage (Hessen), WLAN-Karte mit
+  QR-Code, Diashow. Testen mit `?at=2026-12-24T16:00`.
+- Einstellungen → TV-Begrüßung: Adresse kopieren/neu erzeugen, Vorschau, Texte, Ort, Schalter, Kalender, WLAN,
+  Bilder hochladen/löschen, Fernseher per ADB (Begrüßung zeigen, an, Standby, Startseite), `config.json` des alten
+  tv-servers übernehmen. Daten in `data/tvgruss/`. Docker-Image enthält jetzt `adb`, requirements um `icalendar`
+  und `recurring-ical-events` ergänzt.
+- In Plugins, install.sh und Windows-Paket wählbar; ohne `TVGRUSS=1` ändert sich nichts.
+
 ## Pagurus Cloud 1.100.0
 - **VPN mit WireGuard (Add-on, BETA, Standard aus):** eigener Dienst `pagurus-wg` (docker-compose.wg.yml, `WG=1`),
   Einstellungen → VPN: Port (51820/UDP), VPN-Netz (10.66.0.0/24), Adresse von außen, DNS für Clients (Vorschlag
