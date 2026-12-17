@@ -1,0 +1,22 @@
+# Add-on UPnP-Portfreigaben (IGD, BETA) der Pagurus Cloud (Standard aus). Für ein eigenes LAN/VLAN, für das die Cloud
+# der Router ist (NAT ins Uplink-Netz). Einschalten am einfachsten unter Einstellungen → Plugins. Von Hand in der .env:
+#   UPNP=1
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.upnp.yml   (mit anderen Add-ons: Dateien mit : anhängen)
+# Dann:  docker compose up -d --build upnp cloud
+# Einstellungen: Cloud → Einstellungen → UPnP (LAN-Schnittstelle, Uplink, erlaubtes Subnetz, Portbereich).
+# Ohne gültige LAN-Schnittstelle (mit Adresse im Subnetz) startet miniupnpd nicht. Am Internet-Router den Portbereich
+# (oder Exposed Host) auf diesen Rechner weiterleiten. Regeln in eigenen Ketten (MINIUPNPD, PAGURUS-UPNP);
+# das Routing des Rechners (MQTT, Weboberfläche) bleibt unberührt. Daten: data/upnp/
+services:
+  upnp:
+    build: ./upnp
+    image: pagurus-upnp:latest
+    container_name: pagurus-upnp
+    restart: unless-stopped
+    network_mode: host
+    cap_add: [NET_ADMIN]
+    environment:
+      UPNP_IPTABLES: ${UPNP_IPTABLES:-}    # leer = wie Docker (nft oder legacy), sonst nft | legacy
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./data/upnp:/data

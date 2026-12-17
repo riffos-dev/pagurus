@@ -1,5 +1,21 @@
 # Änderungen
 
+## Pagurus Cloud 1.100.0
+- **VPN mit WireGuard (Add-on, BETA, Standard aus):** eigener Dienst `pagurus-wg` (docker-compose.wg.yml, `WG=1`),
+  Einstellungen → VPN: Port (51820/UDP), VPN-Netz (10.66.0.0/24), Adresse von außen, DNS für Clients (Vorschlag
+  DHCP-DNS), erreichbare Netze oder „alles über VPN“, Keepalive. Clients anlegen mit **QR-Code** und **.conf**,
+  privater Client-Schlüssel nur direkt nach dem Anlegen (nicht gespeichert), „Neue Konfiguration“ tauscht die
+  Schlüssel, sperren/umbenennen/löschen, Zustand je Client (verbunden, letzter Kontakt, Datenmenge), Hinweis
+  „Konfiguration veraltet“. Kernel-WireGuard oder automatisch wireguard-go (Proxmox-LXC ohne Modul), NAT nur in
+  eigenen Ketten `PAGURUS-WG`, Änderungen ohne Neustart (`wg syncconf`), Prüfung ob der Client-DNS antwortet.
+  Meldungsart „VPN“ (verbunden/getrennt).
+- **UPnP-Portfreigaben (Add-on, BETA, Standard aus):** Dienst `pagurus-upnp` mit miniupnpd (docker-compose.upnp.yml,
+  `UPNP=1`) für ein eigenes LAN/VLAN, für das die Cloud der Router ist. Einstellungen → UPnP: LAN/VLAN, Uplink,
+  erlaubtes Subnetz, Portbereich, Höchstdauer, NAT-PMP/PCP, öffentliche Adresse (STUN). `secure_mode` immer an,
+  Liste der aktiven Freigaben mit Löschen, Meldungsart „UPnP“. Ohne LAN-Schnittstelle startet der Dienst nicht.
+- Beide in Plugins und install.sh wählbar; ohne `WG=1`/`UPNP=1` ändert sich nichts. Routing für MQTT und
+  Weboberfläche bleibt unberührt. Hinweisboxen (`.warn`) in den Einstellungen jetzt sichtbar abgesetzt.
+
 ## Pagurus Cloud 1.99.0
 - **Haus-Abwesenheit („Haus leer“)** unter Anwesenheit: Das Haus gilt als leer, wenn kein gewählter Präsenz-/
   Bewegungsmelder (z. B. Shelly Presence Gen4) in den letzten „ruhig“-Minuten (Standard 15) etwas gemeldet hat,

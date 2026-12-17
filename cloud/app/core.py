@@ -213,9 +213,11 @@ PUSH_KINDS = {
     "water": "Wasseralarm", "open_long": "Tür/Fenster lange offen",
     "cover": "Rollo-Automatik (Sturmschutz, Aussperrschutz)",
     "printer": "Drucker (Störung, Toner, Auftrag hängt)",
+    "vpn": "VPN: Client verbunden/getrennt",
+    "upnp": "UPnP: neue Portfreigabe",
 }
 DEFAULT_PUSH = ["overpower", "overtemp", "offline", "finished", "reminder", "fridge", "rule", "window", "heating",
-                "lock", "battery", "doorbell", "camera", "adopt", "net", "smoke", "water", "open_long", "cover", "printer"]
+                "lock", "battery", "doorbell", "camera", "adopt", "net", "smoke", "water", "open_long", "cover", "printer", "vpn", "upnp"]
 _pushq = queue.Queue()
 NOTIFY = None                 # Modul notify (Empfaenger, Ruhezeiten, Versand) – setzt notify.start()
 

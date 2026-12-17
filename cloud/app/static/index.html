@@ -58,6 +58,8 @@ code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px;word-
 dialog{background:var(--c);color:var(--fg);border:1px solid var(--b);border-radius:12px;padding:18px;width:min(580px,94vw);max-height:calc(100% - 24px);max-height:max(calc(var(--vh,1vh)*90),min(320px,calc(var(--vh,1vh)*100)));overflow:auto;overscroll-behavior:contain}dialog:focus{outline:none}
 dialog.sheet{position:absolute;top:var(--dtop,8px);bottom:auto;left:0;right:0;margin:0 auto;max-height:none!important;overflow:visible}
 dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
+.warn{font-size:13px;border-left:3px solid var(--w);background:rgba(210,153,34,.12);padding:7px 10px;border-radius:6px;margin:8px 0}
+.betab{font-size:10px;font-weight:700;letter-spacing:.05em;background:#d29922;color:#111;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle}
 .f{display:grid;grid-template-columns:150px 1fr;gap:9px 12px;align-items:center}.f label{font-size:13px;color:var(--m)}
 .f input:not([type=checkbox]),.f select,.f textarea{width:100%}.f .row input,.f .row select{width:auto}
 @media(max-width:520px){.f{grid-template-columns:1fr}.f>label{margin-bottom:-6px}}
@@ -260,7 +262,7 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 </section>
 
 <section class="tab" id="se">
-<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="pl">Plugins</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="sk">Shelly</a><a data-g="mt" id="se_mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funk</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="flt" id="se_flt" style="display:none">Werbefilter</a><a data-g="dr" id="se_dr" style="display:none">Drucker</a><a data-g="mc" id="se_mc" style="display:none">MeshCore</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
+<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="pl">Plugins</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="sk">Shelly</a><a data-g="mt" id="se_mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funk</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="flt" id="se_flt" style="display:none">Werbefilter</a><a data-g="dr" id="se_dr" style="display:none">Drucker</a><a data-g="wg" id="se_wg" style="display:none">VPN</a><a data-g="up" id="se_up" style="display:none">UPnP</a><a data-g="mc" id="se_mc" style="display:none">MeshCore</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
 <div class="row"><span class="l" id="me"></span><button class="bt g s" id="lo" onclick="logout()" style="display:none">Abmelden</button></div></div>
 <div data-sg="allg" class="card admin-only"><h2>Ansicht</h2><label class="ck"><input type="checkbox" id="s_navall" style="width:auto" onchange="saveNavAll()"> Alle Bereiche anzeigen, auch ungenutzte</label><p class="l" style="margin:6px 0 0">Sonst blendet die Cloud Bereiche ohne Geräte aus (z. B. Kameras, Warmwasser, Beschattung) – zum Einrichten hier einschalten.</p>
 <label class="ck" style="margin-top:10px;display:block"><input type="checkbox" id="s_cvdev" style="width:auto" onchange="saveCvDev()"> Rollos auch unter „Geräte“ zeigen</label><p class="l" style="margin:6px 0 0">Aus: Rollos stehen nur in der Rubrik „Rollos“.</p></div>
@@ -423,6 +425,42 @@ Beispiele: „Licht Küche an“, „Stehlampe auf 40 Prozent“, „Rollos im W
 <p class="l">Als Benachrichtigungs-Weg: unter Benachrichtigungen einen Empfänger „MeshCore“ anlegen, Ziel <code id="mc_hint">ch:0</code> – dann gehen gewählte Meldungen (z. B. Rauch, Wasser, Regel-Alarm) auch ins Mesh.</p></div>
 
 <div data-sg="mc" class="card admin-only"><div class="row sp"><h2 style="margin:0">Protokoll</h2><span id="mc_lst" class="l"></span></div><div class="scroll"><table id="mc_log"></table></div></div>
+
+<div data-sg="wg" class="card admin-only"><div class="row sp"><h2 style="margin:0">VPN (WireGuard) <b class="betab">BETA</b></h2><span id="wg_st" class="l"></span></div>
+<p class="l">Eigener VPN-Server in der Cloud: Handy, Laptop oder Tablet verbinden sich von unterwegs ins Heimnetz. Jeder Client bekommt eine eigene Konfiguration (QR-Code fürs Handy, .conf für den PC) und lässt sich einzeln sperren.</p>
+<div id="wg_info"></div>
+<div class="f"><label>VPN-Server</label><label class="ck"><input type="checkbox" id="wg_en" style="width:auto"> an</label>
+<label>Port (UDP)</label><input id="wg_port" inputmode="numeric" style="width:110px">
+<label>VPN-Netz</label><input id="wg_net" placeholder="10.66.0.0/24" style="width:180px">
+<label>Adresse von außen</label><input id="wg_ep" placeholder="z. B. meinhaus.dyndns.org oder feste IP (optional :Port)">
+<label>DNS für Clients</label><input id="wg_dns" placeholder="leer = keiner">
+<label>Erreichbare Netze</label><div><div id="wg_nets" class="row" style="flex-wrap:wrap;gap:4px 14px"></div><input id="wg_nets_x" placeholder="weitere, z. B. 192.168.150.0/24, 192.168.4.0/24" style="margin-top:6px"></div>
+<label></label><label class="ck"><input type="checkbox" id="wg_all" style="width:auto"> alles über das VPN (auch Internet, 0.0.0.0/0)</label>
+<label>Keepalive (s)</label><input id="wg_ka" inputmode="numeric" style="width:110px">
+<label>Meldungen</label><label class="ck"><input type="checkbox" id="wg_nt" style="width:auto"> Client verbunden / getrennt melden (Art „VPN“)</label></div>
+<div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="bt" onclick="wgSave()">Speichern</button><span style="flex:1"></span><span id="wg_pub" class="l" style="font-size:12px;word-break:break-all"></span><button class="bt g s" onclick="run(loadWg)">Neu laden</button></div></div>
+
+<div data-sg="wg" class="card admin-only"><div class="row sp"><h2 style="margin:0">VPN-Clients</h2><button class="bt" onclick="wgAdd()">Client anlegen …</button></div>
+<p class="l">Den privaten Schlüssel eines Clients zeigt die Cloud nur direkt nach dem Anlegen (QR-Code und .conf) – sie speichert ihn nicht. Verloren? „Neue Konfiguration“ erzeugt neue Schlüssel, die alte gilt dann nicht mehr.</p>
+<div class="scroll"><table id="wg_peers"></table></div></div>
+
+<div data-sg="up" class="card admin-only"><div class="row sp"><h2 style="margin:0">UPnP-Portfreigaben <b class="betab">BETA</b></h2><span id="up_st" class="l"></span></div>
+<p class="l">Für ein eigenes LAN/VLAN, für das die Cloud der Router ist (NAT ins Uplink-Netz). Geräte dort dürfen per UPnP-IGD (optional NAT-PMP/PCP) Ports freigeben – nur für sich selbst, nur im erlaubten Portbereich. Am Internet-Router diesen Portbereich (oder Exposed Host) auf die Cloud weiterleiten.</p>
+<div id="up_info"></div>
+<div class="f"><label>UPnP</label><label class="ck"><input type="checkbox" id="up_en" style="width:auto"> an</label>
+<label>LAN / VLAN</label><select id="up_lan"></select>
+<label>Uplink</label><select id="up_ext"></select>
+<label>Erlaubtes Subnetz</label><input id="up_net" placeholder="z. B. 192.168.77.0/24" style="width:200px">
+<label>Portbereich</label><input id="up_ports" placeholder="20000-20999" style="width:160px">
+<label>Höchstdauer (h)</label><input id="up_max" inputmode="numeric" style="width:110px" title="0 = unbegrenzt">
+<label>Öffentliche Adresse</label><input id="up_pub" placeholder="leer = automatisch (STUN)" style="width:220px">
+<label></label><label class="ck"><input type="checkbox" id="up_pmp" style="width:auto"> NAT-PMP/PCP zusätzlich</label>
+<label></label><label class="ck"><input type="checkbox" id="up_nat" style="width:auto"> NAT für das LAN (Cloud ist Router ins Uplink-Netz)</label>
+<label>Meldungen</label><label class="ck"><input type="checkbox" id="up_nt" style="width:auto"> neue Freigabe melden (Art „UPnP“)</label></div>
+<div class="row" style="margin-top:12px"><button class="bt" onclick="upSave()">Speichern</button><span style="flex:1"></span><button class="bt g s" onclick="run(loadUp)">Neu laden</button></div></div>
+
+<div data-sg="up" class="card admin-only"><div class="row sp"><h2 style="margin:0">Aktive Freigaben</h2><button class="bt r s" onclick="upDel(null,null,true)">Alle löschen</button></div>
+<div class="scroll"><table id="up_maps"></table></div></div>
 
 <div data-sg="dr" class="card admin-only"><div class="row sp"><h2 style="margin:0">Drucker</h2><span id="dr_st" class="l"></span></div>
 <p class="l">Druckwarteschlange vor den Netzwerkdruckern: Handys, PCs und Tablets drucken an die Cloud, die Aufträge warten hier, bis der Drucker wach und erreichbar ist, und gehen dann raus – kein „Drucker offline“ mehr, wenn er schläft oder kurz weg ist. Störungen (Papierstau, Toner, Klappe offen, nicht erreichbar) kommen als Meldung.</p>
@@ -1750,7 +1788,7 @@ const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.to
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
 if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadOrph(),loadDn(),loadNt(),loadFl(),loadDr(),loadMc(),loadBn(),loadVo(),loadZb(),loadRf()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadOrph(),loadDn(),loadNt(),loadFl(),loadDr(),loadWg(),loadUp(),loadMc(),loadBn(),loadVo(),loadZb(),loadRf()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -2935,6 +2973,58 @@ function mcSummary(){run(async()=>{MC=await api('meshcore/summary',{method:'POST
 function mcSend(){const t=$('mc_tx').value.trim();if(!t)return;run(async()=>{MC=await api('meshcore/send',{method:'POST',body:{target:$('mc_st2').value,text:t}});$('mc_tx').value='';setTimeout(()=>run(async()=>{MC=await api('meshcore');mcLog()}),4000)},'Wird gesendet')}
 function mcTest(){const t=$('mc_tt').value.trim();if(!t)return;run(async()=>{const r=await api('meshcore/test_cmd',{method:'POST',body:{text:t}});$('mc_tres').innerHTML='Antwort: <b>'+esc(r.reply)+'</b>'})}
 setInterval(()=>{if(!MC||!ADDONS.meshcore||document.visibilityState!='visible'||!$('mc_log')||$('mc_log').offsetParent===null||$('dlg').open)return;api('meshcore').then(v=>{MC=v;const s=v.self||{};$('mc_st').innerHTML=v.connected?`<span style="color:var(--on)">● verbunden</span> seit ${dt(v.since)}`:v.cfg.active?`<span style="color:var(--e)">● nicht verbunden</span>`:'<span class="l">aus</span>';mcLog()}).catch(()=>{})},5000);
+// ======================= VPN (WireGuard, Add-on BETA) =======================
+let WG=null,WGF=false;
+const fmtB=b=>b==null?'–':b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':b<1073741824?(b/1048576).toFixed(1)+' MB':(b/1073741824).toFixed(2)+' GB';
+async function loadWg(){if(!ADDONS.wg){if($('se_wg'))$('se_wg').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='wg')seTab('allg');return}$('se_wg').style.display='';WG=await api('wg');wgShow()}
+function wgShow(fill){const v=WG;if(!v||!$('wg_peers'))return;const s=v.settings,st=v.state||{};
+$('wg_st').innerHTML=!s.enabled?'aus':!v.alive?'<span style="color:var(--e)">Dienst meldet sich nicht</span>':st.running?`<span style="color:var(--on)">läuft</span> · ${st.mode=='kernel'?'Kernel':'wireguard-go'} · UDP ${s.port} · Server ${esc(v.server_ip)}`:'<span style="color:var(--e)">läuft nicht</span>';
+const w=[];if(!v.alive)w.push('Der VPN-Dienst <code>pagurus-wg</code> meldet sich nicht. In PuTTY im Ordner <code>cloud</code>: <code>docker compose up -d --build wg</code>, Protokoll: <code>docker logs pagurus-wg</code>.');
+if(st.err)w.push('Fehler: '+esc(st.err));(st.warn||[]).forEach(x=>w.push(esc(x)));
+if(s.enabled&&st.dns&&st.dns.ok===false)w.push(`DNS ${esc(st.dns.ip)} antwortet vom VPN-Server aus nicht – Clients lösen dann keine Namen auf. Anderen DNS eintragen (z. B. den Router).`);
+$('wg_info').innerHTML=w.map(x=>`<div class="warn">${x}</div>`).join('')+`<p class="l" style="margin:6px 0 12px">Am Internet-Router <b>UDP ${s.port}</b> auf diesen Rechner weiterleiten (FRITZ!Box: Internet → Freigaben, Omada: NAT → Virtual Servers). ${s.endpoint?'Clients verbinden sich mit <code>'+esc(s.endpoint)+'</code>.':'<b>Adresse von außen</b> (DynDNS-Name oder feste IP) eintragen – sonst fehlt sie in der Client-Konfiguration.'}</p>`;
+$('wg_pub').textContent=v.server_pub?'Server-Schlüssel: '+v.server_pub:'';
+if(!WGF||fill){WGF=true;$('wg_en').checked=!!s.enabled;$('wg_port').value=s.port;$('wg_net').value=s.net;$('wg_ep').value=s.endpoint||'';$('wg_dns').value=s.dns||'';$('wg_dns').placeholder=v.dhcp_dns?'leer = keiner (DHCP-DNS: '+v.dhcp_dns+')':'leer = keiner';$('wg_all').checked=!!s.all;$('wg_ka').value=s.keepalive;$('wg_nt').checked=s.notify!==false;
+const kn=v.nets_known||[],kl=kn.map(x=>x.net);$('wg_nets').innerHTML=kn.map(x=>`<label class="ck" title="${esc(x.label)}"><input type="checkbox" class="wg_n" value="${esc(x.net)}" style="width:auto"${(s.nets||[]).includes(x.net)?' checked':''}> ${esc(x.net)} <span class="l" style="font-size:11px">${esc(x.label)}</span></label>`).join('')||'<span class="l">keine Netze bekannt</span>';
+$('wg_nets_x').value=(s.nets||[]).filter(n=>!kl.includes(n)).join(', ')}
+const ps=v.peers||[];
+$('wg_peers').innerHTML=ps.length?'<tr><th>Name</th><th>IP</th><th>Zustand</th><th>Von</th><th>Daten ↓/↑</th><th></th></tr>'+ps.map(p=>`<tr${p.enabled?'':' style="opacity:.55"'}><td><b>${esc(p.name)}</b>${p.note?'<div class="l" style="font-size:12px">'+esc(p.note)+'</div>':''}${p.stale?'<div style="font-size:12px;color:var(--w)">Konfiguration veraltet – neu erzeugen</div>':''}</td><td><code>${esc(p.ip)}</code></td>
+<td>${!p.enabled?'gesperrt':p.online?'<span style="color:var(--on)">verbunden</span>':'getrennt'}<div class="l" style="font-size:12px">${p.hs?'Kontakt vor '+ago(p.hs):'noch nie verbunden'}</div></td><td class="l" style="font-size:12px">${esc((p.endpoint||'').replace(/:\d+$/,''))}</td><td class="l" style="font-size:12px">${fmtB(p.tx)} / ${fmtB(p.rx)}</td>
+<td style="white-space:nowrap"><button class="bt g s" onclick="wgRekey(${p.id})">Neue Konfiguration</button> <button class="bt g s" onclick="wgEdit(${p.id})">…</button></td></tr>`).join(''):'<tr><td class="l">Noch kein Client angelegt.</td></tr>'}
+function wgSave(){const known=[...document.querySelectorAll('.wg_n')].filter(x=>x.checked).map(x=>x.value);const extra=$('wg_nets_x').value.split(/[,\s;]+/).map(x=>x.trim()).filter(Boolean);
+run(async()=>{WG=await api('wg/settings',{method:'POST',body:{enabled:$('wg_en').checked,port:$('wg_port').value,net:$('wg_net').value.trim(),endpoint:$('wg_ep').value.trim(),dns:$('wg_dns').value.trim(),nets:[...known,...extra],all:$('wg_all').checked,keepalive:$('wg_ka').value,notify:$('wg_nt').checked}});wgShow(true)},'Gespeichert')}
+function wgAdd(){dlg(`<h2>VPN-Client anlegen</h2><div class="f"><label>Name</label><input id="wga_n" placeholder="z. B. Handy Daniel"><label>Notiz</label><input id="wga_o" placeholder="optional"><label></label><label class="ck"><input type="checkbox" id="wga_p" style="width:auto" checked> PresharedKey (zusätzlicher Schutz)</label></div>
+<div class="row" style="justify-content:flex-end;gap:6px;margin-top:14px"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="wgAddGo()">Anlegen</button></div>`);setTimeout(()=>$('wga_n').focus(),50)}
+function wgAddGo(){run(async()=>{const r=await api('wg/peers',{method:'POST',body:{name:$('wga_n').value.trim(),note:$('wga_o').value.trim(),psk:$('wga_p').checked}});WG=r.view;wgShow();wgConf(r)})}
+function wgConf(r){window._wgc=r;dlg(`<h2>Konfiguration: ${esc(r.peer.name)}</h2><div class="warn">Nur jetzt sichtbar – der private Schlüssel wird nicht gespeichert. QR-Code mit der WireGuard-App scannen oder .conf herunterladen.</div>
+<div style="text-align:center;margin:10px 0"><div style="display:inline-block;background:#fff;padding:6px;border-radius:8px;max-width:300px">${r.qr}</div></div>
+<details><summary class="l">Konfiguration als Text</summary><pre style="white-space:pre-wrap;font-size:12px;user-select:all">${esc(r.conf)}</pre></details>
+<div class="row" style="justify-content:flex-end;gap:6px;margin-top:14px"><button class="bt g" onclick="wgDl()">.conf herunterladen</button><button class="bt" onclick="window._wgc=null;closeDlg()">Fertig</button></div>`)}
+function wgDl(){const r=window._wgc;if(!r)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.conf],{type:'text/plain'}));a.download=r.file;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function wgRekey(id){const p=(WG.peers||[]).find(x=>x.id==id)||{};if(!confirm(`Neue Konfiguration für „${p.name}“ erzeugen? Die bisherige Konfiguration auf dem Gerät gilt danach nicht mehr.`))return;run(async()=>{const r=await api('wg/peers/'+id+'/rekey',{method:'POST',body:{}});WG=r.view;wgShow();wgConf(r)})}
+function wgEdit(id){const p=(WG.peers||[]).find(x=>x.id==id);if(!p)return;dlg(`<h2>VPN-Client</h2><div class="f"><label>Name</label><input id="wge_n" value="${esc(p.name)}"><label>Notiz</label><input id="wge_o" value="${esc(p.note||'')}"><label>IP</label><span><code>${esc(p.ip)}</code></span><label>Angelegt</label><span class="l">${new Date(p.created*1000).toLocaleString('de-DE')}</span><label></label><label class="ck"><input type="checkbox" id="wge_e" style="width:auto"${p.enabled?' checked':''}> freigegeben (aus = gesperrt)</label></div>
+<div class="row sp" style="margin-top:14px"><button class="bt r s" onclick="wgDel(${id})">Löschen</button><span class="row" style="gap:6px"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="wgEditGo(${id})">Speichern</button></span></div>`)}
+function wgEditGo(id){run(async()=>{WG=await api('wg/peers/'+id,{method:'POST',body:{name:$('wge_n').value.trim(),note:$('wge_o').value.trim(),enabled:$('wge_e').checked}});closeDlg();wgShow()},'Gespeichert')}
+function wgDel(id){const p=(WG.peers||[]).find(x=>x.id==id)||{};if(!confirm(`Client „${p.name}“ löschen? Das Gerät kommt danach nicht mehr ins VPN.`))return;run(async()=>{WG=await api('wg/peers/'+id,{method:'DELETE'});closeDlg();wgShow()},'Gelöscht')}
+setInterval(()=>{if(!WG||!ADDONS.wg||document.visibilityState!='visible'||!$('wg_peers')||$('wg_peers').offsetParent===null||$('dlg').open)return;loadWg().catch(()=>{})},10000);
+
+// ======================= UPnP (Add-on BETA) =======================
+let UP=null,UPF=false;
+async function loadUp(){if(!ADDONS.upnp){if($('se_up'))$('se_up').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='up')seTab('allg');return}$('se_up').style.display='';UP=await api('upnp');upShow()}
+function upShow(fill){const v=UP;if(!v||!$('up_maps'))return;const s=v.settings,st=v.state||{};
+$('up_st').innerHTML=!s.enabled?'aus':!v.alive?'<span style="color:var(--e)">Dienst meldet sich nicht</span>':st.running?`<span style="color:var(--on)">läuft</span> · ${esc(s.lan_if)} → ${esc(s.ext_if)} · Ports ${esc(s.ports)}`:`<span style="color:var(--w)">${esc(st.status||'wartet')}</span>`;
+const w=[];if(!v.alive)w.push('Der UPnP-Dienst <code>pagurus-upnp</code> meldet sich nicht. In PuTTY im Ordner <code>cloud</code>: <code>docker compose up -d --build upnp</code>, Protokoll: <code>docker logs pagurus-upnp</code>.');
+if(s.enabled&&st.reason)w.push(esc(st.reason));if(st.err)w.push('Fehler: '+esc(st.err));if(s.enabled&&st.public_err)w.push('Öffentliche Adresse: '+esc(st.public_err)+' – feste Adresse eintragen.');
+$('up_info').innerHTML=w.map(x=>`<div class="warn">${x}</div>`).join('')+(st.public_ip?`<p class="l">Öffentliche Adresse für die Geräte: <code>${esc(st.public_ip)}</code> (${esc(st.public_src||'')})</p>`:'');
+const ifs=v.ifaces||[];const opt=(sel)=>'<option value="">– wählen –</option>'+ifs.map(i=>`<option value="${esc(i.name)}"${i.name==sel?' selected':''}>${esc(i.name)} ${esc((i.ipv4||[]).join(', '))}${i.up?'':' (aus)'}</option>`).join('')+(sel&&!ifs.some(i=>i.name==sel)?`<option value="${esc(sel)}" selected>${esc(sel)} (fehlt)</option>`:'');
+if(!UPF||fill){UPF=true;$('up_en').checked=!!s.enabled;$('up_lan').innerHTML=opt(s.lan_if);$('up_ext').innerHTML=opt(s.ext_if);$('up_net').value=s.subnet||'';$('up_ports').value=s.ports||'';$('up_max').value=s.max_hours;$('up_pub').value=s.ext_ip||'';$('up_pmp').checked=!!s.natpmp;$('up_nat').checked=s.nat!==false;$('up_nt').checked=s.notify!==false;
+$('up_lan').onchange=()=>{const i=ifs.find(x=>x.name==$('up_lan').value);if(i&&i.ipv4&&i.ipv4[0]&&!$('up_net').value){const [ip,pl]=i.ipv4[0].split('/');if(pl==24)$('up_net').value=ip.split('.').slice(0,3).join('.')+'.0/24'}}}
+const ms=v.maps||[];
+$('up_maps').innerHTML=ms.length?'<tr><th>Protokoll</th><th>Port außen</th><th>Ziel</th><th>Beschreibung</th><th>seit</th><th>läuft ab</th><th></th></tr>'+ms.map(m=>`<tr><td>${esc(m.proto)}</td><td><b>${m.ext}</b></td><td><code>${esc(m.ip)}:${m.port}</code></td><td class="l">${esc(m.desc||'')}</td><td class="l" style="font-size:12px">${m.since?ago(m.since):''}</td><td class="l" style="font-size:12px">${m.expires?new Date(m.expires*1000).toLocaleString('de-DE'):'–'}</td><td><button class="bt r s" onclick="upDel('${esc(m.proto)}',${m.ext})">Löschen</button></td></tr>`).join(''):'<tr><td class="l">Keine aktiven Freigaben.</td></tr>'}
+function upSave(){run(async()=>{UP=await api('upnp/settings',{method:'POST',body:{enabled:$('up_en').checked,lan_if:$('up_lan').value,ext_if:$('up_ext').value,subnet:$('up_net').value.trim(),ports:$('up_ports').value.trim(),max_hours:$('up_max').value,ext_ip:$('up_pub').value.trim(),natpmp:$('up_pmp').checked,nat:$('up_nat').checked,notify:$('up_nt').checked}});upShow(true)},'Gespeichert')}
+function upDel(proto,ext,all){if(all&&!confirm('Alle UPnP-Freigaben löschen?'))return;run(async()=>{UP=await api('upnp/delete',{method:'POST',body:all?{all:true}:{proto,ext}});upShow()},'Gelöscht')}
+setInterval(()=>{if(!UP||!ADDONS.upnp||document.visibilityState!='visible'||!$('up_maps')||$('up_maps').offsetParent===null||$('dlg').open)return;loadUp().catch(()=>{})},10000);
+
 // ======================= Drucker (Plugin) =======================
 let DR=null;
 async function loadDr(){if(!ADDONS.drucker){if($('se_dr'))$('se_dr').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='dr')seTab('allg');return}$('se_dr').style.display='';DR=await api('drucker');drShow()}

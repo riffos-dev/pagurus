@@ -219,6 +219,8 @@ victron|VICTRON|0|docker,native|Victron per Bluetooth|klein
 dhcp|DHCP|0|docker,native|DHCP + DNS für die Geräte (braucht Netzwerkkarte im Gerätenetz)|≈ 60 MB
 dnsfilter|DNSFILTER|0|docker,native|Werbefilter im DNS wie AdGuard (braucht DHCP + DNS)|≈ 10 MB
 drucker|DRUCKER|0|docker|Drucker-Warteschlange (CUPS, AirPrint, Zustand und Störungen)|≈ 330 MB
+wg|WG|0|docker|VPN WireGuard (BETA): Zugang von unterwegs, Clients per QR-Code|≈ 25 MB
+upnp|UPNP|0|docker|UPnP-Portfreigaben (BETA) für ein eigenes LAN/VLAN der Cloud|≈ 15 MB
 anwesenheit|ANWESENHEIT|0|docker,native|Anwesenheit (wer ist zuhause)|klein
 history|HISTORY|1|docker,native|Verlauf (Messwerte langfristig, Diagramme)|≈ 35 MB/Jahr
 ntfy|NTFY|0|docker|Eigener Push-Server (ntfy)|≈ 40 MB"
@@ -273,6 +275,8 @@ plugin_extra() {   # Zusatzangaben und Compose-Teile der Plugins mit eigenem Die
     voice:docker) list_add COMPOSE_PROFILES , voice ;;
     ntfy:docker) list_add COMPOSE_PROFILES , ntfy ;;
     drucker:docker) list_add COMPOSE_FILE : docker-compose.drucker.yml ;;
+    wg:docker) list_add COMPOSE_FILE : docker-compose.wg.yml ;;
+    upnp:docker) list_add COMPOSE_FILE : docker-compose.upnp.yml ;;
     zigbee:docker)
       ask v "Zigbee: Koordinator im Netz (tcp://IP:6638, leer = USB-Stick)" "${ZIGBEE_PORT:-}"; env_set ZIGBEE_PORT "$v"
       if [ -z "$v" ]; then
