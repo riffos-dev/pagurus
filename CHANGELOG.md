@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.101.1
+- **Dialog „Wandtafel bearbeiten“ repariert:** der Dialog lief seitlich über (waagerechter Rollbalken, Beschriftungen
+  links abgeschnitten), weil lange Gerätenamen in der Auswahl „Hell bei Bewegung“ die Formularspalte aufgedrückt
+  haben. Formularspalten schrumpfen jetzt mit, Auswahlfelder bleiben in der Breite.
+- Die Felder für Heizung &amp; Bad haben jetzt sichtbare Beschriftungen (Warmwasser-Logik IP, Script-ID, Zirkulation
+  IP, Fühler-ID, Heizlüfter IP, Heizlüfter Name) in einem sauberen Raster; Haken stehen oben neben dem umbrechenden
+  Text, die Beschriftungen links („Art“, „Gerät“ …) stehen oben an ihrem Feld statt mittig im langen Block.
+
 ## Pagurus Cloud 1.101.0
 - **TV-Begrüßung (Plugin, Standard aus, `TVGRUSS=1`):** die frühere TV-Begrüßung vom eigenen tv-server (Flask-App,
   LXC) ist jetzt Teil der Cloud. Anzeige für Fernseher (Fire TV mit Fully Kiosk, Google TV, Tablet) unter
