@@ -456,6 +456,10 @@ Beispiele: „Licht Küche an“, „Stehlampe auf 40 Prozent“, „Rollos im W
 <label>Geburtstage</label><textarea id="tg_bday" rows="2" placeholder="iCal-Links, einer pro Zeile"></textarea>
 <label>Tage voraus</label><div class="row"><span class="l">Termine</span><input id="tg_cald" type="number" min="1" style="width:80px"><span class="l">Geburtstage</span><input id="tg_bdd" type="number" min="1" style="width:80px"></div></div>
 <p class="l">Google Kalender: Einstellungen → Kalender auswählen → „Privatadresse im iCal-Format“. Kalender werden alle 10 Minuten neu geladen. <span id="tg_ical"></span></p></div>
+<div data-sg="tvg" class="card admin-only" id="tg_meshc"><h2>MeshCore-Nachrichten</h2>
+<div class="f"><label>Kanäle</label><div class="row" style="gap:6px;flex-wrap:wrap"><select id="tg_m0"></select><select id="tg_m1"></select><select id="tg_m2"></select></div>
+<label>Anzahl</label><div class="row"><input id="tg_mn" type="number" min="1" max="10" style="width:80px"><span class="l">Nachrichten je Kanal, nicht älter als</span><input id="tg_mh" type="number" min="1" max="168" style="width:80px"><span class="l">Stunden</span></div></div>
+<p class="l">Bis zu 3 Mesh-Kanäle (z. B. #wetterau) erscheinen als Kasten auf der Anzeige, neue Nachrichten nach spätestens 20 Sekunden. Gezeigt wird, was der Knoten empfängt und sendet, solange die Cloud mit ihm verbunden ist. Direktnachrichten nie.</p></div>
 <div data-sg="tvg" class="card admin-only"><h2>WLAN-Karte</h2>
 <div class="f"><label>SSID</label><input id="tg_ssid"><label>Passwort</label><input id="tg_pw" autocomplete="off">
 <label>Verschlüsselung</label><select id="tg_sec"><option value="WPA">WPA/WPA2/WPA3</option><option value="WEP">WEP</option><option value="nopass">Offen</option></select>
@@ -3051,6 +3055,8 @@ $('tg_coord').textContent=c.lat!=null?`Koordinaten ${(+c.lat).toFixed(3)}, ${(+c
 $('tg_slide').value=c.slide_seconds;$('tg_cal').value=c.cal_urls||'';$('tg_bday').value=c.bday_urls||'';$('tg_cald').value=c.cal_days;$('tg_bdd').value=c.bday_days;
 $('tg_ssid').value=c.wifi_ssid||'';$('tg_pw').value=c.wifi_password||'';$('tg_sec').value=c.wifi_security||'WPA';$('tg_adb').value=c.tv_adb||'';
 TG_F.forEach(k=>$('tg_'+k).checked=!!c[k]);
+$('tg_meshc').style.display=v.mesh?'':'none';if(v.mesh){const ms=c.mesh_srcs||[];[0,1,2].forEach(i=>{const cur=ms[i]||'';const known=v.mesh.some(x=>x.src==cur);$('tg_m'+i).innerHTML='<option value="">– aus –</option>'+(cur&&!known?`<option value="${esc(cur)}">${esc(cur)}</option>`:'')+v.mesh.map(x=>`<option value="${esc(x.src)}">${esc(x.name)} (${esc(x.src.slice(3))})</option>`).join('');$('tg_m'+i).value=cur})}
+$('tg_mn').value=c.mesh_count||5;$('tg_mh').value=c.mesh_hours||24;
 $('tg_ical').textContent=v.ical?'':'Achtung: Kalender-Bibliotheken fehlen in dieser Installation.';
 $('tg_tv').innerHTML=`<option value="all">Alle (${v.tvs.length})</option>`+v.tvs.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
 $('tg_st').textContent=v.images.length+' Bilder · Version '+c.version;$('tg_ni').textContent=v.images.length?v.images.length+' Bilder':'';
@@ -3060,6 +3066,7 @@ window.addEventListener('resize',tgFit);
 function tgSave(){const b={title:$('tg_title').value,subtitle:$('tg_sub').value,city:$('tg_city').value,slide_seconds:+$('tg_slide').value||12,
 cal_urls:$('tg_cal').value,bday_urls:$('tg_bday').value,cal_days:+$('tg_cald').value||7,bday_days:+$('tg_bdd').value||30,
 wifi_ssid:$('tg_ssid').value,wifi_password:$('tg_pw').value,wifi_security:$('tg_sec').value,tv_adb:$('tg_adb').value};
+if(TG.mesh){b.mesh_srcs=[...new Set([0,1,2].map(i=>$('tg_m'+i).value).filter(Boolean))];b.mesh_count=+$('tg_mn').value||5;b.mesh_hours=+$('tg_mh').value||24}
 TG_F.forEach(k=>b[k]=$('tg_'+k).checked);
 run(async()=>{TG=await api('tvgruss/config',{method:'POST',body:b});tgShow();toast(TG.msg||'Gespeichert',1)})}
 function tgCopy(){const e=$('tg_url');e.select();try{navigator.clipboard.writeText(e.value)}catch(x){document.execCommand('copy')}toast('Adresse kopiert',1)}

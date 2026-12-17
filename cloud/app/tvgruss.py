@@ -57,6 +57,7 @@ DEFAULTS = {
     "cal_urls": "", "bday_urls": "", "cal_days": 7, "bday_days": 30,
     "tv_adb": "",
     "show_daygreet": True, "show_rain": True, "show_waste": True, "show_holidays": True,
+    "mesh_srcs": [], "mesh_count": 5, "mesh_hours": 24,
     "version": 0,
     "token": "",
 }
@@ -490,6 +491,32 @@ def tvg_agenda(tok: str, at: str = ""):
     return agenda(load_cfg(), now_local(at))
 
 
+def mesh_feed(cfg):
+    """MeshCore-Kanaele fuer die Anzeige (bis 3, je die letzten Nachrichten)."""
+    srcs = cfg.get("mesh_srcs") or []
+    if not srcs:
+        return []
+    try:
+        import meshcore
+        if not meshcore.ENABLED:
+            return []
+    except Exception:
+        return []
+    out = []
+    for s in srcs[:3]:
+        out.append({"src": s, "name": meshcore.channel_name(s),
+                    "msgs": [{"ts": int(m["ts"]), "from": m["from"], "text": m["text"], "out": m["out"]}
+                             for m in meshcore.recent(s, int(cfg.get("mesh_count") or 5),
+                                                      int(cfg.get("mesh_hours") or 24))]})
+    return out
+
+
+@router.get("/tvg/{tok}/mesh")
+def tvg_mesh(tok: str):
+    _tok(tok)
+    return JSONResponse({"channels": mesh_feed(load_cfg())}, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/tvg/{tok}/wifi.svg")
 def tvg_wifi(tok: str):
     _tok(tok)
@@ -516,8 +543,13 @@ def view():
     cfg = load_cfg()
     tok = token()
     cfg["token"] = tok
+    try:
+        import meshcore
+        mesh = meshcore.channel_list() if meshcore.ENABLED else None
+    except Exception:
+        mesh = None
     return {"enabled": ENABLED, "cfg": cfg, "images": list_images(), "tvs": tv_targets(cfg.get("tv_adb")),
-            "path": f"/tvg/{tok}/", "ical": icalendar is not None}
+            "path": f"/tvg/{tok}/", "ical": icalendar is not None, "mesh": mesh}
 
 
 @router.get("/api/tvgruss")
@@ -545,7 +577,10 @@ async def api_save(request: Request):
                 cfg[k] = bool(d[k])
         if "tv_adb" in d:
             cfg["tv_adb"] = "\n".join(tv_targets(d["tv_adb"]))
-        for k, lo, hi in (("slide_seconds", 3, 3600), ("cal_days", 1, 60), ("bday_days", 1, 366)):
+        if "mesh_srcs" in d:
+            cfg["mesh_srcs"] = [str(x) for x in (d["mesh_srcs"] or []) if re.fullmatch(r"ch:\d{1,2}", str(x))][:3]
+        for k, lo, hi in (("slide_seconds", 3, 3600), ("cal_days", 1, 60), ("bday_days", 1, 366),
+                          ("mesh_count", 1, 10), ("mesh_hours", 1, 168)):
             if k in d:
                 try:
                     cfg[k] = min(hi, max(lo, int(d[k])))
