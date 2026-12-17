@@ -35,7 +35,7 @@ CHOICE = DATA / "plugins-auswahl.txt"      # vom Setup (Erstinstallation)
 WIN = os.name == "nt"
 # Plugins, die es unter Windows gibt (nur Schalter, keine eigenen Dienste) – wie app/plugins.py (platforms windows)
 PLUGIN_FLAGS = {"WIZ": "WiZ-Lampen und -Steckdosen", "DENON": "Denon-/Marantz-Receiver",
-                "MESHCORE": "MeshCore-Proxy", "FRITZ": "FRITZ!DECT",
+                "MESHCORE": "MeshCore-Proxy", "TVGRUSS": "TV-Begrüßung", "FRITZ": "FRITZ!DECT",
                 "VICTRON": "Victron per Bluetooth", "ANWESENHEIT": "Anwesenheit", "HISTORY": "Verlauf"}
 RESTART = 3                                # Rueckgabewert der Cloud: bitte neu starten
 

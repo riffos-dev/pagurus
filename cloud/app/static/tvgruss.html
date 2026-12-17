@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Begrüßung</title>
+<!-- RiffOS Cloud · TV-Begrüßung (Plugin tvgruss) – Anzeige für Fire TV / Fully Kiosk. Daten relativ zu /tvg/<token>/ -->
+<style>
+html, body { margin:0; height:100%; overflow:hidden; background:#000; color:#fff;
+  font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif; cursor:none; }
+.bg { position:fixed; inset:0; background-size:cover; background-position:center;
+  opacity:0; transition:opacity 2s ease-in-out; }
+.bg.on { opacity:1; }
+.shade { position:fixed; inset:0;
+  background: linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 55%, rgba(0,0,0,.55) 100%); }
+.noimg .shade { background: radial-gradient(circle at 30% 30%, #1d3557 0%, #0b1320 70%); }
+
+.wrap { position:fixed; inset:0; padding:4.5vh 4vw; display:grid;
+  grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0,1fr) auto; gap:2vh 3vw; }
+.clock { grid-column:1; grid-row:1; }
+.time { font-size:11vh; font-weight:300; line-height:1; letter-spacing:-.02em;
+  text-shadow:0 .4vh 2vh rgba(0,0,0,.5); font-variant-numeric: tabular-nums; }
+.date { font-size:3.2vh; opacity:.85; margin-top:1vh; }
+
+.weather { grid-column:2; grid-row:1; text-align:right; }
+.wnow { display:flex; align-items:center; justify-content:flex-end; gap:1.5vw; }
+.wicon { font-size:7.5vh; line-height:1; }
+.wtemp { font-size:8.5vh; font-weight:300; line-height:1; }
+.wdesc { font-size:2.8vh; opacity:.85; margin-top:.5vh; }
+.wdays { display:flex; gap:2vw; justify-content:flex-end; margin-top:2.5vh; }
+.wday { background:rgba(255,255,255,.1); backdrop-filter:blur(6px); border-radius:1.2vh;
+  padding:1.2vh 1.2vw; text-align:center; min-width:7vw; }
+.wday b { display:block; font-size:2.2vh; font-weight:500; opacity:.85; }
+.wday .i { font-size:4vh; margin:.6vh 0; }
+.wday .t { font-size:2.3vh; }
+.wday .r { font-size:1.8vh; opacity:.7; }
+
+.greet { grid-column:1; grid-row:3; align-self:end; }
+.greet h1 { font-size:6.5vh; font-weight:600; margin:0; line-height:1.05;
+  text-shadow:0 .4vh 2vh rgba(0,0,0,.6); }
+.greet p { font-size:3vh; margin:1.5vh 0 0; opacity:.9; max-width:55vw; }
+
+.wifi { grid-column:2; grid-row:3; align-self:end; justify-self:end; display:flex; gap:1.5vw; align-items:center;
+  background:rgba(255,255,255,.12); backdrop-filter:blur(8px); border-radius:2vh; padding:2vh 1.6vw; }
+.wifi img { width:15vh; height:15vh; border-radius:1vh; background:#fff; display:block; }
+.wifi .l { font-size:2vh; text-transform:uppercase; letter-spacing:.15em; opacity:.7; }
+.wifi .v { font-size:3vh; font-weight:500; margin:.3vh 0 1.4vh; word-break:break-all; max-width:22vw; }
+.panel { background:rgba(0,0,0,.35); backdrop-filter:blur(8px); border-radius:2vh; padding:2.2vh 1.8vw;
+  align-self:center; overflow:hidden; max-height:100%; }
+.panel h3 { margin:0 0 1.4vh; font-size:2vh; font-weight:500; text-transform:uppercase; letter-spacing:.15em; opacity:.7; }
+.events { grid-column:1; grid-row:2; justify-self:start; min-width:38vw; max-width:52vw; }
+.bdays { grid-column:2; grid-row:2; justify-self:end; min-width:26vw; }
+.day { font-size:2.1vh; font-weight:600; opacity:.65; margin:1.4vh 0 .5vh; }
+.day:first-of-type { margin-top:0; }
+.ev { display:flex; gap:1.2vw; font-size:2.6vh; line-height:1.35; }
+.ev .t { min-width:7.5vw; opacity:.8; font-variant-numeric:tabular-nums; }
+.ev .n { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ev .loc { opacity:.55; font-size:2.2vh; }
+.bd { display:flex; justify-content:space-between; gap:2vw; font-size:2.6vh; line-height:1.5; }
+.bd .w { opacity:.7; white-space:nowrap; }
+.bd.today { color:#ffd166; font-weight:600; }
+.bdtoday { font-size:3.2vh; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:52vw; color:#ffd166; margin-bottom:1vh; text-shadow:0 .3vh 1.5vh rgba(0,0,0,.6); }
+.title2 { font-size:4.2vh; font-weight:500; margin-top:.8vh; text-shadow:0 .4vh 2vh rgba(0,0,0,.6); }
+.dayline { font-size:3vh; margin-top:1.4vh; text-shadow:0 .3vh 1.5vh rgba(0,0,0,.6); }
+.waste { display:inline-block; background:rgba(255,190,40,.95); color:#111; font-size:3.8vh; font-weight:700;
+  padding:1vh 1.6vw; border-radius:1.4vh; margin-bottom:1.6vh; box-shadow:0 .4vh 2vh rgba(0,0,0,.4); }
+.rain { display:inline-block; margin-top:1.4vh; background:rgba(40,120,255,.9); font-size:3vh; font-weight:600;
+  padding:.9vh 1.3vw; border-radius:1.2vh; box-shadow:0 .4vh 2vh rgba(0,0,0,.4); }
+.ev.hol { color:#ffd166; font-weight:600; }
+.hide { display:none !important; }
+/* ohne WLAN-Karte: Termine breiter, Geburtstage bis nach unten */
+.nowifi .events { min-width:44vw; max-width:60vw; }
+.nowifi .bdays { grid-row:2 / 4; align-self:end; min-width:28vw; }
+</style>
+</head>
+<body class="noimg nowifi">
+<div class="bg" id="bgA"></div>
+<div class="bg" id="bgB"></div>
+<div class="shade"></div>
+
+<div class="wrap">
+  <div class="clock">
+    <div class="time" id="time">--:--</div>
+    <div class="date" id="date"></div>
+  </div>
+
+  <div class="weather hide" id="weather">
+    <div class="wnow">
+      <div class="wicon" id="wicon"></div>
+      <div class="wtemp" id="wtemp"></div>
+    </div>
+    <div class="wdesc" id="wdesc"></div>
+    <div class="rain hide" id="rain"></div>
+    <div class="wdays" id="wdays"></div>
+  </div>
+
+  <div class="panel events hide" id="events"><h3>Termine</h3><div id="evlist"></div></div>
+  <div class="panel bdays hide" id="bdays"><h3>Geburtstage</h3><div id="bdlist"></div></div>
+
+  <div class="greet">
+    <div class="waste hide" id="waste"></div>
+    <div class="bdtoday hide" id="holtoday"></div>
+    <div class="bdtoday hide" id="bdtoday"></div>
+    <h1 id="title"></h1>
+    <div class="title2 hide" id="title2"></div>
+    <p id="subtitle"></p>
+    <div class="dayline hide" id="dayline"></div>
+  </div>
+</div>
+
+<script>
+var cfg = null, evHtml = '', lastAgenda = null, lastWeather = null, slideTimer = null, slideIdx = 0, front = 'bgA';
+var TAGE = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+var TAGE_K = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+var MON = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+
+function $(id){ return document.getElementById(id); }
+// Test: ?at=2026-12-24T16:00 simuliert Datum/Uhrzeit (Anzeige + Server-Daten)
+var AT = (location.search.match(/[?&]at=([^&]+)/) || [])[1] || '';
+var AT_OFF = AT ? new Date(decodeURIComponent(AT)) - new Date() : 0;
+function now(){ return new Date(Date.now() + AT_OFF); }
+function atq(){ return AT ? '&at='+AT : ''; }
+
+function greeting(h){
+  return h>=5 && h<11 ? 'Guten Morgen' : h>=11 && h<17 ? 'Guten Tag' : h>=17 && h<22 ? 'Guten Abend' : 'Gute Nacht';
+}
+function updateGreeting(){
+  if (!cfg) return;
+  var h = now().getHours(), on = !!cfg.show_daygreet;
+  $('title').textContent = on ? greeting(h) : (cfg.title || '');
+  $('title2').textContent = on ? (cfg.title || '') : '';
+  $('title2').classList.toggle('hide', !(on && cfg.title));
+  // Tageszeile morgens: "Heute: X Termine · max. Y °C · Regen Z %"
+  var line = '';
+  if (on && h>=5 && h<11 && (lastAgenda || lastWeather)){
+    var parts = [];
+    if (lastAgenda){
+      var tk = dayKey(now()), n = 0;
+      for (var i=0;i<lastAgenda.events.length;i++){
+        var e = lastAgenda.events[i];
+        if (!e.holiday && e.start.substr(0,10) <= tk && (e.end.substr(0,10) > tk || e.start.substr(0,10) === tk)) n++;
+      }
+      parts.push(n===0 ? 'keine Termine' : n===1 ? '1 Termin' : n+' Termine');
+    }
+    if (lastWeather && lastWeather.daily){
+      var d = lastWeather.daily, j = d.time.indexOf(dayKey(now()));
+      if (j < 0) j = 0;
+      parts.push('max. '+Math.round(d.temperature_2m_max[j])+' °C');
+      parts.push('Regen '+(d.precipitation_probability_max[j]||0)+' %');
+    }
+    line = 'Heute: '+parts.join(' · ');
+  }
+  $('dayline').textContent = line;
+  $('dayline').classList.toggle('hide', !line);
+  fitEvents();
+}
+
+// Terminliste auf den verfügbaren Platz kürzen (keine halb abgeschnittenen Zeilen)
+function fitEvents(){
+  var p = $('events'), l = $('evlist');
+  if (!evHtml || p.classList.contains('hide')) return;
+  l.innerHTML = evHtml;
+  // Kürzen nach Vorrang: zuerst Müll, dann Feiertage, persönliche Termine zuletzt (jeweils die spätesten zuerst)
+  while (p.scrollHeight > p.clientHeight + 1){
+    var rows = l.querySelectorAll('.ev');
+    if (rows.length <= 1) break;
+    var victim = null;
+    for (var pr=0; pr<3 && !victim; pr++){
+      for (var i=rows.length-1; i>=0; i--){
+        var r = rows[i], w = r.classList.contains('wst') ? 0 : r.classList.contains('hol') ? 1 : 2;
+        if (w === pr){ victim = r; break; }
+      }
+    }
+    var prev = victim.previousElementSibling, next = victim.nextElementSibling;
+    l.removeChild(victim);
+    if (prev && prev.className === 'day' && (!next || next.className === 'day')) l.removeChild(prev);
+  }
+}
+function pad(n){ return (n<10?'0':'')+n; }
+
+function tick(){
+  var d = now();
+  $('time').textContent = pad(d.getHours())+':'+pad(d.getMinutes());
+  $('date').textContent = TAGE[d.getDay()]+', '+d.getDate()+'. '+MON[d.getMonth()]+' '+d.getFullYear();
+  if (d.getSeconds() === 0) updateGreeting();
+}
+
+// WMO-Wettercodes
+function wmo(c, day){
+  var m = {0:['☀️','Klar'],1:['🌤️','Überwiegend klar'],2:['⛅','Teilweise bewölkt'],3:['☁️','Bedeckt'],
+    45:['🌫️','Nebel'],48:['🌫️','Reifnebel'],51:['🌦️','Leichter Niesel'],53:['🌦️','Niesel'],55:['🌧️','Starker Niesel'],
+    56:['🌧️','Gefrierender Niesel'],57:['🌧️','Gefrierender Niesel'],61:['🌦️','Leichter Regen'],63:['🌧️','Regen'],
+    65:['🌧️','Starker Regen'],66:['🌧️','Gefrierender Regen'],67:['🌧️','Gefrierender Regen'],71:['🌨️','Leichter Schnee'],
+    73:['🌨️','Schnee'],75:['❄️','Starker Schnee'],77:['🌨️','Schneegriesel'],80:['🌦️','Regenschauer'],
+    81:['🌧️','Regenschauer'],82:['⛈️','Heftige Schauer'],85:['🌨️','Schneeschauer'],86:['❄️','Schneeschauer'],
+    95:['⛈️','Gewitter'],96:['⛈️','Gewitter mit Hagel'],99:['⛈️','Gewitter mit Hagel']};
+  var r = m[c] || ['🌡️',''];
+  if (day === 0 && (c===0||c===1)) r = ['🌙', r[1]];
+  return r;
+}
+
+function loadWeather(){
+  if (!cfg || !cfg.show_weather || cfg.lat === null){ $('weather').classList.add('hide'); return; }
+  var x = new XMLHttpRequest();
+  x.open('GET','weather?_='+Date.now()+atq()); x.timeout = 15000;
+  x.onload = function(){
+    if (x.status !== 200) return;
+    var w = JSON.parse(x.responseText), c = w.current, d = w.daily;
+    lastWeather = w;
+    var n = wmo(c.weather_code, c.is_day);
+    $('wicon').textContent = n[0];
+    $('wtemp').textContent = Math.round(c.temperature_2m)+'°';
+    $('wdesc').textContent = (cfg.city? cfg.city+' · ':'')+n[1]+' · gefühlt '+Math.round(c.apparent_temperature)+'° · Wind '+Math.round(c.wind_speed_10m)+' km/h';
+    var h = '';
+    for (var i=0;i<d.time.length && i<4;i++){
+      var dt = new Date(d.time[i]+'T12:00:00');
+      h += '<div class="wday"><b>'+(i===0?'Heute':i===1?'Morgen':TAGE_K[dt.getDay()])+'</b><div class="i">'+wmo(d.weather_code[i],1)[0]+'</div>'+
+           '<div class="t">'+Math.round(d.temperature_2m_max[i])+'° / '+Math.round(d.temperature_2m_min[i])+'°</div>'+
+           '<div class="r">💧 '+(d.precipitation_probability_max[i]||0)+' %</div></div>';
+    }
+    $('wdays').innerHTML = h;
+    var r = w.rain;
+    if (r && r.warn){
+      $('rain').textContent = '🌧️ '+(r.now ? 'Regen jetzt' : 'Regen ab ca. '+parseInt(r.from,10)+' Uhr')+
+        ' · '+r.max_prob+' %'+(r.sum_mm>=0.1 ? ' · '+String(r.sum_mm).replace('.',',')+' mm' : '');
+      $('rain').classList.remove('hide');
+    } else $('rain').classList.add('hide');
+    $('weather').classList.remove('hide');
+    updateGreeting();
+  };
+  x.send();
+}
+
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function dayKey(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function dayLabel(iso){
+  var d = new Date(iso.substr(0,10)+'T12:00:00'), t = now(); t.setHours(12,0,0,0);
+  var diff = Math.round((d - t)/86400000);
+  if (diff === 0) return 'Heute';
+  if (diff === 1) return 'Morgen';
+  return TAGE[d.getDay()]+', '+d.getDate()+'.'+(d.getMonth()+1)+'.';
+}
+function hm(iso){ return iso.substr(11,5); }
+
+function loadAgenda(){
+  var x = new XMLHttpRequest();
+  x.open('GET','agenda?_='+Date.now()+atq()); x.timeout = 30000;
+  x.onload = function(){
+    if (x.status !== 200) return;
+    var a = JSON.parse(x.responseText), h = '', last = '', n = 0;
+    lastAgenda = a;
+    var today = dayKey(now());
+    // max. 6 Einträge: persönliche Termine vor Feiertagen vor Müll, danach wieder chronologisch
+    var rank = function(e){ return e.waste ? 2 : e.holiday ? 1 : 0; };
+    var pick = a.events.map(function(e, i){ return {e:e, i:i}; });
+    pick.sort(function(x, y){ return (rank(x.e) - rank(y.e)) || (x.i - y.i); });
+    pick = pick.slice(0, 6).sort(function(x, y){ return x.i - y.i; });
+    for (var i=0; i<pick.length; i++){
+      var e = pick[i].e, k = e.start.substr(0,10);
+      if (e.allday && k < today) k = today;   // mehrtägig, läuft noch
+      if (k !== last){ h += '<div class="day">'+dayLabel(k)+'</div>'; last = k; }
+      h += '<div class="ev'+(e.holiday?' hol':'')+(e.waste?' wst':'')+'"><span class="t">'+(e.holiday ? 'Feiertag' : e.allday ? 'ganztags' : hm(e.start))+'</span>'+
+           '<span class="n">'+(e.holiday ? '🎉 ' : e.waste ? '🗑️ ' : '')+esc(e.title)+(e.location ? ' <span class="loc">· '+esc(e.location)+'</span>' : '')+'</span></div>';
+      n++;
+    }
+    evHtml = h;
+    $('evlist').innerHTML = h;
+    $('events').classList.toggle('hide', !n);
+
+    var b = '', todayNames = [];
+    for (var j=0; j<a.birthdays.length && j<6; j++){
+      var g = a.birthdays[j];
+      if (g.days === 0) todayNames.push(g.name + (g.age ? ' ('+g.age+')' : ''));
+      var when = g.days === 0 ? 'heute' : g.days === 1 ? 'morgen' : dayLabel(g.date).replace(/^[A-Za-z]+, /,'');
+      b += '<div class="bd'+(g.days===0?' today':'')+'"><span>🎂 '+esc(g.name)+(g.age ? ' <span class="w">wird '+g.age+'</span>' : '')+'</span>'+
+           '<span class="w">'+when+'</span></div>';
+    }
+    $('bdlist').innerHTML = b;
+    $('bdays').classList.toggle('hide', !a.birthdays.length);
+    $('bdtoday').textContent = todayNames.length ? '🎉 Alles Gute zum Geburtstag, '+todayNames.join(' & ')+'!' : '';
+    $('bdtoday').classList.toggle('hide', !todayNames.length);
+
+    var ws = a.waste || [];
+    $('waste').textContent = ws.length ? '🗑️ '+ws.join(' · ') : '';
+    $('waste').classList.toggle('hide', !ws.length);
+    $('holtoday').textContent = a.holiday_today ? '🎉 Heute ist '+a.holiday_today : '';
+    $('holtoday').classList.toggle('hide', !a.holiday_today);
+    updateGreeting();
+  };
+  x.send();
+}
+
+function nextSlide(){
+  var imgs = cfg.images || [];
+  if (!imgs.length){ document.body.classList.add('noimg'); $('bgA').classList.remove('on'); $('bgB').classList.remove('on'); return; }
+  document.body.classList.remove('noimg');
+  slideIdx = (slideIdx + 1) % imgs.length;
+  var url = 'images/'+encodeURIComponent(imgs[slideIdx]);
+  var back = front === 'bgA' ? 'bgB' : 'bgA';
+  var pre = new Image();
+  pre.onload = function(){
+    $(back).style.backgroundImage = 'url("'+url+'")';
+    $(back).classList.add('on'); $(front).classList.remove('on'); front = back;
+  };
+  pre.src = url;
+}
+
+function apply(c){
+  var changed = !cfg || cfg.version !== c.version;
+  cfg = c;
+  if (!changed) return;
+  updateGreeting();
+  $('subtitle').textContent = c.subtitle || '';
+  var wf = $('wifi');
+  if (wf) wf.parentNode.removeChild(wf);
+  if (c.wifi){
+    wf = document.createElement('div'); wf.className = 'wifi'; wf.id = 'wifi';
+    wf.innerHTML = '<img alt="" src="wifi.svg?v='+c.version+'"><div><div class="l">WLAN</div><div class="v">'+esc(c.wifi.ssid)+
+      '</div><div class="l">Passwort</div><div class="v">'+(c.wifi.open ? '— offen —' : esc(c.wifi.password))+'</div></div>';
+    document.querySelector('.wrap').appendChild(wf);
+  }
+  document.body.classList.toggle('nowifi', !c.wifi);
+  loadWeather();
+  loadAgenda();
+  clearInterval(slideTimer);
+  slideIdx = -1; nextSlide();
+  slideTimer = setInterval(nextSlide, (c.slide_seconds||12)*1000);
+}
+
+function poll(){
+  var x = new XMLHttpRequest();
+  x.open('GET','config?_='+Date.now()); x.timeout = 10000;
+  x.onload = function(){ if (x.status === 200) apply(JSON.parse(x.responseText)); };
+  x.send();
+}
+
+tick(); setInterval(tick, 1000);
+poll(); setInterval(poll, 15000);                 // Änderungen aus der Cloud kommen nach max. 15 s an
+setInterval(loadWeather, 10*60*1000);              // Wetter alle 10 min
+setInterval(loadAgenda, 5*60*1000);                // Termine alle 5 min
+setTimeout(function(){ location.reload(); }, 6*3600*1000);   // alle 6 h frisch laden (Speicher)
+</script>
+</body>
+</html>

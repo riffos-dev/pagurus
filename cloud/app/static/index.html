@@ -262,7 +262,7 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 </section>
 
 <section class="tab" id="se">
-<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="pl">Plugins</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="sk">Shelly</a><a data-g="mt" id="se_mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funk</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="flt" id="se_flt" style="display:none">Werbefilter</a><a data-g="dr" id="se_dr" style="display:none">Drucker</a><a data-g="wg" id="se_wg" style="display:none">VPN</a><a data-g="up" id="se_up" style="display:none">UPnP</a><a data-g="mc" id="se_mc" style="display:none">MeshCore</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
+<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="pl">Plugins</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="sk">Shelly</a><a data-g="mt" id="se_mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funk</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="flt" id="se_flt" style="display:none">Werbefilter</a><a data-g="dr" id="se_dr" style="display:none">Drucker</a><a data-g="wg" id="se_wg" style="display:none">VPN</a><a data-g="up" id="se_up" style="display:none">UPnP</a><a data-g="mc" id="se_mc" style="display:none">MeshCore</a><a data-g="tvg" id="se_tvg" style="display:none">TV-Begrüßung</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
 <div class="row"><span class="l" id="me"></span><button class="bt g s" id="lo" onclick="logout()" style="display:none">Abmelden</button></div></div>
 <div data-sg="allg" class="card admin-only"><h2>Ansicht</h2><label class="ck"><input type="checkbox" id="s_navall" style="width:auto" onchange="saveNavAll()"> Alle Bereiche anzeigen, auch ungenutzte</label><p class="l" style="margin:6px 0 0">Sonst blendet die Cloud Bereiche ohne Geräte aus (z. B. Kameras, Warmwasser, Beschattung) – zum Einrichten hier einschalten.</p>
 <label class="ck" style="margin-top:10px;display:block"><input type="checkbox" id="s_cvdev" style="width:auto" onchange="saveCvDev()"> Rollos auch unter „Geräte“ zeigen</label><p class="l" style="margin:6px 0 0">Aus: Rollos stehen nur in der Rubrik „Rollos“.</p></div>
@@ -425,6 +425,45 @@ Beispiele: „Licht Küche an“, „Stehlampe auf 40 Prozent“, „Rollos im W
 <p class="l">Als Benachrichtigungs-Weg: unter Benachrichtigungen einen Empfänger „MeshCore“ anlegen, Ziel <code id="mc_hint">ch:0</code> – dann gehen gewählte Meldungen (z. B. Rauch, Wasser, Regel-Alarm) auch ins Mesh.</p></div>
 
 <div data-sg="mc" class="card admin-only"><div class="row sp"><h2 style="margin:0">Protokoll</h2><span id="mc_lst" class="l"></span></div><div class="scroll"><table id="mc_log"></table></div></div>
+<div data-sg="tvg" class="card admin-only"><div class="row sp"><h2 style="margin:0">TV-Begrüßung – Anzeige</h2><span id="tg_st" class="l"></span></div>
+<p class="l">Begrüßungsbild für Fernseher (Fire TV mit Fully Kiosk, Google TV, Tablet): Uhr, Gruß nach Tageszeit, Wetter, Termine, Geburtstage, Müllabfuhr, Feiertage, WLAN-QR und Diashow. Diese Adresse als Startseite im TV eintragen – sie gilt ohne Anmeldung, der Zufallsteil ist der Schlüssel. Änderungen erscheinen nach spätestens 15 Sekunden.</p>
+<div class="row" style="gap:6px;flex-wrap:wrap"><input id="tg_url" readonly style="flex:1;min-width:260px" onclick="this.select()"><button class="bt g s" onclick="tgCopy()">Kopieren</button><a class="bt g s" id="tg_open" target="_blank" rel="noopener">Öffnen</a><button class="bt r s" onclick="tgToken()">Neue Adresse</button></div>
+<div class="tgpv" id="tg_pv" style="margin-top:10px;width:100%;aspect-ratio:16/9;border:1px solid var(--b);border-radius:8px;overflow:hidden"><iframe id="tg_pf" style="width:1920px;height:1080px;border:0;transform-origin:0 0"></iframe></div></div>
+<div data-sg="tvg" class="card admin-only"><h2>Text und Wetter</h2>
+<div class="f"><label>Überschrift</label><input id="tg_title"><label>Unterzeile</label><input id="tg_sub">
+<label>Ort (Wetter)</label><div><input id="tg_city" placeholder="z. B. Friedberg (Hessen)"><div id="tg_coord" class="l"></div></div>
+<label>Bildwechsel</label><div class="row"><input id="tg_slide" type="number" min="3" style="width:90px"><span class="l">Sekunden</span></div>
+<label>Anzeigen</label><div>
+<label class="ck"><input type="checkbox" id="tg_show_weather" style="width:auto"> Wetter (Open-Meteo)</label>
+<label class="ck"><input type="checkbox" id="tg_show_daygreet" style="width:auto"> Gruß nach Tageszeit (+ Tageszeile morgens)</label>
+<label class="ck"><input type="checkbox" id="tg_show_rain" style="width:auto"> Regenwarnung (nächste 12 h)</label>
+<label class="ck"><input type="checkbox" id="tg_show_waste" style="width:auto"> Müllabfuhr-Erinnerung</label>
+<label class="ck"><input type="checkbox" id="tg_show_holidays" style="width:auto"> Feiertage (Hessen)</label>
+<label class="ck"><input type="checkbox" id="tg_show_wifi" style="width:auto"> WLAN-Karte mit QR-Code</label></div></div>
+<p class="l">Gruß: 5–11 Uhr „Guten Morgen“, 11–17 „Guten Tag“, 17–22 „Guten Abend“, sonst „Gute Nacht“ – die Überschrift steht dann darunter. Müll: Termine mit Tonne/Müll/Abfall/Papier/Bio/Gelb/Rest/Sperr/Wertstoff/Glas im Titel, ab 15 Uhr am Vortag und am Tag bis 12 Uhr.</p></div>
+<div data-sg="tvg" class="card admin-only"><h2>Termine und Geburtstage</h2>
+<div class="f"><label>Termin-Kalender</label><textarea id="tg_cal" rows="3" placeholder="iCal-Links, einer pro Zeile"></textarea>
+<label>Geburtstage</label><textarea id="tg_bday" rows="2" placeholder="iCal-Links, einer pro Zeile"></textarea>
+<label>Tage voraus</label><div class="row"><span class="l">Termine</span><input id="tg_cald" type="number" min="1" style="width:80px"><span class="l">Geburtstage</span><input id="tg_bdd" type="number" min="1" style="width:80px"></div></div>
+<p class="l">Google Kalender: Einstellungen → Kalender auswählen → „Privatadresse im iCal-Format“. Kalender werden alle 10 Minuten neu geladen. <span id="tg_ical"></span></p></div>
+<div data-sg="tvg" class="card admin-only"><h2>WLAN-Karte</h2>
+<div class="f"><label>SSID</label><input id="tg_ssid"><label>Passwort</label><input id="tg_pw" autocomplete="off">
+<label>Verschlüsselung</label><select id="tg_sec"><option value="WPA">WPA/WPA2/WPA3</option><option value="WEP">WEP</option><option value="nopass">Offen</option></select>
+<label>Versteckt</label><label class="ck"><input type="checkbox" id="tg_wifi_hidden" style="width:auto"> Versteckte SSID</label></div>
+<p class="l">Ist die WLAN-Karte aus, gehen Name und Passwort gar nicht an die Anzeige.</p>
+<div class="row" style="margin-top:8px"><button class="bt" onclick="tgSave()">Alles speichern</button></div></div>
+<div data-sg="tvg" class="card admin-only"><h2>Fernseher steuern (ADB)</h2>
+<div class="f"><label>TVs</label><textarea id="tg_adb" rows="3" placeholder="ADB-Adressen, eine pro Zeile, z. B. 192.168.150.150:5555"></textarea></div>
+<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><select id="tg_tv" style="max-width:260px"></select><button class="bt s" onclick="tgTv('dream')">Begrüßung jetzt zeigen</button><button class="bt g s" onclick="tgTv('wake')">TV an</button><button class="bt g s" onclick="tgTv('sleep')">TV Standby</button><button class="bt g s" onclick="tgTv('home')">Startseite</button></div>
+<div id="tg_tvres" class="l" style="margin-top:6px;white-space:pre-line"></div>
+<p class="l">Am TV „Entwickleroptionen → ADB-Debugging“ einschalten. Beim ersten Befehl fragt der TV „Debugging zulassen?“ – mit „Immer zulassen“ bestätigen. Adressen werden mit „Alles speichern“ übernommen.</p></div>
+<div data-sg="tvg" class="card admin-only"><div class="row sp"><h2 style="margin:0">Bilder (Diashow)</h2><span id="tg_ni" class="l"></span></div>
+<div class="row" style="gap:6px;flex-wrap:wrap"><input type="file" id="tg_files" accept="image/*" multiple style="flex:1"><button class="bt s" onclick="tgUpload()">Hochladen</button></div>
+<p class="l">Querformat, am besten 1920×1080. Mehrere Dateien auf einmal möglich.</p>
+<div id="tg_imgs" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px"></div></div>
+<div data-sg="tvg" class="card admin-only"><h2>Vom alten tv-server übernehmen</h2>
+<p class="l">config.json der früheren TV-Begrüßung (/opt/tv-begruessung/data/config.json) auswählen – Texte, Ort, Kalender, WLAN, Schalter und TV-Adressen werden übernommen. Bilder bitte oben hochladen.</p>
+<div class="row" style="gap:6px;flex-wrap:wrap"><input type="file" id="tg_imp" accept=".json,application/json" style="flex:1"><button class="bt g s" onclick="tgImport()">Übernehmen</button></div></div>
 
 <div data-sg="wg" class="card admin-only"><div class="row sp"><h2 style="margin:0">VPN (WireGuard) <b class="betab">BETA</b></h2><span id="wg_st" class="l"></span></div>
 <p class="l">Eigener VPN-Server in der Cloud: Handy, Laptop oder Tablet verbinden sich von unterwegs ins Heimnetz. Jeder Client bekommt eine eigene Konfiguration (QR-Code fürs Handy, .conf für den PC) und lässt sich einzeln sperren.</p>
@@ -1788,7 +1827,7 @@ const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.to
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
 if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadOrph(),loadDn(),loadNt(),loadFl(),loadDr(),loadWg(),loadUp(),loadMc(),loadBn(),loadVo(),loadZb(),loadRf()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadOrph(),loadDn(),loadNt(),loadFl(),loadDr(),loadWg(),loadUp(),loadMc(),loadTvg(),loadBn(),loadVo(),loadZb(),loadRf()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -2240,6 +2279,7 @@ function seTab(g){if(!isAdmin())g='dev';try{localStorage.setItem('seTab',g)}catc
 document.querySelectorAll('#se_nav a').forEach(a=>a.classList.toggle('a',a.dataset.g==g));
 document.querySelectorAll('#se [data-sg]').forEach(c=>c.classList.toggle('sg-off',c.dataset.sg!=g));
 if(g=='flt'&&typeof FL!='undefined'&&FL&&FL.enabled)flStats();
+if(g=='tvg')setTimeout(()=>{if(typeof tgFit=='function')tgFit()},0);
 if(g=='sk'&&isAdmin())setTimeout(()=>loadSk().catch(e=>{if($('sk_st'))$('sk_st').textContent=e.message}),0);
 $('se_nav').style.display=isAdmin()?'':'none'}
 document.querySelectorAll('#se_nav a').forEach(a=>a.onclick=()=>seTab(a.dataset.g));
@@ -2976,6 +3016,33 @@ setInterval(()=>{if(!MC||!ADDONS.meshcore||document.visibilityState!='visible'||
 // ======================= VPN (WireGuard, Add-on BETA) =======================
 let WG=null,WGF=false;
 const fmtB=b=>b==null?'–':b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':b<1073741824?(b/1048576).toFixed(1)+' MB':(b/1073741824).toFixed(2)+' GB';
+let TG=null;
+async function loadTvg(){if(!ADDONS.tvgruss){if($('se_tvg'))$('se_tvg').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='tvg')seTab('allg');return}$('se_tvg').style.display='';TG=await api('tvgruss');tgShow()}
+const TG_F=['show_weather','show_daygreet','show_rain','show_waste','show_holidays','show_wifi','wifi_hidden'];
+function tgShow(){const v=TG;if(!v||!$('tg_url'))return;const c=v.cfg,u=location.origin+v.path;
+$('tg_url').value=u;$('tg_open').href=u;if($('tg_pf').dataset.u!=u){$('tg_pf').src=u;$('tg_pf').dataset.u=u}tgFit();
+$('tg_title').value=c.title||'';$('tg_sub').value=c.subtitle||'';$('tg_city').value=c.city||'';
+$('tg_coord').textContent=c.lat!=null?`Koordinaten ${(+c.lat).toFixed(3)}, ${(+c.lon).toFixed(3)}`:'Noch kein Ort gesetzt.';
+$('tg_slide').value=c.slide_seconds;$('tg_cal').value=c.cal_urls||'';$('tg_bday').value=c.bday_urls||'';$('tg_cald').value=c.cal_days;$('tg_bdd').value=c.bday_days;
+$('tg_ssid').value=c.wifi_ssid||'';$('tg_pw').value=c.wifi_password||'';$('tg_sec').value=c.wifi_security||'WPA';$('tg_adb').value=c.tv_adb||'';
+TG_F.forEach(k=>$('tg_'+k).checked=!!c[k]);
+$('tg_ical').textContent=v.ical?'':'Achtung: Kalender-Bibliotheken fehlen in dieser Installation.';
+$('tg_tv').innerHTML=`<option value="all">Alle (${v.tvs.length})</option>`+v.tvs.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
+$('tg_st').textContent=v.images.length+' Bilder · Version '+c.version;$('tg_ni').textContent=v.images.length?v.images.length+' Bilder':'';
+$('tg_imgs').innerHTML=v.images.map(n=>`<div style="position:relative"><img src="/api/tvgruss/image/${encodeURIComponent(n)}" loading="lazy" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;display:block"><button class="bt r s" style="position:absolute;top:4px;right:4px;padding:2px 8px" onclick="tgDel('${esc(n)}')">✕</button></div>`).join('')||'<span class="l">Keine Bilder – die Anzeige zeigt dann einen dunkelblauen Hintergrund.</span>'}
+function tgFit(){const p=$('tg_pv');if(p&&p.clientWidth)$('tg_pf').style.transform='scale('+(p.clientWidth/1920)+')'}
+window.addEventListener('resize',tgFit);
+function tgSave(){const b={title:$('tg_title').value,subtitle:$('tg_sub').value,city:$('tg_city').value,slide_seconds:+$('tg_slide').value||12,
+cal_urls:$('tg_cal').value,bday_urls:$('tg_bday').value,cal_days:+$('tg_cald').value||7,bday_days:+$('tg_bdd').value||30,
+wifi_ssid:$('tg_ssid').value,wifi_password:$('tg_pw').value,wifi_security:$('tg_sec').value,tv_adb:$('tg_adb').value};
+TG_F.forEach(k=>b[k]=$('tg_'+k).checked);
+run(async()=>{TG=await api('tvgruss/config',{method:'POST',body:b});tgShow();toast(TG.msg||'Gespeichert',1)})}
+function tgCopy(){const e=$('tg_url');e.select();try{navigator.clipboard.writeText(e.value)}catch(x){document.execCommand('copy')}toast('Adresse kopiert',1)}
+function tgToken(){if(!confirm('Neue Adresse erzeugen? Die alte Adresse zeigt danach nichts mehr – am TV muss die neue eingetragen werden.'))return;run(async()=>{TG=await api('tvgruss/token',{method:'POST',body:{}});tgShow()},'Neue Adresse')}
+function tgDel(n){if(!confirm('Bild löschen?'))return;run(async()=>{TG=await api('tvgruss/image/'+encodeURIComponent(n),{method:'DELETE'});tgShow()},'Gelöscht')}
+function tgUpload(){const fs=[...$('tg_files').files];if(!fs.length)return;run(async()=>{for(const f of fs){const r=await fetch('/api/tvgruss/image?name='+encodeURIComponent(f.name),{method:'POST',body:f});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||('Fehler '+r.status));TG=await r.json()}$('tg_files').value='';tgShow()},fs.length+' Bild(er) hochgeladen')}
+function tgImport(){const f=$('tg_imp').files[0];if(!f)return;run(async()=>{const t=await f.text();let d;try{d=JSON.parse(t)}catch(e){throw new Error('Keine gültige JSON-Datei')}TG=await api('tvgruss/import',{method:'POST',body:d});$('tg_imp').value='';tgShow();toast(TG.msg,1)})}
+function tgTv(cmd){$('tg_tvres').textContent='Sende …';run(async()=>{const r=await api('tvgruss/tv/'+cmd,{method:'POST',body:{target:$('tg_tv').value}});$('tg_tvres').textContent=r.label+':\n'+r.results.map(x=>x.tv+': '+x.res).join('\n')})}
 async function loadWg(){if(!ADDONS.wg){if($('se_wg'))$('se_wg').style.display='none';if(document.querySelector('#se_nav a.a')?.dataset.g=='wg')seTab('allg');return}$('se_wg').style.display='';WG=await api('wg');wgShow()}
 function wgShow(fill){const v=WG;if(!v||!$('wg_peers'))return;const s=v.settings,st=v.state||{};
 $('wg_st').innerHTML=!s.enabled?'aus':!v.alive?'<span style="color:var(--e)">Dienst meldet sich nicht</span>':st.running?`<span style="color:var(--on)">läuft</span> · ${st.mode=='kernel'?'Kernel':'wireguard-go'} · UDP ${s.port} · Server ${esc(v.server_ip)}`:'<span style="color:var(--e)">läuft nicht</span>';

@@ -12,6 +12,8 @@ RUN if [ "$TUYA" = "1" ]; then pip install --no-cache-dir -r requirements-tuya.t
 ARG RTL433=1
 RUN if [ "$RTL433" = "1" ]; then apt-get update && apt-get install -y --no-install-recommends rtl-433 \
     && rm -rf /var/lib/apt/lists/*; fi
+# TV-Begruessung (Plugin TVGRUSS): Fernseher per ADB ein-/ausschalten (klein, immer im Image)
+RUN apt-get update && apt-get install -y --no-install-recommends adb && rm -rf /var/lib/apt/lists/*
 COPY *.py version.json ./
 COPY static ./static
 ENV DATA_DIR=/data PYTHONUNBUFFERED=1

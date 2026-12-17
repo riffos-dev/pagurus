@@ -57,6 +57,7 @@ services:
       MATTER: ${MATTER:-1}         # Matter-Bridge (Dienst matter)
       DENON: ${DENON:-1}           # Denon-/Marantz-Receiver
       MESHCORE: ${MESHCORE:-1}     # MeshCore-Proxy (Funknetz ueber Companion-Knoten per TCP)
+      TVGRUSS: ${TVGRUSS:-0}       # TV-Begruessung (Begruessungsbild fuer Fernseher, Einstellungen → TV-Begrüßung)
       FRITZ: ${FRITZ:-1}           # FRITZ!DECT ueber die FRITZ!Box
       VICTRON: ${VICTRON:-1}       # Victron per Bluetooth
       NTFY: ${NTFY:-0}             # eigener Push-Server (Dienst ntfy, Profil ntfy)
