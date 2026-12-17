@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 17. Dezember 2026 · 310 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
+Stand: 17. Dezember 2026 · 311 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 17. Dezember 2026 · 310 Einträge · 27 Tage (20. November 2026 bis 17. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.100.0 | 17. Dezember 2026 |
+| Pagurus Cloud | 1.101.0 | 17. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2725,6 +2725,19 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Liste der aktiven Freigaben mit Löschen, Meldungsart „UPnP“. Ohne LAN-Schnittstelle startet der Dienst nicht.
 - Beide in Plugins und install.sh wählbar; ohne `WG=1`/`UPNP=1` ändert sich nichts. Routing für MQTT und
   Weboberfläche bleibt unberührt. Hinweisboxen (`.warn`) in den Einstellungen jetzt sichtbar abgesetzt.
+
+#### Pagurus Cloud 1.101.0
+
+- **TV-Begrüßung (Plugin, Standard aus, `TVGRUSS=1`):** die frühere TV-Begrüßung vom eigenen tv-server (Flask-App,
+  LXC) ist jetzt Teil der Cloud. Anzeige für Fernseher (Fire TV mit Fully Kiosk, Google TV, Tablet) unter
+  `/tvg/<Schlüssel>/` ohne Anmeldung: Uhr, Gruß nach Tageszeit mit Tageszeile morgens, Wetter (Open-Meteo) mit
+  Regenwarnung, Termine und Geburtstage aus iCal-Links, Müllabfuhr-Banner, Feiertage (Hessen), WLAN-Karte mit
+  QR-Code, Diashow. Testen mit `?at=2026-12-24T16:00`.
+- Einstellungen → TV-Begrüßung: Adresse kopieren/neu erzeugen, Vorschau, Texte, Ort, Schalter, Kalender, WLAN,
+  Bilder hochladen/löschen, Fernseher per ADB (Begrüßung zeigen, an, Standby, Startseite), `config.json` des alten
+  tv-servers übernehmen. Daten in `data/tvgruss/`. Docker-Image enthält jetzt `adb`, requirements um `icalendar`
+  und `recurring-ical-events` ergänzt.
+- In Plugins, install.sh und Windows-Paket wählbar; ohne `TVGRUSS=1` ändert sich nichts.
 
 #### RiffOS-Webseite und Pagurus App: Beta-Kennzeichnung
 
