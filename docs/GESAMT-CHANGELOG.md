@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 17. Dezember 2026 · 304 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
+Stand: 17. Dezember 2026 · 305 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 17. Dezember 2026 · 304 Einträge · 27 Tage (20. November 2026 bis 17. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.0 | 16. Dezember 2026 |
-| Pagurus Cloud | 1.96.0 | 17. Dezember 2026 |
+| Pagurus Cloud | 1.97.0 | 17. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2659,3 +2659,20 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   „Nur wenn geklingelt“ (z. B. Gesicht erkannt + Knopf → Tür auf), löst aber keinen Gong und kein Banner auf den
   Türspion-Tablets aus, nichts am Fernseher, keinen Push und kein Relais. In der Liste steht der Hinweis
   „Kamera-Knopf, klingelt nicht“.
+
+#### Pagurus Cloud 1.97.0
+
+- **Gerät entfernen räumt überall auf:** Vor dem Löschen zeigt die Cloud jetzt eine Warnung, in welchen Regeln,
+  Zeitplänen, Szenen und anderen Logiken das Gerät noch steckt – mit **Abbrechen** oder **Trotzdem löschen**.
+  Beim Löschen wird es überall mit entfernt: Zeitpläne mit dem Gerät als Ziel und Regeln mit dem Gerät als Auslöser
+  werden gelöscht, Aktionen in Regeln und Szenen fallen weg (Regel/Szene ohne Aktion wird gelöscht), Sperren und
+  Kamerabilder in Regeln werden geleert. Außerdem bereinigt: Beschattung, Rollo-Automatik, Raumregelung,
+  Fenster-offen, Fertig-Erkennung, Kühlgeräte, Wandtafeln/Türspion (Kacheln, Bindung), Favoriten, Matter-Bridge,
+  Klingeln, Anwesenheit, MeshCore, Benachrichtigungen, Fühlerwerte, Meldungen und Verlauf. Regeln im Gerät
+  (RiffOS) werden danach neu übertragen, die Matter-Bridge neu veröffentlicht.
+- **Neu: Einstellungen → Geräte → „Reste gelöschter Geräte“** findet Überbleibsel von Geräten, die mit älteren
+  Versionen entfernt wurden (z. B. Fühlerwerte eines Wall Displays, die noch in Beschattung, Rollo-Automatik und
+  Matter auftauchten), und entfernt sie auf Knopfdruck.
+- Technik: `devrefs.py` sucht Verweise generisch in allen Tabellen und Einstellungen (ID, `dev:<id>`,
+  `<id>|…`, `s:<id>|…`); API `GET /api/devices/{dev}/refs`, `DELETE /api/devices/{dev}` (bereinigt, `clean=0`
+  wie früher), `GET /api/orphans`, `POST /api/orphans/clean`.
