@@ -768,6 +768,11 @@ def on_event(dev, comp, ev):
         except Exception as e:
             print("Anwesenheit:", e, flush=True)
     try:
+        import anwesenheit
+        anwesenheit.on_event(dev, comp, ev)             # Tastendruck = Betaetigung von Hand (Haus-Abwesenheit)
+    except Exception as e:
+        print("Anwesenheit:", e, flush=True)
+    try:
         notify.on_event(dev, comp, ev)
     except Exception as e:
         print("Benachrichtigung:", e, flush=True)

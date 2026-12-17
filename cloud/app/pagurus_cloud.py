@@ -559,6 +559,11 @@ async def dev_push(dev: str, request: Request):
     if kind not in ("switch", "light", "cct", "rgbw"):
         raise HTTPException(400, "Kein Schaltausgang")
     m = {"switch": "Switch", "light": "Light", "cct": "CCT", "rgbw": "RGBW"}[kind]
+    try:
+        import anwesenheit
+        anwesenheit.mark_cmd(dev)
+    except Exception:
+        pass
     res = await rpc_async(dev, f"{m}.Set", {"id": int(cid or 0), "on": True, "toggle_after": secs})
     try:
         set_status(dev, comp, await rpc_async(dev, f"{m}.GetStatus", {"id": int(cid or 0)}), merge=True)
