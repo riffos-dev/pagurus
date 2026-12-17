@@ -1,5 +1,18 @@
 # Änderungen
 
+## Pagurus Cloud 1.102.0
+- **Neu: MeshCore ↔ Telegram-Brücke** (Einstellungen → MeshCore → Telegram-Brücke). Je Verknüpfung ein Mesh-Kanal
+  (z. B. #wetterau), ein Kontakt oder „alle Direktnachrichten“ mit einer Telegram-Gruppe:
+  - Mesh → Telegram als „Absender: Text“ (Direktnachrichten als „✉️ Kontakt: Text“).
+  - Telegram → Mesh: der Knoten sendet in den Kanal bzw. an den Kontakt, wahlweise mit Telegram-Namen davor.
+    **Antworten** auf eine weitergeleitete Nachricht gehen an deren Absender/Kanal zurück; in der
+    Direktnachrichten-Gruppe neue Nachrichten mit „@Kontaktname Text“. Reaktion 👀 = unterwegs, 👍 = gesendet bzw.
+    vom Kontakt bestätigt, Fehler als Antwort. `/mesh` in der Gruppe zeigt, was verbunden ist.
+  - Bot: eigener Token nur fürs Mesh oder der Bot der Benachrichtigungen (Empfang dann gemeinsam mit der Tafelpost,
+    Telegram erlaubt je Bot nur einen Abrufer). „Chats suchen“ und „Test“ je Verknüpfung.
+  - Direktnachrichten, die nach Telegram gehen, bekommen keine „nicht verstanden“-Antwort der Befehle mehr.
+- Tafelpost antwortet in fremden Telegram-Gruppen nicht mehr mit „nicht freigegeben“.
+
 ## Pagurus Cloud 1.101.2
 - IP-Adressen und andere Links sind im dunklen Design jetzt gut lesbar: hellblau, schon besuchte hellviolett (vorher dunkelblau/dunkelviolett auf fast schwarzem Grund, z. B. im Shelly-Konfigurator).
 
