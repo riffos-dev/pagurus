@@ -21,7 +21,7 @@ label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}input,select
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:6px;display:none;color:#fff;background:var(--e)}#toast.ok{background:var(--on)}
 .warn{color:var(--e)}.ok{color:var(--on)}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--m)}.dot.y{background:var(--on)}.dot.n{background:var(--e)}
 </style></head><body>
-<header><h1 id="ti">RiffOS Heizungsanzeige</h1><nav><a data-t="h" class="a">Heizung</a><a data-t="d">Anzeige</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
+<header><div style="display:flex;align-items:center;gap:6px"><h1 id="ti">RiffOS Heizungsanzeige</h1><b style="font-size:10px;background:#d29922;color:#111;border-radius:4px;padding:1px 5px">BETA</b></div><nav><a data-t="h" class="a">Heizung</a><a data-t="d">Anzeige</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
 <main>
 <section class="tab a" id="h">
 <div class="card"><h2>Warmwasser</h2><div id="ww_st" class="l"></div><div class="kv" id="ww" style="margin-top:10px"></div>

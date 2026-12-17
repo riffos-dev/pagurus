@@ -25,7 +25,7 @@ class App:
         self.q = queue.Queue()
         self.busy = False
         self.installing = False
-        root.title("RiffOS Flasher")
+        root.title("RiffOS Flasher (Beta)")
         root.minsize(720, 560)
         try:
             root.tk.call("tk", "scaling", 1.3)

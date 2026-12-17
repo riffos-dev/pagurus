@@ -23,7 +23,7 @@ label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}input,select
 .warn{color:var(--e)}.ok{color:var(--on)}
 table{width:100%;border-collapse:collapse}td{padding:7px 4px;border-top:1px solid var(--b);vertical-align:middle}td.c{font:12px ui-monospace,monospace;color:var(--m);word-break:break-all}
 </style></head><body>
-<header><h1 id="ti">RiffOS Bluetooth-Brücke</h1><nav><a data-t="h" class="a">Geräte</a><a data-t="f">Gefunden</a><a data-t="v">Victron</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
+<header><div style="display:flex;align-items:center;gap:6px"><h1 id="ti">RiffOS Bluetooth-Brücke</h1><b style="font-size:10px;background:#d29922;color:#111;border-radius:4px;padding:1px 5px">BETA</b></div><nav><a data-t="h" class="a">Geräte</a><a data-t="f">Gefunden</a><a data-t="v">Victron</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
 <main>
 <section class="tab a" id="h">
 <div class="card"><div id="st" class="l"></div></div>

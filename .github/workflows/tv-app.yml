@@ -69,7 +69,7 @@ jobs:
             if gh release view "$2" >/dev/null 2>&1; then
               gh release upload "$2" dist/$1/*.apk --clobber; return
             fi
-            gh release create "$2" dist/$1/*.apk --target "$GITHUB_SHA" --latest=false --title "$3" \
+            gh release create "$2" dist/$1/*.apk --prerelease --target "$GITHUB_SHA" --latest=false --title "$3 (Beta)" \
               --notes "Google-TV-App für die Pagurus Cloud. Installation: APK auf den Fernseher laden (adb install -r … oder App \"Downloader\")."
             if [ -n "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then
               command -v rclone >/dev/null || curl -fsSL https://rclone.org/install.sh | sudo bash

@@ -71,3 +71,9 @@ Neue Einträge einfach unten anhängen; `tools/gesamt_changelog.py` sortiert nac
 - Neuer Standard-Update-Server; eine gespeicherte alte Adresse wird einmalig umgestellt
 - Tägliche Update-Prüfung läuft auch ohne Passwort
 - TV-Apps werden automatisch auf den Update-Server gespiegelt (alle 3 h)
+
+## RiffOS-Webseite und Pagurus App: Beta-Kennzeichnung
+<!-- datum: 2026-12-17 -->
+- Webseite (riffos-dev/riffos): „Beta“-Schild neben dem Logo, Beta im Seitentitel und in der Kopfzeile, Status
+  „Beta-Phase“ im Fahrplan; README mit Beta-Hinweis
+- Pagurus App (Handy): zeigt „RiffOS Beta“ neben der Version (ab der nächsten App-Version); README mit Beta-Hinweis

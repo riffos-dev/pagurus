@@ -1,5 +1,9 @@
 # Pagurus Cloud
 
+> **Beta:** RiffOS (Pagurus OS, Pagurus Cloud, Apps und Werkzeuge) ist in der **Beta-Phase**. Es läuft im Alltag,
+> aber einzelne Funktionen sind noch nicht auf jeder Hardware getestet und können sich noch ändern.
+> Vor Updates eine Sicherung machen; Fehler bitte als Issue melden.
+
 **Teil von RiffOS.**
 
 Kleine Heim-Cloud für Pagurus-OS-Geräte (und Shelly Plus/Pro Gen2/Gen3). Läuft zu Hause als

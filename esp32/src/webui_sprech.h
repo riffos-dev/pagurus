@@ -26,7 +26,7 @@ table{width:100%;border-collapse:collapse}td{padding:7px 4px;border-top:1px soli
 .bn{display:inline-block;min-width:46px;text-align:center;padding:6px 10px;border-radius:6px;background:var(--bg);margin-right:6px}.bn.on{background:var(--on);color:#000}
 input[type=range]{padding:0}
 </style></head><body>
-<header><h1 id="ti">RiffOS Sprechstelle</h1><nav><a data-t="h" class="a">Sprechstelle</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
+<header><div style="display:flex;align-items:center;gap:6px"><h1 id="ti">RiffOS Sprechstelle</h1><b style="font-size:10px;background:#d29922;color:#111;border-radius:4px;padding:1px 5px">BETA</b></div><nav><a data-t="h" class="a">Sprechstelle</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
 <main>
 <section class="tab a" id="h">
 <div class="card"><h2>Zustand</h2><div class="kv" id="kv"></div><div id="er" class="warn"></div>

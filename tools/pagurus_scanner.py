@@ -464,7 +464,7 @@ def gui():
         cfg = {}
 
     root = tk.Tk()
-    root.title(f"Pagurus Scanner {VERSION} – Shelly · Tasmota · Pagurus OS")
+    root.title(f"Pagurus Scanner {VERSION} Beta – Shelly · Tasmota · Pagurus OS")
     sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
     root.geometry(f"{min(1440, sw - 40)}x{min(720, sh - 80)}+10+10")
     root.minsize(760, 400)

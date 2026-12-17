@@ -11,7 +11,7 @@
 AppId={{6E0B1C55-7A2F-4F5C-9E43-50A6C1D2B7A1}
 AppName=Pagurus Cloud
 AppVersion={#Version}
-AppVerName=Pagurus Cloud {#Version}
+AppVerName=Pagurus Cloud {#Version} (Beta)
 AppPublisher=Pagurus OS
 AppPublisherURL=https://github.com/riffos-dev/pagurus
 DefaultDirName={localappdata}\Programs\Pagurus Cloud

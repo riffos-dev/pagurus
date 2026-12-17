@@ -1,5 +1,8 @@
-Pagurus Cloud @VERSION@ für Windows
-====================================
+Pagurus Cloud @VERSION@ für Windows – Beta
+===========================================
+
+BETA: RiffOS (Pagurus OS, Pagurus Cloud, Apps und Werkzeuge) ist in der Beta-Phase. Es läuft im
+Alltag, aber einzelne Funktionen sind noch nicht auf jeder Hardware getestet und können sich ändern.
 
 Heim-Cloud für Pagurus-OS-Geräte und Shelly Gen2+ – hier als Windows-Paket ohne Docker
 zum Ausprobieren und Vorführen. Alles läuft aus diesem Ordner (Python und MQTT-Broker sind dabei),

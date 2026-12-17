@@ -87,7 +87,7 @@ UPDATE_URL = os.environ.get("UPDATE_URL",
 PASSWORD = os.environ.get("CLOUD_PASSWORD", "")
 STATIC = Path(__file__).parent / "static"
 
-app = FastAPI(title="Pagurus Cloud", version=VERSION)
+app = FastAPI(title="Pagurus Cloud (RiffOS Beta)", version=VERSION)
 
 
 # ======================= Benutzer =======================

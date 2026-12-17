@@ -97,8 +97,8 @@ jobs:
           if gh release view "$VERSION" >/dev/null 2>&1; then
             gh release upload "$VERSION" dist/*.zip --clobber
           else
-            gh release create "$VERSION" dist/*.zip --target "$(git rev-parse HEAD)" \
-              --title "Pagurus OS $VERSION" --notes-file notes.md
+            gh release create "$VERSION" dist/*.zip --prerelease --target "$(git rev-parse HEAD)" \
+              --title "Pagurus OS $VERSION (Beta)" --notes-file notes.md
           fi
 
       # Sicherung nach Google Drive ("Pagurus Sicherung/Releases/<Version>"): Modell-Zips + Quellcode

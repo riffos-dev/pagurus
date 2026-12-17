@@ -1,5 +1,9 @@
 # Außenstelle mit Raspberry Pi
 
+> **Beta:** RiffOS (Pagurus OS, Pagurus Cloud, Apps und Werkzeuge) ist in der **Beta-Phase**. Es läuft im Alltag,
+> aber einzelne Funktionen sind noch nicht auf jeder Hardware getestet und können sich noch ändern.
+> Vor Updates eine Sicherung machen; Fehler bitte als Issue melden.
+
 Draußen hinter Plexiglas: ein helles 10,1″-Display (1280 × 800, hochkant) am Raspberry Pi zeigt die
 Außenstellen-Seite der Pagurus Cloud (ab 1.74.0): Begrüßung und Uhr, nach dem Klingeln „Bitte warten“ und
 die Nachricht, die man drinnen an einer Station antippt. Die Klingeltaster hängen direkt am Pi.

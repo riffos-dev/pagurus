@@ -24,7 +24,7 @@ label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}input,select
 .warn{color:var(--e)}.ok{color:var(--on)}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--m)}.dot.y{background:var(--on)}.dot.n{background:var(--e)}.dot.w{background:var(--w)}
 .src{padding:8px 0;border-top:1px solid var(--b)}.src:first-child{border-top:0}
 </style></head><body>
-<header><h1 id="ti">RiffOS Gästeanzeige</h1><nav><a data-t="h" class="a">Anzeige</a><a data-t="b">Bildschirm</a><a data-t="i">Inhalt</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
+<header><div style="display:flex;align-items:center;gap:6px"><h1 id="ti">RiffOS Gästeanzeige</h1><b style="font-size:10px;background:#d29922;color:#111;border-radius:4px;padding:1px 5px">BETA</b></div><nav><a data-t="h" class="a">Anzeige</a><a data-t="b">Bildschirm</a><a data-t="i">Inhalt</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
 <main>
 <section class="tab a" id="h">
 <div class="card"><h2>Bildschirm</h2><div class="kv" id="scr"></div>

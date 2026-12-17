@@ -25,7 +25,7 @@ label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}input,select
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:6px;display:none;color:#fff;background:var(--e)}#toast.ok{background:var(--on)}
 .warn{color:var(--e)}
 </style></head><body>
-<header><h1 id="ti">RiffOS Klima</h1><nav><a data-t="k" class="a">Klima</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
+<header><div style="display:flex;align-items:center;gap:6px"><h1 id="ti">RiffOS Klima</h1><b style="font-size:10px;background:#d29922;color:#111;border-radius:4px;padding:1px 5px">BETA</b></div><nav><a data-t="k" class="a">Klima</a><a data-t="w">WLAN</a><a data-t="q">MQTT</a><a data-t="s">System</a></nav></header>
 <main>
 <section class="tab a" id="k">
 <div class="card"><div class="big"><button class="pw" id="pw" onclick="tog()">–</button>

@@ -346,7 +346,7 @@ class MainActivity : Activity() {
             "Bluetooth-Liste der App (Ersatz)",
             "Kiosk dauerhaft aus (Device Owner entfernen)",
             "Info")
-        AlertDialog.Builder(this).setTitle("Türspion ${BuildConfig.VERSION_NAME}" + if (owner) "" else " · kein Device Owner")
+        AlertDialog.Builder(this).setTitle("Türspion ${BuildConfig.VERSION_NAME} Beta" + if (owner) "" else " · kein Device Owner")
             .setItems(punkte) { _, i ->
                 when (i) {
                     0 -> einrichten()
@@ -360,7 +360,7 @@ class MainActivity : Activity() {
                     6 -> btKoppeln()
                     7 -> { cfg.kiosk = false; kioskPause = true; Kiosk.ownerEntfernen(this) }
                     8 -> AlertDialog.Builder(this).setTitle("Info").setMessage(
-                        "Version ${BuildConfig.VERSION_NAME}\nSeite: ${cfg.url()}\nDevice Owner: ${if (owner) "ja" else "nein"}\n" +
+                        "Version ${BuildConfig.VERSION_NAME} (RiffOS Beta)\nSeite: ${cfg.url()}\nDevice Owner: ${if (owner) "ja" else "nein"}\n" +
                         "Mikrofon (Gegensprechen): ${if (sprech.mikroErlaubt()) "erlaubt" else "nicht erlaubt"}\n" +
                         "Kamera (Video-Sprechen): ${if (kameraErlaubt()) "erlaubt" else "nicht erlaubt"}\n" +
                         "Weiterleiter: ${proxy?.basis() ?: "aus"}\n" +

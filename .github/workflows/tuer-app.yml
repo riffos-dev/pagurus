@@ -63,8 +63,8 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.apk --clobber; exit 0
           fi
-          gh release create "$TAG" dist/*.apk --target "$GITHUB_SHA" --latest=false \
-            --title "Türspion-App ${{ steps.ver.outputs.v }}" \
+          gh release create "$TAG" dist/*.apk --prerelease --target "$GITHUB_SHA" --latest=false \
+            --title "Türspion-App ${{ steps.ver.outputs.v }} (Beta)" \
             --notes "Türspion für Android-Tablets: Kamerabild, Nuki öffnen mit PIN, Klingel (Kiosk per Device Owner). Einrichtung: tuer-app/README.md"
           if [ -n "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then
             command -v rclone >/dev/null || curl -fsSL https://rclone.org/install.sh | sudo bash

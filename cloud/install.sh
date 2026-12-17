@@ -837,7 +837,7 @@ do_uninstall() {
 do_status() {
   ENVF="$DIR/cloud/.env"
   detect_mode
-  echo "Pagurus Cloud $(cloud_version) in $DIR ($MODE)"
+  echo "Pagurus Cloud $(cloud_version) (RiffOS Beta) in $DIR ($MODE)"
   if [ "$MODE" = docker ]; then dc ps
   else systemctl --no-pager --lines=0 status mosquitto pagurus-cloud pagurus-matter pagurus-cloud-updater pagurus-voice 2>/dev/null | grep -E '●|Active:' || true
   fi
