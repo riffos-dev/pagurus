@@ -34,6 +34,7 @@ import climate
 import core
 import covers
 import coverq
+import doorcatch
 import demo
 import devrefs
 import devsched
@@ -329,6 +330,7 @@ def startup():
     core.start_push()
     notify.start()                              # Empfaenger, Ruhezeiten, Tuer lange offen, Wasser
     tafelpost.start()                           # Telegram-Nachrichten an die Tafeln, mit „Gelesen“
+    doorcatch.snapshot()                        # Schloss-Zustand vor dem Ausfall (fuer verpasste Tuer-Zeitplaene)
     BUS.start()
     shellyws.start(BUS, on_frame)               # Shelly Gen2+ per WebSocket (schnellster Weg), HTTP-Abfrage als Reserve
     apclients.start(BUS)                        # Geraete hinter Shelly-Range-Extender: Adresse fuer „Geraet oeffnen“
@@ -1607,6 +1609,21 @@ def schedules():
             d["today"] = None
         out.append(d)
     return out
+
+
+@app.get("/api/schedules/door_catchup")
+def door_catchup_get():
+    return doorcatch.view()
+
+
+@app.post("/api/schedules/door_catchup")
+async def door_catchup_set(request: Request):
+    """Verpasste Tuer-Zeitplaene (Update/Neustart) nachholen: Zeitfenster in Minuten, 0 = aus."""
+    need(request, "admin")
+    try:
+        return doorcatch.save(await request.json())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.post("/api/schedules")

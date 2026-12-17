@@ -953,9 +953,14 @@ def ver_tuple(v):
 
 # ======================= Hintergrund =======================
 def loop():
+    import doorcatch
     last_backup_day = None
+    doorcatch.on_start(BUS)          # verpasste Tuer-Zeitplaene (Update/Neustart) nachholen, vor dem ersten Durchlauf
     while True:
         try:
+            prev = doorcatch.alive()
+            if time.time() - prev > doorcatch.GAP:      # Automatik stand (Rechner pausiert o. ae.)
+                doorcatch.run(prev, "Pause der Cloud")
             _schedules()
             _reminders()
             fridge.checks()

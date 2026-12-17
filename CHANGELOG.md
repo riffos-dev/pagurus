@@ -1,5 +1,16 @@
 # Änderungen
 
+## Pagurus Cloud 1.105.0
+- **Verpasste Tür-Zeitpläne werden nachgeholt.** Läuft genau zur Zeit eines Schloss-Zeitplans (z. B. Haustür 23:00
+  abschließen, 06:00 aufschließen) ein Cloud-Update, ein Neustart oder stand der Rechner, prüft die Cloud danach,
+  was in der Ausfallzeit fällig war, und holt je Schloss nur den letzten Zeitplan nach – am aktuellen Zustand geprüft:
+  - Abschließen nur, wenn das Schloss nicht schon zu ist (Standard: bis 360 min danach).
+  - Aufschließen nur, wenn es abgeschlossen ist und seit vor dem Ausfall niemand bedient hat (Standard: bis 30 min).
+  - „Öffnen“ (Falle) und Szenen werden nie nachgeholt; „Nur wenn …“ (Anwesenheit) gilt wie sonst.
+  - Einstellbar unter Regeln & Zeitpläne → Zeitpläne (erscheint, sobald ein Zeitplan ein Schloss schaltet), 0 = aus.
+  - Jedes Nachholen (oder bewusste Nicht-Nachholen) kommt als Meldung; 90 s später prüft die Cloud, ob das Schloss
+    ausgeführt hat. Grundlage ist ein Lebenszeichen der Automatik jede Minute (`engine_alive`).
+
 ## Pagurus Cloud 1.104.0
 - **TV-Begrüßung zeigt MeshCore-Kanäle:** unter Einstellungen → TV-Begrüßung → „MeshCore-Nachrichten“ bis zu
   3 Mesh-Kanäle wählen (z. B. #wetterau). Die Anzeige zeigt rechts einen Kasten mit den letzten Nachrichten je Kanal
