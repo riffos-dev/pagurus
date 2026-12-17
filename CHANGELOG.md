@@ -1,5 +1,21 @@
 # Änderungen
 
+## Pagurus Cloud 1.97.0
+- **Gerät entfernen räumt überall auf:** Vor dem Löschen zeigt die Cloud jetzt eine Warnung, in welchen Regeln,
+  Zeitplänen, Szenen und anderen Logiken das Gerät noch steckt – mit **Abbrechen** oder **Trotzdem löschen**.
+  Beim Löschen wird es überall mit entfernt: Zeitpläne mit dem Gerät als Ziel und Regeln mit dem Gerät als Auslöser
+  werden gelöscht, Aktionen in Regeln und Szenen fallen weg (Regel/Szene ohne Aktion wird gelöscht), Sperren und
+  Kamerabilder in Regeln werden geleert. Außerdem bereinigt: Beschattung, Rollo-Automatik, Raumregelung,
+  Fenster-offen, Fertig-Erkennung, Kühlgeräte, Wandtafeln/Türspion (Kacheln, Bindung), Favoriten, Matter-Bridge,
+  Klingeln, Anwesenheit, MeshCore, Benachrichtigungen, Fühlerwerte, Meldungen und Verlauf. Regeln im Gerät
+  (RiffOS) werden danach neu übertragen, die Matter-Bridge neu veröffentlicht.
+- **Neu: Einstellungen → Geräte → „Reste gelöschter Geräte“** findet Überbleibsel von Geräten, die mit älteren
+  Versionen entfernt wurden (z. B. Fühlerwerte eines Wall Displays, die noch in Beschattung, Rollo-Automatik und
+  Matter auftauchten), und entfernt sie auf Knopfdruck.
+- Technik: `devrefs.py` sucht Verweise generisch in allen Tabellen und Einstellungen (ID, `dev:<id>`,
+  `<id>|…`, `s:<id>|…`); API `GET /api/devices/{dev}/refs`, `DELETE /api/devices/{dev}` (bereinigt, `clean=0`
+  wie früher), `GET /api/orphans`, `POST /api/orphans/clean`.
+
 ## Pagurus Cloud 1.96.0
 - **Kamera-Knopf klingelt nicht mehr:** Klingeln haben unter *Kameras → Klingel* die neue Einstellung **Art**:
   „Klingel“ (wie bisher) oder „Kamera-Knopf – klingelt nicht“. Ein Kamera-Knopf zählt nur für Regeln mit
