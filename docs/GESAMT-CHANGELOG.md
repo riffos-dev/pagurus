@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 17. Dezember 2026 · 314 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
+Stand: 17. Dezember 2026 · 315 Einträge · 27 Tage (20. November 2026 bis 17. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 17. Dezember 2026 · 314 Einträge · 27 Tage (20. November 2026 bis 17. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.102.0 | 17. Dezember 2026 |
+| Pagurus Cloud | 1.103.0 | 17. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2765,6 +2765,14 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
     Telegram erlaubt je Bot nur einen Abrufer). „Chats suchen“ und „Test“ je Verknüpfung.
   - Direktnachrichten, die nach Telegram gehen, bekommen keine „nicht verstanden“-Antwort der Befehle mehr.
 - Tafelpost antwortet in fremden Telegram-Gruppen nicht mehr mit „nicht freigegeben“.
+
+#### Pagurus Cloud 1.103.0
+
+- **Licht am Deckenventilator per Taster, Regel und Szene schalten.** Für Ventilatoren am Pagurus-IR-Sender
+  (`fan:<n>`) gibt es jetzt die Aktionen *Licht umschalten*, *Licht an*, *Licht aus* (`light`, `light_on`,
+  `light_off` → `Fan.LightToggle` / `Fan.Set light`). Bisher ging „umschalten“ immer an den Motor
+  (`Fan.Toggle`), auch wenn das Gerät „Licht …“ heißt. Im Taster-Dialog (auch BLU-Taster) und bei Regel-Aktionen
+  wählbar; bei anderen Geräten wirken sie wie umschalten/an/aus.
 
 #### RiffOS-Webseite und Pagurus App: Beta-Kennzeichnung
 
