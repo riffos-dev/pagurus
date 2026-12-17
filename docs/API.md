@@ -351,3 +351,24 @@ erreichbar (Alexa kann sich nicht anmelden) – nur bei eingeschalteter Emulatio
 - Webhook-Bedingung als Zahl (`threshold`) statt JS-Ausdruck; ein numerisches `condition` wird ebenfalls angenommen
 - Eigene Methoden: `Switch.Calibrate`, `Input.Diag`, `Pagurus.TestImport`, `Pagurus.Gpio`
 - Keine Scripte, Zeitpläne (Schedules) oder KVS auf dem Gerät – das übernimmt ein Gen2/Gen3-Gerät
+
+## Pagurus Cloud: VPN (WireGuard) und UPnP (Add-ons, BETA)
+
+Nur für Benutzer mit Rolle *admin*, nur wenn das Add-on installiert ist (`WG=1` bzw. `UPNP=1`, sonst 404).
+Ausführlich: [cloud/README.md](../cloud/README.md#vpn--wireguard-add-on-beta-standard-aus).
+
+| Methode | Pfad | |
+|---|---|---|
+| GET | `/api/wg` | Einstellungen, Server-Schlüssel (öffentlich), Zustand des Dienstes, Clients (`online` = Handshake < 3 min) |
+| POST | `/api/wg/settings` | `enabled`, `port`, `net`, `endpoint`, `dns`, `nets` (Liste), `all`, `keepalive`, `mtu`, `notify` |
+| POST | `/api/wg/peers` | `{"name":"Handy","psk":true}` → `{"conf":"[Interface]…","qr":"<svg…>","file":"Handy.conf","peer":{…}}` |
+| POST | `/api/wg/peers/{id}` | `name`, `note`, `enabled` |
+| POST | `/api/wg/peers/{id}/rekey` | neue Schlüssel, Antwort wie beim Anlegen |
+| DELETE | `/api/wg/peers/{id}` | löschen |
+| GET | `/api/upnp` | Einstellungen, Zustand (`status` läuft/wartet/aus/Fehler, `reason`), `ifaces`, `maps` |
+| POST | `/api/upnp/settings` | `enabled`, `lan_if`, `ext_if`, `subnet`, `ports`, `max_hours`, `natpmp`, `nat`, `ext_ip`, `stun`, `notify` |
+| POST | `/api/upnp/delete` | `{"proto":"UDP","ext":20005}` oder `{"all":true}` |
+
+Der private Schlüssel eines Clients steht nur in der Antwort auf Anlegen/`rekey`; die Cloud speichert ihn nicht.
+Meldungsarten: `vpn` (Client verbunden/getrennt), `upnp` (neue Freigabe).
+

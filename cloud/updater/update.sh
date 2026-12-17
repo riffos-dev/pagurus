@@ -35,13 +35,15 @@ do_update() {
   echo "-- docker compose build"
   # Add-ons: DHCP/DNS nur, wenn docker-compose.dhcp.yml eingebunden ist (COMPOSE_FILE in der .env),
   # Sprachsteuerung nur mit COMPOSE_PROFILES=voice in der .env, Matter nur ohne MATTER=0 (Plugins),
-  # Drucker nur mit docker-compose.drucker.yml in COMPOSE_FILE
+  # Drucker, VPN (wg), UPnP nur mit ihrer Compose-Datei in COMPOSE_FILE
   SVCS="$(docker compose config --services 2>/dev/null)"
   EXTRA=""
   [ "$(env_get MATTER)" = 0 ] || EXTRA="matter"
   echo "$SVCS" | grep -qx dhcp && EXTRA="$EXTRA dhcp"
   echo "$SVCS" | grep -qx voice && EXTRA="$EXTRA voice"
   echo "$SVCS" | grep -qx drucker && EXTRA="$EXTRA drucker"
+  echo "$SVCS" | grep -qx wg && EXTRA="$EXTRA wg"
+  echo "$SVCS" | grep -qx upnp && EXTRA="$EXTRA upnp"
   docker compose build cloud $EXTRA || return 1
   # Add-on Zigbee (docker-compose.zigbee.yml): fertiges Image, Version steht in der Compose-Datei
   if echo "$SVCS" | grep -qx zigbee; then

@@ -117,6 +117,19 @@ CATALOG = [
      "desc": "Sperrt Werbung, Tracker und Schadseiten im DNS für alle Geräte – wie AdGuard Home, mit Filterlisten, "
              "eigenen Regeln und Ausnahmen je Gerät oder Netz.",
      "note": "Wirkt bei Geräten, die den DNS der Cloud bekommen. Eingeschaltet wird er unter Einstellungen → Werbefilter."},
+    {"id": "wg", "data_hint": "Server-Schlüssel, Konfiguration und Zustand", "name": "VPN (WireGuard, BETA)",
+     "group": "Netz", "kind": "dienst", "flag": "WG", "default": "0", "service": "wg",
+     "file": "docker-compose.wg.yml", "image": "pagurus-wg:latest", "size": "≈ 25 MB", "ram": "≈ 10 MB",
+     "platforms": ["docker"], "data": ["wg"],
+     "desc": "Eigener VPN-Server: von unterwegs ins Heimnetz, Clients mit QR-Code fürs Handy oder .conf für den PC.",
+     "note": "BETA. Am Internet-Router UDP 51820 auf diesen Rechner weiterleiten. Einrichten unter Einstellungen → VPN."},
+    {"id": "upnp", "data_hint": "Freigaben und Konfiguration", "name": "UPnP-Portfreigaben (BETA)", "group": "Netz",
+     "kind": "dienst", "flag": "UPNP", "default": "0", "service": "upnp", "file": "docker-compose.upnp.yml",
+     "image": "pagurus-upnp:latest", "size": "≈ 15 MB", "ram": "≈ 5 MB", "platforms": ["docker"], "data": ["upnp"],
+     "desc": "UPnP-IGD (miniupnpd) für ein eigenes LAN/VLAN, für das die Cloud der Router ist: Geräte dort dürfen "
+             "Ports im erlaubten Bereich freigeben.",
+     "note": "BETA. Braucht eine LAN-/VLAN-Schnittstelle der Cloud – ohne startet der Dienst nicht. "
+             "Einrichten unter Einstellungen → UPnP."},
     {"id": "drucker", "data_hint": "Warteschlangen, Treiber und wartende Aufträge", "name": "Drucker (Warteschlange)",
      "group": "Geräte und Hersteller", "kind": "dienst", "flag": "DRUCKER", "default": "0", "service": "drucker",
      "file": "docker-compose.drucker.yml", "image": "pagurus-drucker:latest", "size": "≈ 330 MB", "ram": "≈ 30 MB",

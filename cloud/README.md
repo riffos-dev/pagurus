@@ -638,6 +638,70 @@ Aufträge wiederholt der Dienst alle 30 s bis zu 24 h, fertige Aufträge bleiben
 1 Tag (*noch einmal* drucken). Daten: `data/drucker/` (Warteschlangen, Treiber, wartende Aufträge) – mitsichern.
 Protokoll: *Protokoll des Druckdienstes* in der Oberfläche oder `docker logs pagurus-drucker`.
 
+## VPN – WireGuard (Add-on, BETA, Standard aus)
+
+Eigener VPN-Server in der Cloud (Dienst `pagurus-wg`): Handy, Laptop oder Tablet kommen von unterwegs ins Heimnetz.
+Clients legt man unter *Einstellungen → VPN* an; jeder bekommt eine eigene Adresse im VPN-Netz und eine Konfiguration
+als **QR-Code** (WireGuard-App) und **.conf** zum Herunterladen.
+
+**Einschalten:** *Einstellungen → Plugins → VPN (WireGuard, BETA)*. Von Hand in der `.env`:
+
+```
+WG=1
+COMPOSE_FILE=docker-compose.yml:docker-compose.wg.yml      # weitere Add-ons mit : anhängen
+```
+
+dann `docker compose up -d --build wg cloud`. Danach *Einstellungen → VPN*: „an“, Port (Standard **51820/UDP**),
+VPN-Netz (Standard `10.66.0.0/24`, Server `.1`), **Adresse von außen** (DynDNS-Name oder feste IP, optional mit
+`:Port`), DNS für die Clients (Vorschlag: DNS des Add-ons DHCP + DNS), erreichbare Netze (Auswahl aus den Netzen der
+Cloud und des DHCP, eigene Eingabe) oder „alles über das VPN“ (`0.0.0.0/0`), Keepalive (Standard 25 s).
+
+**Am Internet-Router** UDP 51820 (bzw. den gewählten Port) auf den Rechner der Cloud weiterleiten (FRITZ!Box:
+*Internet → Freigaben → Portfreigaben*, Omada: *Transmission → NAT → Virtual Servers*).
+
+**Technik:** Host-Netz, `NET_ADMIN`, `/dev/net/tun`. Ist das WireGuard-Kernelmodul da, läuft Kernel-WireGuard,
+sonst `wireguard-go` (Anzeige „wireguard-go“). **Proxmox-LXC:** das Modul muss auf dem Host geladen sein
+(`modprobe wireguard`, dauerhaft `wireguard` in `/etc/modules`), sonst braucht der Container `/dev/net/tun`
+(`lxc.cgroup2.devices.allow: c 10:200 rwm` und `lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file`).
+NAT (MASQUERADE vom VPN-Netz in die freigegebenen Netze) und Weiterleitung nur in eigenen Ketten `PAGURUS-WG`
+(filter + nat) im iptables-Backend von Docker (nft oder legacy, erkannt; `WG_IPTABLES=nft|legacy` erzwingt);
+`DOCKER-USER` und Docker-Ketten bleiben unberührt, beim Stoppen wird alles entfernt. Die Weboberfläche (8080) und
+MQTT (1883) sind über das VPN unter der Server-Adresse (`10.66.0.1`) und den LAN-Adressen der Cloud erreichbar.
+Das Routing des Rechners selbst ändert sich nicht. Änderungen übernimmt der Dienst ohne Neustart (`wg syncconf`).
+
+**Sicherheit:** Der private Server-Schlüssel liegt nur in `data/wg/server.key` (nie über die API). Den privaten
+Schlüssel eines Clients zeigt die Cloud **nur direkt nach dem Anlegen** und speichert ihn nicht – verloren:
+*Neue Konfiguration* (neue Schlüssel, die alte gilt nicht mehr). Standard mit PresharedKey. Clients lassen sich
+sperren und löschen; ändern sich Adresse, Port, DNS oder Netze, zeigt die Liste „Konfiguration veraltet“.
+Meldungen „verbunden/getrennt“ (Art „VPN“, abschaltbar). Daten: `data/wg/` – mitsichern.
+Protokoll: `docker logs pagurus-wg`.
+
+## UPnP-Portfreigaben (Add-on, BETA, Standard aus)
+
+Für ein **eigenes LAN/VLAN, für das die Cloud der Router ist** (NAT ins Uplink-Netz), z. B. für ein System, das sich
+nur per UPnP freigeben lässt. Dienst `pagurus-upnp` mit miniupnpd (UPnP-IGD v1/v2, optional NAT-PMP/PCP).
+Vor der Cloud sitzt weiter der Internet-Router: der leitet als Exposed Host/DMZ oder mit einem festen Portbereich
+auf die Cloud weiter.
+
+**Einschalten:** *Einstellungen → Plugins → UPnP-Portfreigaben (BETA)*. Von Hand in der `.env`:
+
+```
+UPNP=1
+COMPOSE_FILE=docker-compose.yml:docker-compose.upnp.yml    # weitere Add-ons mit : anhängen
+```
+
+dann `docker compose up -d --build upnp cloud`. Danach *Einstellungen → UPnP*: LAN-/VLAN-Schnittstelle, Uplink,
+erlaubtes Subnetz, Portbereich (z. B. `20000-20999`, passend zur Weiterleitung am Router), Höchstdauer einer
+Freigabe (Standard 24 h, 0 = unbegrenzt), NAT-PMP/PCP, öffentliche Adresse (leer = automatisch per STUN).
+**Ohne LAN-Schnittstelle mit Adresse im Subnetz startet miniupnpd nicht** – die Seite zeigt nur den Grund.
+
+**Sicherheit:** `secure_mode` immer an (ein Gerät darf nur auf sich selbst weiterleiten), nur das gewählte Subnetz
+und der Portbereich sind erlaubt, alles andere wird abgelehnt. Die Liste *Aktive Freigaben* zeigt jede Freigabe
+(Protokoll, Port außen, Ziel, Beschreibung, seit, Ablauf) mit *Löschen*; neue Freigaben kommen als Meldung
+(Art „UPnP“, abschaltbar). Regeln: miniupnpd führt seine Ketten `MINIUPNPD` (iptables-legacy), Weiterleitung und
+NAT des LANs liegen in `PAGURUS-UPNP` im Backend von Docker; beim Stoppen wird alles entfernt.
+Daten: `data/upnp/`. Protokoll: `docker logs pagurus-upnp`.
+
 ## Funkfühler und Wetterstationen (433 MHz)
 
 Die Cloud dekodiert Funkthermometer, Wetterstationen, Regen-, Wind- und Bodenfühler mit
@@ -966,6 +1030,15 @@ von sich aus, im Portal kann man schalten und Meldungen sehen. Einrichtung: [`po
 | GET | `/api/voice/tts?text=…` | Antwortsatz als WAV (Piper) |
 | POST | `/api/voice/say` | Durchsage auf Satelliten: `{"text":"Essen ist fertig","sats":[…]}` bzw. `"rooms":[…]`, ohne beides alle |
 | GET | `/api/voice/sats` · POST/DELETE `/api/voice/sats/{id}` | Satelliten; `{"vol":70,"mode":"wake\|button","room":"Küche"}` |
+| GET | `/api/wg` | VPN (BETA, nur admin): Einstellungen, Zustand (`mode` kernel/userspace, Fehler), Clients mit `online`, `hs`, `rx`/`tx` |
+| POST | `/api/wg/settings` | `{"enabled":true,"port":51820,"net":"10.66.0.0/24","endpoint":"haus.dyndns.org","dns":"192.168.3.3","nets":["192.168.3.0/24"],"all":false,"keepalive":25,"notify":true}` |
+| POST | `/api/wg/peers` | Client anlegen `{"name":"Handy","note":"","psk":true}` → `conf`, `qr` (SVG), `file` – privater Schlüssel nur in dieser Antwort |
+| POST | `/api/wg/peers/{id}` | `{"name":…,"note":…,"enabled":false}` umbenennen, sperren |
+| POST | `/api/wg/peers/{id}/rekey` | neue Schlüssel → neue `conf`/`qr`, die alte gilt nicht mehr |
+| DELETE | `/api/wg/peers/{id}` | Client löschen |
+| GET | `/api/upnp` | UPnP (BETA, nur admin): Einstellungen, Zustand, Schnittstellen, aktive Freigaben `maps` |
+| POST | `/api/upnp/settings` | `{"enabled":true,"lan_if":"eth3","ext_if":"eth0","subnet":"192.168.77.0/24","ports":"20000-20999","max_hours":24,"natpmp":false,"ext_ip":""}` |
+| POST | `/api/upnp/delete` | `{"proto":"TCP","ext":20001}` eine Freigabe, `{"all":true}` alle löschen |
 
 ## Nuki Smart Lock (MQTT)
 

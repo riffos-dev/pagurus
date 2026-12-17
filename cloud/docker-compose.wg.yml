@@ -1,0 +1,29 @@
+# Add-on VPN (WireGuard, BETA) der Pagurus Cloud (Standard aus). Einschalten am einfachsten unter Einstellungen → Plugins.
+# Von Hand in der .env:
+#   WG=1
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.wg.yml     (mit anderen Add-ons: Dateien mit : anhängen)
+# Dann:  docker compose up -d --build wg cloud
+# Server, Clients, QR-Codes: Cloud → Einstellungen → VPN. Am Internet-Router UDP-Port (Standard 51820) auf diesen
+# Rechner weiterleiten.
+# Host-Netz + NET_ADMIN: der Dienst legt die Schnittstelle pagurus-wg an und regelt NAT/Weiterleitung in eigenen Ketten
+# (PAGURUS-WG). Das Routing des Rechners (MQTT, Weboberfläche) bleibt unberührt. Ohne WireGuard-Kernelmodul (z. B.
+# Proxmox-LXC ohne »modprobe wireguard« auf dem Host) läuft wireguard-go über /dev/net/tun.
+# Daten (Server-Schlüssel, Konfiguration, Zustand): data/wg/
+services:
+  wg:
+    build: ./wg
+    image: pagurus-wg:latest
+    container_name: pagurus-wg
+    restart: unless-stopped
+    network_mode: host
+    cap_add: [NET_ADMIN]
+    # /dev/net/tun nur fuer wireguard-go (ohne Kernelmodul). Als Ordner eingebunden + Geraeteregel, damit der
+    # Container auch startet, wenn es /dev/net/tun auf dem Rechner (z. B. im LXC) nicht gibt.
+    device_cgroup_rules: ["c 10:200 rwm"]
+    environment:
+      WG_IFACE: ${WG_IFACE:-pagurus-wg}
+      WG_IPTABLES: ${WG_IPTABLES:-}        # leer = wie Docker (nft oder legacy), sonst nft | legacy
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./data/wg:/data
+      - /dev/net:/dev/net
