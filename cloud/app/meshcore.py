@@ -34,12 +34,13 @@ from collections import deque
 
 from fastapi import APIRouter, HTTPException, Request
 
-from core import alert, dev_name, now_local, q, set_setting, setting
+from core import DATA, alert, dev_name, now_local, q, set_setting, setting
 
 ENABLED = os.environ.get("MESHCORE", "1").strip().lower() not in ("0", "false", "no", "off", "aus")
 router = APIRouter()
 BUS = None
 MAX_TXT = 140                  # Bytes je Funk-Nachricht (Knoten erlaubt 160 inkl. Absendername bei Kanaelen)
+RECENT_MAX = 50
 LOG = deque(maxlen=150)        # Ein- und Ausgang fuer die Oberflaeche
 STATE = {"connected": False, "since": 0, "err": "", "self": {}, "device": {}, "contacts": {}, "channels": [],
          "last_rx": 0, "last_tx": 0, "sent_hour": deque(maxlen=500)}
@@ -335,8 +336,62 @@ def peer_name(target):
     return target
 
 
+# ======================= Verlauf je Kanal (fuer Anzeigen wie die TV-Begruessung) =======================
+_RECENT_FILE = DATA / "meshcore_recent.json"
+_recent = {}                     # "ch:N" -> [{ts, from, text, out}] (neueste zuletzt)
+_recent_lock = threading.Lock()
+
+
+def _recent_load():
+    try:
+        d = json.loads(_RECENT_FILE.read_text("utf-8"))
+        if isinstance(d, dict):
+            _recent.update({k: v[-RECENT_MAX:] for k, v in d.items() if isinstance(v, list)})
+    except Exception:
+        pass
+
+
+def _recent_add(src, sender, text, out=False):
+    if not str(src).startswith("ch:"):
+        return                   # nur Kanaele – Direktnachrichten bleiben privat
+    with _recent_lock:
+        lst = _recent.setdefault(src, [])
+        lst.append({"ts": time.time(), "from": sender or "", "text": text[:300], "out": out, "ch": peer_name(src)})
+        del lst[:-RECENT_MAX]
+        try:
+            tmp = _RECENT_FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(_recent, ensure_ascii=False), "utf-8")
+            tmp.replace(_RECENT_FILE)
+        except Exception as ex:
+            print("MeshCore Verlauf:", ex, flush=True)
+
+
+def recent(src, n=6, max_age_h=24):
+    """Letzte Nachrichten eines Kanals (neueste zuerst)."""
+    lim = time.time() - max_age_h * 3600 if max_age_h else 0
+    with _recent_lock:
+        lst = [m for m in _recent.get(src, []) if m["ts"] >= lim]
+    return lst[::-1][:n]
+
+
+def channel_name(src):
+    """Kanalname auch ohne Verbindung (aus dem gespeicherten Verlauf)."""
+    if any(f"ch:{x['idx']}" == src for x in STATE["channels"]):
+        return peer_name(src)
+    with _recent_lock:
+        for m in reversed(_recent.get(src, [])):
+            if m.get("ch"):
+                return m["ch"]
+    return peer_name(src)
+
+
+def channel_list():
+    return [{"src": f"ch:{x['idx']}", "name": peer_name(f"ch:{x['idx']}")} for x in STATE["channels"]]
+
+
 def _on_text(src, sender, text, snr):
     STATE["last_rx"] = time.time()
+    _recent_add(src, sender, text)
     who = peer_name(src) + (f" · {sender}" if sender else "")
     e = log("in", who, text, extra={"snr": snr, "src": src})
     c = cfg()
@@ -682,6 +737,7 @@ def _tx(target, text, kind, cb=None):
     if target.startswith("ch:"):
         _cmd(bytes([CMD_SEND_CHAN, 0, int(target[3:])]) + ts + text.encode("utf-8"), (R_OK,), 8)
         e = log("out", peer_name(target), text, extra={"kind": kind})
+        _recent_add(target, (STATE.get("self") or {}).get("name", ""), text, out=True)
     else:
         f = _cmd(bytes([CMD_SEND_TXT, 0, 0]) + ts + bytes.fromhex(target[2:]) + text.encode("utf-8"), (R_SENT,), 8)
         e = log("out", peer_name(target), text, extra={"kind": kind, "ack": False,
@@ -820,6 +876,7 @@ def start(bus_obj):
     global BUS
     BUS = bus_obj
     if ENABLED:
+        _recent_load()
         threading.Thread(target=_loop, daemon=True, name="meshcore").start()
         threading.Thread(target=_tg_loop, daemon=True, name="meshcore-tg").start()
 

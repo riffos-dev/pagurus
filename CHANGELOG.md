@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.104.0
+- **TV-Begrüßung zeigt MeshCore-Kanäle:** unter Einstellungen → TV-Begrüßung → „MeshCore-Nachrichten“ bis zu
+  3 Mesh-Kanäle wählen (z. B. #wetterau). Die Anzeige zeigt rechts einen Kasten mit den letzten Nachrichten je Kanal
+  (Uhrzeit, Absender, Text; eigene grün), neue Nachrichten leuchten kurz auf und kommen nach spätestens 20 Sekunden.
+  Anzahl je Kanal (1–10) und Höchstalter (1–168 Stunden) einstellbar. Direktnachrichten erscheinen nie.
+- MeshCore merkt sich die letzten 50 Nachrichten je Kanal (`data/meshcore_recent.json`), auch über Neustarts.
+
 ## Pagurus Cloud 1.103.1
 - **MeshCore-Telegram-Brücke findet Gruppen zuverlässiger:** Mit eigenem Mesh-Bot merkt sich die Cloud jetzt die
   Chat-ID, sobald der Bot in eine Gruppe aufgenommen wird (auch ohne Admin-Rechte und ohne Nachricht). Wird eine
