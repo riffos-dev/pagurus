@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.103.1
+- **MeshCore-Telegram-Brücke findet Gruppen zuverlässiger:** Mit eigenem Mesh-Bot merkt sich die Cloud jetzt die
+  Chat-ID, sobald der Bot in eine Gruppe aufgenommen wird (auch ohne Admin-Rechte und ohne Nachricht). Wird eine
+  Gruppe zur Supergruppe (neue Chat-ID -100…), stellt sich die Verknüpfung selbst um. „Chats suchen“ zeigt den
+  Namen des eigenen Bots, Antippen ersetzt auch eine unvollständige Chat-ID wie „-100“.
+- Kanalnamen, die schon mit # beginnen, erscheinen nicht mehr doppelt („##wetterau“).
+
 ## Pagurus Cloud 1.103.0
 - **Licht am Deckenventilator per Taster, Regel und Szene schalten.** Für Ventilatoren am Pagurus-IR-Sender
   (`fan:<n>`) gibt es jetzt die Aktionen *Licht umschalten*, *Licht an*, *Licht aus* (`light`, `light_on`,

@@ -331,7 +331,7 @@ def peer_name(target):
     if target.startswith("ch:"):
         i = target[3:]
         ch = next((x for x in STATE["channels"] if str(x["idx"]) == i), None)
-        return f"#{ch['name']}" if ch else f"Kanal {i}"
+        return ("" if ch and ch["name"].startswith("#") else "#") + ch["name"] if ch else f"Kanal {i}"
     return target
 
 
@@ -940,6 +940,17 @@ def tg_handle(m, own=False):
         _tg_seen[chat] = {"id": chat, "type": ch.get("type", ""),
                           "name": ch.get("title") or " ".join(x for x in (ch.get("first_name"), ch.get("last_name"))
                                                               if x) or ch.get("username") or chat}
+    if m.get("migrate_to_chat_id"):              # Gruppe wurde zur Supergruppe: neue Chat-ID uebernehmen
+        new = str(m["migrate_to_chat_id"])
+        cc = _cfg()
+        hit = False
+        for ln in cc["tg"]["links"]:
+            if str(ln["chat"]) == chat:
+                ln["chat"], hit = new, True
+        if hit:
+            _save(cc)
+        _tg_seen.pop(chat, None)
+        return hit
     lns = [ln for ln in _links(c) if str(ln["chat"]) == chat]
     if not lns:
         return False
@@ -1018,11 +1029,20 @@ def _tg_loop():
         TG["on"] = True
         try:
             import notify
-            res = notify._tg_api(tok, "getUpdates", {"offset": off, "timeout": 25,
-                                                     "allowed_updates": json.dumps(["message"])}, timeout=35) or []
+            if TG.get("bot_tok") != tok:
+                TG["bot"] = notify.tg_check(tok)
+                TG["bot_tok"] = tok
+            res = notify._tg_api(tok, "getUpdates", {"offset": off, "timeout": 25, "allowed_updates":
+                                                     json.dumps(["message", "my_chat_member"])}, timeout=35) or []
             TG.update(err="", last=time.time())
             for u in res:
                 off = max(off, u["update_id"] + 1)
+                mm = u.get("my_chat_member")
+                if mm and (mm.get("chat") or {}).get("id"):       # Bot in eine Gruppe geholt: Chat-ID merken
+                    ch = mm["chat"]
+                    _tg_seen[str(ch["id"])] = {"id": str(ch["id"]), "type": ch.get("type", ""),
+                                               "name": ch.get("title") or str(ch["id"]),
+                                               "status": (mm.get("new_chat_member") or {}).get("status", "")}
                 if u.get("message"):
                     try:
                         tg_handle(u["message"], own=True)
@@ -1042,7 +1062,7 @@ def _tg_view(c):
     except Exception:
         shared = {"on": False, "err": ""}
     own = bool(t.get("token"))
-    return {"on": t.get("on"), "own": own, "token_set": own, "links": t["links"], "bot": TG.get("bot", ""),
+    return {"on": t.get("on"), "own": own, "token_set": own, "links": t["links"], "bot": TG.get("bot", "") if own else "",
             "running": TG["on"] if own else bool(shared.get("on")),
             "err": TG["err"] if own else (shared.get("err") or TG["err"]), "has_token": bool(_tg_token(c))}
 
@@ -1246,7 +1266,7 @@ async def api_tg_chats(request: Request):
     c = cfg()
     if c["tg"].get("token"):
         if TG["on"]:
-            return {"chats": list(_tg_seen.values())}
+            return {"chats": list(_tg_seen.values()), "bot": TG.get("bot", "")}
         tok = c["tg"]["token"]
     else:
         tok = _tg_token(c)
