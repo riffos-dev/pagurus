@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 18. Dezember 2026 · 322 Einträge · 28 Tage (20. November 2026 bis 18. Dezember 2026)
+Stand: 18. Dezember 2026 · 323 Einträge · 28 Tage (20. November 2026 bis 18. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 18. Dezember 2026 · 322 Einträge · 28 Tage (20. November 2026 bis 18. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.107.2 | 18. Dezember 2026 |
+| Pagurus Cloud | 1.108.0 | 18. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2836,3 +2836,14 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   jetzt über die ganze Breite, die Felder darunter (Nur wenn, Nur zwischen, Tage, Ausführung) bleiben in ihren Spalten.
 - Nachrichten solcher Regeln sagen `{why}` jetzt auf Deutsch: „Waschmaschine fertig“ bzw. „Waschmaschine gestartet“
   statt „finished“/„started“.
+
+#### Pagurus Cloud 1.108.0
+
+- **VPN über Relay-Server (BETA):** Einstellungen → VPN → Relay-Server. Die Cloud baut selbst einen Tunnel zu einem
+  eigenen Server mit fester IP (z. B. netcup), der leitet den Client-Port (UDP 51821) an die Cloud weiter – zuhause
+  keine Portfreigabe und kein DynDNS nötig. Fertiges Einrichtungsskript für den Server zum Einfügen per PuTTY,
+  Zustand des Tunnels in der Oberfläche, Clients bekommen automatisch Endpoint des Servers und MTU 1340.
+  VPN-Dienst 1.1.0 (zweite Schnittstelle `pagurus-rl`).
+- **DynDNS mit Cloudflare:** A-Eintrag (ohne Proxy) wird automatisch auf die öffentliche IP gesetzt, Name gilt als
+  Adresse von außen; API-Token wird nie ausgegeben.
+- Speichern der VPN-Einstellungen übernimmt keine abgeleiteten Werte (Relay/DynDNS) mehr in die eigenen Einstellungen.
