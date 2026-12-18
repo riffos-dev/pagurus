@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 18. Dezember 2026 · 319 Einträge · 28 Tage (20. November 2026 bis 18. Dezember 2026)
+Stand: 18. Dezember 2026 · 320 Einträge · 28 Tage (20. November 2026 bis 18. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 18. Dezember 2026 · 319 Einträge · 28 Tage (20. November 2026 bis 18. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.106.0 | 18. Dezember 2026 |
+| Pagurus Cloud | 1.107.0 | 18. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2815,3 +2815,11 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - **Mittelwert der Raumfühler bei der Ebene:** Heizen & Kühlen → Karte der Ebene zeigt rechts groß den berechneten
   Mittelwert aller ausgewählten Raumfühler der Anlagen dieser Ebene (jeder Fühler einmal), darunter jeder Fühler mit
   seinem Wert. Fühler ohne aktuellen Wert zählen nicht mit und stehen mit „–“ da (Grund beim Darüberfahren).
+
+#### Pagurus Cloud 1.107.0
+
+- **Ebene → Tablets statt Wall Display:** Der Dialog „Ebene …“ (Heizen & Kühlen) zeigt jetzt, welche Tablets die Ebene
+  stellen (Haussteuerung → Seite Heizung oder Kachel einer Anlage, mit Hinweis wenn „Schalten erlaubt“ fehlt), und wie
+  man ein Tablet dafür einrichtet. Die Auswahl „Wall Display“ mit virtuellem Regler entfällt; ein noch eingetragenes
+  altes Wall Display lässt sich dort austragen. Die Ebenen-Karte nennt die Tablets statt „Regler auf dem Wall Display“.
+- Einstellungen: Überschrift „Wandtafeln (Tablets)“.
