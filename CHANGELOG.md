@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.107.2
+- **Regel-Dialog „Gerät fertig“ / „Gerät startet“ verrutschte nicht mehr:** Der Hinweis zur Fertig-Erkennung steht
+  jetzt über die ganze Breite, die Felder darunter (Nur wenn, Nur zwischen, Tage, Ausführung) bleiben in ihren Spalten.
+- Nachrichten solcher Regeln sagen `{why}` jetzt auf Deutsch: „Waschmaschine fertig“ bzw. „Waschmaschine gestartet“
+  statt „finished“/„started“.
+
 ## Pagurus Cloud 1.107.1
 - **TV-Begrüßung: Geburtstage stehen jetzt zwischen den Terminen** (nach Datum einsortiert, „Geburtstag 🎂 Name wird N“,
   heutige gelb). Der eigene Geburtstage-Kasten entfällt, dadurch hat der MeshCore-Kasten die ganze rechte Seite.
