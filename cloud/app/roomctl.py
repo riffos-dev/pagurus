@@ -76,8 +76,27 @@ def zones():
         rooms = [x["room"] for x in (q("SELECT room FROM climate_rc WHERE dev=?", (d,), one=True) for d in mem)
                  if x and x["room"] is not None]
         out.append({"name": z["name"], "wish": z["wish"], "wd": z["wd"], "members": mem,
-                    "room": round(sum(rooms) / len(rooms), 1) if rooms else None})
+                    "room": round(sum(rooms) / len(rooms), 1) if rooms else None, **zone_sensors(mem)})
     return out
+
+
+def zone_sensors(mem):
+    """Ausgewaehlte Raumfuehler aller Anlagen der Ebene (jeder nur einmal) + Mittelwert."""
+    import shade
+    srcs = []
+    for d in mem:
+        r = q("SELECT cfg FROM climate_rc WHERE dev=?", (d,), one=True)
+        for s in (json.loads(r["cfg"] or "{}").get("srcs") or []) if r else []:
+            if s not in srcs:
+                srcs.append(s)
+    sens, vals = [], []
+    for s in srcs:
+        v, why = shade.source_value(s, MAX_AGE)
+        ok = isinstance(v, (int, float))
+        if ok:
+            vals.append(float(v))
+        sens.append({"src": s, "label": shade.source_label(s), "value": float(v) if ok else None, "bad": None if ok else (why or "?")})
+    return {"sensors": sens, "avg": round(sum(vals) / len(vals), 2) if vals else None}
 
 
 def _wd_push(z, w):

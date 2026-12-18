@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.106.0
+- **Mittelwert der Raumfühler bei der Ebene:** Heizen & Kühlen → Karte der Ebene zeigt rechts groß den berechneten
+  Mittelwert aller ausgewählten Raumfühler der Anlagen dieser Ebene (jeder Fühler einmal), darunter jeder Fühler mit
+  seinem Wert. Fühler ohne aktuellen Wert zählen nicht mit und stehen mit „–“ da (Grund beim Darüberfahren).
+
 ## Pagurus Cloud 1.105.0
 - **Verpasste Tür-Zeitpläne werden nachgeholt.** Läuft genau zur Zeit eines Schloss-Zeitplans (z. B. Haustür 23:00
   abschließen, 06:00 aufschließen) ein Cloud-Update, ein Neustart oder stand der Rechner, prüft die Cloud danach,
