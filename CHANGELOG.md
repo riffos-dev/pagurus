@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.107.1
+- **TV-Begrüßung: Geburtstage stehen jetzt zwischen den Terminen** (nach Datum einsortiert, „Geburtstag 🎂 Name wird N“,
+  heutige gelb). Der eigene Geburtstage-Kasten entfällt, dadurch hat der MeshCore-Kasten die ganze rechte Seite.
+- MeshCore-Kasten schneidet keine halbe Zeile mehr ab: ältere Nachrichten fallen weg, bis alles passt.
+
 ## Pagurus Cloud 1.107.0
 - **Ebene → Tablets statt Wall Display:** Der Dialog „Ebene …“ (Heizen & Kühlen) zeigt jetzt, welche Tablets die Ebene
   stellen (Haussteuerung → Seite Heizung oder Kachel einer Anlage, mit Hinweis wenn „Schalten erlaubt“ fehlt), und wie
