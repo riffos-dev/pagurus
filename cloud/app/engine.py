@@ -838,9 +838,12 @@ def on_online(dev, online):
         print("Automatik:", e, flush=True)
 
 
+_APPL_WHY = {"finished": "fertig", "started": "gestartet"}   # Text für {why} in Nachrichten
+
+
 def on_appliance(dev, what, label):
     for r, t in _rules(dev, what):
-        fire(r, f"{label} {what}")
+        fire(r, f"{label} {_APPL_WHY.get(what, what)}")
 
 
 def fire_webhook(token):
