@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 18. Dezember 2026 · 321 Einträge · 28 Tage (20. November 2026 bis 18. Dezember 2026)
+Stand: 18. Dezember 2026 · 322 Einträge · 28 Tage (20. November 2026 bis 18. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 18. Dezember 2026 · 321 Einträge · 28 Tage (20. November 2026 bis 18. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.107.1 | 18. Dezember 2026 |
+| Pagurus Cloud | 1.107.2 | 18. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2829,3 +2829,10 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - **TV-Begrüßung: Geburtstage stehen jetzt zwischen den Terminen** (nach Datum einsortiert, „Geburtstag 🎂 Name wird N“,
   heutige gelb). Der eigene Geburtstage-Kasten entfällt, dadurch hat der MeshCore-Kasten die ganze rechte Seite.
 - MeshCore-Kasten schneidet keine halbe Zeile mehr ab: ältere Nachrichten fallen weg, bis alles passt.
+
+#### Pagurus Cloud 1.107.2
+
+- **Regel-Dialog „Gerät fertig“ / „Gerät startet“ verrutschte nicht mehr:** Der Hinweis zur Fertig-Erkennung steht
+  jetzt über die ganze Breite, die Felder darunter (Nur wenn, Nur zwischen, Tage, Ausführung) bleiben in ihren Spalten.
+- Nachrichten solcher Regeln sagen `{why}` jetzt auf Deutsch: „Waschmaschine fertig“ bzw. „Waschmaschine gestartet“
+  statt „finished“/„started“.
