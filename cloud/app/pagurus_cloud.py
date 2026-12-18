@@ -1072,7 +1072,22 @@ def climate_zones(request: Request):
     need(request, "user")
     wds = [{"id": r["id"], "name": r["name"] or r["id"]}
            for r in q("SELECT id, name FROM devices WHERE app='WallDisplay' OR model LIKE 'SAWD%'")]
-    return {"zones": roomctl.zones(), "walldisplays": wds}
+    zs = roomctl.zones()
+    try:                                       # Tablets, die die Ebene stellen: Haussteuerung (Heizung-Seite) oder Kachel
+        import panel as _pn
+        for z in zs:
+            z["tablets"] = []
+            for p in _pn.all_panels():
+                if p["kind"]:
+                    continue
+                haus = bool((p["cfg"] or {}).get("haus"))
+                tile = any(str(t).split("|")[0] in [f"dev:{m}" for m in z["members"]] for t in p["tiles"])
+                if haus or tile:
+                    z["tablets"].append({"id": p["id"], "name": p["name"], "control": p["control"],
+                                         "via": "Haussteuerung → Heizung" if haus else "Kachel"})
+    except Exception as e:
+        print("Ebene Tablets:", e, flush=True)
+    return {"zones": zs, "walldisplays": wds}
 
 
 @app.post("/api/climate-zones/{name}")

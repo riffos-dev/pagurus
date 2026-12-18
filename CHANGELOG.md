@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.107.0
+- **Ebene → Tablets statt Wall Display:** Der Dialog „Ebene …“ (Heizen & Kühlen) zeigt jetzt, welche Tablets die Ebene
+  stellen (Haussteuerung → Seite Heizung oder Kachel einer Anlage, mit Hinweis wenn „Schalten erlaubt“ fehlt), und wie
+  man ein Tablet dafür einrichtet. Die Auswahl „Wall Display“ mit virtuellem Regler entfällt; ein noch eingetragenes
+  altes Wall Display lässt sich dort austragen. Die Ebenen-Karte nennt die Tablets statt „Regler auf dem Wall Display“.
+- Einstellungen: Überschrift „Wandtafeln (Tablets)“.
+
 ## Pagurus Cloud 1.106.0
 - **Mittelwert der Raumfühler bei der Ebene:** Heizen & Kühlen → Karte der Ebene zeigt rechts groß den berechneten
   Mittelwert aller ausgewählten Raumfühler der Anlagen dieser Ebene (jeder Fühler einmal), darunter jeder Fühler mit
