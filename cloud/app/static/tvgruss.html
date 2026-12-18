@@ -81,6 +81,8 @@ html, body { margin:0; height:100%; overflow:hidden; background:#000; color:#fff
 .rain { display:inline-block; margin-top:1.4vh; background:rgba(40,120,255,.9); font-size:3vh; font-weight:600;
   padding:.9vh 1.3vw; border-radius:1.2vh; box-shadow:0 .4vh 2vh rgba(0,0,0,.4); }
 .ev.hol { color:#ffd166; font-weight:600; }
+.ev.bdy .t { color:#f4a6c8; opacity:1; }
+.ev.bdy.today { color:#ffd166; font-weight:600; }
 .hide { display:none !important; }
 /* ohne WLAN-Karte: Termine breiter, Geburtstage bis nach unten */
 .nowifi .events { min-width:44vw; max-width:60vw; }
@@ -112,7 +114,6 @@ html, body { margin:0; height:100%; overflow:hidden; background:#000; color:#fff
   <div class="panel events hide" id="events"><h3>Termine</h3><div id="evlist"></div></div>
   <div class="side">
     <div class="panel mesh hide" id="mesh"><h3>📡 Mesh</h3><div id="meshlist"></div></div>
-    <div class="panel bdays hide" id="bdays"><h3>Geburtstage</h3><div id="bdlist"></div></div>
   </div>
 
   <div class="greet">
@@ -268,15 +269,33 @@ function loadAgenda(){
     var a = JSON.parse(x.responseText), h = '', last = '', n = 0;
     lastAgenda = a;
     var today = dayKey(now());
-    // max. 6 Einträge: persönliche Termine vor Feiertagen vor Müll, danach wieder chronologisch
+    // Geburtstage als ganztägige Einträge zwischen die Termine sortieren
+    var all = a.events.map(function(e, i){
+      var k = e.start.substr(0,10);
+      if (e.allday && k < today) k = today;
+      return {e:e, key:k+(e.allday ? ' 0' : ' 1'+e.start.substr(11,5)), o:i};
+    });
+    for (var j=0; j<a.birthdays.length; j++){
+      var g = a.birthdays[j];
+      all.push({e:{bday:true, allday:true, start:g.date+'T00:00', end:g.date+'T00:00', title:g.name, age:g.age},
+                key:g.date+' 0', o:-1});
+    }
+    all.sort(function(x, y){ return x.key < y.key ? -1 : x.key > y.key ? 1 : (x.o - y.o); });
+    all.forEach(function(p, i){ p.i = i; });
+    // max. 8 Einträge: persönliche Termine und Geburtstage vor Feiertagen vor Müll, danach wieder chronologisch
     var rank = function(e){ return e.waste ? 2 : e.holiday ? 1 : 0; };
-    var pick = a.events.map(function(e, i){ return {e:e, i:i}; });
+    var pick = all.slice();
     pick.sort(function(x, y){ return (rank(x.e) - rank(y.e)) || (x.i - y.i); });
-    pick = pick.slice(0, 6).sort(function(x, y){ return x.i - y.i; });
+    pick = pick.slice(0, 8).sort(function(x, y){ return x.i - y.i; });
     for (var i=0; i<pick.length; i++){
       var e = pick[i].e, k = e.start.substr(0,10);
       if (e.allday && k < today) k = today;   // mehrtägig, läuft noch
       if (k !== last){ h += '<div class="day">'+dayLabel(k)+'</div>'; last = k; }
+      if (e.bday){
+        h += '<div class="ev bdy'+(k===today?' today':'')+'"><span class="t">Geburtstag</span><span class="n">🎂 '+esc(e.title)+
+             (e.age ? ' <span class="loc">wird '+e.age+'</span>' : '')+'</span></div>';
+        n++; continue;
+      }
       h += '<div class="ev'+(e.holiday?' hol':'')+(e.waste?' wst':'')+'"><span class="t">'+(e.holiday ? 'Feiertag' : e.allday ? 'ganztags' : hm(e.start))+'</span>'+
            '<span class="n">'+(e.holiday ? '🎉 ' : e.waste ? '🗑️ ' : '')+esc(e.title)+(e.location ? ' <span class="loc">· '+esc(e.location)+'</span>' : '')+'</span></div>';
       n++;
@@ -285,16 +304,11 @@ function loadAgenda(){
     $('evlist').innerHTML = h;
     $('events').classList.toggle('hide', !n);
 
-    var b = '', todayNames = [];
-    for (var j=0; j<a.birthdays.length && j<6; j++){
+    var todayNames = [];
+    for (var j=0; j<a.birthdays.length; j++){
       var g = a.birthdays[j];
       if (g.days === 0) todayNames.push(g.name + (g.age ? ' ('+g.age+')' : ''));
-      var when = g.days === 0 ? 'heute' : g.days === 1 ? 'morgen' : dayLabel(g.date).replace(/^[A-Za-z]+, /,'');
-      b += '<div class="bd'+(g.days===0?' today':'')+'"><span>🎂 '+esc(g.name)+(g.age ? ' <span class="w">wird '+g.age+'</span>' : '')+'</span>'+
-           '<span class="w">'+when+'</span></div>';
     }
-    $('bdlist').innerHTML = b;
-    $('bdays').classList.toggle('hide', !a.birthdays.length);
     $('bdtoday').textContent = todayNames.length ? '🎉 Alles Gute zum Geburtstag, '+todayNames.join(' & ')+'!' : '';
     $('bdtoday').classList.toggle('hide', !todayNames.length);
 
@@ -342,7 +356,7 @@ function fitMesh(){
   if (p.classList.contains('hide')) return;
   // älteste Nachricht des längsten Kanals entfernen, bis alles passt
   var guard = 60;
-  while (side.scrollHeight > side.clientHeight + 1 && guard--){
+  while ((side.scrollHeight > side.clientHeight + 1 || p.scrollHeight > p.clientHeight + 1) && guard--){
     var rows = l.querySelectorAll('.mm'), cnt = {}, best = null;
     if (rows.length <= 1) break;
     for (var i=0;i<rows.length;i++){ var c = rows[i].getAttribute('data-c'); cnt[c] = (cnt[c]||0)+1; }
