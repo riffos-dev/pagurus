@@ -10,6 +10,8 @@ Schluessel: der private Server-Schluessel liegt nur in data/wg/server.key und ge
 Schluessel eines Clients erzeugt die Cloud beim Anlegen, zeigt ihn genau einmal (QR + .conf) und speichert ihn nicht –
 „Neue Konfiguration“ tauscht die Schluessel. Gespeichert werden nur der oeffentliche Schluessel und ggf. der PresharedKey.
 Meldungen (Art „vpn“): Client verbunden / getrennt (abschaltbar).
+DynDNS (ab 1.108.0): Cloudflare – die Cloud haelt einen A-Eintrag (nur DNS, ohne Proxy) auf der oeffentlichen IP des
+Anschlusses (Setting wg_ddns, API-Token wird nie ausgeliefert); ist keine Adresse von aussen eingetragen, gilt der Name.
 """
 import base64
 import hashlib
@@ -21,6 +23,8 @@ import re
 import secrets
 import threading
 import time
+import urllib.error
+import urllib.request
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -31,6 +35,10 @@ DIR = DATA / "wg"
 CFG_F = DIR / "config.json"
 STATE_F = DIR / "state.json"
 KEY_F = DIR / "server.key"
+RELAY_KEY_F = DIR / "relay.key"            # Cloud-Seite des Relay-Tunnels
+RELAY_PEER_KEY_F = DIR / "relay_peer.key"  # Relay-Seite (steht im Einrichtungsskript fuers Relay)
+RELAY_DEFAULTS = {"enabled": False, "host": "", "port": 51830, "public_port": 51821, "net": "10.67.0.0/30",
+                  "ext_if": ""}
 router = APIRouter()
 _lock = threading.RLock()
 DEFAULTS = {"enabled": False, "port": 51820, "net": "10.66.0.0/24", "endpoint": "", "dns": None, "nets": [],
@@ -103,22 +111,26 @@ def valid_key(s):
         return False
 
 
-def server_pub(create=False):
-    """Oeffentlicher Server-Schluessel; legt server.key an (create=True)."""
+def _key_pub(f, create=False):
+    """Oeffentlicher Schluessel zur Schluesseldatei f; legt sie an (create=True)."""
     with _lock:
-        if not KEY_F.exists():
+        if not f.exists():
             if not create:
                 return ""
             DIR.mkdir(parents=True, exist_ok=True)
-            tmp = KEY_F.with_suffix(".tmp")
+            tmp = f.with_suffix(".tmp")
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w") as f:
-                f.write(genkey() + "\n")
-            tmp.replace(KEY_F)
+            with os.fdopen(fd, "w") as fh:
+                fh.write(genkey() + "\n")
+            tmp.replace(f)
         try:
-            return pubkey(KEY_F.read_text().strip())
+            return pubkey(f.read_text().strip())
         except (OSError, ValueError):
             return ""
+
+
+def server_pub(create=False):
+    return _key_pub(KEY_F, create)
 
 
 # ======================= Einstellungen, Clients =======================
@@ -133,7 +145,54 @@ def cfg():
     c.update(setting("wg") or {})
     if c.get("dns") is None:
         c["dns"] = dhcp_dns()
+    r = relay_cfg()
+    c["relay"] = r
+    if r["enabled"] and r["host"]:
+        c["endpoint"] = f"{r['host']}:{r['public_port']}"     # Clients kommen ueber das Relay
+        c["mtu"] = min(int(c.get("mtu") or 1420), 1340)       # WireGuard im WireGuard: 80 Byte weniger
+    elif not c.get("endpoint"):
+        d = setting("wg_ddns") or {}
+        if d.get("enabled") and d.get("name"):
+            c["endpoint"] = d["name"]
     return c
+
+
+def relay_cfg():
+    r = dict(RELAY_DEFAULTS)
+    r.update(setting("wg_relay") or {})
+    return r
+
+
+def relay_ips(r):
+    n = ipaddress.ip_network(r["net"], strict=False)
+    return str(n[1]), str(n[2]), n.prefixlen          # Relay, Cloud
+
+
+def relay_script(c=None):
+    """Einrichtung auf dem Relay (Linux mit WireGuard): eine Datei + wg-quick."""
+    c = c or cfg()
+    r = c["relay"]
+    if not RELAY_PEER_KEY_F.exists():
+        return ""
+    rip, cip, pl = relay_ips(r)
+    ext = f" -i {r['ext_if']}" if r.get("ext_if") else ""
+    pp, sp = int(r["public_port"]), int(c["port"])
+    up = (f"iptables -t nat -A PREROUTING{ext} -p udp --dport {pp} -j DNAT --to-destination {cip}:{sp}; "
+          f"iptables -t nat -A POSTROUTING -o %i -p udp -d {cip} --dport {sp} -j MASQUERADE; "
+          f"iptables -I FORWARD -o %i -p udp -d {cip} --dport {sp} -j ACCEPT; "
+          f"iptables -I FORWARD -i %i -p udp -s {cip} --sport {sp} -j ACCEPT")
+    down = up.replace(" -A ", " -D ").replace(" -I ", " -D ")
+    conf = "\n".join([
+        "[Interface]", "# RiffOS VPN-Relay (BETA): leitet UDP %d an die Pagurus Cloud weiter" % pp,
+        f"Address = {rip}/{pl}", f"ListenPort = {int(r['port'])}",
+        f"PrivateKey = {RELAY_PEER_KEY_F.read_text().strip()}",
+        f"PostUp = sysctl -qw net.ipv4.ip_forward=1 || true; {up}", f"PostDown = {down}", "",
+        "[Peer]", "# Pagurus Cloud", f"PublicKey = {_key_pub(RELAY_KEY_F)}", f"AllowedIPs = {cip}/32", ""])
+    return ("# Auf dem Relay-Server als root einfügen (PuTTY):\n"
+            "apt-get install -y wireguard-tools iptables >/dev/null 2>&1 || true\n"
+            "umask 077; cat > /etc/wireguard/riffos.conf <<'RIFFOS'\n" + conf + "RIFFOS\n"
+            "systemctl enable --now wg-quick@riffos && systemctl restart wg-quick@riffos && wg show riffos\n"
+            f"# Firewall des Servers/Anbieters: UDP {int(r['port'])} und UDP {pp} von außen erlauben.\n")
 
 
 def dhcp_dns():
@@ -185,7 +244,7 @@ def write_config(c=None):
     out = {"rev": int(time.time() * 1000), "enabled": bool(c.get("enabled")) and bool(server_pub()),
            "port": int(c["port"]), "net": str(net_of(c)), "server_ip": server_ip(c), "mtu": int(c.get("mtu") or 1420),
            "nets": allowed_ips(c) if c.get("all") else list(c.get("nets") or []), "nat": bool(c.get("nat", True)),
-           "c2c": bool(c.get("c2c")), "dns": c.get("dns") or "",
+           "c2c": bool(c.get("c2c")), "dns": c.get("dns") or "", "relay": _relay_out(c),
            "peers": [{"id": p["id"], "pub": p["pub"], "ip": p["ip"], "psk": p["psk"] or "",
                       "enabled": bool(p["enabled"])} for p in peers()]}
     try:
@@ -197,6 +256,15 @@ def write_config(c=None):
         tmp.replace(CFG_F)
     except OSError as e:
         print("VPN: config.json:", e, flush=True)
+
+
+def _relay_out(c):
+    r = c.get("relay") or {}
+    if not (r.get("enabled") and r.get("host") and RELAY_PEER_KEY_F.exists() and RELAY_KEY_F.exists()):
+        return {"enabled": False}
+    rip, cip, pl = relay_ips(r)
+    return {"enabled": True, "endpoint": f"{r['host']}:{int(r['port'])}", "peer_pub": _key_pub(RELAY_PEER_KEY_F),
+            "peer_ip": rip, "addr": f"{cip}/{pl}", "keepalive": 25, "mtu": 1420}
 
 
 def state():
@@ -257,6 +325,111 @@ def _bundle(c, p, priv):
     return {"conf": conf, "qr": qr_svg(conf), "file": _fname(p["name"])}
 
 
+# ======================= DynDNS (Cloudflare) =======================
+CF = "https://api.cloudflare.com/client/v4"
+IP_URLS = ("https://1.1.1.1/cdn-cgi/trace", "https://api.ipify.org")
+DDNS_DEFAULTS = {"enabled": False, "provider": "cloudflare", "name": "", "token": ""}
+FQDN_RE = re.compile(r"^(?=.{4,253}$)([A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$")
+_ddns = {"ip": "", "ts": 0, "ok": None, "err": "", "set_ts": 0, "zone": None, "rec": None, "next": 0}
+
+
+def ddns_cfg():
+    c = dict(DDNS_DEFAULTS)
+    c.update(setting("wg_ddns") or {})
+    return c
+
+
+def public_ip():
+    """Oeffentliche IPv4 dieses Anschlusses (ueber den Weg, den die Cloud ins Internet nimmt)."""
+    for u in IP_URLS:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "RiffOS"}), timeout=8) as r:
+                t = r.read(2000).decode("utf-8", "replace")
+            m = re.search(r"(?m)^ip=([0-9.]+)$", t) or re.match(r"^\s*([0-9.]+)\s*$", t)
+            if m:
+                ip = ipaddress.ip_address(m.group(1))
+                if ip.version == 4 and ip.is_global:
+                    return str(ip)
+        except (OSError, ValueError):
+            continue
+    return ""
+
+
+def _cf(token, method, path, body=None):
+    req = urllib.request.Request(CF + path, method=method, data=json.dumps(body).encode() if body else None,
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=12) as r:
+            d = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try:
+            d = json.loads(e.read())
+        except ValueError:
+            raise RuntimeError(f"Cloudflare HTTP {e.code}")
+    except (OSError, ValueError) as e:
+        raise RuntimeError(f"Cloudflare nicht erreichbar: {e}")
+    if not d.get("success"):
+        err = "; ".join(f"{x.get('code')}: {x.get('message')}" for x in d.get("errors") or []) or "Fehler"
+        raise RuntimeError(f"Cloudflare: {err}")
+    return d.get("result")
+
+
+def _cf_zone(token, name):
+    parts = name.split(".")
+    for i in range(len(parts) - 1):
+        z = ".".join(parts[i:])
+        r = _cf(token, "GET", f"/zones?name={z}")
+        if r:
+            return r[0]["id"]
+    raise RuntimeError(f"Keine Cloudflare-Zone für {name} gefunden (Token darf die Zone nicht sehen?)")
+
+
+def ddns_update(force=False):
+    """A-Eintrag auf die oeffentliche IP setzen, wenn noetig. -> Zustand"""
+    c = ddns_cfg()
+    if not c["enabled"] or not c["name"] or not c["token"]:
+        return dict(_ddns)
+    now = time.time()
+    if not force and now < _ddns["next"]:
+        return dict(_ddns)
+    _ddns["next"] = now + 300
+    ip = public_ip()
+    _ddns["ts"] = now
+    if not ip:
+        _ddns.update(ok=False, err="Öffentliche IP nicht ermittelbar (kein Internet?)")
+        return dict(_ddns)
+    try:
+        if not _ddns["zone"] or _ddns.get("for") != c["name"]:
+            _ddns.update(zone=_cf_zone(c["token"], c["name"]), rec=None, **{"for": c["name"]})
+        z = _ddns["zone"]
+        if not _ddns["rec"]:
+            r = _cf(c["token"], "GET", f"/zones/{z}/dns_records?type=A&name={c['name']}")
+            _ddns["rec"] = r[0] if r else None
+        rec = _ddns["rec"]
+        body = {"type": "A", "name": c["name"], "content": ip, "ttl": 60, "proxied": False,
+                "comment": "RiffOS VPN (DynDNS)"}
+        if not rec:
+            _ddns["rec"] = _cf(c["token"], "POST", f"/zones/{z}/dns_records", body)
+            _ddns["set_ts"] = now
+        elif rec.get("content") != ip or rec.get("proxied") or force:
+            _ddns["rec"] = _cf(c["token"], "PUT", f"/zones/{z}/dns_records/{rec['id']}", body)
+            _ddns["set_ts"] = now
+        if _ddns["ip"] and _ddns["ip"] != ip:
+            alert("wg:ddns", "vpn", f"VPN: neue öffentliche IP {ip} – {c['name']} aktualisiert", push=False,
+                  title="VPN")
+        _ddns.update(ip=ip, ok=True, err="")
+    except RuntimeError as e:
+        _ddns.update(ip=ip, ok=False, err=str(e), rec=None, next=now + 120)
+    return dict(_ddns)
+
+
+def ddns_view():
+    c = ddns_cfg()
+    return {"enabled": c["enabled"], "provider": c["provider"], "name": c["name"], "token_set": bool(c["token"]),
+            "ip": _ddns["ip"], "ok": _ddns["ok"], "err": _ddns["err"], "checked": _ddns["ts"] or None,
+            "set": _ddns["set_ts"] or None, "dns_ip": (_ddns["rec"] or {}).get("content")}
+
+
 # ======================= Meldungen =======================
 _seen = {}
 
@@ -290,6 +463,10 @@ def _loop():
             check()
         except Exception as e:
             print("VPN:", e, flush=True)
+        try:
+            ddns_update()
+        except Exception as e:
+            print("VPN DynDNS:", e, flush=True)
         time.sleep(15)
 
 
@@ -345,7 +522,12 @@ def view():
     return {"settings": sc, "server_pub": server_pub(), "server_ip": server_ip(c), "alive": alive(st),
             "state": {k: st.get(k) for k in ("mode", "running", "err", "warn", "kernel_err", "iptables", "ip_forward",
                                                "tun", "version", "ts", "iface", "dns", "pub")},
-            "peers": ps, "nets_known": known_nets(st), "dhcp_dns": dhcp_dns(), "beta": True}
+            "peers": ps, "nets_known": known_nets(st), "dhcp_dns": dhcp_dns(), "beta": True,
+            "ddns": ddns_view(), "endpoint_saved": (setting("wg") or {}).get("endpoint") or "",
+            "relay": {**{k: c["relay"].get(k) for k in RELAY_DEFAULTS}, "state": st.get("relay"),
+                      "up": bool((st.get("relay") or {}).get("hs")) and time.time() - float((st.get("relay") or {})
+                                                                                            .get("hs") or 0) < 180,
+                      "script": relay_script(c) if c["relay"].get("enabled") else ""}}
 
 
 @router.get("/api/wg")
@@ -416,11 +598,15 @@ async def api_settings(request: Request):
     need(request, "admin")
     d = await request.json()
     with _lock:
-        c = _clean_settings(d, cfg())
+        raw = dict(DEFAULTS)
+        raw.update(setting("wg") or {})
+        if raw.get("dns") is None:
+            raw["dns"] = dhcp_dns()
+        c = _clean_settings(d, raw)               # nur eigene Werte speichern (nicht Relay/DynDNS-Ableitungen)
         if c["enabled"]:
             server_pub(create=True)
-        set_setting("wg", c)
-        write_config(c)
+        set_setting("wg", {k: c[k] for k in DEFAULTS})
+        write_config()
     return view()
 
 
@@ -505,5 +691,89 @@ def api_del(pid: int, request: Request):
         _peer(pid)
         q("DELETE FROM wg_peers WHERE id=?", (pid,))
         _seen.pop(pid, None)
+        write_config()
+    return view()
+
+@router.post("/api/wg/ddns")
+async def api_ddns(request: Request):
+    """DynDNS: {"enabled":true,"name":"vpn.example.de","token":"…"} (token leer = unveraendert), {"update":true}"""
+    _on()
+    need(request, "admin")
+    d = await request.json()
+    with _lock:
+        c = ddns_cfg()
+        if "name" in d:
+            n = str(d["name"] or "").strip().lower().rstrip(".")
+            if n and not FQDN_RE.match(n):
+                raise HTTPException(400, "Name z. B. vpn.meinedomain.de")
+            if n != c["name"]:
+                _ddns.update(zone=None, rec=None)
+            c["name"] = n
+        if d.get("token"):
+            t = str(d["token"]).strip()
+            if not re.match(r"^[A-Za-z0-9_\-]{20,100}$", t):
+                raise HTTPException(400, "API-Token sieht nicht richtig aus")
+            c["token"] = t
+            _ddns.update(zone=None, rec=None)
+        if d.get("clear_token"):
+            c["token"] = ""
+        if "enabled" in d:
+            c["enabled"] = bool(d["enabled"])
+        if c["enabled"] and not (c["name"] and c["token"]):
+            raise HTTPException(400, "Für DynDNS Name und API-Token eintragen")
+        set_setting("wg_ddns", c)
+        write_config()
+    if c["enabled"]:
+        import asyncio
+        await asyncio.get_running_loop().run_in_executor(None, ddns_update, True)
+    return view()
+
+@router.post("/api/wg/relay")
+async def api_relay(request: Request):
+    """Relay: {"enabled":true,"host":"89.58.76.43","port":51830,"public_port":51821,"ext_if":""}"""
+    _on()
+    need(request, "admin")
+    d = await request.json()
+    with _lock:
+        r = relay_cfg()
+        if "host" in d:
+            h = str(d["host"] or "").strip()
+            if h and not re.match(r"^[A-Za-z0-9.\-]{1,253}$", h):
+                raise HTTPException(400, "Relay: IP oder Name des Servers")
+            r["host"] = h
+        for k in ("port", "public_port"):
+            if k in d:
+                try:
+                    v = int(d[k])
+                except (TypeError, ValueError):
+                    v = 0
+                if not 1 <= v <= 65535:
+                    raise HTTPException(400, "Port 1–65535")
+                r[k] = v
+        if "ext_if" in d:
+            v = str(d["ext_if"] or "").strip()
+            if v and not re.match(r"^[A-Za-z0-9_.@-]{1,15}$", v):
+                raise HTTPException(400, "Schnittstelle ungültig")
+            r["ext_if"] = v
+        if "net" in d:
+            try:
+                n = ipaddress.ip_network(str(d["net"]).strip(), strict=False)
+            except ValueError:
+                raise HTTPException(400, "Tunnelnetz z. B. 10.67.0.0/30")
+            if n.version != 4 or n.prefixlen > 30:
+                raise HTTPException(400, "Tunnelnetz: IPv4, höchstens /30")
+            r["net"] = str(n)
+        if "enabled" in d:
+            r["enabled"] = bool(d["enabled"])
+        if r["enabled"] and not r["host"]:
+            raise HTTPException(400, "Adresse des Relay-Servers eintragen")
+        if r["enabled"]:
+            _key_pub(RELAY_KEY_F, True)
+            _key_pub(RELAY_PEER_KEY_F, True)
+        if d.get("new_keys"):
+            for f in (RELAY_KEY_F, RELAY_PEER_KEY_F):
+                f.unlink(missing_ok=True)
+                _key_pub(f, True)
+        set_setting("wg_relay", r)
         write_config()
     return view()

@@ -669,6 +669,19 @@ NAT (MASQUERADE vom VPN-Netz in die freigegebenen Netze) und Weiterleitung nur i
 MQTT (1883) sind über das VPN unter der Server-Adresse (`10.66.0.1`) und den LAN-Adressen der Cloud erreichbar.
 Das Routing des Rechners selbst ändert sich nicht. Änderungen übernimmt der Dienst ohne Neustart (`wg syncconf`).
 
+**Relay-Server (ab Cloud 1.108.0) – ohne Portfreigabe zuhause:** Hat man einen eigenen Server mit fester IP
+(z. B. netcup), baut die Cloud selbst einen Tunnel dorthin (`pagurus-rl`, Keepalive), und der Server leitet den
+Client-Port (Standard UDP 51821) per DNAT durch diesen Tunnel an die Cloud. *Einstellungen → VPN → Relay-Server*:
+IP des Servers, Port für die Clients, Port des Tunnels (Standard 51830), optional die öffentliche Netzwerkkarte.
+Die Cloud zeigt danach ein fertiges Skript (`/etc/wireguard/riffos.conf` + `wg-quick@riffos`), das man als root per
+PuTTY auf dem Server einfügt; in der Firewall des Servers UDP 51821 und 51830 öffnen. Die Clients bekommen dann
+`Endpoint = <Server>:51821` und MTU 1340 (WireGuard im WireGuard). Läuft auf dem Server schon ein WireGuard auf
+51820, stört das nicht.
+
+**DynDNS mit Cloudflare (ab 1.108.0):** statt Relay: Name (z. B. `vpn.meinedomain.de`) und API-Token mit
+„Zone → DNS → Bearbeiten“; die Cloud hält den A-Eintrag (ohne Proxy) auf der öffentlichen IP des Anschlusses
+(alle 5 min geprüft) und nimmt den Namen als Adresse von außen. Dann braucht es die Portfreigabe am Router.
+
 **Sicherheit:** Der private Server-Schlüssel liegt nur in `data/wg/server.key` (nie über die API). Den privaten
 Schlüssel eines Clients zeigt die Cloud **nur direkt nach dem Anlegen** und speichert ihn nicht – verloren:
 *Neue Konfiguration* (neue Schlüssel, die alte gilt nicht mehr). Standard mit PresharedKey. Clients lassen sich
@@ -1036,6 +1049,8 @@ von sich aus, im Portal kann man schalten und Meldungen sehen. Einrichtung: [`po
 | POST | `/api/wg/peers/{id}` | `{"name":…,"note":…,"enabled":false}` umbenennen, sperren |
 | POST | `/api/wg/peers/{id}/rekey` | neue Schlüssel → neue `conf`/`qr`, die alte gilt nicht mehr |
 | DELETE | `/api/wg/peers/{id}` | Client löschen |
+| POST | `/api/wg/relay` | Relay `{"enabled":true,"host":"89.58.76.43","public_port":51821,"port":51830,"ext_if":""}` → `relay.script` (Einrichtung für den Server) |
+| POST | `/api/wg/ddns` | DynDNS Cloudflare `{"enabled":true,"name":"vpn.example.de","token":"…"}` (Token wird nie ausgegeben) |
 | GET | `/api/upnp` | UPnP (BETA, nur admin): Einstellungen, Zustand, Schnittstellen, aktive Freigaben `maps` |
 | POST | `/api/upnp/settings` | `{"enabled":true,"lan_if":"eth3","ext_if":"eth0","subnet":"192.168.77.0/24","ports":"20000-20999","max_hours":24,"natpmp":false,"ext_ip":""}` |
 | POST | `/api/upnp/delete` | `{"proto":"TCP","ext":20001}` eine Freigabe, `{"all":true}` alle löschen |
