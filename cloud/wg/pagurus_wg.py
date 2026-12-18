@@ -22,7 +22,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CFG_F = DATA / "config.json"
 STATE_F = DATA / "state.json"
@@ -142,25 +142,34 @@ def ip_forward():
 
 
 # ======================= Schnittstelle =======================
-def link_exists():
-    return sh(["ip", "link", "show", "dev", IFACE])[0] == 0
+RIFACE = os.environ.get("WG_RELAY_IFACE", "pagurus-rl")[:15]
+RELAY_KEY_F = DATA / "relay.key"
+RUN_RCONF = Path("/run/pagurus-rl.conf")
+PROCS = {}                          # Schnittstelle -> wireguard-go-Prozess
+MODES = {}                          # Schnittstelle -> kernel | userspace
 
 
-def proc_alive():
-    p = S["proc"]
+def link_exists(name=IFACE):
+    return sh(["ip", "link", "show", "dev", name])[0] == 0
+
+
+def proc_alive(name=IFACE):
+    p = PROCS.get(name)
     return bool(p) and p.poll() is None
 
 
-def iface_up():
+def iface_up(name=IFACE):
     """Kernel-Modul versuchen, sonst wireguard-go. -> 'kernel' | 'userspace'"""
-    if link_exists():
-        if S["mode"] in ("kernel", "userspace") and (S["mode"] == "kernel" or proc_alive()):
-            return S["mode"]
+    if link_exists(name):
+        m = MODES.get(name)
+        if m == "kernel" or (m == "userspace" and proc_alive(name)):
+            return m
         # Rest eines frueheren Laufs: neu anlegen
-        sh(["ip", "link", "del", "dev", IFACE])
-    rc, _, err = sh(["ip", "link", "add", "dev", IFACE, "type", "wireguard"])
+        sh(["ip", "link", "del", "dev", name])
+    rc, _, err = sh(["ip", "link", "add", "dev", name, "type", "wireguard"])
     if rc == 0:
         S["kernel_err"] = ""
+        MODES[name] = "kernel"
         return "kernel"
     S["kernel_err"] = (err or "").strip()[:200]
     if not Path("/dev/net/tun").exists():
@@ -168,26 +177,80 @@ def iface_up():
                            "Host »modprobe wireguard« (dauerhaft: wireguard in /etc/modules) oder /dev/net/tun an den "
                            "Container durchreichen.")
     env = dict(os.environ, WG_PROCESS_FOREGROUND="1", LOG_LEVEL="error")
-    S["proc"] = subprocess.Popen(["wireguard-go", "-f", IFACE], env=env, stdout=sys.stdout, stderr=sys.stderr)
+    PROCS[name] = subprocess.Popen(["wireguard-go", "-f", name], env=env, stdout=sys.stdout, stderr=sys.stderr)
     for _ in range(50):
-        if link_exists():
+        if link_exists(name):
+            MODES[name] = "userspace"
             return "userspace"
-        if S["proc"].poll() is not None:
+        if PROCS[name].poll() is not None:
             break
         time.sleep(0.1)
     raise RuntimeError("wireguard-go startet nicht (Rechte? cap_add NET_ADMIN und /dev/net/tun nötig)")
 
 
-def iface_down():
-    if proc_alive():
-        S["proc"].terminate()
+def iface_down(name=IFACE):
+    p = PROCS.pop(name, None)
+    if p and p.poll() is None:
+        p.terminate()
         try:
-            S["proc"].wait(5)
+            p.wait(5)
         except subprocess.TimeoutExpired:
-            S["proc"].kill()
-    S["proc"] = None
-    if link_exists():
-        sh(["ip", "link", "del", "dev", IFACE])
+            p.kill()
+    MODES.pop(name, None)
+    if link_exists(name):
+        sh(["ip", "link", "del", "dev", name])
+
+
+def addr_put(name, want, mtu):
+    rc, out, _ = sh(["ip", "-j", "-4", "addr", "show", "dev", name])
+    have = []
+    try:
+        for i in json.loads(out or "[]"):
+            have += [f"{a['local']}/{a['prefixlen']}" for a in i.get("addr_info", [])]
+    except ValueError:
+        pass
+    if have != [want]:
+        sh(["ip", "-4", "addr", "flush", "dev", name])
+        sh(["ip", "-4", "addr", "add", want, "dev", name], check=True)
+    sh(["ip", "link", "set", "dev", name, "mtu", str(int(mtu)), "up"], check=True)
+
+
+# ======================= Relay (z. B. netcup-Server mit fester IP) =======================
+# Die Cloud baut selbst einen Tunnel zum Relay auf (pagurus-rl, Keepalive). Das Relay leitet den oeffentlichen
+# VPN-Port per DNAT durch diesen Tunnel an die Cloud weiter – zuhause keine Portfreigabe, kein DynDNS.
+def relay_apply(r):
+    if not r or not r.get("enabled"):
+        if link_exists(RIFACE):
+            log("Relay aus")
+        iface_down(RIFACE)
+        S["relay"] = None
+        return
+    if not RELAY_KEY_F.exists():
+        raise RuntimeError("relay.key fehlt – die Cloud legt ihn beim Einschalten des Relays an")
+    m = iface_up(RIFACE)
+    lines = ["[Interface]", f"PrivateKey = {RELAY_KEY_F.read_text().strip()}", "",
+             "[Peer]", f"PublicKey = {r['peer_pub']}", f"AllowedIPs = {r['peer_ip']}/32",
+             f"Endpoint = {r['endpoint']}", f"PersistentKeepalive = {int(r.get('keepalive') or 25)}", ""]
+    RUN_RCONF.write_text("\n".join(lines))
+    os.chmod(RUN_RCONF, 0o600)
+    sh(["wg", "syncconf", RIFACE, str(RUN_RCONF)], check=True)
+    addr_put(RIFACE, r["addr"], r.get("mtu") or 1420)
+    if S.get("relay") != r["endpoint"]:
+        log(f"Relay-Tunnel zu {r['endpoint']} ({'Kernel' if m == 'kernel' else 'wireguard-go'})")
+    S["relay"] = r["endpoint"]
+
+
+def relay_state():
+    if not link_exists(RIFACE):
+        return None
+    rc, out, _ = sh(["wg", "show", RIFACE, "dump"])
+    lines = out.strip().splitlines() if rc == 0 else []
+    for ln in lines[1:]:
+        f = ln.split("\t")
+        if len(f) >= 8:
+            return {"endpoint": "" if f[2] == "(none)" else f[2], "hs": int(f[4] or 0), "rx": int(f[5] or 0),
+                    "tx": int(f[6] or 0)}
+    return {"hs": 0}
 
 
 def wg_conf(c):
@@ -205,18 +268,7 @@ def wg_conf(c):
 
 def addr_set(c):
     n = ipaddress.ip_network(c["net"], strict=False)
-    want = f"{c.get('server_ip') or n[1]}/{n.prefixlen}"
-    rc, out, _ = sh(["ip", "-j", "-4", "addr", "show", "dev", IFACE])
-    have = []
-    try:
-        for i in json.loads(out or "[]"):
-            have += [f"{a['local']}/{a['prefixlen']}" for a in i.get("addr_info", [])]
-    except ValueError:
-        pass
-    if have != [want]:
-        sh(["ip", "-4", "addr", "flush", "dev", IFACE])
-        sh(["ip", "-4", "addr", "add", want, "dev", IFACE], check=True)
-    sh(["ip", "link", "set", "dev", IFACE, "mtu", str(int(c.get("mtu") or 1420)), "up"], check=True)
+    addr_put(IFACE, f"{c.get('server_ip') or n[1]}/{n.prefixlen}", c.get("mtu") or 1420)
 
 
 def apply(c):
@@ -224,6 +276,7 @@ def apply(c):
         if S["mode"] != "off" or link_exists():
             log("VPN aus")
         iface_down()
+        relay_apply(None)
         firewall_off()
         S.update(mode="off", err="", warn=[])
         return
@@ -244,6 +297,10 @@ def apply(c):
         warn.append("Weiterleitung (ip_forward) ist aus und lässt sich aus dem Container nicht einschalten – auf dem "
                     "Rechner: sysctl -w net.ipv4.ip_forward=1 (dauerhaft in /etc/sysctl.conf)")
     firewall(c)
+    try:
+        relay_apply(c.get("relay"))
+    except (RuntimeError, OSError, KeyError) as e:
+        warn.append(f"Relay: {e}")
     if mode == "userspace":
         warn.append("WireGuard-Kernelmodul fehlt – läuft mit wireguard-go (langsamer). Proxmox-LXC: auf dem Host "
                     "»modprobe wireguard« und »wireguard« in /etc/modules eintragen, dann Dienst neu starten.")
@@ -274,7 +331,7 @@ def host_ifaces():
     try:
         for i in json.loads(out or "[]"):
             n = i.get("ifname", "")
-            if n == "lo" or n == IFACE or n.startswith(("veth", "docker", "br-")):
+            if n in ("lo", IFACE, RIFACE) or n.startswith(("veth", "docker", "br-")):
                 continue
             a = [f"{x['local']}/{x['prefixlen']}" for x in i.get("addr_info", []) if x.get("family") == "inet"]
             res.append({"name": n, "ipv4": a, "up": "UP" in (i.get("flags") or []), "mac": i.get("address", "")})
@@ -312,7 +369,8 @@ def write_state(c):
           "kernel_err": S["kernel_err"], "pub": pub or "", "port": c.get("port"), "rev": S["rev"],
           "iptables": (S["ipt"] or "").replace("iptables-", ""), "ip_forward": S["fwd"],
           "tun": Path("/dev/net/tun").exists(), "peers": peers, "ifaces": host_ifaces(),
-          "dns": {"ip": S["dns"][0], "ok": S["dns"][1]} if S["dns"] else None}
+          "dns": {"ip": S["dns"][0], "ok": S["dns"][1]} if S["dns"] else None,
+          "relay": relay_state() if S["mode"] != "off" else None}
     tmp = STATE_F.with_suffix(".tmp")
     tmp.write_text(json.dumps(st, indent=1))
     tmp.replace(STATE_F)
@@ -329,6 +387,7 @@ def stop(*_):
     log("Stopp – Schnittstelle und Regeln entfernen")
     try:
         iface_down()
+        iface_down(RIFACE)
         firewall_off()
     finally:
         try:
@@ -348,7 +407,8 @@ def main():
         c = read_cfg()
         key = json.dumps(c, sort_keys=True)
         need = key != S["applied"] or (c.get("enabled") and not link_exists()) or \
-            (S["mode"] == "userspace" and not proc_alive())
+            (S["mode"] == "userspace" and not proc_alive()) or \
+            (c.get("enabled") and (c.get("relay") or {}).get("enabled") and not link_exists(RIFACE))
         if need and time.time() >= retry:
             try:
                 apply(c)

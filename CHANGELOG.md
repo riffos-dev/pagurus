@@ -1,5 +1,15 @@
 # Änderungen
 
+## Pagurus Cloud 1.108.0
+- **VPN über Relay-Server (BETA):** Einstellungen → VPN → Relay-Server. Die Cloud baut selbst einen Tunnel zu einem
+  eigenen Server mit fester IP (z. B. netcup), der leitet den Client-Port (UDP 51821) an die Cloud weiter – zuhause
+  keine Portfreigabe und kein DynDNS nötig. Fertiges Einrichtungsskript für den Server zum Einfügen per PuTTY,
+  Zustand des Tunnels in der Oberfläche, Clients bekommen automatisch Endpoint des Servers und MTU 1340.
+  VPN-Dienst 1.1.0 (zweite Schnittstelle `pagurus-rl`).
+- **DynDNS mit Cloudflare:** A-Eintrag (ohne Proxy) wird automatisch auf die öffentliche IP gesetzt, Name gilt als
+  Adresse von außen; API-Token wird nie ausgegeben.
+- Speichern der VPN-Einstellungen übernimmt keine abgeleiteten Werte (Relay/DynDNS) mehr in die eigenen Einstellungen.
+
 ## Pagurus Cloud 1.107.2
 - **Regel-Dialog „Gerät fertig“ / „Gerät startet“ verrutschte nicht mehr:** Der Hinweis zur Fertig-Erkennung steht
   jetzt über die ganze Breite, die Felder darunter (Nur wenn, Nur zwischen, Tage, Ausführung) bleiben in ihren Spalten.

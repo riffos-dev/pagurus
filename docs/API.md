@@ -365,6 +365,8 @@ Ausführlich: [cloud/README.md](../cloud/README.md#vpn--wireguard-add-on-beta-st
 | POST | `/api/wg/peers/{id}` | `name`, `note`, `enabled` |
 | POST | `/api/wg/peers/{id}/rekey` | neue Schlüssel, Antwort wie beim Anlegen |
 | DELETE | `/api/wg/peers/{id}` | löschen |
+| POST | `/api/wg/relay` | Relay-Server: `enabled`, `host`, `public_port`, `port`, `ext_if`, `new_keys` → Einrichtungsskript in `relay.script` |
+| POST | `/api/wg/ddns` | DynDNS (Cloudflare): `enabled`, `name`, `token` |
 | GET | `/api/upnp` | Einstellungen, Zustand (`status` läuft/wartet/aus/Fehler, `reason`), `ifaces`, `maps` |
 | POST | `/api/upnp/settings` | `enabled`, `lan_if`, `ext_if`, `subnet`, `ports`, `max_hours`, `natpmp`, `nat`, `ext_ip`, `stun`, `notify` |
 | POST | `/api/upnp/delete` | `{"proto":"UDP","ext":20005}` oder `{"all":true}` |
