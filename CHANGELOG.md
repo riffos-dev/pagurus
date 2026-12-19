@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Cloud 1.108.3
+- **„Kopieren“ geht auch über http://** (Cloud ohne HTTPS): VPN-Relay-Skript, Wandtafel-Adressen und Telegram-Adresse
+  werden jetzt notfalls über ein verstecktes Textfeld kopiert; klappt das nicht, sagt die Cloud es statt still nichts zu tun.
+
 ## Pagurus Cloud 1.108.2
 - **VPN-Relay-Skript läuft auf frisch installiertem Server:** holt vorher die Paketlisten (`apt-get update`) und legt
   `/etc/wireguard` an; ein Fehler bei der Installation bricht das Skript sichtbar ab statt still weiterzulaufen.
