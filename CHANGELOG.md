@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Cloud 1.108.2
+- **VPN-Relay-Skript läuft auf frisch installiertem Server:** holt vorher die Paketlisten (`apt-get update`) und legt
+  `/etc/wireguard` an; ein Fehler bei der Installation bricht das Skript sichtbar ab statt still weiterzulaufen.
+
 ## Pagurus Cloud 1.108.1
 - **Tablets (Türspion-Seite): hängende Verbindung wird neu aufgebaut.** Die Abfrage, über die Klingel, Bewegung
   („hell bei Bewegung“) und Telegram-Nachrichten ankommen, wird nach 35 s ohne Antwort abgebrochen und neu
