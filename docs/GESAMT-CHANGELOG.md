@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 19. Dezember 2026 · 324 Einträge · 29 Tage (20. November 2026 bis 19. Dezember 2026)
+Stand: 19. Dezember 2026 · 325 Einträge · 29 Tage (20. November 2026 bis 19. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 19. Dezember 2026 · 324 Einträge · 29 Tage (20. November 2026 bis 19. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.108.1 | 19. Dezember 2026 |
+| Pagurus Cloud | 1.108.2 | 19. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2857,3 +2857,8 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   gestellt. Vorher konnte eine im WLAN halb abgerissene Verbindung sie für immer anhalten – das Bad-Tablet blieb
   dann trotz Präsenzmelder dunkel, Antippen ging weiter.
 - Wandtafeln: Liste zeigt „verbunden“ bzw. „zuletzt HH:MM“, je nachdem, wann das Tablet zuletzt nachgefragt hat.
+
+#### Pagurus Cloud 1.108.2
+
+- **VPN-Relay-Skript läuft auf frisch installiertem Server:** holt vorher die Paketlisten (`apt-get update`) und legt
+  `/etc/wireguard` an; ein Fehler bei der Installation bricht das Skript sichtbar ab statt still weiterzulaufen.
