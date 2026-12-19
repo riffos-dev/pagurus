@@ -189,7 +189,8 @@ def relay_script(c=None):
         f"PostUp = sysctl -qw net.ipv4.ip_forward=1 || true; {up}", f"PostDown = {down}", "",
         "[Peer]", "# Pagurus Cloud", f"PublicKey = {_key_pub(RELAY_KEY_F)}", f"AllowedIPs = {cip}/32", ""])
     return ("# Auf dem Relay-Server als root einfügen (PuTTY):\n"
-            "apt-get install -y wireguard-tools iptables >/dev/null 2>&1 || true\n"
+            "apt-get update -qq && apt-get install -y -qq wireguard-tools iptables >/dev/null\n"
+            "mkdir -p /etc/wireguard\n"
             "umask 077; cat > /etc/wireguard/riffos.conf <<'RIFFOS'\n" + conf + "RIFFOS\n"
             "systemctl enable --now wg-quick@riffos && systemctl restart wg-quick@riffos && wg show riffos\n"
             f"# Firewall des Servers/Anbieters: UDP {int(r['port'])} und UDP {pp} von außen erlauben.\n")
