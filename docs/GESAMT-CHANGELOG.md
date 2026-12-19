@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 18. Dezember 2026 · 323 Einträge · 28 Tage (20. November 2026 bis 18. Dezember 2026)
+Stand: 19. Dezember 2026 · 324 Einträge · 29 Tage (20. November 2026 bis 19. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 18. Dezember 2026 · 323 Einträge · 28 Tage (20. November 2026 bis 18. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.108.0 | 18. Dezember 2026 |
+| Pagurus Cloud | 1.108.1 | 19. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2847,3 +2847,13 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - **DynDNS mit Cloudflare:** A-Eintrag (ohne Proxy) wird automatisch auf die öffentliche IP gesetzt, Name gilt als
   Adresse von außen; API-Token wird nie ausgegeben.
 - Speichern der VPN-Einstellungen übernimmt keine abgeleiteten Werte (Relay/DynDNS) mehr in die eigenen Einstellungen.
+
+### 19. Dezember 2026
+
+#### Pagurus Cloud 1.108.1
+
+- **Tablets (Türspion-Seite): hängende Verbindung wird neu aufgebaut.** Die Abfrage, über die Klingel, Bewegung
+  („hell bei Bewegung“) und Telegram-Nachrichten ankommen, wird nach 35 s ohne Antwort abgebrochen und neu
+  gestellt. Vorher konnte eine im WLAN halb abgerissene Verbindung sie für immer anhalten – das Bad-Tablet blieb
+  dann trotz Präsenzmelder dunkel, Antippen ging weiter.
+- Wandtafeln: Liste zeigt „verbunden“ bzw. „zuletzt HH:MM“, je nachdem, wann das Tablet zuletzt nachgefragt hat.
