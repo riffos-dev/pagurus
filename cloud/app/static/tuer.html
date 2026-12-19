@@ -232,8 +232,11 @@ let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);t
  if(APP&&APP.admin)APP.admin();else toast(`Tafel „${D?D.name:''}“ · ${location.host}`)}}
 
 // ---- Daten (Long-Poll)
+// Long-Poll mit eigener Zeitgrenze: eine im WLAN haengengebliebene Anfrage (Verbindung halb tot) wird nach 35 s
+// abgebrochen und neu gestellt – sonst kaemen Klingel, Bewegung (hell) und Nachrichten nie mehr an.
 async function poll(){for(;;){
- try{const r=await fetch(`/wd/${TOK}/door?after=${SEQ}&h=${H}&timeout=20`,{cache:'no-store'});
+ const ac=window.AbortController?new AbortController():null,to=ac&&setTimeout(()=>ac.abort(),35000);
+ try{const r=await fetch(`/wd/${TOK}/door?after=${SEQ}&h=${H}&timeout=20`,{cache:'no-store',signal:ac?ac.signal:undefined});clearTimeout(to);
   if(!r.ok)throw new Error(r.status==404?'Tafel unbekannt – in der Cloud eine Wandtafel anlegen und an dieses Gerät binden':'Cloud: HTTP '+r.status);
   const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;RSND=j.radio||[];hausSet(j);
   if(j.wake!=null){if(WK!=null&&j.wake>WK)wake();WK=j.wake}
@@ -241,7 +244,9 @@ async function poll(){for(;;){
   for(const e of j.events||[]){REC.push(e);if(e.kind=='ring'&&e.age<30)ring(e)}
   REC=REC.slice(-8);
   if(!CAM||!D.cams.some(c=>c.id==CAM))CAM=(D.cams[0]||{}).id||'';
-  render()}catch(e){ERR=e.message||'keine Verbindung zur Cloud';render();await new Promise(r=>setTimeout(r,3000))}}}
+  render()}catch(e){clearTimeout(to);if(e&&e.name=='AbortError'){POLLAB=(POLLAB||0)+1;continue}
+  ERR=e.message||'keine Verbindung zur Cloud';render();await new Promise(r=>setTimeout(r,3000))}}}
+let POLLAB=0;
 
 function ring(e){if(D&&D.notuer)return;const cs=e.cams||[];if(cs.length&&D.cams.some(c=>c.id==cs[0]))CAM=cs[0];
  RING={at:Date.now(),name:e.name||'Klingel',ts:e.ts};wake();LAST=Date.now();if(HAUS&&HP.some(x=>x[0]=='tuer'))go('tuer');

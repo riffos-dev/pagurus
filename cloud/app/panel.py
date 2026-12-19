@@ -42,10 +42,13 @@ def bind_ip(bind):
     return (r["ip"] if r else None) or (bind if bind.count(".") == 3 else None)
 
 
+SEEN = {}            # Tafel-ID -> letzte Anfrage an /door (Long-Poll); fehlt = seit Cloud-Start nicht verbunden
+
+
 def all_panels():
     return [{"id": r["id"], "name": r["name"], "token": r["token"], "tiles": json.loads(r["tiles"] or "[]"),
              "control": bool(r["control"]), "bind": r["bind"] or "", "bind_ip": bind_ip(r["bind"]),
-             "pin_set": bool(r["pin"]), "kind": r["kind"] or "", "cfg": aussen_cfg(r) or haus_cfg(r)}
+             "pin_set": bool(r["pin"]), "seen": SEEN.get(r["id"]), "kind": r["kind"] or "", "cfg": aussen_cfg(r) or haus_cfg(r)}
             for r in q("SELECT * FROM panels ORDER BY name")]
 
 

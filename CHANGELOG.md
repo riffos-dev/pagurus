@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.108.1
+- **Tablets (Türspion-Seite): hängende Verbindung wird neu aufgebaut.** Die Abfrage, über die Klingel, Bewegung
+  („hell bei Bewegung“) und Telegram-Nachrichten ankommen, wird nach 35 s ohne Antwort abgebrochen und neu
+  gestellt. Vorher konnte eine im WLAN halb abgerissene Verbindung sie für immer anhalten – das Bad-Tablet blieb
+  dann trotz Präsenzmelder dunkel, Antippen ging weiter.
+- Wandtafeln: Liste zeigt „verbunden“ bzw. „zuletzt HH:MM“, je nachdem, wann das Tablet zuletzt nachgefragt hat.
+
 ## Pagurus Cloud 1.108.0
 - **VPN über Relay-Server (BETA):** Einstellungen → VPN → Relay-Server. Die Cloud baut selbst einen Tunnel zu einem
   eigenen Server mit fester IP (z. B. netcup), der leitet den Client-Port (UDP 51821) an die Cloud weiter – zuhause
