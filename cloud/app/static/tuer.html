@@ -58,7 +58,7 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1rem}
 #keys .b{font-size:2rem;padding:.75rem 0}#keys .ok{background:#2a8a4a;color:#fff}
 #conf{display:none}#conf p{color:var(--m);font-size:1.1rem;margin:.4rem 0 1.2rem}
 #dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s;z-index:9}
-#dim.on{opacity:.93;pointer-events:auto}
+#dim.on{opacity:var(--dimop,.93);pointer-events:auto}
 #aus{display:none}#aus h3{margin:0 0 .5rem;font-size:.8rem;letter-spacing:.08em;color:var(--m);font-weight:600;display:flex;justify-content:space-between}
 #aus h3 span{color:#6fd99a;letter-spacing:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%}
 #aus .ml{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;max-height:9.6rem;overflow-y:auto}
@@ -224,9 +224,12 @@ function toast(t,ms){$('toast').textContent=t;$('toast').style.display='block';c
 const hm=ts=>new Date(ts*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
 
 // ---- Bildschirm: gedimmt nach DIM_S ohne Beruehrung, hell bei Klingel/Beruehrung
+// In der App regelt die App die Hintergrundbeleuchtung (Einstellung „gedimmt in %“). Die schwarze Abdeckung
+// liegt dann nur noch bei 0 % drueber – sonst waere es auch bei 99 % dunkel.
+function dimOpacity(){if(!APP)return .93;let p=null;try{if(APP.dimPct)p=+APP.dimPct()}catch(e){}return p===0?.93:0}
 function wake(){LAST=Date.now();if(DIMMED){DIMMED=false;$('dim').classList.remove('on');try{APP&&APP.hell()}catch(e){}}}
 function idle(){if(D&&D.awake)LAST=Date.now();if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&!$('bov').style.display.includes('flex')&&!$('rsr').style.display.includes('flex')&&!POST.length&&Date.now()-LAST>DIM_S*1000){
- DIMMED=true;if(HAUS&&PAGE!=HP[0][0]){go(HP[0][0]);DIMMED=true}$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
+ DIMMED=true;if(HAUS&&PAGE!=HP[0][0]){go(HP[0][0]);DIMMED=true}$('dim').style.setProperty('--dimop',dimOpacity());$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
 ['touchstart','mousedown','keydown'].forEach(e=>document.addEventListener(e,()=>{if(!DIMMED)LAST=Date.now()},{passive:true,capture:true}));
 let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=5){taps=[];
  if(APP&&APP.admin)APP.admin();else toast(`Tafel „${D?D.name:''}“ · ${location.host}`)}}
