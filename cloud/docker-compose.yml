@@ -56,6 +56,7 @@ services:
       TUYA: ${TUYA:-0}             # Tuya-BLE-Gateway (Bibliotheken im Image)
       MATTER: ${MATTER:-1}         # Matter-Bridge (Dienst matter)
       DENON: ${DENON:-1}           # Denon-/Marantz-Receiver
+      MUSIK: ${MUSIK:-1}           # Musik-Fernbedienung (Navidrome, Radio, HEOS; 7"-Display pagurus-musik)
       MESHCORE: ${MESHCORE:-1}     # MeshCore-Proxy (Funknetz ueber Companion-Knoten per TCP)
       TVGRUSS: ${TVGRUSS:-0}       # TV-Begruessung (Begruessungsbild fuer Fernseher, Einstellungen → TV-Begrüßung)
       FRITZ: ${FRITZ:-1}           # FRITZ!DECT ueber die FRITZ!Box

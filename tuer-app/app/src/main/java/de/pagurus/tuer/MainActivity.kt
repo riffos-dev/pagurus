@@ -397,6 +397,9 @@ class JsBridge(private val a: MainActivity) {
     @JavascriptInterface fun anruf(on: Boolean) = a.runOnUiThread { a.anruf(on) }
     /** Internetradio: Sender abspielen / stoppen, Lautstaerke 0..100, Zustand als JSON (state,name,url,title,err,vol,bt) */
     @JavascriptInterface fun radio(url: String, name: String) = a.runOnUiThread { a.radio.spielen(url, name) }
+    /** Musik-Fernbedienung: einen ganzen Titel spielen (am Ende Zustand „ende“, kein Neuverbinden), anhalten/weiter */
+    @JavascriptInterface fun radioOnce(url: String, name: String) = a.runOnUiThread { a.radio.spielen(url, name, true) }
+    @JavascriptInterface fun radioPause(on: Boolean) = a.runOnUiThread { a.radio.pause(on) }
     @JavascriptInterface fun radioStop() = a.runOnUiThread { a.radio.stopp() }
     @JavascriptInterface fun radioVol(pct: Int) = a.runOnUiThread { a.radio.laut(pct) }
     @JavascriptInterface fun radioState(): String = a.radio.json()

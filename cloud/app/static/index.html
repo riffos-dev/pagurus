@@ -611,6 +611,14 @@ In der FRITZ!Box unter <b>System → FRITZ!Box-Benutzer</b> einen Benutzer mit d
 <div class="row" style="margin-top:8px"><button class="bt g" onclick="dnSave()">Speichern</button><button class="bt g s" onclick="run(loadDn)">Neu laden</button></div>
 <div class="scroll"><table id="dntab" style="margin-top:8px"></table></div></div>
 
+<div data-sg="dev" class="card admin-only" id="mu_card"><div class="row sp"><h2 style="margin:0">Musik-Fernbedienung</h2><span id="mu_st" class="l"></span></div>
+<p class="l">Das 7"-Display <b>RiffOS Musik</b> (ESP32-8048S070) spielt Musik aus <b>Navidrome</b>, Internetradio und HEOS-Favoriten auf dem Denon-Receiver oder auf Tablets mit Radio-Seite (Türspion-App). Das Display braucht eine Wandtafel mit „Schalten erlaubt“, die unter <b>Gerät</b> an das Display gebunden ist (wie beim Türspion). Radiosender kommen aus der Senderliste dieser Tafel.</p>
+<div class="f"><label>Navidrome-Adresse</label><input id="mu_u" placeholder="http://192.168.5.116:4533">
+<label>Benutzer</label><input id="mu_n" autocomplete="off">
+<label>Passwort</label><input id="mu_p" type="password" autocomplete="new-password" placeholder="leer = unverändert"></div>
+<div class="row" style="margin-top:8px"><button class="bt g" onclick="muSave()">Speichern</button><button class="bt g s" onclick="muTest()">Verbindung testen</button></div>
+<div id="mu_t" class="l" style="margin-top:8px"></div></div>
+
 <div data-sg="dev" class="card admin-only" id="wz_card"><div class="row sp"><h2 style="margin:0">WiZ-Lampen und -Steckdosen</h2><span id="wz_st" class="l"></span></div>
 <p class="l">WiZ-Lampen (Farbe, Weißton, dimmbar) und -Steckdosen lokal per WLAN steuern, ohne WiZ-Cloud: an/aus, Helligkeit, Farbe, Weißton, Szenen – auch in Regeln, Szenen, Zeitplänen und über Matter (Alexa, Google, Apple).
 Vorher in der WiZ-App unter <b>Einstellungen → Sicherheit</b> <b>„Lokal zulassen“</b> (ältere App: „Lokale Kommunikation zulassen“) und <b>„Alle Steuerungen zulassen“</b> einschalten.</p>
@@ -1857,7 +1865,7 @@ const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.to
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
 if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadOrph(),loadDn(),loadNt(),loadFl(),loadDr(),loadWg(),loadUp(),loadMc(),loadTvg(),loadBn(),loadVo(),loadZb(),loadRf()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadOrph(),loadDn(),loadMu(),loadNt(),loadFl(),loadDr(),loadWg(),loadUp(),loadMc(),loadTvg(),loadBn(),loadVo(),loadZb(),loadRf()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -2890,6 +2898,12 @@ if(s.output&&h&&!h.err){o+=`<div class="row" style="gap:8px;margin-top:8px;align
 return o}
 function dnSet(id,b){run(async()=>{await api('denon/'+encodeURIComponent(id)+'/set',{method:'POST',body:b});await loadDevs()})}
 async function dnFav(id,el){if(el.dataset.ok)return;el.dataset.ok=1;try{const r=await api('denon/'+encodeURIComponent(id)+'/favorites');el.innerHTML='<option value="">HEOS-Favorit …</option>'+r.favorites.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join('')}catch(e){el.dataset.ok='';toast(e.message||String(e))}}
+let MU=null;async function loadMu(){if(ADDONS.musik===false||!$('mu_card')){if($('mu_card'))$('mu_card').style.display='none';return}MU=await api('musik');muShow()}
+function muShow(){const w=MU;if(!w)return;$('mu_u').value=w.nd_url||'';$('mu_n').value=w.nd_user||'';$('mu_p').value='';
+ $('mu_st').textContent=w.nd_url&&w.nd_user&&w.nd_pass?'Navidrome eingerichtet':'Navidrome nicht eingerichtet';
+ $('mu_t').innerHTML='Ziele: '+(w.targets.length?w.targets.map(t=>`${esc(t.n)} <span class="l">(${t.k=='denon'?'Receiver':'Tablet'}${t.on?'':', nicht erreichbar'})</span>`).join(' · '):'keine – Denon einbinden oder an einer Tafel Radio einschalten')}
+function muSave(){run(async()=>{const b={nd_url:$('mu_u').value.trim(),nd_user:$('mu_n').value.trim()};if($('mu_p').value)b.nd_pass=$('mu_p').value;MU=await api('musik/config',{method:'POST',body:b});muShow()},'Gespeichert')}
+function muTest(){run(async()=>{const r=await api('musik/test',{method:'POST',body:{}});toast(`Navidrome erreichbar – ${r.artists} Künstler`,1)})}
 let DN=null;async function loadDn(){if(ADDONS.denon===false){if($('dn_card'))$('dn_card').style.display='none';return}DN=await api('denon');dnShow()}
 function dnShow(){const w=DN;if(!w||!$('dntab'))return;if(!w.enabled){$('dn_card').style.display='none';return}
 if(!(document.activeElement?.id||'').startsWith('dn_')){$('dn_i').value=w.poll||5;$('dn_mv').value=w.max_vol||70}

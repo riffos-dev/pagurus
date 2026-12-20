@@ -299,6 +299,14 @@ def door_state(p, tok):
         if ic.get("radio"):                              # Internetradio-Seite (Abspielen macht die Tuerspion-App)
             import radio
             st["radio"] = radio.sender(ic)
+        if ic.get("radio"):                              # Musik-Fernbedienung: Befehle an die App (musik.py)
+            try:
+                import musik
+                mc = musik.tab_cmds(p["id"])
+                if mc:
+                    st["mcmd"] = mc
+            except Exception:
+                pass
         if (inner_cfg(p) or {}).get("post"):            # Telegram-Nachrichten mit Quittung (tafelpost.py)
             try:
                 import tafelpost

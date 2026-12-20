@@ -241,7 +241,7 @@ async function poll(){for(;;){
  const ac=window.AbortController?new AbortController():null,to=ac&&setTimeout(()=>ac.abort(),35000);
  try{const r=await fetch(`/wd/${TOK}/door?after=${SEQ}&h=${H}&timeout=20`,{cache:'no-store',signal:ac?ac.signal:undefined});clearTimeout(to);
   if(!r.ok)throw new Error(r.status==404?'Tafel unbekannt – in der Cloud eine Wandtafel anlegen und an dieses Gerät binden':'Cloud: HTTP '+r.status);
-  const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;RSND=j.radio||[];hausSet(j);
+  const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;RSND=j.radio||[];hausSet(j);mCmd(j.mcmd);
   if(j.wake!=null){if(WK!=null&&j.wake>WK)wake();WK=j.wake}
   if(first)REC=j.recent||[];
   for(const e of j.events||[]){REC.push(e);if(e.kind=='ring'&&e.age<30)ring(e)}
@@ -580,6 +580,23 @@ function badHtml(){if(!BS)return `<div class="he">${esc(BERR||'Lade …')}</div>
   <div class="hk">${B(`Betrieb<small>${b.on?'ein':'aus'}</small>`,`bAct('bad_on',${!b.on})`,b.on?'zirk':'')}
    ${fault?B('Störung<small>quittieren</small>',"bAct('bad_boost')",'amber'):B(`Boost<small>${b.boost?(b.rest>0?b.rest+' min':'an'):'aus'}</small>`,"bAct('bad_boost')",b.boost?'boost':'')}</div></div>`)}
  return `<div class="hzb">${out.join('')}</div>`+(BERR?`<div class="he" style="color:var(--e)">${esc(BERR)}</div>`:'')}
+
+// ---- Musik-Fernbedienung (musik.py): Befehle der Cloud in der App ausfuehren, Zustand zurueckmelden
+let MK=null,MREP=0,MLAST='';
+function mCmd(m){if(!m||!APP||!APP.radio||!D||!D.radio)return;
+ if(MK==null){MK=+(localStorage.getItem('mk')||0);if(!MK){MK=m.n;localStorage.setItem('mk',MK);return}}
+ let did=false;for(const c of m.c||[]){if(c.k<=MK)continue;MK=c.k;localStorage.setItem('mk',MK);did=true;
+  try{if(c.a=='play'){if(c.once&&APP.radioOnce)APP.radioOnce(c.u,c.n);else APP.radio(c.u,c.n)}
+   else if(c.a=='stop')APP.radioStop();
+   else if(c.a=='pause'){if(APP.radioPause)APP.radioPause(true);else APP.radioStop()}
+   else if(c.a=='resume'){if(APP.radioPause)APP.radioPause(false)}
+   else if(c.a=='vol')APP.radioVol(+c.v)}catch(e){}}
+ if(did){MREP=Date.now()+15000;setTimeout(mRep,600)}}
+async function mRep(){if(!APP||!APP.radioState||!D||!D.radio)return;let st;try{st=JSON.parse(APP.radioState())||{}}catch(e){return}
+ const k=JSON.stringify(st);if(k==MLAST&&Date.now()-(mRep.at||0)<30000)return;MLAST=k;mRep.at=Date.now();
+ try{await fetch(`/wd/${TOK}/musik/rep`,{method:'POST',headers:{'Content-Type':'application/json'},body:k})}catch(e){}}
+setInterval(()=>{if(!APP||!APP.radioState||!D||!D.radio)return;let s='';try{s=(JSON.parse(APP.radioState())||{}).state}catch(e){}
+ if(s&&s!='aus'||Date.now()<MREP)mRep();else if(Date.now()-(mRep.at||0)>30000)mRep()},2000);
 
 // ---- Radio: Senderliste aus der Cloud (Tafel-Einstellung), Abspielen nativ in der Türspion-App (APP.radio …)
 let RSND=[],REDIT=false,RST={},RKEY='',RRES=[];
