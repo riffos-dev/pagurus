@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.108.4 + Türspion-App 1.3.2
+- **Tablets: „gedimmt“-Helligkeit wirkt wieder.** Die Türspion-Seite legte beim Dimmen immer eine fast schwarze
+  Abdeckung (93 %) über den Bildschirm – egal was in der App unter „Helligkeit hell / gedimmt in %“ eingestellt war.
+  Auch bei 99 % war es deshalb dunkel. Läuft die Seite in der App, regelt jetzt nur noch die App die
+  Hintergrundbeleuchtung; die schwarze Abdeckung kommt nur noch bei „gedimmt 0 %“ (App 1.3.2 meldet den Wert der
+  Seite). Im normalen Browser bleibt es wie bisher.
+
 ## Pagurus Cloud 1.108.3
 - **„Kopieren“ geht auch über http://** (Cloud ohne HTTPS): VPN-Relay-Skript, Wandtafel-Adressen und Telegram-Adresse
   werden jetzt notfalls über ein verstecktes Textfeld kopiert; klappt das nicht, sagt die Cloud es statt still nichts zu tun.

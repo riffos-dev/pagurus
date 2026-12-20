@@ -377,6 +377,8 @@ class JsBridge(private val a: MainActivity) {
     private val cfg = Config(a)
     @JavascriptInterface fun hell() = a.runOnUiThread { a.helligkeit(cfg.hell) }
     @JavascriptInterface fun dunkel() = a.runOnUiThread { a.helligkeit(cfg.dunkel) }
+    /** eingestellte Helligkeit „gedimmt“ in % (die Seite legt nur bei 0 % eine schwarze Abdeckung drueber) */
+    @JavascriptInterface fun dimPct(): Int = cfg.dunkel
     @JavascriptInterface fun klingel(name: String) = a.runOnUiThread { a.klingel() }
     @JavascriptInterface fun admin() = a.runOnUiThread { a.adminFragen() }
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
