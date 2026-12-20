@@ -39,12 +39,12 @@ _alerted = {}
 HOOK_SKIP = ("fritz-", "wiz-", "denon-", "victron-", "elevate-", "tuya", "nuki", "blu-", "shellyblu", "zb-", "rtl-")
 DEFAULTS = {"mode": "off", "iface": "", "net": "", "gateway": "", "pool": "", "dns": "", "domain": "lan",
             "lease_h": 24, "upstream": "", "dns_on": True, "probe": True, "auto_fix": True, "server_ip": "",
-            "dns2": False, "ntp_opt": True, "name": "Gerätenetz"}
+            "dns2": False, "ntp_opt": True, "name": "Gerätenetz", "hosts": ""}
 # weitere Netze (Setting dhcp_nets, Liste): nur die Werte eines Bereichs, der Rest (Domain, DNS weiter an …) gilt fuer alle
 NET_DEFAULTS = {"key": "", "name": "", "mode": "off", "iface": "", "net": "", "gateway": "", "pool": "", "dns": "",
                 "lease_h": 24, "ntp_opt": True, "relay": False}
 SCOPE_KEYS = ("name", "mode", "iface", "net", "gateway", "pool", "dns", "lease_h", "ntp_opt", "relay")
-GLOBAL_KEYS = ("domain", "upstream", "dns_on", "probe", "auto_fix", "dns2")
+GLOBAL_KEYS = ("domain", "upstream", "dns_on", "probe", "auto_fix", "dns2", "hosts")
 
 
 def need(request, role):
@@ -189,6 +189,30 @@ def _ips(text):
     return out
 
 
+def hosts_list(text):
+    """Eigene DNS-Namen, je Zeile „name IP“ oder „IP name …“ (wie hosts-Datei), # = Kommentar.
+    Wirft ValueError mit Zeilennummer bei Fehlern."""
+    out, seen = [], set()
+    for no, line in enumerate(str(text or "").splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        ws = line.replace(",", " ").split()
+        ips = [w for w in ws if re.match(r"^\d+\.\d+\.\d+\.\d+$", w)]
+        nms = [w for w in ws if w not in ips]
+        if len(ips) != 1 or not nms:
+            raise ValueError(f"Eigene Namen, Zeile {no}: „Name IP“ erwartet")
+        ip = str(ipaddress.IPv4Address(ips[0]))
+        for nm in nms:
+            nm = nm.lower().rstrip(".")
+            if not re.match(r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", nm):
+                raise ValueError(f"Eigene Namen, Zeile {no}: „{nm}“ ist kein gültiger Name")
+            if nm not in seen:
+                seen.add(nm)
+                out.append({"name": nm, "ip": ip})
+    return out
+
+
 # ======================= Namen und feste Adressen =======================
 def _devices():
     """Geraete der Cloud mit MAC (ohne Zweitkanaele)."""
@@ -276,6 +300,14 @@ def _pool_of(sc):
         return []
 
 
+def _hosts_ok(c):
+    try:
+        hosts_list(c.get("hosts"))
+        return True
+    except ValueError:
+        return False
+
+
 def write_config(force_probe=False):
     """data/net/config.json fuer den DHCP-Dienst schreiben (nur bei Aenderung, Zaehler rev).
     Hauptnetz auf oberster Ebene (wie bis 1.84 – ein aelterer Dienst arbeitet damit weiter), weitere unter scopes."""
@@ -306,7 +338,7 @@ def write_config(force_probe=False):
            "lease": int(float(c.get("lease_h") or 24) * 3600), "upstream": upstream, "dns_on": bool(c["dns_on"]),
            "probe": bool(c["probe"]), "server_ip": c.get("server_ip") or "",
            "reservations": rlist("", n),
-           "records": records, "probe_req": setting("dhcp_probe_req", 0),
+           "records": records, "hosts": hosts_list(c.get("hosts")) if _hosts_ok(c) else [], "probe_req": setting("dhcp_probe_req", 0),
            "ntp": [server_ip] if c.get("ntp_opt", True) and server_ip and (st.get("ntp") or {}).get("listen") else [],
            "scopes": []}
     for sc in scs[1:]:
@@ -598,6 +630,9 @@ async def api_cfg(request: Request):
     try:
         if "domain" in d:
             c["domain"] = ".".join(label(x) for x in str(d["domain"]).split(".") if label(x)) or "lan"
+        if "hosts" in d:
+            hosts_list(d["hosts"])
+            c["hosts"] = str(d["hosts"] or "").strip()[:8000]
         if "upstream" in d:
             _ips(d["upstream"])
             c["upstream"] = str(d["upstream"] or "").strip()

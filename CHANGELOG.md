@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.109.0 (DHCP/DNS-Dienst 1.4.0)
+- **Eigene DNS-Namen (Split-DNS):** Netz → Für alle Netze → „Eigene Namen“, je Zeile Name und IP wie in einer
+  hosts-Datei (z. B. `mail.noratech.de 192.168.5.121`). Geräte, die Pagurus als DNS nutzen, bekommen für diese Namen
+  die interne Adresse statt der öffentlichen – nötig für eigene Server hinter NAT ohne Hairpin. Nur die A-Abfrage
+  kommt von Pagurus (AAAA leer), MX/TXT usw. weiter von außen. Rückwärtsauflösung der IP liefert den Namen.
+  Namen ohne Punkt gelten wie bisher unter der eigenen Domain. Der DHCP-Dienst wird beim Update neu gebaut.
+
 ## Pagurus Cloud 1.108.4 + Türspion-App 1.3.2
 - **Tablets: „gedimmt“-Helligkeit wirkt wieder.** Die Türspion-Seite legte beim Dimmen immer eine fast schwarze
   Abdeckung (93 %) über den Bildschirm – egal was in der App unter „Helligkeit hell / gedimmt in %“ eingestellt war.

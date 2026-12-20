@@ -52,7 +52,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CFG_F = DATA / "config.json"
 STATE_F = DATA / "state.json"
@@ -131,6 +131,11 @@ def clean_host(h):
     while "--" in h:
         h = h.replace("--", "-")
     return h[:63]
+
+
+def clean_fqdn(h):
+    parts = [clean_host(x) for x in str(h or "").lower().strip().rstrip(".").split(".")]
+    return ".".join(parts)[:253] if parts and all(parts) else ""
 
 
 # ======================= Netzwerkkarten =======================
@@ -316,7 +321,17 @@ def load_cfg():
         nm = clean_host(r.get("name"))
         if nm and _ip_ok(r.get("ip")) and nm not in names:
             names[nm] = r["ip"]
+    hosts = {}                                  # eigene Namen mit Punkt (z. B. mail.noratech.de → interne IP)
+    for r in raw.get("hosts") or []:
+        nm = clean_fqdn(r.get("name"))
+        if not nm or not _ip_ok(r.get("ip")):
+            continue
+        if "." in nm:
+            hosts.setdefault(nm, r["ip"])
+        else:
+            names.setdefault(nm, r["ip"])
     c["names"] = names
+    c["hosts"] = hosts
     c["probe_req"] = raw.get("probe_req", 0)
     for s in raw.get("seed") or []:            # uebernommene Leases (z. B. aus Technitium), Netz nach Adresse
         m = norm_mac(s.get("mac"))
@@ -1025,6 +1040,7 @@ def dns_local(q):
     name = name.lower().rstrip(".")
     dom = C.get("domain") or "lan"
     names = _names()
+    hosts = C.get("hosts") or {}
     if name.endswith(".in-addr.arpa") and qtype in (12, 255):
         parts = name[:-13].split(".")
         if len(parts) == 4:
@@ -1032,7 +1048,18 @@ def dns_local(q):
             hit = sorted(n for n, a in names.items() if a == ip)
             if hit:
                 return _reply(q, qend, 0, [(12, _enc_name(f"{hit[0]}.{dom}"))])
+            hit = sorted(n for n, a in hosts.items() if a == ip)
+            if hit:
+                return _reply(q, qend, 0, [(12, _enc_name(hit[0]))])
         return None
+    if name in hosts:                                       # eigener Name (Split-DNS): A von hier, Rest weiter
+        if qtype in (1, 255):
+            S["dns"]["local"] += 1
+            return _reply(q, qend, 0, [(1, socket.inet_aton(hosts[name]))])
+        if qtype in (28, 65):                               # AAAA/HTTPS leer → Geräte nehmen die interne IPv4
+            S["dns"]["local"] += 1
+            return _reply(q, qend, 0)
+        return None                                         # MX, TXT … von außen
     short = None
     if name == dom:
         return _reply(q, qend, 0)

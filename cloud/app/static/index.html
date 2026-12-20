@@ -361,6 +361,7 @@ Beispiele: „Licht Küche an“, „Stehlampe auf 40 Prozent“, „Rollos im W
 <h3 style="margin:14px 0 4px;font-size:15px">Für alle Netze</h3>
 <div class="f"><label>Domain</label><input id="nt_dom" placeholder="lan">
 <label>DNS weiter an</label><input id="nt_up" placeholder="z. B. 1.1.1.1, 9.9.9.9 (leer = Gateway)">
+<label>Eigene Namen</label><div><textarea id="nt_hosts" rows="3" style="width:100%" placeholder="mail.example.de 192.168.5.121"></textarea><div class="l">Je Zeile Name und IP (wie hosts-Datei). Geräte bekommen dafür die interne Adresse statt der öffentlichen (z. B. eigener Mailserver ohne Hairpin-NAT). Gilt nur für die A-Abfrage, MX/TXT kommen weiter von außen.</div></div>
 <label>Optionen</label><div><label class="ck" style="display:block"><input type="checkbox" id="nt_dnson" style="width:auto"> DNS-Server an (Namen der Geräte)</label>
 <label class="ck" style="display:block"><input type="checkbox" id="nt_probe" style="width:auto"> regelmäßig auf fremde DHCP-Server prüfen</label>
 <label class="ck" style="display:block"><input type="checkbox" id="nt_auto" style="width:auto"> Geräte der Cloud automatisch fest (aktuelle Adresse)</label>
@@ -2072,7 +2073,7 @@ $('nt_info').innerHTML=h+'</div>';
 $('nt_relayw').style.display=N.key?'':'none';$('nt_deln').style.display=N.key?'':'none';$('nt_allw').style.display=multi?'':'none';
 if(!mine){$('nt_name').value=N.name||'';$('nt_net').value=c.net||'';$('nt_gw').value=c.gateway||'';$('nt_pool').value=c.pool||'';$('nt_lease').value=num(c.lease_h||24,c.lease_h%1?1:0);$('nt_dns').value=c.dns||'';$('nt_ntpo').checked=c.ntp_opt!==false;$('nt_relay').checked=!!c.relay;
 $('nt_net').placeholder=N.key?'z. B. 192.168.5.0/24':'192.168.3.0/24';
-$('nt_dom').value=g.domain||'lan';$('nt_up').value=g.upstream||'';
+$('nt_dom').value=g.domain||'lan';$('nt_up').value=g.upstream||'';$('nt_hosts').value=g.hosts||'';
 $('nt_dnson').checked=g.dns_on!==false;$('nt_probe').checked=g.probe!==false;$('nt_auto').checked=g.auto_fix!==false;$('nt_dns2').checked=!!g.dns2;
 const ifs=(st.ifaces||[]).filter(x=>x.ip);$('nt_if').innerHTML=`<option value="">automatisch${ns.iface_eff?' ('+esc(ns.iface_eff)+')':''}</option>`+ifs.map(x=>`<option value="${esc(x.name)}" ${x.name==c.iface?'selected':''}>${esc(x.name)} · ${esc(x.ip)} (${esc(x.net||'')})</option>`).join('')+(c.iface&&!ifs.find(x=>x.name==c.iface)?`<option value="${esc(c.iface)}" selected>${esc(c.iface)} (fehlt)</option>`:'')}
 $('nt_log').innerHTML=(v.log||[]).map(e=>`<div><span class="l">${dt(e[0])}</span> ${esc(e[1])}</div>`).join('')||'<span class="l">leer</span>';
@@ -2089,7 +2090,7 @@ return `<tr><td><code>${esc(r.fixed||r.ip||'–')}</code>${r.fixed?' <span class
 function ntMode(m){const N=ntCur();if(m=='on'&&!confirm(`Pagurus vergibt jetzt Adressen im Netz ${N.name}${N.cfg&&N.cfg.net?' ('+N.cfg.net+')':''}. Antwortet dort noch ein anderer DHCP-Server (z. B. der Router), bleibt Pagurus stumm, bis er aus ist. Weiter?`))return;
 run(async()=>{NT=await api('dhcp/config',{method:'POST',body:{scope:N.key,mode:m}});ntShow()},{off:'Aus',watch:'Liest nur mit',on:'Aktiv'}[m])}
 function ntSave(){const N=ntCur();const b={scope:N.key,name:$('nt_name').value,net:$('nt_net').value,iface:$('nt_if').value,gateway:$('nt_gw').value,pool:$('nt_pool').value,lease_h:$('nt_lease').value,dns:$('nt_dns').value,ntp_opt:$('nt_ntpo').checked,
-domain:$('nt_dom').value,upstream:$('nt_up').value,dns_on:$('nt_dnson').checked,probe:$('nt_probe').checked,auto_fix:$('nt_auto').checked,dns2:$('nt_dns2').checked};if(N.key)b.relay=$('nt_relay').checked;
+domain:$('nt_dom').value,upstream:$('nt_up').value,hosts:$('nt_hosts').value,dns_on:$('nt_dnson').checked,probe:$('nt_probe').checked,auto_fix:$('nt_auto').checked,dns2:$('nt_dns2').checked};if(N.key)b.relay=$('nt_relay').checked;
 run(async()=>{NT=await api('dhcp/config',{method:'POST',body:b});ntShow()},'Gespeichert')}
 function ntNetAdd(){dlg(`<h2>Weiteres Netz</h2><div class="f"><label>Name</label><input id="nn_name" placeholder="z. B. VLAN 5"><label>Netz</label><input id="nn_net" placeholder="192.168.5.0/24"><label>Gateway</label><input id="nn_gw" placeholder="leer = .1 im Netz"></div>
 <p class="l">Startet mit Betriebsart <b>Aus</b>. Der Dienst braucht ein Bein im Netz (zweite Karte, <code>DHCP2_PARENT</code>/<code>DHCP2_IP</code> in der .env) oder ein DHCP-Relay im Router. Danach: Nur mitlesen → Aktiv, im Router den DHCP für dieses Netz aus.</p>
