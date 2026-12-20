@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.111.1 (BETA)
+- Musik-Fernbedienung/Google Cast: Geräte mit fester Lautstärke (z. B. Google TV Streamer per HDMI am Verstärker)
+  ließen sich nicht leiser/lauter stellen. Dann regelt die Cloud jetzt die Lautstärke des Streams selbst.
+  Einstellungen zeigen je Cast-Gerät den Zustand (Lautstärke-Art, Verbindung).
+
 ## Pagurus Cloud 1.111.0 (BETA)
 - **Musik-Fernbedienung: Google Cast als Ziel.** Chromecast, Google TV Streamer, Nest Audio/Mini und Geräte mit
   „Chromecast built-in“ (z. B. ein Streamer am Verstärker) spielen jetzt Radio und Navidrome-Titel direkt – mit
