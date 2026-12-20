@@ -64,7 +64,8 @@ static lv_obj_t *pNow, *pList;
 static lv_obj_t* nav[5];
 // Jetzt
 static lv_obj_t *cBox, *imgCover, *lNoCover, *lSrc, *lTitle, *lArtist, *lAlbum;
-static lv_obj_t *progBg, *progFill, *lPos, *lDur;
+static lv_obj_t *progBg, *progFill, *lPos, *lDur, *seekZone;
+static bool seekDrag = false;
 static lv_obj_t *bPrev, *bPlay, *bNext, *bPower, *bInput, *bMute, *bVolDn, *bVolUp, *volTrack, *volFill, *volKnob, *lVol;
 // Liste
 static lv_obj_t *bBack, *lListT, *bSearch, *listBox, *lListMsg;
@@ -220,6 +221,34 @@ static void onVolTouch(lv_event_t* e) {
   }
 }
 
+// Suchlauf: Fortschrittsbalken antippen/ziehen, beim Loslassen springt die Cloud an die Stelle
+static void onSeek(lv_event_t* e) {
+  lv_event_code_t c = lv_event_get_code(e);
+  lv_indev_t* in = lv_indev_get_act();
+  if (!in) return;
+  tuerDataLock();
+  int d = tuerData().now.d;
+  tuerDataUnlock();
+  if (d <= 0) return;
+  lv_point_t p; lv_indev_get_point(in, &p);
+  lv_area_t a; lv_obj_get_coords(progBg, &a);
+  int w = a.x2 - a.x1 + 1;
+  int sec = constrain((int)((long)(p.x - a.x1) * d / max(1, w)), 0, d);
+  if (c == LV_EVENT_PRESSED || c == LV_EVENT_PRESSING) {
+    seekDrag = true;
+    setText(lPos, mmss(sec));
+    lv_obj_set_width(progFill, max(8, (int)((long)sec * w / d)));
+  } else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) {
+    seekDrag = false;
+    if (canAct()) {
+      tuerDataLock();
+      tuerData().now.pos = sec; tuerData().now.posAt = millis();
+      tuerDataUnlock();
+      musikAct("seek", String(sec), -1, false, true);
+    }
+  }
+}
+
 static void buildNow() {
   pNow = box(scr, 0, TOP_H, G_W, NAV_Y - TOP_H, BG, 0);
   cBox = box(pNow, 20, 8, M_COVER, M_COVER, CARD, 16);
@@ -247,6 +276,14 @@ static void buildNow() {
   lPos = label(pNow, &m_r18, MUTED, X, 176);
   lDur = label(pNow, &m_r18, MUTED, X + W - 80, 176, 80);
   lv_obj_set_style_text_align(lDur, LV_TEXT_ALIGN_RIGHT, 0);
+  seekZone = box(pNow, X - 10, 150, W + 20, 50, BG, 0);       // grosse Tippflaeche um den Balken
+  lv_obj_set_style_bg_opa(seekZone, LV_OPA_TRANSP, 0);
+  lv_obj_add_flag(seekZone, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_clear_flag(seekZone, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+  lv_obj_add_event_cb(seekZone, onSeek, LV_EVENT_PRESSED, nullptr);
+  lv_obj_add_event_cb(seekZone, onSeek, LV_EVENT_PRESSING, nullptr);
+  lv_obj_add_event_cb(seekZone, onSeek, LV_EVENT_RELEASED, nullptr);
+  lv_obj_add_event_cb(seekZone, onSeek, LV_EVENT_PRESS_LOST, nullptr);
 
   bPrev = button(pNow, I_PREV, X, 210, 100, 76, onPrev, CARD2, &m_i40);
   bPlay = button(pNow, I_PLAY, X + 112, 204, 136, 88, onPlay, BLUE, &m_i64);
@@ -308,7 +345,7 @@ static void renderNow() {
   setText(lTitle, t);
   setText(lArtist, n.a);
   setText(lAlbum, n.al);
-  show(progBg, n.d > 0); show(lPos, n.d > 0); show(lDur, n.d > 0);
+  show(progBg, n.d > 0); show(lPos, n.d > 0); show(lDur, n.d > 0); show(seekZone, n.d > 0);
   setText(lDur, n.d ? mmss(n.d) : String(""));
   btnText(bPlay, n.state == "play" ? I_PAUSE : I_PLAY);
   bool on = n.power || !isD;
@@ -327,7 +364,7 @@ static void renderPos() {
   tuerDataLock();
   MNow n = tuerData().now;
   tuerDataUnlock();
-  if (n.d <= 0) return;
+  if (n.d <= 0 || seekDrag) return;
   int pos = n.pos + (n.state == "play" ? (int)((millis() - n.posAt) / 1000) : 0);
   pos = constrain(pos, 0, n.d);
   setText(lPos, mmss(pos));
