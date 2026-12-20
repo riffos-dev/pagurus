@@ -123,6 +123,11 @@ def _song(s):
 
 
 def album_songs(aid):
+    """Titel eines Albums – oder einer Wiedergabeliste (ID „pl:<id>“, die Anzeige behandelt sie wie ein Album)."""
+    if aid.startswith("pl:"):
+        pl = nd("getPlaylist", ttl=30, id=aid[3:]).get("playlist") or {}
+        al = {"name": pl.get("name") or "Wiedergabeliste", "artist": "", "coverArt": pl.get("coverArt") or ""}
+        return [_song(s) for s in pl.get("entry") or []][:MAX_QUEUE], al
     al = nd("getAlbum", ttl=300, id=aid).get("album") or {}
     return [_song(s) for s in al.get("song") or []], al
 
@@ -660,6 +665,7 @@ def listing(pnl, kind, id_="", text="", off=0):
     elif kind == "lib":
         title = "Bibliothek"
         items = [_it("random", "Zufallsmix", "100 zufällige Titel", k="random"),
+                 _it("playlists", "Wiedergabelisten", k="albums"),
                  _it("newest", "Neue Alben", k="albums"), _it("frequent", "Oft gehört", k="albums"),
                  _it("recent", "Zuletzt gehört", k="albums"), _it("artists", "Künstler A–Z", k="artists"),
                  _it("alphabeticalByName", "Alben A–Z", k="albums"), _it("search", "Suchen …", k="search")]
@@ -670,6 +676,13 @@ def listing(pnl, kind, id_="", text="", off=0):
                 items.append(_it(a["id"], a.get("name") or "", f"{a.get('albumCount') or 0} Alben",
                                  "n" + (a.get("coverArt") or a["id"]), "artist"))
         title = "Künstler"
+    elif kind == "albums" and id_ == "playlists":          # Wiedergabelisten (oeffnen wie ein Album)
+        r = nd("getPlaylists", ttl=30).get("playlists", {}).get("playlist") or []
+        items = [_it("pl:" + x["id"], x.get("name") or "", f"{x.get('songCount') or 0} Titel" +
+                     (f" · {int(x['duration']) // 3600}:{int(x['duration']) % 3600 // 60:02d} h" if int(x.get("duration") or 0) >= 3600
+                      else f" · {_fmt_d(x.get('duration'))}" if x.get("duration") else ""),
+                     "n" + x["coverArt"] if x.get("coverArt") else "", "album") for x in r]
+        title = "Wiedergabelisten"
     elif kind == "albums":
         typ = id_ if id_ in ("newest", "frequent", "recent", "alphabeticalByName", "random", "starred") else "newest"
         r = nd("getAlbumList2", ttl=60, type=typ, size=PAGE, offset=off).get("albumList2", {}).get("album") or []
@@ -688,7 +701,8 @@ def listing(pnl, kind, id_="", text="", off=0):
     elif kind == "album":
         songs, al = album_songs(id_)
         title = al.get("name") or "Album"
-        items = [_it("shuffle:" + id_, "Album gemischt", al.get("artist") or "", k="shuffle")]
+        items = [_it("shuffle:" + id_, "Liste gemischt" if id_.startswith("pl:") else "Album gemischt",
+                     al.get("artist") or "", k="shuffle")]
         items += [_it(f"{id_}:{i}", s["t"], " · ".join(x for x in (s["a"] if s["a"] != al.get("artist") else "", _fmt_d(s["d"])) if x), k="track")
                   for i, s in enumerate(songs)]
     elif kind == "search":

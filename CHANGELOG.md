@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.115.0 (BETA)
+- **Musik-Fernbedienung: Wiedergabelisten.** Unter Bibliothek → *Wiedergabelisten* stehen die Navidrome-Listen
+  (mit Titelzahl, Dauer, Cover). Eine Liste öffnet sich wie ein Album: ganz abspielen, gemischt oder ab einem Titel.
+  Kein Firmware-Update nötig.
+
 ## Pagurus Cloud 1.114.0 (BETA) + Musik-Fernbedienung test3
 - **Suchlauf:** Bei Titeln aus Navidrome den Fortschrittsbalken am Display antippen oder ziehen – der Titel springt an
   die Stelle. Die Cloud startet den Titel ab dieser Sekunde neu (Navidrome `timeOffset`), das klappt so auf allen
