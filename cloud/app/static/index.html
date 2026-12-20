@@ -617,6 +617,10 @@ In der FRITZ!Box unter <b>System → FRITZ!Box-Benutzer</b> einen Benutzer mit d
 <label>Benutzer</label><input id="mu_n" autocomplete="off">
 <label>Passwort</label><input id="mu_p" type="password" autocomplete="new-password" placeholder="leer = unverändert"></div>
 <div class="row" style="margin-top:8px"><button class="bt g" onclick="muSave()">Speichern</button><button class="bt g s" onclick="muTest()">Verbindung testen</button></div>
+<div class="f" style="margin-top:10px"><label>Google Cast (Chromecast, Google TV Streamer, Nest) – je Zeile „Name | IP“</label><textarea id="mu_c" rows="3" placeholder="Esszimmer | 192.168.5.50"></textarea>
+<label>Suchen in Netzen</label><input id="mu_cn" value="192.168.3, 192.168.5"></div>
+<div class="row" style="margin-top:8px"><button class="bt g" onclick="muCast()">Cast-Geräte speichern</button><button class="bt g s" onclick="muScan()">Suchen</button></div>
+<div id="mu_cs" class="l" style="margin-top:6px"></div>
 <div id="mu_t" class="l" style="margin-top:8px"></div></div>
 
 <div data-sg="dev" class="card admin-only" id="wz_card"><div class="row sp"><h2 style="margin:0">WiZ-Lampen und -Steckdosen</h2><span id="wz_st" class="l"></span></div>
@@ -2901,8 +2905,12 @@ async function dnFav(id,el){if(el.dataset.ok)return;el.dataset.ok=1;try{const r=
 let MU=null;async function loadMu(){if(ADDONS.musik===false||!$('mu_card')){if($('mu_card'))$('mu_card').style.display='none';return}MU=await api('musik');muShow()}
 function muShow(){const w=MU;if(!w)return;$('mu_u').value=w.nd_url||'';$('mu_n').value=w.nd_user||'';$('mu_p').value='';
  $('mu_st').textContent=w.nd_url&&w.nd_user&&w.nd_pass?'Navidrome eingerichtet':'Navidrome nicht eingerichtet';
- $('mu_t').innerHTML='Ziele: '+(w.targets.length?w.targets.map(t=>`${esc(t.n)} <span class="l">(${t.k=='denon'?'Receiver':'Tablet'}${t.on?'':', nicht erreichbar'})</span>`).join(' · '):'keine – Denon einbinden oder an einer Tafel Radio einschalten')}
+ $('mu_c').value=(w.cast||[]).map(x=>x.n+' | '+x.ip).join('\n');$('mu_t').innerHTML='Ziele: '+(w.targets.length?w.targets.map(t=>`${esc(t.n)} <span class="l">(${t.k=='denon'?'Receiver':t.k=='cast'?'Google Cast':'Tablet'}${t.on?'':', nicht erreichbar'})</span>`).join(' · '):'keine – Denon einbinden oder an einer Tafel Radio einschalten')}
 function muSave(){run(async()=>{const b={nd_url:$('mu_u').value.trim(),nd_user:$('mu_n').value.trim()};if($('mu_p').value)b.nd_pass=$('mu_p').value;MU=await api('musik/config',{method:'POST',body:b});muShow()},'Gespeichert')}
+function muCast(){run(async()=>{const c=$('mu_c').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split('|').map(x=>x.trim());return p.length>1?{n:p[0],ip:p[1]}:{ip:p[0],n:''}});MU=await api('musik/config',{method:'POST',body:{cast:c}});muShow()},'Gespeichert')}
+function muScan(){run(async()=>{$('mu_cs').textContent='Suche läuft …';const r=await api('musik/castscan',{method:'POST',body:{nets:$('mu_cn').value.split(',').map(x=>x.trim()).filter(Boolean)}});
+ if(!r.found.length){$('mu_cs').textContent='Nichts gefunden';return}$('mu_cs').textContent='Gefunden: '+r.found.map(x=>x.n+' ('+x.ip+(x.model?', '+x.model:'')+')').join(' · ');
+ const have=$('mu_c').value.trim();const add=r.found.filter(x=>!x.added&&!have.includes(x.ip)).map(x=>x.n+' | '+x.ip);if(add.length)$('mu_c').value=(have?have+'\n':'')+add.join('\n')})}
 function muTest(){run(async()=>{const r=await api('musik/test',{method:'POST',body:{}});toast(`Navidrome erreichbar – ${r.artists} Künstler`,1)})}
 let DN=null;async function loadDn(){if(ADDONS.denon===false){if($('dn_card'))$('dn_card').style.display='none';return}DN=await api('denon');dnShow()}
 function dnShow(){const w=DN;if(!w||!$('dntab'))return;if(!w.enabled){$('dn_card').style.display='none';return}
