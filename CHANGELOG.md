@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.109.1 (DHCP/DNS-Dienst 1.4.1)
+- **DNSSEC über das Pagurus-DNS geht wieder:** Abfragen nach einzelnen Wörtern wie `com` (DS/DNSKEY für die
+  DNSSEC-Prüfung) beantwortete der Dienst mit „gibt es nicht“, weil er sie für Gerätenamen hielt. Prüfende Resolver
+  (z. B. ein Mailserver wie Stalwart) brachen dann mit „DNSSEC validation failed“ ab. Einzelne Wörter beantwortet
+  der Dienst jetzt nur noch für A/AAAA/ANY oder bekannte Namen selbst, alles andere geht nach außen.
+
 ## Pagurus Cloud 1.109.0 (DHCP/DNS-Dienst 1.4.0)
 - **Eigene DNS-Namen (Split-DNS):** Netz → Für alle Netze → „Eigene Namen“, je Zeile Name und IP wie in einer
   hosts-Datei (z. B. `mail.noratech.de 192.168.5.121`). Geräte, die Pagurus als DNS nutzen, bekommen für diese Namen

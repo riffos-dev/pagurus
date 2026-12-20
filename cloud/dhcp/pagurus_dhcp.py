@@ -52,7 +52,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CFG_F = DATA / "config.json"
 STATE_F = DATA / "state.json"
@@ -1065,9 +1065,9 @@ def dns_local(q):
         return _reply(q, qend, 0)
     if name.endswith("." + dom):
         short = name[:-len(dom) - 1]
-    elif "." not in name and name:
-        short = name
-    if short is None:
+    elif "." not in name and name and (qtype in (1, 28, 255) or name in names):
+        short = name                                        # einzelnes Wort: nur A/AAAA/ANY lokal
+    if short is None:                                       # (DS/DNSKEY für „com“ usw. → weiter, sonst DNSSEC kaputt)
         return None
     ip = names.get(short)
     if not ip:
