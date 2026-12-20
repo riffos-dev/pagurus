@@ -550,6 +550,8 @@ Beispiele: „Licht Küche an“, „Stehlampe auf 40 Prozent“, „Rollos im W
 <div id="fl_kpi" class="row" style="gap:22px;flex-wrap:wrap;margin:6px 0 4px"></div>
 <div id="fl_chart" style="position:relative;margin-top:6px"></div>
 <div id="fl_tops" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:12px"></div></div>
+<div data-sg="flt" class="card admin-only"><h2>Gesperrte Seiten exportieren</h2><p class="l" style="margin:0 0 10px">Alle gesperrten Domains mit Anzahl, Liste und Gerät – als Textdatei zum Hochladen in eine KI (Fehlalarme finden, Geräte prüfen) oder als CSV für Excel. Bis zu 14 Tage, Stand höchstens 5 Minuten alt.</p>
+<div class="row" style="flex-wrap:wrap;gap:8px"><select id="fl_xd"><option value="1">heute</option><option value="3" selected>3 Tage</option><option value="7">7 Tage</option><option value="14">14 Tage</option></select><button class="bt s" onclick="flExport('txt')">Textdatei (für KI)</button><button class="bt g s" onclick="flExport('csv')">CSV (Excel)</button></div></div>
 
 <div data-sg="flt" class="card admin-only"><div class="row sp"><h2 style="margin:0">Filterlisten</h2><div class="row" style="flex-wrap:wrap"><button class="bt g s" onclick="flListDlg()">Eigene Liste …</button><button class="bt s" id="fl_updb" onclick="flUpdate()">Jetzt aktualisieren</button></div></div>
 <p class="l">Formate: AdGuard/Adblock (<code>||domain^</code>, Ausnahmen <code>@@||domain^</code>), Hosts (<code>0.0.0.0 domain</code>) oder eine Domain je Zeile. Regex und Platzhalter mitten im Namen werden übersprungen.</p>
@@ -2222,6 +2224,8 @@ function flPause(m){run(async()=>{FL=await api('dnsfilter/pause',{method:'POST',
 function flSave(){run(async()=>{FL=await api('dnsfilter/config',{method:'POST',body:{resp:$('fl_resp').value,update_h:$('fl_upd').value,cname:$('fl_cname').checked,bypass:$('fl_bypass').checked,log:$('fl_logon').checked,default:$('fl_def').checked}});document.activeElement?.blur();flShow()},'Gespeichert')}
 function flRulesSave(){run(async()=>{FL=await api('dnsfilter/config',{method:'POST',body:{allow:$('fl_allow').value,block:$('fl_block').value}});document.activeElement?.blur();flShow()},'Gespeichert')}
 function flUpdate(){run(async()=>{FL=await api('dnsfilter/update',{method:'POST',body:{}});flShow()},'Listen werden geladen …')}
+function flExport(fmt){const d=$('fl_xd').value;run(async()=>{const r=await fetch(`/api/dnsfilter/export?days=${d}&fmt=${fmt}`);if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||'HTTP '+r.status)}
+const fn=((r.headers.get('Content-Disposition')||'').match(/filename="([^"]+)"/)||[])[1]||`werbefilter-gesperrt.${fmt}`,a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)},'Export heruntergeladen')}
 function flReset(){if(!confirm('Statistik und Protokoll im DNS-Dienst leeren?'))return;run(async()=>{FL=await api('dnsfilter/reset',{method:'POST',body:{}});flShow();setTimeout(()=>loadFl().catch(()=>{}),6000)},'Wird geleert')}
 function flListOn(id,on){run(async()=>{FL=await api('dnsfilter/lists/'+encodeURIComponent(id),{method:'POST',body:{on}});flShow()},on?'Liste an':'Liste aus')}
 function flListDlg(id){const x=id?(FL.lists||[]).find(l=>l.id==id)||{}:{};

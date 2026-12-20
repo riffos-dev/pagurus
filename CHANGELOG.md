@@ -1,5 +1,16 @@
 # Änderungen
 
+## Pagurus Cloud 1.113.0 (BETA)
+- **Werbefilter: gesperrte Seiten exportieren.** *Einstellungen → Werbefilter → Gesperrte Seiten exportieren*:
+  alle gesperrten Domains von heute, 3, 7 oder 14 Tagen mit Anzahl, auslösender Regel, Liste (bzw. eigene Sperre,
+  CNAME), Tagen und Geräten (Name + IP). Als **Textdatei für eine KI-Auswertung** (Kopf mit Zeitraum, Summen und
+  einer fertigen Frage: Fehlalarme, auffällige Geräte, Listen „erlauben“/„zusätzlich sperren“) oder als **CSV für
+  Excel**. API: `GET /api/dnsfilter/export?days=3&fmt=txt|csv|json` (Admin).
+- **Dienst pagurus-dhcp 1.5.0:** führt je Tag eine Liste der gesperrten Domains (bis 20 000 je Tag, je Domain bis
+  30 Geräte, 14 Tage) in `data/net/filter_stats.json`, übersteht Neustarts, „Leeren“ setzt sie mit zurück. Die Daten
+  sammeln sich ab dem Update; der Export ist höchstens 5 Minuten alt. Der Cloud-Updater baut den Dienst mit; von
+  Hand: `docker compose up -d --build dhcp`.
+
 ## Pagurus Cloud 1.112.1 (BETA)
 - Musik-Fernbedienung: Lautstärke über die Google-TV-Kopplung blockierte die Bedienung (jeder Reglerwert wartete,
   bis alle Tastendrücke durch waren, die Befehle stauten sich) – jetzt im Hintergrund, nur der letzte Wert zählt.
