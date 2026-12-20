@@ -14,6 +14,11 @@ Verlauf 24 h / 7 Tage und Tageswerte (Brennerstarts, Laufzeiten, Oel, Speicher m
 Zapfungen (Duschen, Baden) werden am schnellen Abfall der Speichertemperatur erkannt und gesammelt
 (Tabelle hw_draw, 1 Jahr). Daraus entsteht ein Wochenprofil (Mo-Fr / Sa-So in 30-min-Fenstern).
 Noch nur Anzeige - die Heizzeiten werden nicht verstellt.
+
+Raumheizer Typ "sp" (Steckdose + Fuehler): ein beliebiges schaltbares Geraet (Shelly Plug, Pagurus-Steckdose,
+FRITZ!DECT, Zigbee, WiZ ...) und ein oder mehrere Temperaturfuehler (Mittelwert). Hier regelt die Cloud selbst
+(Zweipunktregler mit Hysterese, siehe sp_step) - mit denselben Einstellungen wie die Script-Heizer
+(Halten, Zeitfenster, Boost, Ein/Aus) plus Frostschutz, Hysterese und optionalen Fensterkontakten.
 """
 import json
 import threading
@@ -28,11 +33,12 @@ from fastapi import APIRouter, HTTPException, Request
 import gen2
 from datetime import timedelta
 
-from core import KEEP_POWER_DAYS, alert, now_local, q, set_setting, setting
+from core import KEEP_POWER_DAYS, alert, dev_name, now_local, q, set_setting, setting
 
 router = APIRouter()
 POOL = ThreadPoolExecutor(max_workers=8)
-TYPES = {"hl": "Heizlüfter (Script v11)", "kv": "Konvektor (Logik v1.6)"}
+TYPES = {"hl": "Heizlüfter (Script v11)", "kv": "Konvektor (Logik v1.6)",
+         "sp": "Steckdose + Temperaturfühler (Cloud regelt)"}
 DEFAULT = {
     "ww": {"name": "Warmwasser", "dev": "", "ip": "", "sid": 1, "on": True},
     "zirk": {"name": "Zirkulation", "dev": "", "ip": "", "tid": 101, "on": True},
@@ -44,7 +50,11 @@ WW_KEYS = {"aS": "t", "aE": "t", "mE": "t", "tS": (40, 70), "tM": (35, 65), "tL"
            "ovMax": (0, 15), "cl": (0, 1), "kOff": (5, 40), "kOH": (1, 10), "kHy": (2, 15), "kMax": (70, 95),
            "kPan": (50, 85), "rest": (40, 70), "pan": (30, 50), "pEin": (3, 25), "pAus": (1, 20), "rAus": (0, 15),
            "pMin": (0, 900), "sMax": (50, 80), "sperr": (0, 3600), "minW": (0, 500), "lph": (0.5, 5)}
-ROOM_KEYS = {"t": (5, 28), "bt": (5, 30), "boost": (5, 240), "von": "t", "bis": "t", "max": (1, 3), "on": "b"}
+ROOM_KEYS = {"t": (5, 28), "bt": (5, 30), "boost": (5, 240), "von": "t", "bis": "t", "max": (1, 3), "on": "b",
+             "frost": (3, 15), "hys": (0.1, 2), "maxon": (0, 720), "age": (10, 720)}
+SP_ONLY = ("frost", "hys", "maxon", "age")
+SP_DEFAULT = {"t": 21.0, "bt": 24.0, "boost": 60, "von": "06:00", "bis": "22:00", "on": True, "frost": 7.0,
+              "hys": 0.3, "maxon": 0, "age": 60}
 CMDS = ("on", "off", "boost_on", "boost_off", "boost_toggle", "ack")
 
 
@@ -87,17 +97,30 @@ def cfg_save(d):
             raise ValueError(f"{n['name']}: IP-Adresse ungültig")
         c[k] = n
     rooms = []
+    old = {r.get("id"): r for r in c["rooms"]}
     for i, r in enumerate(d.get("rooms") or []):
         ip = str(r.get("ip") or "").strip()
         if ip and not _ip_ok(ip):
             raise ValueError(f"Heizer {i + 1}: IP-Adresse ungültig")
-        rooms.append({"id": str(r.get("id") or f"r{int(time.time() * 1000) % 10 ** 9}{i}")[:20],
-                      "name": str(r.get("name") or "Heizer").strip()[:40], "dev": str(r.get("dev") or "").strip(),
-                      "ip": ip, "typ": r.get("typ") if r.get("typ") in TYPES else "hl", "on": bool(r.get("on", True))})
+        n = {"id": str(r.get("id") or f"r{int(time.time() * 1000) % 10 ** 9}{i}")[:20],
+             "name": str(r.get("name") or "Heizer").strip()[:40], "dev": str(r.get("dev") or "").strip(),
+             "ip": ip, "typ": r.get("typ") if r.get("typ") in TYPES else "hl", "on": bool(r.get("on", True))}
+        if n["typ"] == "sp":
+            n["ip"] = ""
+            n["srcs"] = [str(x) for x in (r.get("srcs") or []) if str(x).startswith("dev:")][:6]
+            n["win"] = [str(x) for x in (r.get("win") or []) if str(x) and str(x) != n["dev"]][:10]
+            n["rc"] = {**SP_DEFAULT, **((old.get(n["id"]) or {}).get("rc") or {})}
+            if n["on"] and not n["dev"]:
+                raise ValueError(f"{n['name']}: Steckdose (Gerät) wählen")
+            if n["on"] and not n["srcs"]:
+                raise ValueError(f"{n['name']}: mindestens einen Temperaturfühler wählen")
+        rooms.append(n)
     if len({r["id"] for r in rooms}) != len(rooms):
         raise ValueError("Doppelte Heizer-ID")
+    _sp_released(c["rooms"], rooms)
     c["rooms"] = rooms
     set_setting("heizung", c)
+    _sp_wake.set()
     return c
 
 
@@ -113,6 +136,8 @@ def ip_of(x):
 def room(rid):
     for r in cfg()["rooms"]:
         if r["id"] == rid:
+            if r["typ"] == "sp":
+                return r
             if not ip_of(r):
                 raise HTTPException(400, "Für diesen Heizer ist keine IP eingetragen")
             return r
@@ -196,6 +221,8 @@ def _zirk():
 
 
 def _room(r):
+    if r["typ"] == "sp":
+        return sp_view(r)
     ip = ip_of(r)
     out = {"id": r["id"], "name": r["name"], "typ": r["typ"], "ip": ip}
     if not ip:
@@ -459,10 +486,210 @@ def _loop():
         time.sleep(60 - time.time() % 60 + 2)
 
 
-def start():
+def start(bus=None):
+    global BUS
+    BUS = bus
     init_db()
     init_draw_db()
     threading.Thread(target=_loop, daemon=True).start()
+    threading.Thread(target=_sp_loop, daemon=True).start()
+
+# ======================= Steckdose + Fuehler (Cloud regelt) =======================
+BUS = None
+SP_GAP = 60                 # fruehestens 1 min nach dem letzten Schalten wieder einschalten (Relais schonen)
+_sp = {}                    # rid -> {"sw": letzter Schaltbefehl, "since": an seit, "seen": Geraet zuletzt an/aus}
+_sp_lock = threading.RLock()
+_sp_wake = threading.Event()
+
+
+def _rt():
+    v = setting("heizung_sp")
+    return v if isinstance(v, dict) else {}
+
+
+def _rt_set(rid, **kw):
+    with _sp_lock:
+        v = _rt()
+        v[rid] = {**(v.get(rid) or {}), **kw}
+        set_setting("heizung_sp", v)
+
+
+def _in_window(von, bis, hm):
+    if not von or not bis or von == bis:
+        return True
+    return von <= hm < bis if von < bis else (hm >= von or hm < bis)
+
+
+def _dev_row(dev):
+    r = q("SELECT status, online FROM devices WHERE id=?", (dev,), one=True) if dev else None
+    return (json.loads(r["status"] or "{}"), bool(r["online"])) if r else (None, False)
+
+
+def sp_temp(srcs, age=60):
+    """Mittelwert der Fuehler; ein Wert gilt 'age' Minuten (danach zaehlt der Fuehler nicht mehr)."""
+    import shade
+    vals, bad, lst = [], [], []
+    for s in srcs or []:
+        v, why = shade.source_value(s, age * 60)
+        ok = isinstance(v, (int, float)) and not isinstance(v, bool)
+        if ok:
+            vals.append(float(v))
+        else:
+            bad.append(why or "?")
+        lst.append({"src": s, "label": shade.source_label(s), "value": float(v) if ok else None,
+                    "bad": None if ok else (why or "?")})
+    return (round(sum(vals) / len(vals), 2) if vals else None), bad, lst
+
+
+def _kwh(dev, back):
+    d = (now_local() - timedelta(days=back)).strftime("%Y-%m-%d")
+    r = q("SELECT wh FROM energy WHERE dev=? AND day=?", (dev, d), one=True)
+    return round((r["wh"] or 0) / 1000.0, 3) if r else None
+
+
+def sp_eval(r, now=None):
+    """Zustand eines Steckdosen-Heizers: Ziel, Raum, soll geheizt werden? (ohne zu schalten)."""
+    now = now or time.time()
+    rc = {**SP_DEFAULT, **(r.get("rc") or {})}
+    rt = _rt().get(r["id"]) or {}
+    st, online = _dev_row(r.get("dev"))
+    temp, bad, sens = sp_temp(r.get("srcs"), int(rc.get("age") or 60))
+    opened = [w for w in (r.get("win") or []) if (_dev_row(w)[0] or {}).get("contact") is True]
+    bu = float(rt.get("bu") or 0)
+    boost = bu > now
+    inwin = _in_window(rc["von"], rc["bis"], now_local().strftime("%H:%M"))
+    if opened:
+        tgt, status = rc["frost"], "FENSTER OFFEN – Frostschutz"
+    elif boost:
+        tgt, status = rc["bt"], "BOOST"
+    elif rc["on"] and inwin:
+        tgt, status = rc["t"], "HÄLT"
+    else:
+        tgt, status = rc["frost"], "FROSTSCHUTZ" + ("" if rc["on"] else " (Betrieb aus)")
+    out = (st or {}).get("output")
+    err = ""
+    if not r.get("dev") or st is None:
+        err = "Steckdose (Gerät) fehlt"
+    elif not online or st.get("link") is False:
+        err = f"{dev_name(r['dev'])} nicht erreichbar"
+    elif rt.get("lock"):
+        err = rt["lock"]
+    elif temp is None:
+        err = "Temperaturfühler: " + (", ".join(sorted(set(bad))) or "keiner gewählt")
+    if err:
+        want = False
+    elif temp < tgt - rc["hys"]:
+        want = True
+    elif temp >= tgt:
+        want = False
+    else:
+        want = bool(out)                                # innerhalb der Hysterese: so lassen
+    if not err:
+        status = ("HEIZT · " if want else "BEREIT · ") + status
+    return {"rc": rc, "temp": temp, "tgt": tgt, "want": want, "out": out, "err": err, "online": online,
+            "boost": boost, "rest": max(0, int((bu - now) // 60) + (1 if boost else 0)), "opened": opened,
+            "status": status, "pwr": (st or {}).get("apower"), "sensors": sens}
+
+
+def sp_view(r):
+    e = sp_eval(r)
+    dev = r.get("dev") or ""
+    return {"id": r["id"], "name": r["name"], "typ": "sp", "ip": dev_name(dev) if dev else "", "ok": True,
+            "cfg": e["rc"], "sensors": e["sensors"], "dev": dev,
+            "state": {"temp": e["temp"], "tgt": e["tgt"], "isH": bool(e["out"]), "on": e["rc"]["on"],
+                      "isB": e["boost"], "rest": e["rest"], "status": e["status"], "err": e["err"],
+                      "pwr": e["pwr"], "winOpen": bool(e["opened"]), "tsrc": len(r.get("srcs") or []),
+                      "lock": bool((_rt().get(r["id"]) or {}).get("lock"))},
+            "stats": {"d0": _kwh(dev, 0), "d1": _kwh(dev, 1)} if dev else None}
+
+
+def _sp_switch(r, on, why=""):
+    try:
+        BUS.switch(r["dev"], on)
+    except Exception as ex:
+        print(f"Heizer {r['name']}: schalten fehlgeschlagen ({why}):", ex, flush=True)
+        return False
+    return True
+
+
+def sp_step():
+    if not BUS:
+        return
+    now = time.time()
+    for r in cfg()["rooms"]:
+        if r["typ"] != "sp" or not r["on"] or not r.get("dev"):
+            continue
+        with _sp_lock:
+            e = sp_eval(r, now)
+            m = _sp.setdefault(r["id"], {"sw": 0, "since": None})
+            out = e["out"]
+            if out and m["since"] is None:
+                m["since"] = now
+            elif not out:
+                m["since"] = None
+            maxon = int(e["rc"].get("maxon") or 0)
+            if out and maxon and m["since"] and now - m["since"] > maxon * 60 and not e["err"]:
+                msg = f"Sicherheits-Aus nach {maxon} min Dauerbetrieb – bitte quittieren"
+                _rt_set(r["id"], lock=msg)
+                e["want"], e["err"] = False, msg
+            if not e["online"]:
+                continue                                 # Geraet fehlt oder ist offline: nichts zu schalten
+            if bool(out) == e["want"] and out is not None:
+                continue
+            if e["want"] and now - m["sw"] < SP_GAP:
+                continue                                 # einschalten erst nach der Pause; aus geht immer sofort
+            if _sp_switch(r, e["want"], e["status"]):
+                m["sw"] = now
+                if e["want"]:
+                    m["since"] = m["since"] or now
+    _drop_cache()
+
+
+def _sp_loop():
+    time.sleep(20)
+    while True:
+        try:
+            sp_step()
+        except Exception as ex:
+            print("Heizer Steckdose:", ex, flush=True)
+        _sp_wake.wait(20)
+        _sp_wake.clear()
+
+
+def sp_cmd(r, cmd):
+    rc = {**SP_DEFAULT, **(r.get("rc") or {})}
+    if cmd in ("on", "off"):
+        sp_cfg(r, {"on": cmd == "on"})
+    elif cmd == "ack":
+        _rt_set(r["id"], lock="")
+        _sp.get(r["id"], {})["since"] = None
+    else:
+        on = cmd == "boost_on" or (cmd == "boost_toggle" and not float((_rt().get(r["id"]) or {}).get("bu") or 0) > time.time())
+        _rt_set(r["id"], bu=time.time() + int(rc["boost"]) * 60 if on else 0)
+    _sp_wake.set()
+
+
+def sp_cfg(r, patch):
+    with _sp_lock:
+        c = cfg()
+        for x in c["rooms"]:
+            if x["id"] == r["id"]:
+                x["rc"] = {**SP_DEFAULT, **(x.get("rc") or {}), **patch}
+                set_setting("heizung", c)
+                _sp_wake.set()
+                return x["rc"]
+    raise HTTPException(404, "Heizer nicht gefunden")
+
+
+def _sp_released(old, new):
+    """Steckdosen, die nicht mehr geregelt werden (entfernt, ausgeblendet, anderes Geraet): einmal ausschalten."""
+    keep = {(r["id"], r.get("dev")) for r in new if r["typ"] == "sp" and r["on"]}
+    gone = [r for r in old if r.get("typ") == "sp" and r.get("on") and r.get("dev") and (r["id"], r["dev"]) not in keep]
+    if gone and BUS:
+        def run():
+            for r in gone:
+                _sp_switch(r, False, "nicht mehr geregelt")
+        threading.Thread(target=run, daemon=True).start()
 
 
 # ======================= API =======================
@@ -483,8 +710,14 @@ def api_draws(request: Request, days: int = 28):
 
 @router.get("/api/heizung/config")
 def api_cfg(request: Request):
+    import shade
     need(request, "admin")
-    return cfg()
+    sens = [x for x in shade.sensors() if x["unit"] == "°C"]
+    cont = []
+    for d in q("SELECT id, name, status FROM devices WHERE hidden=0"):
+        if "contact" in json.loads(d["status"] or "{}"):
+            cont.append({"id": d["id"], "name": dev_name(d["id"])})
+    return {**cfg(), "sensors": sens, "contacts": cont}
 
 
 @router.post("/api/heizung/config")
@@ -561,6 +794,10 @@ async def api_room_cmd(rid: str, request: Request):
     cmd = (await request.json()).get("cmd")
     if cmd not in CMDS:
         raise HTTPException(400, "Unbekannter Befehl")
+    if r["typ"] == "sp":
+        sp_cmd(r, cmd)
+        _drop_cache()
+        return {"ok": True}
     try:
         kvs_set(ip_of(r), "hl_cmd", cmd)
     except Exception as e:
@@ -588,11 +825,17 @@ async def api_room_cfg(rid: str, request: Request):
             x = float(v)
             if not rng[0] <= x <= rng[1]:
                 raise HTTPException(400, f"{k}: erlaubt {rng[0]}–{rng[1]}")
-            patch[k] = int(round(x)) if k in ("boost", "max") else round(x * 2) / 2
+            patch[k] = int(round(x)) if k in ("boost", "max", "maxon", "age") else round(x, 1) if k == "hys" else round(x * 2) / 2
         else:
             raise HTTPException(400, f"Unbekannte Einstellung {k}")
     if "max" in patch and r["typ"] != "kv":
         raise HTTPException(400, "Stufe gibt es nur beim Konvektor")
+    if r["typ"] == "sp":
+        n = sp_cfg(r, patch)
+        _drop_cache()
+        return {"cfg": n}
+    if any(k in patch for k in SP_ONLY):
+        raise HTTPException(400, "Frostschutz/Hysterese/Höchstlaufzeit/Fühleralter gibt es nur bei „Steckdose + Fühler“")
     ip = ip_of(r)
     try:
         cur = kvs_get(ip, "hl_cfg")

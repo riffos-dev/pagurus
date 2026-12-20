@@ -2421,8 +2421,9 @@ x+=`<div class="kv"><div><div class="v">${ziel!=null?num(ziel,1)+' °C':'–'}</
 `<div><div class="v">${pwr!=null&&!isNaN(pwr)?Math.round(pwr)+' W':'–'}</div><div class="l">Leistung${kv&&s.stufe>0?' · Stufe '+HZ_STW[s.stufe]+' W':''}</div></div>`+
 `<div><div class="v">${fmt(st.d0,2,'kWh')}</div><div class="l">heute · gestern ${fmt(st.d1,2,'kWh')}</div></div>`+
 `<div><div class="v">${on?num(c.t,1)+' °C':'aus'}</div><div class="l">${on?'hält · '+esc(zeit):'nur Frostschutz'}</div></div></div>`;
-x+=`<div class="l">${esc(hzStrip(s.status))}${s.winOpen===true?' · Fenster offen':''}${boost&&s.rest>0?' · Boost noch '+s.rest+' min':''}</div>`;
-if(s.err)x+=`<div class="row sp"><span class="err-l">⚠ ${esc(s.err)}</span>${canSw()?`<button class="bt r s" onclick="hzCmd('${r.id}','ack')">Quittieren</button>`:''}</div>`;
+x+=`<div class="l">${esc(hzStrip(s.status))}${s.winOpen===true&&r.typ!='sp'?' · Fenster offen':''}${boost&&s.rest>0?' · Boost noch '+s.rest+' min':''}</div>`;
+if(r.typ=='sp')x+=`<div class="l" style="font-size:12px">🔌 ${esc(r.ip||'–')} · 🌡 ${(r.sensors||[]).map(f=>esc(f.label.split(' · ')[0])+' '+(f.value!=null?fmt(f.value,1,'°C'):'–')).join(' · ')||'kein Fühler'}${(r.sensors||[]).length>1?' (Mittelwert)':''}</div>`;
+if(s.err)x+=`<div class="row sp"><span class="err-l">⚠ ${esc(s.err)}</span>${canSw()&&(r.typ!='sp'||s.lock)?`<button class="bt r s" onclick="hzCmd('${r.id}','ack')">Quittieren</button>`:''}</div>`;
 if(canSw())x+=`<div class="row"><button class="bt${on?'':' g'}" onclick="hzCmd('${r.id}','${on?'off':'on'}')">${on?'Ein':'Aus'}</button><button class="bt${boost?' r':' g'}" onclick="hzCmd('${r.id}','boost_toggle')">${boost?'Boost beenden':'Boost '+num(c.bt,1)+' °C'}</button><button class="bt g" onclick="hzRoom('${r.id}')">Einstellungen</button></div>`;
 return hzCard(hzCol(s.status,s.err,heat),x)}
 
@@ -2435,20 +2436,29 @@ const hzAfter=()=>setTimeout(()=>refresh(true),5500);
 function hzBoost(on){run(async()=>{await api('heizung/ww/boost',{method:'POST',body:{on}});await loadHz()},on?'Boost aktiviert':'Boost beendet')}
 function hzZirk(on){run(async()=>{await api('heizung/zirk',{method:'POST',body:{on}});await loadHz()},'Zirkulation '+(on?'ein':'aus'))}
 const HZ_CMD={on:'Betrieb ein',off:'Betrieb aus',boost_toggle:'Boost umgeschaltet',ack:'Störung quittiert'};
-function hzCmd(id,cmd){run(async()=>{await api('heizung/room/'+id+'/cmd',{method:'POST',body:{cmd}});hzAfter()},HZ_CMD[cmd]+' – wird in 5 s übernommen')}
+function hzCmd(id,cmd){const sp=(HZ.rooms.find(x=>x.id==id)||{}).typ=='sp';run(async()=>{await api('heizung/room/'+id+'/cmd',{method:'POST',body:{cmd}});if(sp)await loadHz();else hzAfter()},HZ_CMD[cmd]+(sp?'':' – wird in 5 s übernommen'))}
 
-function hzRoom(id){const r=HZ.rooms.find(x=>x.id==id),c=r.cfg||{},kv=r.typ=='kv';
+function hzRoom(id){const r=HZ.rooms.find(x=>x.id==id),c=r.cfg||{},kv=r.typ=='kv',sp=r.typ=='sp';
 dlg(`<h2>${esc(r.name)}</h2><div class="f">
 <label>Halten</label><div class="row"><input id="hr_t" type="number" step="0.5" min="5" max="28" value="${c.t??21}" style="width:90px"> °C</div>
 <label>Zeitfenster</label><div class="row"><input id="hr_von" type="time" value="${c.von||'06:00'}"> bis <input id="hr_bis" type="time" value="${c.bis||'22:00'}"></div>
 <label></label><div class="l">Außerhalb nur Frostschutz. Von = bis: ganztägig.</div>
 <label>Boost auf</label><div class="row"><input id="hr_bt" type="number" step="0.5" min="5" max="30" value="${c.bt??24}" style="width:90px"> °C</div>
 <label>Boost-Dauer</label><div class="row"><input id="hr_boost" type="number" step="5" min="5" max="240" value="${c.boost??60}" style="width:90px"> min</div>
+${sp?`<label>Frostschutz</label><div class="row"><input id="hr_frost" type="number" step="0.5" min="3" max="15" value="${c.frost??7}" style="width:90px"> °C</div>
+<label></label><div class="l">gilt außerhalb des Zeitfensters, bei „Aus“ und bei offenem Fenster</div>
+<label>Hysterese</label><div class="row"><input id="hr_hys" type="number" step="0.1" min="0.1" max="2" value="${c.hys??0.3}" style="width:90px"> K</div>
+<label></label><div class="l">Ein unter Ziel − Hysterese, aus beim Ziel. Wieder ein frühestens 1 min nach dem letzten Schalten.</div>
+<label>Höchstlaufzeit</label><div class="row"><input id="hr_maxon" type="number" step="10" min="0" max="720" value="${c.maxon??0}" style="width:90px"> min</div>
+<label></label><div class="l">Sicherheit: so lange am Stück an → aus bis zum Quittieren (0 = ohne)</div>
+<label>Fühlerwert gilt</label><div class="row"><input id="hr_age" type="number" step="10" min="10" max="720" value="${c.age??60}" style="width:90px"> min</div>
+<label></label><div class="l">Kommt so lange kein Wert, bleibt die Steckdose aus (Störung). Batteriefühler, die selten melden: höher stellen.</div>`:''}
 ${kv?`<label>${r.state&&r.state.tsrc?'Höchststufe':'Heizstufe'}</label><select id="hr_max">${[1,2,3].map(i=>`<option value="${i}" ${c.max==i?'selected':''}>${HZ_STW[i]} W</option>`).join('')}</select>
 <label></label><div class="l">${r.state&&r.state.tsrc?'Regelt automatisch bis zu dieser Stufe':'Ohne Fühler: feste Stufe, Gerätethermostat regelt'} · nach Neustart des Shelly 750 W</div>`:''}
 </div><div class="row sp" style="margin-top:16px"><span class="l">${esc(r.ip)}</span><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="hzRoomSave('${id}')">Speichern</button></div></div>`)}
 function hzRoomSave(id){const v=k=>$('hr_'+k).value,b={t:+v('t'),von:v('von'),bis:v('bis'),bt:+v('bt'),boost:+v('boost')};if($('hr_max'))b.max=+v('max');
-run(async()=>{await api('heizung/room/'+id+'/cfg',{method:'POST',body:b});closeDlg();hzAfter()},'Gespeichert – wird in 5 s übernommen')}
+['frost','hys','maxon','age'].forEach(k=>{if($('hr_'+k))b[k]=+v(k)});const sp=!!$('hr_frost');
+run(async()=>{await api('heizung/room/'+id+'/cfg',{method:'POST',body:b});closeDlg();if(sp)await loadHz();else hzAfter()},sp?'Gespeichert':'Gespeichert – wird in 5 s übernommen')}
 
 function hzIn(k,u,mi,ma,st,fa,v){if(u=='time')return`<input id="hw_${k}" type="time" value="${esc(v||'')}">`;if(u=='bool')return`<label class="row"><input id="hw_${k}" type="checkbox" ${v===1?'checked':''}></label>`;
 return`<div class="row"><input id="hw_${k}" type="number" min="${mi}" max="${ma}" step="${st}" value="${v!=null?Math.round(v/(fa||1)*1000)/1000:''}" style="width:100px"> ${u}</div>`}
@@ -2470,20 +2480,26 @@ if(j.bad&&j.bad.length){const n={};HZ_F.forEach(([,fs])=>fs.forEach(f=>n[f[0]]=f
 
 function hzDevSel(id,sel){return`<select id="${id}" style="width:100%"><option value="">– nur IP –</option>${devOpts(sel,d=>!d.id.includes('~')&&!String(d.id).startsWith('blu-'))}</select>`}
 async function hzCfg(){const c=await api('heizung/config');HZ.cfgEdit=c;hzCfgDlg()}
-function hzCfgDlg(){const c=HZ.cfgEdit,T=HZ.types;
+function hzSpCfg(c,r,i){const srcs=r.srcs||[],win=r.win||[];
+return`<label>Steckdose</label><select id="hc_r${i}_dev" style="width:100%"><option value="">– wählen –</option>${devOpts(r.dev,d=>'output' in (d.status||{})&&!d.status.meter_only&&!(d.comp||'').startsWith('cover:')&&!(d.comp||'').startsWith('climate:')||d.id==r.dev)}</select>
+<label>Temperatur&shy;fühler</label><div>${(c.sensors||[]).length?c.sensors.map(x=>`<label style="display:block"><input type="checkbox" class="hc_r${i}_src" value="${esc(x.src)}" ${srcs.includes(x.src)?'checked':''} style="width:auto"> ${esc(x.label)} <span class="l">(${num(x.value,1)} °C, vor ${dur(x.age)})</span></label>`).join('')+'<div class="l">Mehrere: Mittelwert. Meldet keiner mehr, bleibt die Steckdose aus.</div>':'<span class="l">Keine Temperaturfühler gemeldet.</span>'}</div>
+<label>Fenster&shy;kontakte</label><div>${(c.contacts||[]).length?c.contacts.map(x=>`<label style="display:block"><input type="checkbox" class="hc_r${i}_win" value="${esc(x.id)}" ${win.includes(x.id)?'checked':''} style="width:auto"> ${esc(x.name)}</label>`).join('')+'<div class="l">Offen: nur Frostschutz. Optional.</div>':'<span class="l">Keine Kontakte vorhanden (optional).</span>'}</div>`}
+function hzCfgDlg(c0){if(c0)HZ.cfgEdit=c0;const c=HZ.cfgEdit,T=HZ.types;
 const one=(k,lbl,idl,idk)=>`<h3>${lbl}</h3><div class="f"><label>Anzeigen</label><input type="checkbox" id="hc_${k}_on" ${c[k].on?'checked':''}>
 <label>Name</label><input id="hc_${k}_name" value="${esc(c[k].name)}"><label>Gerät</label>${hzDevSel('hc_'+k+'_dev',c[k].dev)}
 <label>IP</label><input id="hc_${k}_ip" value="${esc(c[k].ip)}" placeholder="falls kein Gerät gewählt"><label>${idl}</label><input id="hc_${k}_${idk}" type="number" value="${c[k][idk]}" style="width:90px"></div>`;
 let h=`<h2>Warmwasser &amp; Heizgeräte – Geräte</h2><div style="max-height:calc(var(--vh,1vh)*62);overflow:auto;padding-right:6px">`+one('ww','Warmwasser','Script-ID','sid')+one('zirk','Zirkulation','Fühler-ID','tid');
 h+='<h3>Raumheizer</h3>'+(c.rooms.length?'':'<div class="l">Noch keine.</div>');
 c.rooms.forEach((r,i)=>{h+=`<div class="card" style="background:var(--bg);margin:8px 0"><div class="f"><label>Anzeigen</label><div class="row sp"><input type="checkbox" id="hc_r${i}_on" ${r.on?'checked':''}><button class="bt r s" onclick="hzCfgDel(${i})">Entfernen</button></div>
-<label>Name</label><input id="hc_r${i}_name" value="${esc(r.name)}"><label>Typ</label><select id="hc_r${i}_typ">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${r.typ==k?'selected':''}>${esc(v)}</option>`).join('')}</select>
-<label>Gerät</label>${hzDevSel('hc_r'+i+'_dev',r.dev)}<label>IP</label><input id="hc_r${i}_ip" value="${esc(r.ip)}" placeholder="falls kein Gerät gewählt"></div></div>`});
-h+=`<button class="bt g s" onclick="hzCfgAdd()">+ Heizer</button><p class="l">Mit gewähltem Gerät folgt die Cloud dessen IP automatisch. Die Script-ID ist die Nummer des Logik-Scripts in der Script-Liste des Warmwasser-Shelly.</p></div>
+<label>Name</label><input id="hc_r${i}_name" value="${esc(r.name)}"><label>Typ</label><select id="hc_r${i}_typ" onchange="hzCfgDlg(hzCfgRead())">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${r.typ==k?'selected':''}>${esc(v)}</option>`).join('')}</select>
+${r.typ=='sp'?hzSpCfg(c,r,i):`<label>Gerät</label>${hzDevSel('hc_r'+i+'_dev',r.dev)}<label>IP</label><input id="hc_r${i}_ip" value="${esc(r.ip)}" placeholder="falls kein Gerät gewählt">`}</div></div>`});
+h+=`<button class="bt g s" onclick="hzCfgAdd()">+ Heizer</button><p class="l">Mit gewähltem Gerät folgt die Cloud dessen IP automatisch. Die Script-ID ist die Nummer des Logik-Scripts in der Script-Liste des Warmwasser-Shelly. Typ „Steckdose + Temperaturfühler“: beliebige schaltbare Steckdose (Shelly Plug, RiffOS, FRITZ!DECT, Zigbee …) plus Fühler – die Cloud regelt selbst, kein Script nötig.</p></div>
 <div class="row sp" style="margin-top:14px"><span></span><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="hzCfgSave()">Speichern</button></div></div>`;dlg(h)}
 function hzCfgRead(){const c=HZ.cfgEdit,g=(id)=>$(id);
 ['ww','zirk'].forEach(k=>{const idk=k=='ww'?'sid':'tid';c[k]={...c[k],on:g(`hc_${k}_on`).checked,name:g(`hc_${k}_name`).value,dev:g(`hc_${k}_dev`).value,ip:g(`hc_${k}_ip`).value.trim(),[idk]:+g(`hc_${k}_${idk}`).value}});
-c.rooms=c.rooms.map((r,i)=>({...r,on:g(`hc_r${i}_on`).checked,name:g(`hc_r${i}_name`).value,typ:g(`hc_r${i}_typ`).value,dev:g(`hc_r${i}_dev`).value,ip:g(`hc_r${i}_ip`).value.trim()}));return c}
+const chk=cl=>[...document.querySelectorAll('.'+cl)].filter(x=>x.checked).map(x=>x.value);
+c.rooms=c.rooms.map((r,i)=>{const n={...r,on:g(`hc_r${i}_on`).checked,name:g(`hc_r${i}_name`).value,typ:g(`hc_r${i}_typ`).value,dev:g(`hc_r${i}_dev`).value};
+if(g(`hc_r${i}_ip`))n.ip=g(`hc_r${i}_ip`).value.trim();if(r.typ=='sp'){n.srcs=chk(`hc_r${i}_src`);n.win=chk(`hc_r${i}_win`)}return n});return c}
 function hzCfgAdd(){const c=hzCfgRead();c.rooms.push({id:'r'+Date.now().toString(36),name:'Neuer Heizer',typ:'hl',dev:'',ip:'',on:true});hzCfgDlg()}
 function hzCfgDel(i){const c=hzCfgRead();c.rooms.splice(i,1);hzCfgDlg()}
 function hzCfgSave(){const c=hzCfgRead();run(async()=>{await api('heizung/config',{method:'POST',body:c});closeDlg();await loadHz()},'Gespeichert')}

@@ -59,7 +59,7 @@ SETTINGS = {
     "cameras": "Kameras",
     "anwesenheit": "Anwesenheit",
     "meshcore": "MeshCore",
-    "heizung": "Heizung",
+    "heizung": "Heizung", "heizung_sp": None,
     "voice": "Sprachsteuerung",
     "victron": "Victron",
     "zigbee": "Zigbee",

@@ -355,7 +355,7 @@ def startup():
     rtl433.start(BUS)                           # Funkfuehler 433/868 MHz (rtl_433), RTL433=0 schaltet ab
     elevate.start(BUS)
     shellycfg.start(BUS)                        # Shelly-Konfigurator (Einstellungen → Shelly)
-    heizung.start()
+    heizung.start(BUS)                          # Raumheizer „Steckdose + Fühler“ regelt die Cloud selbst
     cameras.start()
     adopt.start()
     dhcp.start(BUS)                             # nur mit DHCP=1: Adressen und Namen selbst verwalten
