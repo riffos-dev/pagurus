@@ -23,7 +23,7 @@ MOSQ_VER = "2.0.22"
 PACKAGES = [                             # wie app/requirements.txt, aber ohne Linux-Extras von uvicorn[standard]
     "fastapi==0.115.*", "uvicorn==0.32.*", "httptools", "websockets", "colorama",
     "paho-mqtt==2.1.*", "Pillow==11.*", "segno==1.6.*", "tzdata",
-    "icalendar==6.*", "recurring-ical-events==3.*",
+    "icalendar==6.*", "recurring-ical-events==3.*", "androidtvremote2==0.3.*",
 ]
 MOSQ_FILES = ["mosquitto.exe", "mosquitto_passwd.exe", "mosquitto.dll", "libssl-3-x64.dll", "libcrypto-3-x64.dll",
               "websockets.dll", "uv.dll", "zlib1.dll", "pthreadVC3.dll", "cjson.dll",

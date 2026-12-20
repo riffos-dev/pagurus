@@ -31,6 +31,7 @@ import time
 import urllib.parse
 import urllib.request
 
+import atv
 import cast
 from core import q, set_setting, setting
 
@@ -185,6 +186,11 @@ def cast_id(ip):
 
 def cast_ip(tid):
     return tid[5:].replace("-", ".")
+
+
+def _atv(ip):
+    """Cast-Geraet mit gekoppelter Android-TV-Fernbedienung (Hauptlautstaerke per Tasten)?"""
+    return any(x["ip"] == ip and x.get("atv") for x in cfg()["cast"])
 
 
 def selected(pid):
@@ -422,6 +428,11 @@ def now(tid):
         c = cast.status(ip)
         o.update(online=c.get("ok", False), power=True, vol=c.get("vol"), vmax=100, mute=bool(c.get("mute")),
                  input="", inputs=[], step=5)
+        if _atv(ip):
+            v = atv.volume_info(ip) or {}
+            if v.get("max"):
+                o.update(vol=round(int(v.get("level") or 0) * 100 / int(v["max"])), mute=bool(v.get("muted")),
+                         step=max(1, round(100 / int(v["max"]))))
         o["state"] = {"PLAYING": "play", "BUFFERING": "play", "PAUSED": "pause"}.get(c.get("state"), "stop") \
             if c.get("ours") else "stop"
         if p["mode"] == "queue" and p["queue"]:
@@ -512,7 +523,15 @@ def act(pnl, a, v=None, extra=None):
                 dn.set_av(tid, {"input": str(v)})
         elif tid.startswith("cast-"):
             ip = cast_ip(tid)
-            if a == "vol":
+            if _atv(ip) and a in ("vol", "step", "mute"):
+                if a == "vol":
+                    atv.set_volume(ip, int(v))
+                elif a == "step":
+                    atv.key(ip, "VOLUME_UP" if int(v) > 0 else "VOLUME_DOWN")
+                else:
+                    atv.key(ip, "VOLUME_MUTE")
+                time.sleep(0.3)
+            elif a == "vol":
                 cast.volume(ip, int(v))
             elif a == "step":
                 cur = cast.status(ip).get("vol")
@@ -858,6 +877,7 @@ def _loop():
 def start():
     cast.on_idle = _cast_idle
     cast.on_change = bump
+    atv.on_change = bump
     if ENABLED:
         threading.Thread(target=_loop, daemon=True).start()
 
@@ -866,7 +886,8 @@ def start():
 def view():
     c = cfg()
     return {"enabled": ENABLED, "nd_url": c["nd_url"], "nd_user": c["nd_user"], "nd_pass": bool(c["nd_pass"]),
-            "cast": [dict(x, st=cast.status(x["ip"])) for x in c["cast"]], "targets": targets()}
+            "cast": [dict(x, st=cast.status(x["ip"]), atv_st=atv.status(x["ip"]) if x.get("atv") else None)
+                     for x in c["cast"]], "atv": atv.available(), "targets": targets()}
 
 
 def save_cfg(d):
@@ -887,7 +908,8 @@ def save_cfg(d):
                 ip = str((x or {}).get("ip") or "").strip()
                 if ip.count(".") == 3 and all(p.isdigit() and int(p) < 256 for p in ip.split(".")) \
                         and ip not in [y["ip"] for y in out]:
-                    out.append({"ip": ip, "n": str(x.get("n") or "").strip()[:40] or ip})
+                    old = next((y for y in c["cast"] if y["ip"] == ip), {})
+                    out.append({"ip": ip, "n": str(x.get("n") or "").strip()[:40] or ip, "atv": bool(old.get("atv"))})
             c["cast"] = out
         _save(c)
     _nd_cache.clear()
@@ -905,3 +927,20 @@ def cast_scan(nets=None):
     nets = nets or ["192.168.3", "192.168.5"]
     have = {x["ip"] for x in cfg()["cast"]}
     return {"found": [dict(x, added=x["ip"] in have) for x in cast.scan(nets[:4])]}
+
+
+def atv_pair(ip, code=None):
+    """Android-TV-Fernbedienung koppeln: ohne code -> Code erscheint am Fernseher; mit code -> fertig."""
+    if not any(x["ip"] == ip for x in cfg()["cast"]):
+        raise ValueError("Gerät erst als Cast-Ziel eintragen")
+    if not code:
+        return atv.pair_start(ip)
+    r = atv.pair_finish(ip, code)
+    with _lock:
+        c = cfg()
+        for x in c["cast"]:
+            if x["ip"] == ip:
+                x["atv"] = True
+        _save(c)
+    bump()
+    return r
