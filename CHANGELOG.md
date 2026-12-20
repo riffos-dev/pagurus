@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.114.0 (BETA) + Musik-Fernbedienung test3
+- **Suchlauf:** Bei Titeln aus Navidrome den Fortschrittsbalken am Display antippen oder ziehen – der Titel springt an
+  die Stelle. Die Cloud startet den Titel ab dieser Sekunde neu (Navidrome `timeOffset`), das klappt so auf allen
+  Zielen: Denon/HEOS, Google Cast und Tablets. Ende-Erkennung und Fortschritt rechnen den Versatz mit.
+
 ## Pagurus Cloud 1.113.0 (BETA)
 - **Werbefilter: gesperrte Seiten exportieren.** *Einstellungen → Werbefilter → Gesperrte Seiten exportieren*:
   alle gesperrten Domains von heute, 3, 7 oder 14 Tagen mit Anzahl, auslösender Regel, Liste (bzw. eigene Sperre,

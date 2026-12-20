@@ -112,8 +112,9 @@ def nd(path, ttl=0, **kw):
     return d
 
 
-def stream_url(song_id):
-    return _nd_url("stream", id=song_id, format="mp3", maxBitRate=320).replace("&f=json", "")
+def stream_url(song_id, offset=0):
+    kw = {"timeOffset": int(offset)} if offset else {}
+    return _nd_url("stream", id=song_id, format="mp3", maxBitRate=320, **kw).replace("&f=json", "")
 
 
 def _song(s):
@@ -297,11 +298,12 @@ def tab_cmds(pid):
     return {"n": x["n"], "c": x["c"]} if x else None
 
 
-def _start_track(tid, p):
+def _start_track(tid, p, offset=0):
+    """Titel p["i"] starten; offset = ab Sekunde (Suchlauf: Navidrome wandelt ab dort um, timeOffset)."""
     s = p["queue"][p["i"]]
-    p.update(t0=time.time(), paused_at=0, paused=0.0, seen_play=False, fp=None, err="")
+    p.update(t0=time.time() - offset, ts=time.time(), paused_at=0, paused=0.0, seen_play=False, fp=None, err="")
     img = _nd_url("getCoverArt", id=s["c"], size=500).replace("&f=json", "") if s.get("c") and tid.startswith("cast-") else ""
-    _play_url(tid, stream_url(s["id"]), f"{s['a']} – {s['t']}" if s["a"] else s["t"], True,
+    _play_url(tid, stream_url(s["id"], offset), f"{s['a']} – {s['t']}" if s["a"] else s["t"], True,
               {"t": s["t"], "a": s["a"], "al": s["al"], "img": img})
     bump()
 
@@ -604,6 +606,15 @@ def act(pnl, a, v=None, extra=None):
     if a == "song":                          # einzelner Titel aus einer Suche
         s = nd("getSong", id=str(v)).get("song") or {}
         return play_queue(tid, [_song(s)], 0, False)
+    if a == "seek":                          # Suchlauf: Titel ab Sekunde v neu starten
+        with _lock:
+            if p["mode"] != "queue" or not p["queue"]:
+                raise ValueError("Spulen geht nur bei Titeln aus Navidrome")
+            d = int(p["queue"][p["i"]].get("d") or 0)
+            sec = max(0, int(float(v)))
+            if d:
+                sec = min(sec, max(0, d - 2))
+            return _start_track(tid, p, sec)
     if a == "qpos":                          # in der Warteschlange springen
         with _lock:
             if p["mode"] == "queue" and 0 <= int(v) < len(p["queue"]):
@@ -761,7 +772,7 @@ def tab_report(pid, d):
         if p["mode"] == "queue" and p["queue"]:
             cur = stream_url_id(r.get("url") or "")
             want = p["queue"][p["i"]]["id"]
-            if r.get("state") == "ende" and cur == want and time.time() - p["t0"] > 3:
+            if r.get("state") == "ende" and cur == want and time.time() - p.get("ts", p["t0"]) > 3:
                 _step(tid, 1)
             elif r.get("state") == "fehler" and cur == want:
                 p["fails"] += 1
@@ -787,7 +798,7 @@ def _cast_idle(ip, why):
     if not p:
         return
     with _lock:
-        age = time.time() - p["t0"]
+        age = time.time() - p.get("ts", p["t0"])
         if p["mode"] == "queue" and p["queue"]:
             if why == "FINISHED" and age > 3:
                 p["fails"] = 0
@@ -819,7 +830,8 @@ def _watch_denon(tid, p):
     dn, mac, d = _denon_dev(tid)
     st, m = _heos_np(d)
     fp = _fp(m)
-    age = time.time() - p["t0"]
+    age = time.time() - p.get("ts", p["t0"])        # seit dem Start dieses Streams (ohne Suchlauf-Versatz)
+    played_all = time.time() - p["t0"] - p["paused"]
     if st == "play":
         if p["fp"] is None and age > 1.5:
             p["fp"] = fp                        # das spielt jetzt – unser Titel bzw. Sender
@@ -844,7 +856,7 @@ def _watch_denon(tid, p):
                 return
         else:
             p["fails"] = 0
-        if s["d"] and played < s["d"] - 15 and p["seen_play"]:
+        if s["d"] and played_all < s["d"] - 15 and p["seen_play"]:
             # deutlich vor dem Ende gestoppt: von Hand (HEOS-App, Fernbedienung) – Warteschlange anhalten
             p["mode"] = None
             bump()
