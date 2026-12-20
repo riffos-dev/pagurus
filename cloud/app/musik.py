@@ -530,7 +530,8 @@ def act(pnl, a, v=None, extra=None):
                     atv.key(ip, "VOLUME_UP" if int(v) > 0 else "VOLUME_DOWN")
                 else:
                     atv.key(ip, "VOLUME_MUTE")
-                time.sleep(0.3)
+                if a != "vol":
+                    time.sleep(0.3)
             elif a == "vol":
                 cast.volume(ip, int(v))
             elif a == "step":
@@ -791,7 +792,7 @@ def _cast_idle(ip, why):
             if why == "FINISHED" and age > 3:
                 p["fails"] = 0
                 _step(tid, 1)
-            elif why == "ERROR":
+            elif why == "ERROR" and age > 3:
                 p["fails"] += 1
                 if p["fails"] >= 3:
                     p["mode"], p["err"] = None, "Der Lautsprecher spielt die Titel von Navidrome nicht ab – Adresse/Netz prüfen"
