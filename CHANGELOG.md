@@ -1,5 +1,21 @@
 # Änderungen
 
+## Pagurus Cloud 1.117.0 (BETA)
+- **Heizgerät aus Steckdose + Temperaturfühler.** Neuer Raumheizer-Typ *Steckdose + Temperaturfühler (Cloud regelt)*:
+  irgendeine schaltbare Steckdose (Shelly Plug, RiffOS-Steckdose, FRITZ!DECT, Zigbee, WiZ …) plus ein oder mehrere
+  Temperaturfühler (H&T, BLU H&T, Add-on, Funkfühler …; mehrere = Mittelwert). Kein Script auf dem Gerät nötig – die
+  Cloud schaltet selbst: ein unter *Ziel − Hysterese*, aus beim Ziel, wieder ein frühestens 1 min nach dem letzten
+  Schalten.
+- Gleiche Bedienung wie die Script-Heizer (Karte unter *Heizen/Kühlen → Heizgeräte*): Halten, Zeitfenster, Boost,
+  Ein/Aus, dazu **Frostschutz** (außerhalb des Zeitfensters, bei „Aus“ und bei offenem Fenster), **Hysterese**,
+  **Höchstlaufzeit** (Sicherheits-Aus bis zum Quittieren) und **Fühlerwert gilt … min**. Optional **Fensterkontakte**:
+  offen → nur Frostschutz. Leistung und kWh heute/gestern kommen von der Steckdose.
+- Sicherheit: kommt kein gültiger Fühlerwert, ist die Steckdose offline oder greift die Höchstlaufzeit, bleibt/geht die
+  Steckdose aus und es gibt eine Meldung (Art Heizung). Wird ein Heizer entfernt, ausgeblendet oder auf ein anderes
+  Gerät umgestellt, schaltet die Cloud die alte Steckdose einmal aus.
+- Einrichtung: *Heizen/Kühlen → Heizgeräte → Geräte → + Heizer*, Typ wählen, Steckdose, Fühler und ggf. Kontakte
+  anhaken; Sollwerte danach über *Einstellungen* auf der Karte.
+
 ## Pagurus Cloud 1.116.0 (BETA)
 - **Musik-Fernbedienung: Netzwerkplayer (UPnP/DLNA) als Ziel.** Raspberry Pi mit DAC (moOde, Volumio, upmpdcli),
   WiiM, Bluesound und andere UPnP-Player am Verstärker. Navidrome-Titel gehen im **Original (FLAC)** an den Player,
