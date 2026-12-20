@@ -8,6 +8,9 @@ Ziele
 - denon-<MAC>  Denon-/Marantz-Receiver (denon.py): Titel laufen ueber HEOS „play_stream“ (eine Adresse je Titel,
                die Warteschlange fuehrt die Cloud: endet ein Titel, startet sie den naechsten), Radio ebenso,
                HEOS-Favoriten ueber play_preset. Lautstaerke/Ein/Eingang wie in denon.py.
+- cast-<IP>    Google-Cast-Lautsprecher (Nest Audio/Mini, Chromecast, „Chromecast built-in“; cast.py): Titel und
+               Radio per Default Media Receiver, Ende eines Titels meldet das Geraet (IDLE/FINISHED). Geraete per IP
+               in der Einstellung musik.cast [{ip, n}] (Suche ueber Port 8009).
 - tafel-<ID>   Tablet mit Tuerspion-App und Radio-Seite (Tafel-Einstellung radio): die Cloud legt Befehle in den
                Zustand der Tafel (door_state → mcmd), tuer.html fuehrt sie in der App aus und meldet den Zustand
                zurueck (POST /wd/<tok>/musik/rep). Ganze Titel (Ende erkennen) ab Tuerspion-App 1.3.3.
@@ -28,6 +31,7 @@ import time
 import urllib.parse
 import urllib.request
 
+import cast
 from core import q, set_setting, setting
 
 ENABLED = os.environ.get("MUSIK", "1").strip().lower() not in ("0", "false", "no", "off", "aus")
@@ -56,6 +60,7 @@ def cfg():
     c.setdefault("nd_user", "")
     c.setdefault("nd_pass", "")
     c.setdefault("sel", {})             # Tafel-ID -> gewaehltes Ziel
+    c.setdefault("cast", [])            # Google-Cast-Geraete [{ip, n}]
     return c
 
 
@@ -156,6 +161,10 @@ def targets():
             name = (r and r["name"]) or d.get("model") or "Receiver"
             room = (r and r["room"]) or ""
             out.append({"id": dn.dev_id(mac), "n": name, "r": room, "k": "denon", "on": bool(r and r["online"])})
+    for x in cfg()["cast"]:
+        st = cast.status(x["ip"])
+        out.append({"id": cast_id(x["ip"]), "n": x.get("n") or x["ip"], "r": x.get("r") or "", "k": "cast",
+                    "on": st.get("ok", False) or not st.get("err")})
     for p in q("SELECT id, name, kind, cfg FROM panels ORDER BY name"):
         if (p["kind"] or "") == "aussen":
             continue
@@ -168,6 +177,14 @@ def targets():
             out.append({"id": f"tafel-{p['id']}", "n": p["name"], "r": "", "k": "tafel",
                         "on": time.time() - rep.get("at", 0) < 90, "bt": rep.get("bt") or ""})
     return out
+
+
+def cast_id(ip):
+    return "cast-" + ip.replace(".", "-")
+
+
+def cast_ip(tid):
+    return tid[5:].replace("-", ".")
 
 
 def selected(pid):
@@ -229,8 +246,13 @@ def _denon_dev(tid):
     return dn, mac, dict(d, mac=mac)
 
 
-def _play_url(tid, url, name, once):
-    """Eine Adresse auf dem Ziel abspielen (Titel: once=True)."""
+def _play_url(tid, url, name, once, meta=None):
+    """Eine Adresse auf dem Ziel abspielen (Titel: once=True). meta: {t, a, al, img} fuer Cast-Anzeige."""
+    if tid.startswith("cast-"):
+        m = meta or {}
+        cast.play(cast_ip(tid), url, m.get("t") or name or "", m.get("a") or "", m.get("al") or "", m.get("img") or "",
+                  live=not once)
+        return
     if tid.startswith("denon-"):
         dn, mac, d = _denon_dev(tid)
         st, _, _ = _dev_status(tid)
@@ -272,7 +294,9 @@ def tab_cmds(pid):
 def _start_track(tid, p):
     s = p["queue"][p["i"]]
     p.update(t0=time.time(), paused_at=0, paused=0.0, seen_play=False, fp=None, err="")
-    _play_url(tid, stream_url(s["id"]), f"{s['a']} – {s['t']}" if s["a"] else s["t"], True)
+    img = _nd_url("getCoverArt", id=s["c"], size=500).replace("&f=json", "") if s.get("c") and tid.startswith("cast-") else ""
+    _play_url(tid, stream_url(s["id"]), f"{s['a']} – {s['t']}" if s["a"] else s["t"], True,
+              {"t": s["t"], "a": s["a"], "al": s["al"], "img": img})
     bump()
 
 
@@ -294,7 +318,7 @@ def play_radio(tid, sender):
         p = _pl(tid)
         p.update(mode="radio", queue=[], i=0, radio=sender, t0=time.time(), seen_play=False, fp=None, err="",
                  paused_at=0, paused=0.0)
-        _play_url(tid, sender["u"], sender.get("n") or "Radio", False)
+        _play_url(tid, sender["u"], sender.get("n") or "Radio", False, {"t": sender.get("n") or "Radio", "img": sender.get("i") or ""})
     bump()
 
 
@@ -322,6 +346,8 @@ def _stop(tid):
     if tid.startswith("denon-"):
         dn, mac, d = _denon_dev(tid)
         dn._heos(d["ip"], f"heos://player/set_play_state?pid={dn._pid(mac, d)}&state=stop")
+    elif tid.startswith("cast-"):
+        cast.stop(cast_ip(tid))
     else:
         _tab_cmd(tid, {"a": "stop"})
 
@@ -334,6 +360,10 @@ def _pause(tid, on):
             return play_radio(tid, p["radio"])
         dn._heos(d["ip"], f"heos://player/set_play_state?pid={dn._pid(mac, d)}&state={'pause' if on else 'play'}")
         dn._wake.set()
+    elif tid.startswith("cast-"):
+        if p["mode"] == "radio" and not on:
+            return play_radio(tid, p["radio"])
+        (cast.pause if on else cast.resume)(cast_ip(tid))
     else:
         if p["mode"] == "radio" and not on:
             return play_radio(tid, p["radio"])
@@ -383,6 +413,27 @@ def now(tid):
                      state="input")
         else:
             o["state"] = "off"
+    elif tid.startswith("cast-"):
+        ip = cast_ip(tid)
+        try:
+            cast.dev(ip)
+        except Exception as e:
+            o["err"] = str(e)[:120]
+        c = cast.status(ip)
+        o.update(online=c.get("ok", False), power=True, vol=c.get("vol"), vmax=100, mute=bool(c.get("mute")),
+                 input="", inputs=[], step=5)
+        o["state"] = {"PLAYING": "play", "BUFFERING": "play", "PAUSED": "pause"}.get(c.get("state"), "stop") \
+            if c.get("ours") else "stop"
+        if p["mode"] == "queue" and p["queue"]:
+            s = p["queue"][p["i"]]
+            o.update(src="Navidrome", t=s["t"], a=s["a"], al=s["al"], cover="n" + s["c"] if s["c"] else "",
+                     d=s["d"], i=p["i"] + 1, n=len(p["queue"]))
+        elif p["mode"] == "radio" and p["radio"]:
+            o.update(src="Radio", t=p["radio"].get("n") or "Radio", cover=_img_key(p["radio"].get("i") or ""))
+        elif c.get("app") and not c.get("ours"):
+            o.update(src=c["app"], t=c["app"], state="input")
+        elif c.get("ours") and c.get("title"):
+            o.update(src="Cast", t=c["title"], a=c.get("artist") or "", cover=_img_key(c.get("image") or ""))
     elif tid.startswith("tafel-"):
         r = TAB.get(tid) or {}
         o.update(online=time.time() - r.get("at", 0) < 90, power=True, vol=r.get("vol"), vmax=100, mute=False,
@@ -459,6 +510,18 @@ def act(pnl, a, v=None, extra=None):
             else:
                 p["mode"] = None
                 dn.set_av(tid, {"input": str(v)})
+        elif tid.startswith("cast-"):
+            ip = cast_ip(tid)
+            if a == "vol":
+                cast.volume(ip, int(v))
+            elif a == "step":
+                cur = cast.status(ip).get("vol")
+                cast.volume(ip, max(0, min(100, int(cur if cur is not None else 30) + (5 if int(v) > 0 else -5))))
+            elif a == "mute":
+                cast.volume(ip, muted=bool(int(v)) if str(v).isdigit() else bool(v))
+            elif a == "power" and not v:
+                p["mode"] = None
+                cast.stop(ip)
         else:
             r = TAB.setdefault(tid, {})
             if a == "vol":
@@ -623,7 +686,8 @@ def listing(pnl, kind, id_="", text="", off=0):
     elif kind == "targets":
         title = "Wiedergabe auf"
         for t in targets():
-            sub = ("Receiver" if t["k"] == "denon" else "Tablet" + (" · " + t["bt"] if t.get("bt") else "")) + \
+            sub = ("Receiver" if t["k"] == "denon" else "Google Cast" if t["k"] == "cast" else
+                   "Tablet" + (" · " + t["bt"] if t.get("bt") else "")) + \
                   (" · " + t["r"] if t.get("r") else "") + ("" if t["on"] else " · nicht erreichbar")
             items.append(_it(t["id"], t["n"], sub, k="target"))
     else:
@@ -696,6 +760,34 @@ def tab_report(pid, d):
     return {"ok": True}
 
 
+def _cast_idle(ip, why):
+    """Cast-Geraet meldet IDLE: Titel zu Ende (FINISHED), Fehler (ERROR) oder abgeloest (INTERRUPTED/CANCELLED)."""
+    tid = cast_id(ip)
+    p = PL.get(tid)
+    if not p:
+        return
+    with _lock:
+        age = time.time() - p["t0"]
+        if p["mode"] == "queue" and p["queue"]:
+            if why == "FINISHED" and age > 3:
+                p["fails"] = 0
+                _step(tid, 1)
+            elif why == "ERROR":
+                p["fails"] += 1
+                if p["fails"] >= 3:
+                    p["mode"], p["err"] = None, "Der Lautsprecher spielt die Titel von Navidrome nicht ab – Adresse/Netz prüfen"
+                    bump()
+                else:
+                    _step(tid, 1)
+            elif why in ("INTERRUPTED", "CANCELLED") and age > 5:
+                p["mode"] = None             # am Lautsprecher/Handy etwas anderes gestartet
+                bump()
+        elif p["mode"] == "radio" and why in ("INTERRUPTED", "CANCELLED") and age > 5:
+            p["mode"] = None
+            bump()
+    bump()
+
+
 def stream_url_id(url):
     if "/rest/stream" not in url:
         return ""
@@ -764,6 +856,8 @@ def _loop():
 
 
 def start():
+    cast.on_idle = _cast_idle
+    cast.on_change = bump
     if ENABLED:
         threading.Thread(target=_loop, daemon=True).start()
 
@@ -772,7 +866,7 @@ def start():
 def view():
     c = cfg()
     return {"enabled": ENABLED, "nd_url": c["nd_url"], "nd_user": c["nd_user"], "nd_pass": bool(c["nd_pass"]),
-            "targets": targets()}
+            "cast": c["cast"], "targets": targets()}
 
 
 def save_cfg(d):
@@ -787,6 +881,14 @@ def save_cfg(d):
             c["nd_user"] = str(d["nd_user"] or "").strip()[:80]
         if d.get("nd_pass"):
             c["nd_pass"] = str(d["nd_pass"])[:200]
+        if isinstance(d.get("cast"), list):
+            out = []
+            for x in d["cast"][:20]:
+                ip = str((x or {}).get("ip") or "").strip()
+                if ip.count(".") == 3 and all(p.isdigit() and int(p) < 256 for p in ip.split(".")) \
+                        and ip not in [y["ip"] for y in out]:
+                    out.append({"ip": ip, "n": str(x.get("n") or "").strip()[:40] or ip})
+            c["cast"] = out
         _save(c)
     _nd_cache.clear()
     bump()
@@ -797,3 +899,9 @@ def test():
     d = nd("getArtists")
     n = sum(len(g.get("artist") or []) for g in (d.get("artists") or {}).get("index") or [])
     return {"ok": True, "artists": n}
+
+
+def cast_scan(nets=None):
+    nets = nets or ["192.168.3", "192.168.5"]
+    have = {x["ip"] for x in cfg()["cast"]}
+    return {"found": [dict(x, added=x["ip"] in have) for x in cast.scan(nets[:4])]}

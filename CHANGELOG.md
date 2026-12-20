@@ -1,5 +1,15 @@
 # Änderungen
 
+## Pagurus Cloud 1.111.0 (BETA)
+- **Musik-Fernbedienung: Google Cast als Ziel.** Chromecast, Google TV Streamer, Nest Audio/Mini und Geräte mit
+  „Chromecast built-in“ (z. B. ein Streamer am Verstärker) spielen jetzt Radio und Navidrome-Titel direkt – mit
+  Titel, Künstler und Cover auf dem Fernseher/Gerät. Endet ein Titel, startet die Cloud den nächsten; Pause, Weiter,
+  Lautstärke und Stumm laufen über Cast. Startet jemand am Gerät etwas anderes (Handy castet), gibt die Cloud die
+  Warteschlange frei.
+- Einrichtung unter Einstellungen → Geräte → Musik-Fernbedienung: je Zeile „Name | IP“, oder **Suchen** (Port 8009
+  in den angegebenen Netzen, Name vom Gerät). Angesprochen wird per IP, daher klappt es auch über VLAN-Grenzen
+  (ohne mDNS). Eigener kleiner Cast-Sender (`cast.py`), keine zusätzlichen Pakete.
+
 ## Pagurus Cloud 1.110.0 + Türspion-App 1.3.3 + RiffOS Musik-Fernbedienung (BETA)
 - **Musik-Fernbedienung (neu, Plugin „Musik-Fernbedienung“, `MUSIK=1`):** Das 7"-Display ESP32-8048S070 mit der
   neuen Variante `pagurus-musik-8048s070` steuert Musik – mit Cover, Titel, Fortschritt, Play/Pause/Weiter,
