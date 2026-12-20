@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 20. Dezember 2026 · 336 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
+Stand: 20. Dezember 2026 · 337 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 20. Dezember 2026 · 336 Einträge · 30 Tage (20. November 2026 bis 20. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.114.0 | 20. Dezember 2026 |
+| Pagurus Cloud | 1.115.0 | 20. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2960,3 +2960,9 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - **Suchlauf:** Bei Titeln aus Navidrome den Fortschrittsbalken am Display antippen oder ziehen – der Titel springt an
   die Stelle. Die Cloud startet den Titel ab dieser Sekunde neu (Navidrome `timeOffset`), das klappt so auf allen
   Zielen: Denon/HEOS, Google Cast und Tablets. Ende-Erkennung und Fortschritt rechnen den Versatz mit.
+
+#### Pagurus Cloud 1.115.0 (BETA)
+
+- **Musik-Fernbedienung: Wiedergabelisten.** Unter Bibliothek → *Wiedergabelisten* stehen die Navidrome-Listen
+  (mit Titelzahl, Dauer, Cover). Eine Liste öffnet sich wie ein Album: ganz abspielen, gemischt oder ab einem Titel.
+  Kein Firmware-Update nötig.
