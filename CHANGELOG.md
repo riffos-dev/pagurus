@@ -1,5 +1,22 @@
 # Änderungen
 
+## Pagurus Cloud 1.110.0 + Türspion-App 1.3.3 + RiffOS Musik-Fernbedienung (BETA)
+- **Musik-Fernbedienung (neu, Plugin „Musik-Fernbedienung“, `MUSIK=1`):** Das 7"-Display ESP32-8048S070 mit der
+  neuen Variante `pagurus-musik-8048s070` steuert Musik – mit Cover, Titel, Fortschritt, Play/Pause/Weiter,
+  Lautstärke und Auswahl. Abgespielt wird auf einem **Ziel**, das man oben am Display wählt:
+  - **Denon-/Marantz-Receiver** (HEOS): HEOS-Favoriten, Internetradio und Titel aus **Navidrome** (über HEOS
+    „Adresse abspielen“). Die Warteschlange führt die Cloud: endet ein Titel, startet sie den nächsten. Ein/Standby,
+    Stumm und Eingang direkt am Display.
+  - **Tablets mit Türspion-App und Radio-Seite** (z. B. mit Bluetooth-Lautsprecher): Radio und Navidrome-Titel, die
+    Tafel-Seite führt die Befehle in der App aus und meldet zurück, was läuft.
+- Navidrome (Subsonic-API): Zufallsmix, neue/oft/zuletzt gehörte Alben, Künstler, Alben A–Z, Suche; Titel als MP3
+  320 kbit/s. Einrichten unter Einstellungen → Geräte → Musik-Fernbedienung, Display an eine Wandtafel binden.
+- Cover verkleinert die Cloud passend fürs Display (`/wd/<tafel>/musik/cover.jpg`), das Display legt sie auf der
+  SD-Karte ab.
+- **Türspion-App 1.3.3:** spielt einen ganzen Titel einmal (am Ende „ende“ statt neu verbinden) und kann
+  anhalten/weiterspielen – für die Musik-Fernbedienung. Radio wie bisher.
+- Die Display-Firmware kommt mit dem nächsten RiffOS-Release in die Updates; bis dahin wird sie per USB aufgespielt.
+
 ## Pagurus Cloud 1.109.1 (DHCP/DNS-Dienst 1.4.1)
 - **DNSSEC über das Pagurus-DNS geht wieder:** Abfragen nach einzelnen Wörtern wie `com` (DS/DNSKEY für die
   DNSSEC-Prüfung) beantwortete der Dienst mit „gibt es nicht“, weil er sie für Gerätenamen hielt. Prüfende Resolver

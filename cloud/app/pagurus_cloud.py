@@ -62,6 +62,7 @@ import shellycfg
 import fritz
 import tafelpost
 import denon
+import musik
 import meshcore
 import tvgruss
 import victron
@@ -348,6 +349,7 @@ def startup():
     victron.start(BUS)
     wiz.start(BUS)
     denon.start(BUS)                            # Denon/Marantz-Receiver lokal, DENON=0 schaltet ab
+    musik.start()                               # Musik-Fernbedienung (Navidrome/Radio/HEOS), MUSIK=0 schaltet ab
     meshcore.start(BUS)                         # MeshCore-Proxy (Funknetz), MESHCORE=0 schaltet ab
     zigbee.start(BUS)                           # nur mit ZIGBEE=1: Zigbee-Geraete ueber Zigbee2MQTT
     rtl433.start(BUS)                           # Funkfuehler 433/868 MHz (rtl_433), RTL433=0 schaltet ab
@@ -962,6 +964,104 @@ async def wd_radio_save(tok: str, request: Request):
         raise HTTPException(404, str(e))
     except PermissionError as e:
         raise HTTPException(403, str(e))
+
+
+# ======================= Musik-Fernbedienung (musik.py) =======================
+def _musik_on():
+    if not musik.ENABLED:
+        raise HTTPException(404, "Musik-Fernbedienung ist abgeschaltet (MUSIK=0 in der .env)")
+
+
+@app.get("/wd/{tok}/musik")
+async def wd_musik(tok: str, request: Request, h: str = "", timeout: int = 20):
+    """Musik-Fernbedienung (Long-Polling): Ziele, gewaehltes Ziel, was laeuft. Kommt sofort zurueck, wenn sich der
+    Zustand (Hash h) geaendert hat, sonst nach timeout s."""
+    _musik_on()
+    p = _panel(tok, request)
+    panel.SEEN[p["id"]] = time.time()
+    end = time.time() + max(0, min(timeout, 30))
+    while True:
+        st = await asyncio.to_thread(musik.state, p)
+        hs = musik.state_hash(st)
+        if hs != h or time.time() >= end or await request.is_disconnected():
+            return {**st, "h": hs, "ts": time.time()}
+        await asyncio.sleep(0.4)
+
+
+@app.post("/wd/{tok}/musik")
+async def wd_musik_act(tok: str, request: Request):
+    """Bedienung: {a: target|play|pause|toggle|stop|next|prev|vol|step|mute|power|input|fav|radio|album|artist|
+    random|song|qpos, v, i?, shuffle?}"""
+    _musik_on()
+    p = _panel(tok, request)
+    if not p["control"]:
+        raise HTTPException(403, "Tafel nur zur Anzeige – in der Cloud „Schalten erlaubt“ einschalten")
+    d = await request.json()
+    try:
+        await asyncio.to_thread(musik.act, p, str(d.get("a") or ""), d.get("v"), d)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, str(e))
+    st = await asyncio.to_thread(musik.state, p)
+    return {**st, "h": musik.state_hash(st), "ts": time.time()}
+
+
+@app.get("/wd/{tok}/musik/list")
+async def wd_musik_list(tok: str, request: Request, k: str = "lib", id: str = "", q: str = "", o: int = 0):
+    """Listen: k = lib|fav|radio|artists|albums|artist|album|search|queue|inputs|targets"""
+    _musik_on()
+    p = _panel(tok, request)
+    try:
+        return await asyncio.to_thread(musik.listing, p, k, id, q, o)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+
+@app.get("/wd/{tok}/musik/cover.jpg")
+async def wd_musik_cover(tok: str, request: Request, k: str = "", s: int = 240):
+    _musik_on()
+    _panel(tok, request)
+    try:
+        img = await asyncio.to_thread(musik.cover, k, s)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"Cover: {e}")
+    return Response(img, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+
+@app.post("/wd/{tok}/musik/rep")
+async def wd_musik_rep(tok: str, request: Request):
+    """Tablet (tuer.html) meldet, was die App abspielt: {state, url, name, title, vol, bt, err}"""
+    _musik_on()
+    p = _panel(tok, request)
+    return await asyncio.to_thread(musik.tab_report, p["id"], await request.json())
+
+
+@app.get("/api/musik")
+def api_musik(request: Request):
+    need(request, "admin")
+    return musik.view()
+
+
+@app.post("/api/musik/config")
+async def api_musik_cfg(request: Request):
+    need(request, "admin")
+    _musik_on()
+    return await asyncio.to_thread(musik.save_cfg, await request.json())
+
+
+@app.post("/api/musik/test")
+async def api_musik_test(request: Request):
+    need(request, "admin")
+    _musik_on()
+    try:
+        return await asyncio.to_thread(musik.test)
+    except Exception as e:
+        raise HTTPException(502, str(e))
 
 
 @app.post("/wd/{tok}/say")
@@ -2468,7 +2568,7 @@ def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
-            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "meshcore": meshcore.ENABLED, "tvgruss": tvgruss.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
+            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "musik": musik.ENABLED, "meshcore": meshcore.ENABLED, "tvgruss": tvgruss.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
                        "history": history.ENABLED, "voice": voice.ENABLED,
                        "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED,
                        "rtl433": rtl433.ENABLED},

@@ -88,6 +88,11 @@ CATALOG = [
     {"id": "denon", "name": "Denon-/Marantz-Receiver", "group": "Geräte und Hersteller", "kind": "modul",
      "flag": "DENON", "default": "1", "size": "–", "ram": "≈ 2 MB", "platforms": ["docker", "native", "windows"],
      "desc": "AV-Receiver im Netz: Ein/Aus, Lautstärke, Quelle, Klangmodus."},
+    {"id": "musik", "name": "Musik-Fernbedienung", "group": "Geräte und Hersteller", "kind": "modul",
+     "flag": "MUSIK", "default": "1", "size": "–", "ram": "≈ 3 MB", "platforms": ["docker", "native", "windows"],
+     "desc": "Musik aus Navidrome, Internetradio und HEOS-Favoriten auf dem Receiver oder den Tablets abspielen – "
+             "bedient vom 7\"-Display (RiffOS Musik) mit Cover, Titel, Lautstärke und Auswahl.",
+     "note": "Einrichten unter Einstellungen → Geräte → Musik."},
     {"id": "meshcore", "name": "MeshCore-Proxy (Funknetz)", "group": "Geräte und Hersteller", "kind": "modul",
      "flag": "MESHCORE", "default": "1", "size": "–", "ram": "≈ 2 MB", "platforms": ["docker", "native", "windows"],
      "desc": "Zustände über das MeshCore-Funknetz (LoRa) melden und Befehle von dort empfangen – über einen "

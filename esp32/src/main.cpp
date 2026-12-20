@@ -9,6 +9,7 @@
 // Variante DEV_BWWP: Brauchwasser-Waermepumpe (Vesttherm, Bosch/Buderus BW270 …) per Modbus RTU am RS485 (bwwp.h).
 // Variante DEV_GAST: Gaesteanzeige 7" auf dem ESP32-8048S070 (gast_8048s070.h, Anzeige in src/gast/).
 // Variante DEV_TUER: Tuerspion 7" auf dem ESP32-8048S070 (tuer_8048s070.h, Anzeige/Cloud in src/tuer/).
+// Variante DEV_TUER + DEV_MUSIK: Musik-Fernbedienung 7" auf demselben Board (musik_8048s070.h, src/musik/).
 // Variante DEV_SPRECH: Sprechstelle Haustuer auf dem ESP32 Audio Kit (ESP32-A1S/ES8388, sprech_a1s.h), 4 Klingeltaster.
 // Variante DEV_SAT: Sprach-Satellit ESP32-S3 + INMP441 + MAX98357A (sat_s3.h) fuer das Add-on Sprache der Cloud.
 // Spricht dieselbe Schnittstelle wie Pagurus OS auf den Shellys: JSON-RPC ueber HTTP und MQTT
@@ -71,6 +72,8 @@ inline void updPrep() {}
 #include "webui_bwwp_gz.h"
 #elif defined(DEV_GAST)
 #include "webui_gast_gz.h"
+#elif defined(DEV_TUER) && defined(DEV_MUSIK)
+#include "webui_musik_gz.h"
 #elif defined(DEV_TUER)
 #include "webui_tuer_gz.h"
 #elif defined(DEV_SPRECH)
@@ -108,6 +111,14 @@ inline void updPrep() {}
 #define DEV_VARIANT "pagurus-sprech-a1s"
 #define DEV_APP     "Intercom"
 #define DEF_BEEP    false
+#elif defined(DEV_TUER) && defined(DEV_MUSIK)
+// Musik-Fernbedienung 7" Sunton ESP32-8048S070 (wie Tuerspion gebaut, DEV_TUER + DEV_MUSIK) – Serial = UART0
+#define DEV_PREFIX  "pagurus-musik"
+#define DEV_MODEL   "PAGURUS-MUSIK-8048S070"
+#define DEV_VARIANT "pagurus-musik-8048s070"
+#define DEV_APP     "MusicRemote"
+#define DEF_BEEP    false
+#define TUER_COMP   "musik:0"
 #elif defined(DEV_TUER)
 // Tuerspion 7" Sunton ESP32-8048S070 (ESP32-S3 N16R8, 800x480, GT911) – Serial = UART0 (CH340, USB-C)
 #define DEV_PREFIX  "pagurus-tuer"
@@ -115,6 +126,7 @@ inline void updPrep() {}
 #define DEV_VARIANT "pagurus-tuer-8048s070"
 #define DEV_APP     "DoorViewer"
 #define DEF_BEEP    false
+#define TUER_COMP   "tuer:0"
 #elif defined(DEV_GAST)
 // Gaesteanzeige 7" Sunton ESP32-8048S070 (ESP32-S3 N16R8, 800x480, GT911) – Serial = UART0 (CH340, USB-C)
 #define DEV_PREFIX  "pagurus-gast"
@@ -320,6 +332,8 @@ int idxOf(const char* const* arr, int n, const String& s) { for (int i = 0; i < 
 #include "sat_s3.h"
 #elif defined(DEV_SPRECH)
 #include "sprech_a1s.h"
+#elif defined(DEV_TUER) && defined(DEV_MUSIK)
+#include "musik_8048s070.h"
 #elif defined(DEV_TUER)
 #include "tuer_8048s070.h"
 #elif defined(DEV_GAST)
@@ -416,7 +430,7 @@ void fullStatus(JsonObject o) {
   spFullStatus(o);
 #elif defined(DEV_TUER)
   tuerLightStatus(o["light:0"].to<JsonObject>());
-  tuerStatus(o["tuer:0"].to<JsonObject>());
+  tuerStatus(o[TUER_COMP].to<JsonObject>());
 #elif defined(DEV_GAST)
   gastLightStatus(o["light:0"].to<JsonObject>());
   gastStatus(o["gast:0"].to<JsonObject>());
@@ -453,7 +467,7 @@ void fullConfig(JsonObject o) {
 #elif defined(DEV_SPRECH)
   spConfig(o["intercom:0"].to<JsonObject>());
 #elif defined(DEV_TUER)
-  tuerConfig(o["tuer:0"].to<JsonObject>());
+  tuerConfig(o[TUER_COMP].to<JsonObject>());
 #elif defined(DEV_GAST)
   gastConfig(o["gast:0"].to<JsonObject>());
 #elif defined(DEV_DISPLAY)
@@ -544,7 +558,7 @@ void mqStatusAll() {
   spMqStatus();
 #elif defined(DEV_TUER)
   JsonDocument a; tuerLightStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/light:0", a, true);
-  JsonDocument g; tuerStatus(g.to<JsonObject>()); mqPub(mqPre() + "/status/tuer:0", g, true);
+  JsonDocument g; tuerStatus(g.to<JsonObject>()); mqPub(mqPre() + "/status/" TUER_COMP, g, true);
 #elif defined(DEV_GAST)
   JsonDocument a; gastLightStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/light:0", a, true);
   JsonDocument g; gastStatus(g.to<JsonObject>()); mqPub(mqPre() + "/status/gast:0", g, true);

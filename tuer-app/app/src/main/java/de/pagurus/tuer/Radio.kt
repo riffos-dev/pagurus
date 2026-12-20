@@ -28,21 +28,30 @@ class Radio(private val ctx: Context) {
     private val p = ctx.getSharedPreferences("radio", Context.MODE_PRIVATE)
     private val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var player: ExoPlayer? = null
-    @Volatile private var zustand = "aus"          // aus | verbindet | laeuft | fehler
+    @Volatile private var zustand = "aus"          // aus | verbindet | laeuft | fehler | ende (Titel zu Ende)
     @Volatile private var titel = ""               // ICY-Titel (laufendes Lied), wenn der Sender ihn schickt
     @Volatile private var fehler = ""
     @Volatile var name: String = p.getString("name", "") ?: ""; private set
     @Volatile var url: String = p.getString("url", "") ?: ""; private set
     private var pausiert = false                    // vom Gespraech angehalten
+    private var vonHand = false                     // von der Musik-Fernbedienung angehalten
+    private var einmal = false                      // ganzer Titel (Musik-Fernbedienung): am Ende nicht neu verbinden
     private var leise = 1f
     private var versuche = 0
 
     /** Sender abspielen (auf dem UI-Thread aufrufen) */
-    fun spielen(u: String, n: String) {
+    fun spielen(u: String, n: String, nurEinmal: Boolean = false) {
         if (!u.startsWith("http://") && !u.startsWith("https://")) return
-        url = u; name = n; titel = ""; fehler = ""; versuche = 0; pausiert = false
-        p.edit().putString("url", u).putString("name", n).apply()
+        url = u; name = n; titel = ""; fehler = ""; versuche = 0; pausiert = false; vonHand = false; einmal = nurEinmal
+        if (!nurEinmal) p.edit().putString("url", u).putString("name", n).apply()
         starten()
+    }
+
+    /** Musik-Fernbedienung: anhalten / weiter (Titel laufen an derselben Stelle weiter) */
+    fun pause(an: Boolean) {
+        val pl = player ?: return
+        if (an && zustand != "aus" && !vonHand) { vonHand = true; pl.playWhenReady = false }
+        else if (!an && vonHand) { vonHand = false; if (!pausiert) pl.playWhenReady = true }
     }
 
     private fun starten() {
@@ -56,12 +65,13 @@ class Radio(private val ctx: Context) {
                     zustand = when (s) {
                         Player.STATE_READY -> { versuche = 0; if (x.playWhenReady) "laeuft" else zustand }
                         Player.STATE_BUFFERING -> "verbindet"
-                        Player.STATE_ENDED -> { neuVersuch(); "verbindet" }
+                        Player.STATE_ENDED -> if (einmal) "ende" else { neuVersuch(); "verbindet" }
                         else -> zustand
                     }
                 }
                 override fun onPlayerError(e: PlaybackException) {
                     fehler = e.errorCodeName.removePrefix("ERROR_CODE_")
+                    if (einmal) { zustand = "fehler"; return }
                     neuVersuch()
                 }
                 override fun onMediaMetadataChanged(m: MediaMetadata) {
@@ -86,7 +96,7 @@ class Radio(private val ctx: Context) {
     }
 
     fun stopp() {
-        zustand = "aus"; titel = ""; pausiert = false
+        zustand = "aus"; titel = ""; pausiert = false; vonHand = false
         ui.removeCallbacksAndMessages(null)
         player?.stop()
     }
@@ -95,7 +105,7 @@ class Radio(private val ctx: Context) {
     fun gespraech(an: Boolean) {
         val pl = player ?: return
         if (an && zustand != "aus" && !pausiert) { pausiert = true; pl.playWhenReady = false }
-        else if (!an && pausiert) { pausiert = false; starten() }
+        else if (!an && pausiert) { pausiert = false; if (einmal) { if (!vonHand) pl.playWhenReady = true } else starten() }
     }
 
     /** Klingel: 30 s leiser */
@@ -129,7 +139,7 @@ class Radio(private val ctx: Context) {
     }
 
     fun json(): String = JSONObject().apply {
-        put("state", if (pausiert) "pause" else zustand); put("name", name); put("url", url); put("title", titel)
+        put("state", if ((pausiert || vonHand) && zustand != "aus") "pause" else zustand); put("name", name); put("url", url); put("title", titel)
         put("err", fehler); put("vol", laut()); put("bt", btAusgang())
     }.toString()
 }

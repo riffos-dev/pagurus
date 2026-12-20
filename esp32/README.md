@@ -419,6 +419,36 @@ esptool.py --chip esp32s3 --port COM5 -b 460800 write_flash 0x0 pagurus-tuer-804
 Danach WLAN über `pagurus-tuer-xxxxxx` → `http://192.168.33.1` einrichten (QR-Code auf dem Display).
 5× auf die Uhr tippen → Geräteinfo (IP, Cloud, Bildzeiten, Speicher). `http://<IP>/screen.bmp` liefert ein Bildschirmfoto.
 
+## Musik-Fernbedienung 7" (`pagurus-musik-8048s070`, BETA)
+
+Gleiche Hardware wie Gästeanzeige und Türspion (Sunton **ESP32-8048S070**). Das Display spielt selbst keinen Ton:
+es bedient über eine **Wandtafel der Pagurus Cloud** (ab Cloud 1.110.0, `musik.py`) ein **Ziel** – den
+Denon-/Marantz-Receiver (HEOS) oder ein Tablet mit Türspion-App und Radio-Seite (Bluetooth-Lautsprecher).
+
+- **Jetzt:** Cover, Titel, Künstler, Album, Fortschritt, Zurück/Play-Pause/Weiter, Lautstärke (Schieber, −/+),
+  am Receiver Ein/Standby, Stumm und Eingang. Oben das Ziel – antippen wechselt es.
+- **Favoriten:** HEOS-Favoriten des Receivers. **Radio:** Senderliste der Tafel (wie auf den Tablets).
+- **Bibliothek:** Navidrome – Zufallsmix, neue/oft/zuletzt gehörte Alben, Künstler A–Z, Alben A–Z, Suche mit
+  Bildschirmtastatur. Album antippen → Titel (einzeln, ab Titel oder gemischt), Künstler → Alben oder alle gemischt.
+- **Liste:** Warteschlange, laufender Titel hervorgehoben. Titel aus Navidrome führt die Cloud als Warteschlange
+  (endet ein Titel, startet sie den nächsten).
+- Cover holt das Display verkleinert von der Cloud und legt sie auf der SD-Karte ab (`/musik/`, abschaltbar).
+
+**Cloud einrichten:** *Einstellungen* → *Geräte* → *Musik-Fernbedienung*: Navidrome-Adresse, Benutzer, Passwort.
+*Einstellungen* → *Wandtafeln* → neue Tafel, *Schalten erlaubt* an, unter *Binden an* das Display
+(`PAGURUS-MUSIK`) wählen. Tablets werden Ziel, wenn an ihrer Tafel *Radio* an ist; ganze Titel (statt Wiederholen)
+ab Türspion-App 1.3.3.
+
+| `musik:0` | |
+| :--- | :--- |
+| Status | `screen`, `motion`, `cloud` (`ok`, `url`, `error`, `panel`, `control`, `navidrome`, `targets`), `now` (`target`, `target_name`, `state`, `src`, `title`, `artist`, `album`, `volume`, `error`), `cover` (`key`, `count`, `ms`, `sd`, `thumbs`, `error`), `sd` (`ok`, `mb`), `touch` |
+| Config | `cloud`, `key`, `sd_cache`, `mode` (`always`/`motion`, Standard `motion`), `bright`, `dim`, `night_bright`, `night_from`, `night_to`, `on_s`, `dim_s`, `pir_pin`, `pir_inv`, `motion_topic`, `rot180`, `touch_swap`, `touch_mx`, `touch_my`, `pclk_mhz` |
+| RPC | `Musik.GetStatus`, `Musik.GetConfig`, `Musik.SetConfig`, `Musik.Refresh`, `Musik.Wake`, `Musik.Motion`, `Light.Set`, `Light.Toggle`, `Light.GetStatus` |
+
+Aufspielen wie beim Türspion (`pagurus-musik-8048s070-factory.bin` ab `0x0`, 460800 Baud). WLAN über
+`pagurus-musik-xxxxxx` → `http://192.168.33.1`. 5× auf die Uhr tippen → Geräteinfo. `http://<IP>/screen.bmp` =
+Bildschirmfoto. Schriften neu erzeugen: `musik_assets/make_fonts.py`.
+
 ## Sprechstelle Haustür (`pagurus-sprech-a1s`)
 
 Ai-Thinker **ESP32 Audio Kit** (Modul ESP32-A1S, Codec **ES8388**, zwei Mikrofone, 2 × 3-W-Verstärker NS4150).
