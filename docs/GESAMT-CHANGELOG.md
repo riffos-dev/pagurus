@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 20. Dezember 2026 · 329 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
+Stand: 20. Dezember 2026 · 330 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 20. Dezember 2026 · 329 Einträge · 30 Tage (20. November 2026 bis 20. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.109.1 | 20. Dezember 2026 |
+| Pagurus Cloud | 1.110.0 | 20. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2892,3 +2892,21 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   DNSSEC-Prüfung) beantwortete der Dienst mit „gibt es nicht“, weil er sie für Gerätenamen hielt. Prüfende Resolver
   (z. B. ein Mailserver wie Stalwart) brachen dann mit „DNSSEC validation failed“ ab. Einzelne Wörter beantwortet
   der Dienst jetzt nur noch für A/AAAA/ANY oder bekannte Namen selbst, alles andere geht nach außen.
+
+#### Pagurus Cloud 1.110.0 + Türspion-App 1.3.3 + RiffOS Musik-Fernbedienung (BETA)
+
+- **Musik-Fernbedienung (neu, Plugin „Musik-Fernbedienung“, `MUSIK=1`):** Das 7"-Display ESP32-8048S070 mit der
+  neuen Variante `pagurus-musik-8048s070` steuert Musik – mit Cover, Titel, Fortschritt, Play/Pause/Weiter,
+  Lautstärke und Auswahl. Abgespielt wird auf einem **Ziel**, das man oben am Display wählt:
+  - **Denon-/Marantz-Receiver** (HEOS): HEOS-Favoriten, Internetradio und Titel aus **Navidrome** (über HEOS
+    „Adresse abspielen“). Die Warteschlange führt die Cloud: endet ein Titel, startet sie den nächsten. Ein/Standby,
+    Stumm und Eingang direkt am Display.
+  - **Tablets mit Türspion-App und Radio-Seite** (z. B. mit Bluetooth-Lautsprecher): Radio und Navidrome-Titel, die
+    Tafel-Seite führt die Befehle in der App aus und meldet zurück, was läuft.
+- Navidrome (Subsonic-API): Zufallsmix, neue/oft/zuletzt gehörte Alben, Künstler, Alben A–Z, Suche; Titel als MP3
+  320 kbit/s. Einrichten unter Einstellungen → Geräte → Musik-Fernbedienung, Display an eine Wandtafel binden.
+- Cover verkleinert die Cloud passend fürs Display (`/wd/<tafel>/musik/cover.jpg`), das Display legt sie auf der
+  SD-Karte ab.
+- **Türspion-App 1.3.3:** spielt einen ganzen Titel einmal (am Ende „ende“ statt neu verbinden) und kann
+  anhalten/weiterspielen – für die Musik-Fernbedienung. Radio wie bisher.
+- Die Display-Firmware kommt mit dem nächsten RiffOS-Release in die Updates; bis dahin wird sie per USB aufgespielt.
