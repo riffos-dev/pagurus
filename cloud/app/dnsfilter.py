@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import Response
 
 import dhcp
 from core import DATA, alert, dev_name, set_setting, setting
@@ -31,6 +32,7 @@ NET_DIR = DATA / "net"
 FILTER_F = NET_DIR / "filter.json"
 FDIR = NET_DIR / "filter"
 FSTATE_F = NET_DIR / "filter_state.json"
+FSTATS_F = NET_DIR / "filter_stats.json"     # Dienst ab 1.5.0: Tageslisten gesperrter Domains (alle 5 min)
 BUILDER = Path(__file__).with_name("dnsfilter_build.py")
 SERVICE_MIN = (1, 3, 0)
 router = APIRouter()
@@ -644,6 +646,148 @@ def api_reset(request: Request):
     set_setting("dnsfilter", c)
     write_filter()
     return view()
+
+
+EXPORT_STATUS = {"b": "Sperrliste", "c": "Sperrliste über CNAME", "p": "Umgehung abgeschaltet"}
+AI_HINT = """Auswertung mit einer KI (diese Datei hochladen und z. B. fragen):
+  „Das ist das Protokoll meines DNS-Werbefilters (wie AdGuard/Pi-hole). Ordne die gesperrten Domains nach
+   Zweck (Werbung, Tracking/Telemetrie, Schadseiten, Hersteller-Cloud/Updates, Sonstiges). Welche Sperren sind
+   wahrscheinlich Fehlalarme, die eine App oder ein Gerät stören können (Ausnahme empfehlen)? Welche Geräte
+   fallen mit vielen Sperren auf, und was steckt dahinter? Gib mir am Ende eine Liste ‚erlauben‘ und eine
+   Liste ‚zusätzlich sperren‘ zum Einfügen.“
+Ausnahmen/Sperren trägt man in der Cloud unter Einstellungen → Werbefilter → Eigene Regeln ein (eine Domain je
+Zeile, gilt mit Unterdomains)."""
+
+
+def _rule_lists(rules):
+    """Regel-Domain -> Namen der aktiven Listen, die sie enthalten (ein Durchlauf je Listen-Datei)."""
+    out = {}
+    want = set(rules)
+    if not want:
+        return out
+    for L in lists():
+        if not L["on"]:
+            continue
+        p = FDIR / "lists" / f"{L['id']}.txt"
+        try:
+            with open(p, encoding="ascii", errors="ignore") as f:
+                for line in f:
+                    line = line.rstrip("\n")
+                    if line in want:
+                        out.setdefault(line, []).append(L["name"])
+        except OSError:
+            continue
+    return out
+
+
+def export_data(days=3):
+    """Gesperrte Domains der letzten days Kalendertage (heute mitgezaehlt) aus filter_stats.json."""
+    try:
+        st = json.loads(FSTATS_F.read_text())
+    except (OSError, ValueError):
+        st = {}
+    D = st.get("days")
+    if D is None:
+        raise HTTPException(409, "Der DNS-Dienst liefert noch keine Tageslisten – Dienst pagurus-dhcp ab 1.5.0 "
+                                 "nötig (kommt mit diesem Cloud-Update, Daten sammeln sich ab dann).")
+    sel = sorted(D)[-days:]
+    names, _ = _client_names()
+    c = cfg()
+    own_b, own_a = set(c.get("block") or []), set(c.get("allow") or [])
+    agg, q, b, over = {}, 0, 0, 0
+    for k in sel:
+        X = D[k] or {}
+        q += int(X.get("q", 0))
+        b += int(X.get("b", 0))
+        over += int(X.get("over", 0))
+        for n, e in (X.get("d") or {}).items():
+            a = agg.get(n)
+            if a is None:
+                a = agg[n] = {"n": 0, "rule": "", "st": e[2] or "b", "cl": {}, "days": 0, "last": k}
+            a["n"] += int(e[0])
+            a["rule"] = e[1] or a["rule"]
+            a["st"] = e[2] or a["st"]
+            a["days"] += 1
+            a["last"] = k
+            for ip, m in (e[3] or {}).items():
+                a["cl"][ip] = a["cl"].get(ip, 0) + int(m)
+    rdom = {n: (a["rule"].split(" ", 1)[0] if a["rule"] else n) for n, a in agg.items()}
+    rl = _rule_lists({r for r in rdom.values() if r not in own_b})
+    rows = []
+    for n, a in sorted(agg.items(), key=lambda x: (-x[1]["n"], x[0])):
+        r = rdom[n]
+        if a["st"] == "p":
+            src = a["rule"] or "Umgehung abgeschaltet"
+        elif r in own_b:
+            src = "eigene Sperre"
+        else:
+            src = ", ".join(rl.get(r) or []) or "Liste (inzwischen nicht mehr aktiv)"
+        cli = sorted(a["cl"].items(), key=lambda x: -x[1])
+        rows.append({"n": a["n"], "domain": n, "rule": r, "via": a["rule"].split("(CNAME ", 1)[-1].rstrip(")") if a["st"] == "c" and "(CNAME " in a["rule"] else "",
+                     "art": EXPORT_STATUS.get(a["st"], a["st"]), "src": src, "days": a["days"], "last": a["last"],
+                     "devices": [{"ip": ip, "name": names.get(ip, ""), "n": m} for ip, m in cli]})
+    return {"from": sel[0] if sel else "", "to": sel[-1] if sel else "", "days": sel, "q": q, "b": b, "over": over,
+            "ts": st.get("ts", 0), "rows": rows, "own_allow": len(own_a), "own_block": len(own_b),
+            "lists": [L["name"] for L in lists(c) if L["on"]], "on": bool(c["on"])}
+
+
+def _dev(d):
+    return f"{d['name']} ({d['ip']})" if d["name"] else d["ip"]
+
+
+def export_text(x):
+    pct = f"{100 * x['b'] / x['q']:.1f} %" if x["q"] else "–"
+    stand = time.strftime("%d.%m.%Y %H:%M", time.localtime(x["ts"])) if x["ts"] else "?"
+    L = ["# RiffOS Werbefilter (DNS) – gesperrte Domains",
+         f"# Zeitraum: {x['from']} bis {x['to']} ({len(x['days'])} Tag{'e' if len(x['days']) != 1 else ''}), "
+         f"Stand {stand}",
+         f"# Anfragen: {x['q']}, davon gesperrt: {x['b']} ({pct}), verschiedene gesperrte Domains: {len(x['rows'])}"
+         + (f", nicht einzeln erfasst: {x['over']}" if x["over"] else ""),
+         f"# Filter: {'an' if x['on'] else 'aus'}; aktive Listen: {', '.join(x['lists']) or 'keine'}; "
+         f"eigene Sperren: {x['own_block']}, eigene Ausnahmen: {x['own_allow']}",
+         "#"]
+    L += ["# " + ln for ln in AI_HINT.splitlines()]
+    L += ["#", "# Spalten (Tabulator): Anzahl | Domain | gesperrt wegen (Regel) | Quelle | Art | an Tagen | Geräte (Anzahl)",
+          ""]
+    for r in x["rows"]:
+        rule = r["rule"] + (f" (über CNAME {r['via']})" if r["via"] else "") if r["rule"] != r["domain"] or r["via"] else "="
+        dv = ", ".join(f"{_dev(d)} {d['n']}" for d in r["devices"][:10]) + (" …" if len(r["devices"]) > 10 else "")
+        L.append("\t".join([str(r["n"]), r["domain"], rule, r["src"], r["art"], str(r["days"]), dv]))
+    if not x["rows"]:
+        L.append("(keine gesperrten Anfragen im Zeitraum)")
+    return "\n".join(L) + "\n"
+
+
+def export_csv(x):
+    def cell(v):
+        v = str(v)
+        return '"' + v.replace('"', '""') + '"' if any(ch in v for ch in ';"\n') else v
+    L = ["Anzahl;Domain;Regel;Quelle;Art;Tage;Zuletzt;Geräte"]
+    for r in x["rows"]:
+        L.append(";".join(cell(v) for v in (r["n"], r["domain"], r["rule"] + (f" (über CNAME {r['via']})" if r["via"] else ""),
+                                              r["src"], r["art"], r["days"], r["last"],
+                                              ", ".join(f"{_dev(d)} {d['n']}" for d in r["devices"]))))
+    return "\ufeff" + "\r\n".join(L) + "\r\n"
+
+
+@router.get("/api/dnsfilter/export")
+async def api_export(request: Request, days: int = 3, fmt: str = "txt"):
+    """Gesperrte Domains der letzten Tage als Text (fuer eine KI-Auswertung), CSV oder JSON."""
+    need(request, "admin")
+    _on()
+    days = max(1, min(14, int(days)))
+    import asyncio
+    x = await asyncio.to_thread(export_data, days)
+    if fmt == "json":
+        return x
+    stamp = time.strftime("%Y-%m-%d")
+    if fmt == "csv":
+        body, mt, ext = export_csv(x), "text/csv; charset=utf-8", "csv"
+    else:
+        body, mt, ext = export_text(x), "text/plain; charset=utf-8", "txt"
+    fn = f"werbefilter-gesperrt-{days}-tage-{stamp}.{ext}"
+    return Response(body.encode("utf-8"), media_type=mt,
+                    headers={"Content-Disposition": f'attachment; filename="{fn}"', "Cache-Control": "no-store"})
 
 
 def status():

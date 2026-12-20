@@ -33,6 +33,8 @@ Werbefilter (ab 1.3.0, filter.json + filter/block.bin von der Cloud)
   NXDOMAIN. Listen liegen als sortierte 64-Bit-Hashes im Speicher (8 Byte je Eintrag, 500 000 Eintraege ≈ 4 MB).
 - Eigene Ausnahmen/Sperren, je Geraet (MAC/IP) oder Netz an/aus, Pause, CNAME-Pruefung, Firefox-DoH/iCloud
   Private Relay abschalten. Statistik und Anfragen-Protokoll in filter_state.json.
+- Ab 1.5.0 Tageslisten der gesperrten Domains (14 Tage, je Domain Anzahl, Regel, Geraete) in filter_stats.json –
+  daraus baut die Cloud den Export „gesperrte Seiten“ (Text/CSV) zur Auswertung.
 """
 import array
 import bisect
@@ -52,7 +54,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-VERSION = "1.4.1"
+VERSION = "1.5.0"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CFG_F = DATA / "config.json"
 STATE_F = DATA / "state.json"
@@ -1284,10 +1286,14 @@ FSTATS_F = DATA / "filter_stats.json"   # schreibt dieser Dienst (Stundenwerte) 
 FLT = None                    # aktuelle Filter-Konfiguration (wird als Ganzes ersetzt), None = nicht eingerichtet
 FBIN = {"key": None, "block": array.array("Q"), "allow": array.array("Q"), "ts": 0, "err": ""}
 FLOCK = threading.Lock()
-FST = {"hours": {}, "since": 0, "reset": None}   # hour -> {q, b, qd{}, bd{}, cl{ip: [q, b]}}
+FST = {"hours": {}, "since": 0, "reset": None,   # hour -> {q, b, qd{}, bd{}, cl{ip: [q, b]}}
+       "days": {}}                               # "JJJJ-MM-TT" -> {q, b, over, d{domain: [n, regel, status, {ip: n}]}}
 FLOG = deque(maxlen=500)
 FDIRTY = threading.Event()
 TOP_CAP = 300                 # je Stunde hoechstens so viele verschiedene Domains/Clients zaehlen
+DAY_CAP = 20000               # je Tag hoechstens so viele verschiedene gesperrte Domains merken (Export)
+DAY_CLI = 30                  # je gesperrter Domain hoechstens so viele Geraete merken
+DAY_KEEP = 14                 # Tage
 BYPASS = {"use-application-dns.net": "Firefox-DoH aus", "mask.icloud.com": "iCloud Private Relay aus",
           "mask-h2.icloud.com": "iCloud Private Relay aus"}
 QTYPES = {1: "A", 2: "NS", 5: "CNAME", 6: "SOA", 12: "PTR", 15: "MX", 16: "TXT", 28: "AAAA", 33: "SRV", 64: "SVCB",
@@ -1379,6 +1385,7 @@ def load_filter():
         FST["reset"] = raw.get("reset", 0)
         with FLOCK:
             FST["hours"].clear()
+            FST["days"].clear()
             FLOG.clear()
             FST["since"] = round(time.time())
         log("Werbefilter: Statistik zurückgesetzt")
@@ -1529,7 +1536,24 @@ def flt_note(client, qi, status, rule, t0):
             H = FST["hours"][hr] = {"q": 0, "b": 0, "qd": {}, "bd": {}, "cl": {}}
             _flt_trim(hr)
         H["q"] += 1
+        dk = time.strftime("%Y-%m-%d", time.localtime(t))
+        D = FST["days"].get(dk)
+        if D is None:
+            D = FST["days"][dk] = {"q": 0, "b": 0, "over": 0, "d": {}}
+            for k in sorted(FST["days"])[:-DAY_KEEP]:
+                del FST["days"][k]
+        D["q"] += 1
         if blocked:
+            D["b"] += 1
+            e = D["d"].get(name)
+            if e is None and len(D["d"]) < DAY_CAP:
+                e = D["d"][name] = [0, rule or "", status, {}]
+            if e is None:
+                D["over"] += 1
+            else:
+                e[0] += 1
+                if client and (client in e[3] or len(e[3]) < DAY_CLI):
+                    e[3][client] = e[3].get(client, 0) + 1
             H["b"] += 1
             if name in H["bd"] or len(H["bd"]) < TOP_CAP:
                 H["bd"][name] = H["bd"].get(name, 0) + 1
@@ -1589,7 +1613,12 @@ def flt_save(full=False):
                "log": list(FLOG)[-300:]}
         keep = {str(h): H for h, H in hrs.items()} if full else None
         lg = list(FLOG) if full else None
-    for path, data in ((FSTATE_F, out), (FSTATS_F, {"since": FST["since"], "hours": keep, "log": lg} if full else None)):
+        days = {k: {"q": D["q"], "b": D["b"], "over": D["over"],
+                    "d": {n: [e[0], e[1], e[2], dict(e[3])] for n, e in D["d"].items()}}
+                for k, D in FST["days"].items()} if full else None
+    for path, data in ((FSTATE_F, out),
+                       (FSTATS_F, {"since": FST["since"], "ts": round(t), "hours": keep, "log": lg, "days": days}
+                        if full else None)):
         if data is None:
             continue
         tmp = path.with_suffix(".tmp")
@@ -1615,6 +1644,13 @@ def flt_load_stats():
             continue
     for e in st.get("log") or []:
         FLOG.append(e)
+    for k, D in sorted((st.get("days") or {}).items())[-DAY_KEEP:]:
+        try:
+            FST["days"][str(k)] = {"q": int(D.get("q", 0)), "b": int(D.get("b", 0)), "over": int(D.get("over", 0)),
+                                   "d": {str(n): [int(e[0]), str(e[1] or ""), str(e[2] or "b"), dict(e[3] or {})]
+                                         for n, e in (D.get("d") or {}).items()}}
+        except (ValueError, TypeError, AttributeError, IndexError):
+            continue
     _flt_trim(int(time.time() // 3600) * 3600)
 
 
