@@ -250,8 +250,6 @@ class Dev:
                 if new.get("playerState") == "IDLE" and old != "IDLE" and new.get("idleReason") and on_idle:
                     threading.Thread(target=on_idle, args=(self.ip, new.get("idleReason")), daemon=True).start()
             changed = True
-        elif typ in ("LOAD_FAILED", "LOAD_CANCELLED", "INVALID_REQUEST") and on_idle:
-            threading.Thread(target=on_idle, args=(self.ip, "ERROR"), daemon=True).start()
         rid = j.get("requestId")
         if rid and rid in self.wait:
             self.wait[rid][1] = j

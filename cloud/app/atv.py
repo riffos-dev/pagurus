@@ -126,8 +126,32 @@ def key(ip, k):
     _key(connect(ip), k)
 
 
+_want = {}                   # ip -> gewuenschte Lautstaerke (Prozent), arbeitet ein Hintergrund-Thread ab
+
+
 def set_volume(ip, pct):
-    """Prozent -> so oft Laut/Leise druecken, bis der Stand passt (das Protokoll kennt keinen absoluten Wert)."""
+    """Prozent merken und im Hintergrund einstellen (kehrt sofort zurueck, nur der letzte Wunsch zaehlt)."""
+    connect(ip)
+    first = ip not in _want
+    _want[ip] = max(0, min(100, int(pct)))
+    if first:
+        threading.Thread(target=_vol_worker, args=(ip,), daemon=True).start()
+
+
+def _vol_worker(ip):
+    try:
+        while ip in _want:
+            pct = _want[ip]
+            _set_volume(ip, pct)
+            if _want.get(ip) == pct:
+                _want.pop(ip, None)
+    except Exception as e:
+        _want.pop(ip, None)
+        print("ATV Lautstaerke:", ip, e, flush=True)
+
+
+def _set_volume(ip, pct):
+    """so oft Laut/Leise druecken, bis der Stand passt (das Protokoll kennt keinen absoluten Wert)."""
     r = connect(ip)
     v = r.volume_info or {}
     mx = int(v.get("max") or 0)
@@ -136,7 +160,7 @@ def set_volume(ip, pct):
     want = round(max(0, min(100, int(pct))) * mx / 100)
     for _ in range(mx + 2):
         cur = int((r.volume_info or {}).get("level") or 0)
-        if cur == want:
+        if cur == want or _want.get(ip, pct) != pct:
             break
         _key(r, "VOLUME_UP" if want > cur else "VOLUME_DOWN")
         t = time.time()

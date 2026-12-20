@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.112.1 (BETA)
+- Musik-Fernbedienung: Lautstärke über die Google-TV-Kopplung blockierte die Bedienung (jeder Reglerwert wartete,
+  bis alle Tastendrücke durch waren, die Befehle stauten sich) – jetzt im Hintergrund, nur der letzte Wert zählt.
+- Google Cast: ein von einem neueren Titel abgelöster Ladevorgang („LOAD_CANCELLED“) zählte als Fehler und stoppte
+  nach drei Mal die Warteschlange („Der Lautsprecher spielt die Titel von Navidrome nicht ab“). Behoben.
+
 ## Pagurus Cloud 1.112.0 (BETA)
 - **Musik-Fernbedienung: Hauptlautstärke bei Google TV.** Google TV Streamer, Chromecast mit Google TV und
   Android-TV-Geräte geben bei Cast oft nur eine feste Lautstärke frei. Die Cloud kann sich jetzt wie die
