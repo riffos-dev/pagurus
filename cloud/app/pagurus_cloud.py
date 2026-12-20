@@ -1063,6 +1063,18 @@ async def api_musik_castscan(request: Request):
     return await asyncio.to_thread(musik.cast_scan, [str(x) for x in (d.get("nets") or [])][:4])
 
 
+@app.post("/api/musik/atv")
+async def api_musik_atv(request: Request):
+    """Android-TV-Fernbedienung koppeln {ip, code?} (Hauptlautstaerke eines Google TV ueber dessen Tasten)"""
+    need(request, "admin")
+    _musik_on()
+    d = await request.json()
+    try:
+        return await asyncio.to_thread(musik.atv_pair, str(d.get("ip") or ""), str(d.get("code") or "").strip() or None)
+    except Exception as e:
+        raise HTTPException(400, str(e) or type(e).__name__)
+
+
 @app.post("/api/musik/test")
 async def api_musik_test(request: Request):
     need(request, "admin")

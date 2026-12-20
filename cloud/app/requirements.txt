@@ -5,3 +5,4 @@ Pillow==11.*
 segno==1.6.*
 icalendar==6.*
 recurring-ical-events==3.*
+androidtvremote2==0.3.*

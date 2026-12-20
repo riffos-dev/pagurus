@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.112.0 (BETA)
+- **Musik-Fernbedienung: Hauptlautstärke bei Google TV.** Google TV Streamer, Chromecast mit Google TV und
+  Android-TV-Geräte geben bei Cast oft nur eine feste Lautstärke frei. Die Cloud kann sich jetzt wie die
+  Google-Home-App als Fernbedienung koppeln (Android-TV-Remote-Protokoll v2, einmal Code vom Fernseher eingeben) und
+  regelt dann die Lautstärke des Geräts selbst – wie mit der Fernbedienung (Regler, ±, Stumm). Einstellungen →
+  Geräte → Musik-Fernbedienung → „Koppeln“ beim Cast-Gerät. Neue Abhängigkeit `androidtvremote2`.
+
 ## Pagurus Cloud 1.111.1 (BETA)
 - Musik-Fernbedienung/Google Cast: Geräte mit fester Lautstärke (z. B. Google TV Streamer per HDMI am Verstärker)
   ließen sich nicht leiser/lauter stellen. Dann regelt die Cloud jetzt die Lautstärke des Streams selbst.
