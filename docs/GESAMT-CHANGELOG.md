@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 20. Dezember 2026 · 334 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
+Stand: 20. Dezember 2026 · 335 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 20. Dezember 2026 · 334 Einträge · 30 Tage (20. November 2026 bis 20. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.112.1 | 20. Dezember 2026 |
+| Pagurus Cloud | 1.113.0 | 20. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2942,3 +2942,15 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   bis alle Tastendrücke durch waren, die Befehle stauten sich) – jetzt im Hintergrund, nur der letzte Wert zählt.
 - Google Cast: ein von einem neueren Titel abgelöster Ladevorgang („LOAD_CANCELLED“) zählte als Fehler und stoppte
   nach drei Mal die Warteschlange („Der Lautsprecher spielt die Titel von Navidrome nicht ab“). Behoben.
+
+#### Pagurus Cloud 1.113.0 (BETA)
+
+- **Werbefilter: gesperrte Seiten exportieren.** *Einstellungen → Werbefilter → Gesperrte Seiten exportieren*:
+  alle gesperrten Domains von heute, 3, 7 oder 14 Tagen mit Anzahl, auslösender Regel, Liste (bzw. eigene Sperre,
+  CNAME), Tagen und Geräten (Name + IP). Als **Textdatei für eine KI-Auswertung** (Kopf mit Zeitraum, Summen und
+  einer fertigen Frage: Fehlalarme, auffällige Geräte, Listen „erlauben“/„zusätzlich sperren“) oder als **CSV für
+  Excel**. API: `GET /api/dnsfilter/export?days=3&fmt=txt|csv|json` (Admin).
+- **Dienst pagurus-dhcp 1.5.0:** führt je Tag eine Liste der gesperrten Domains (bis 20 000 je Tag, je Domain bis
+  30 Geräte, 14 Tage) in `data/net/filter_stats.json`, übersteht Neustarts, „Leeren“ setzt sie mit zurück. Die Daten
+  sammeln sich ab dem Update; der Export ist höchstens 5 Minuten alt. Der Cloud-Updater baut den Dienst mit; von
+  Hand: `docker compose up -d --build dhcp`.
