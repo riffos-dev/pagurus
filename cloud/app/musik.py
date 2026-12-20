@@ -866,7 +866,7 @@ def start():
 def view():
     c = cfg()
     return {"enabled": ENABLED, "nd_url": c["nd_url"], "nd_user": c["nd_user"], "nd_pass": bool(c["nd_pass"]),
-            "cast": c["cast"], "targets": targets()}
+            "cast": [dict(x, st=cast.status(x["ip"])) for x in c["cast"]], "targets": targets()}
 
 
 def save_cfg(d):

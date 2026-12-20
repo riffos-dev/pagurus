@@ -97,6 +97,8 @@ class Dev:
         self.wait = {}                  # requestId -> [Event, Antwort]
         self.vol = None                 # 0..100
         self.mute = False
+        self.vctl = ""                  # controlType: attenuation | master | fixed (fest -> Lautstaerke im Stream)
+        self.svol = 100                 # Stream-Lautstaerke (nur bei fixed)
         self.app = None                 # laufende App {appId, sessionId, transportId, displayName}
         self.media = {}                 # letzter MEDIA_STATUS-Eintrag
         self.connected = set()
@@ -230,6 +232,7 @@ class Dev:
             if "level" in v:
                 self.vol = int(round(float(v["level"]) * 100))
             self.mute = bool(v.get("muted"))
+            self.vctl = v.get("controlType") or self.vctl
             apps = st.get("applications") or []
             self.app = apps[0] if apps else None
             if not self.app or self.app.get("appId") != APP:
@@ -297,6 +300,11 @@ def play(ip, url, title="", artist="", album="", image="", live=False):
                                         "metadata": md}}, timeout=20)
     if (r or {}).get("type") in ("LOAD_FAILED", "LOAD_CANCELLED", "INVALID_REQUEST"):
         raise RuntimeError("Cast: Titel laesst sich nicht laden")
+    if d.vctl == "fixed" and d.svol < 100:
+        try:
+            volume(ip, d.svol)
+        except RuntimeError:
+            pass
     return r
 
 
@@ -326,6 +334,15 @@ def stop(ip):
 
 def volume(ip, level=None, muted=None):
     d = dev(ip)
+    if d.vctl == "fixed" and level is not None:
+        # Geraetelautstaerke fest (z. B. Google TV am Verstaerker per HDMI): Lautstaerke des Streams setzen
+        d.svol = max(0, min(100, int(level)))
+        if d.app and d.app.get("appId") == APP and d.media.get("mediaSessionId"):
+            d._req(d.app["transportId"], NS_MEDIA, {"type": "SET_VOLUME", "mediaSessionId": d.media["mediaSessionId"],
+                                                   "volume": {"level": d.svol / 100}})
+        if on_change:
+            on_change()
+        return
     v = {}
     if level is not None:
         v["level"] = max(0.0, min(1.0, int(level) / 100))
@@ -342,7 +359,7 @@ def status(ip):
     m = d.media or {}
     md = (m.get("media") or {}).get("metadata") or {}
     img = ((md.get("images") or [{}])[0] or {}).get("url") or ""
-    return {"ok": bool(d.sock), "vol": d.vol, "mute": d.mute, "app": (d.app or {}).get("displayName") or "",
+    return {"ok": bool(d.sock), "vol": d.svol if d.vctl == "fixed" else d.vol, "vctl": d.vctl, "mute": d.mute, "app": (d.app or {}).get("displayName") or "",
             "ours": bool(d.app and d.app.get("appId") == APP), "state": m.get("playerState") or "",
             "idle": m.get("idleReason") or "", "title": md.get("title") or "", "artist": md.get("artist") or "",
             "image": img, "pos": m.get("currentTime") or 0,
