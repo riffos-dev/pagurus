@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.116.0 (BETA)
+- **Musik-Fernbedienung: Netzwerkplayer (UPnP/DLNA) als Ziel.** Raspberry Pi mit DAC (moOde, Volumio, upmpdcli),
+  WiiM, Bluesound und andere UPnP-Player am Verstärker. Navidrome-Titel gehen im **Original (FLAC)** an den Player,
+  mit Titel, Künstler, Album und Cover. Endet ein Titel, startet die Cloud den nächsten; Pause, Weiter, Suchlauf
+  (spult am Player selbst), Lautstärke und Stumm über UPnP; Radio ebenso.
+- Einrichtung unter Einstellungen → Geräte → Musik-Fernbedienung: „Name | IP“ oder **Suchen** (M-SEARCH an jede
+  Adresse der Netze – geht auch über VLAN-Grenzen, wo Multicast nicht durchkommt).
+
 ## Pagurus Cloud 1.115.0 (BETA)
 - **Musik-Fernbedienung: Wiedergabelisten.** Unter Bibliothek → *Wiedergabelisten* stehen die Navidrome-Listen
   (mit Titelzahl, Dauer, Cover). Eine Liste öffnet sich wie ein Album: ganz abspielen, gemischt oder ab einem Titel.
