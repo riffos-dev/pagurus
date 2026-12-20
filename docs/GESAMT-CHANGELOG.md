@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 20. Dezember 2026 · 338 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
+Stand: 20. Dezember 2026 · 339 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 20. Dezember 2026 · 338 Einträge · 30 Tage (20. November 2026 bis 20. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.116.0 | 20. Dezember 2026 |
+| Pagurus Cloud | 1.117.0 | 20. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2975,3 +2975,20 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   (spult am Player selbst), Lautstärke und Stumm über UPnP; Radio ebenso.
 - Einrichtung unter Einstellungen → Geräte → Musik-Fernbedienung: „Name | IP“ oder **Suchen** (M-SEARCH an jede
   Adresse der Netze – geht auch über VLAN-Grenzen, wo Multicast nicht durchkommt).
+
+#### Pagurus Cloud 1.117.0 (BETA)
+
+- **Heizgerät aus Steckdose + Temperaturfühler.** Neuer Raumheizer-Typ *Steckdose + Temperaturfühler (Cloud regelt)*:
+  irgendeine schaltbare Steckdose (Shelly Plug, RiffOS-Steckdose, FRITZ!DECT, Zigbee, WiZ …) plus ein oder mehrere
+  Temperaturfühler (H&T, BLU H&T, Add-on, Funkfühler …; mehrere = Mittelwert). Kein Script auf dem Gerät nötig – die
+  Cloud schaltet selbst: ein unter *Ziel − Hysterese*, aus beim Ziel, wieder ein frühestens 1 min nach dem letzten
+  Schalten.
+- Gleiche Bedienung wie die Script-Heizer (Karte unter *Heizen/Kühlen → Heizgeräte*): Halten, Zeitfenster, Boost,
+  Ein/Aus, dazu **Frostschutz** (außerhalb des Zeitfensters, bei „Aus“ und bei offenem Fenster), **Hysterese**,
+  **Höchstlaufzeit** (Sicherheits-Aus bis zum Quittieren) und **Fühlerwert gilt … min**. Optional **Fensterkontakte**:
+  offen → nur Frostschutz. Leistung und kWh heute/gestern kommen von der Steckdose.
+- Sicherheit: kommt kein gültiger Fühlerwert, ist die Steckdose offline oder greift die Höchstlaufzeit, bleibt/geht die
+  Steckdose aus und es gibt eine Meldung (Art Heizung). Wird ein Heizer entfernt, ausgeblendet oder auf ein anderes
+  Gerät umgestellt, schaltet die Cloud die alte Steckdose einmal aus.
+- Einrichtung: *Heizen/Kühlen → Heizgeräte → Geräte → + Heizer*, Typ wählen, Steckdose, Fühler und ggf. Kontakte
+  anhaken; Sollwerte danach über *Einstellungen* auf der Karte.
