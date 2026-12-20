@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 20. Dezember 2026 · 327 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
+Stand: 20. Dezember 2026 · 328 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 20. Dezember 2026 · 327 Einträge · 30 Tage (20. November 2026 bis 20. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.108.4 | 20. Dezember 2026 |
+| Pagurus Cloud | 1.109.0 | 20. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2877,3 +2877,11 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Auch bei 99 % war es deshalb dunkel. Läuft die Seite in der App, regelt jetzt nur noch die App die
   Hintergrundbeleuchtung; die schwarze Abdeckung kommt nur noch bei „gedimmt 0 %“ (App 1.3.2 meldet den Wert der
   Seite). Im normalen Browser bleibt es wie bisher.
+
+#### Pagurus Cloud 1.109.0 (DHCP/DNS-Dienst 1.4.0)
+
+- **Eigene DNS-Namen (Split-DNS):** Netz → Für alle Netze → „Eigene Namen“, je Zeile Name und IP wie in einer
+  hosts-Datei (z. B. `mail.noratech.de 192.168.5.121`). Geräte, die Pagurus als DNS nutzen, bekommen für diese Namen
+  die interne Adresse statt der öffentlichen – nötig für eigene Server hinter NAT ohne Hairpin. Nur die A-Abfrage
+  kommt von Pagurus (AAAA leer), MX/TXT usw. weiter von außen. Rückwärtsauflösung der IP liefert den Namen.
+  Namen ohne Punkt gelten wie bisher unter der eigenen Domain. Der DHCP-Dienst wird beim Update neu gebaut.
