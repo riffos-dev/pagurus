@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 20. Dezember 2026 · 331 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
+Stand: 20. Dezember 2026 · 332 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 20. Dezember 2026 · 331 Einträge · 30 Tage (20. November 2026 bis 20. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.111.0 | 20. Dezember 2026 |
+| Pagurus Cloud | 1.111.1 | 20. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2921,3 +2921,9 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Einrichtung unter Einstellungen → Geräte → Musik-Fernbedienung: je Zeile „Name | IP“, oder **Suchen** (Port 8009
   in den angegebenen Netzen, Name vom Gerät). Angesprochen wird per IP, daher klappt es auch über VLAN-Grenzen
   (ohne mDNS). Eigener kleiner Cast-Sender (`cast.py`), keine zusätzlichen Pakete.
+
+#### Pagurus Cloud 1.111.1 (BETA)
+
+- Musik-Fernbedienung/Google Cast: Geräte mit fester Lautstärke (z. B. Google TV Streamer per HDMI am Verstärker)
+  ließen sich nicht leiser/lauter stellen. Dann regelt die Cloud jetzt die Lautstärke des Streams selbst.
+  Einstellungen zeigen je Cast-Gerät den Zustand (Lautstärke-Art, Verbindung).
