@@ -1054,6 +1054,15 @@ async def api_musik_cfg(request: Request):
     return await asyncio.to_thread(musik.save_cfg, await request.json())
 
 
+@app.post("/api/musik/upnpscan")
+async def api_musik_upnpscan(request: Request):
+    """UPnP/DLNA-Player suchen (M-SEARCH an jede Adresse) in den Netzen {nets: ["192.168.3", ...]}"""
+    need(request, "admin")
+    _musik_on()
+    d = await request.json()
+    return await asyncio.to_thread(musik.upnp_scan, [str(x) for x in (d.get("nets") or [])][:4])
+
+
 @app.post("/api/musik/castscan")
 async def api_musik_castscan(request: Request):
     """Google-Cast-Geraete suchen (Port 8009) in den Netzen {nets: ["192.168.3", ...]}"""

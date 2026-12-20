@@ -11,6 +11,8 @@ Ziele
 - cast-<IP>    Google-Cast-Lautsprecher (Nest Audio/Mini, Chromecast, „Chromecast built-in“; cast.py): Titel und
                Radio per Default Media Receiver, Ende eines Titels meldet das Geraet (IDLE/FINISHED). Geraete per IP
                in der Einstellung musik.cast [{ip, n}] (Suche ueber Port 8009).
+- upnp-<IP>    Netzwerkplayer UPnP/DLNA (Raspberry Pi mit moOde/Volumio, WiiM …; dlna.py): Titel im Original (FLAC)
+               per SetAVTransportURI, Ende per GetTransportInfo (STOPPED), Suchlauf per Seek. Einstellung musik.upnp.
 - tafel-<ID>   Tablet mit Tuerspion-App und Radio-Seite (Tafel-Einstellung radio): die Cloud legt Befehle in den
                Zustand der Tafel (door_state → mcmd), tuer.html fuehrt sie in der App aus und meldet den Zustand
                zurueck (POST /wd/<tok>/musik/rep). Ganze Titel (Ende erkennen) ab Tuerspion-App 1.3.3.
@@ -33,6 +35,7 @@ import urllib.request
 
 import atv
 import cast
+import dlna
 from core import q, set_setting, setting
 
 ENABLED = os.environ.get("MUSIK", "1").strip().lower() not in ("0", "false", "no", "off", "aus")
@@ -62,6 +65,7 @@ def cfg():
     c.setdefault("nd_pass", "")
     c.setdefault("sel", {})             # Tafel-ID -> gewaehltes Ziel
     c.setdefault("cast", [])            # Google-Cast-Geraete [{ip, n}]
+    c.setdefault("upnp", [])            # UPnP/DLNA-Player [{ip, n}]
     return c
 
 
@@ -112,14 +116,18 @@ def nd(path, ttl=0, **kw):
     return d
 
 
-def stream_url(song_id, offset=0):
+def stream_url(song_id, offset=0, raw=False):
+    """MP3 320 (alle Ziele) – raw=True: Originaldatei (FLAC) fuer Netzwerkplayer."""
+    if raw:
+        return _nd_url("stream", id=song_id, format="raw").replace("&f=json", "")
     kw = {"timeOffset": int(offset)} if offset else {}
     return _nd_url("stream", id=song_id, format="mp3", maxBitRate=320, **kw).replace("&f=json", "")
 
 
 def _song(s):
     return {"id": s.get("id"), "t": s.get("title") or "", "a": s.get("artist") or "", "al": s.get("album") or "",
-            "c": s.get("coverArt") or s.get("albumId") or "", "d": int(s.get("duration") or 0)}
+            "c": s.get("coverArt") or s.get("albumId") or "", "d": int(s.get("duration") or 0),
+            "x": (s.get("suffix") or "").lower()}
 
 
 def album_songs(aid):
@@ -172,6 +180,9 @@ def targets():
         st = cast.status(x["ip"])
         out.append({"id": cast_id(x["ip"]), "n": x.get("n") or x["ip"], "r": x.get("r") or "", "k": "cast",
                     "on": st.get("ok", False) or not st.get("err")})
+    for x in cfg()["upnp"]:
+        out.append({"id": "upnp-" + x["ip"].replace(".", "-"), "n": x.get("n") or x["ip"], "r": "", "k": "upnp",
+                    "on": not _UPST.get(x["ip"], {}).get("err")})
     for p in q("SELECT id, name, kind, cfg FROM panels ORDER BY name"):
         if (p["kind"] or "") == "aussen":
             continue
@@ -192,6 +203,22 @@ def cast_id(ip):
 
 def cast_ip(tid):
     return tid[5:].replace("-", ".")
+
+
+_UPST = {}                     # ip -> letzter Status des UPnP-Players
+
+
+def upnp_ip(tid):
+    return tid[5:].replace("-", ".")
+
+
+def _up_status(ip, fresh=False):
+    st = _UPST.get(ip)
+    if fresh or not st or time.time() - st.get("at", 0) > 3:
+        st = dlna.status(ip)
+        st["at"] = time.time()
+        _UPST[ip] = st
+    return st
 
 
 def _atv(ip):
@@ -260,6 +287,11 @@ def _denon_dev(tid):
 
 def _play_url(tid, url, name, once, meta=None):
     """Eine Adresse auf dem Ziel abspielen (Titel: once=True). meta: {t, a, al, img} fuer Cast-Anzeige."""
+    if tid.startswith("upnp-"):
+        m = meta or {}
+        dlna.play(upnp_ip(tid), url, m.get("t") or name or "", m.get("a") or "", m.get("al") or "", m.get("img") or "",
+                  m.get("mime") or "audio/mpeg", int(m.get("d") or 0))
+        return
     if tid.startswith("cast-"):
         m = meta or {}
         cast.play(cast_ip(tid), url, m.get("t") or name or "", m.get("a") or "", m.get("al") or "", m.get("img") or "",
@@ -307,9 +339,22 @@ def _start_track(tid, p, offset=0):
     """Titel p["i"] starten; offset = ab Sekunde (Suchlauf: Navidrome wandelt ab dort um, timeOffset)."""
     s = p["queue"][p["i"]]
     p.update(t0=time.time() - offset, ts=time.time(), paused_at=0, paused=0.0, seen_play=False, fp=None, err="")
-    img = _nd_url("getCoverArt", id=s["c"], size=500).replace("&f=json", "") if s.get("c") and tid.startswith("cast-") else ""
-    _play_url(tid, stream_url(s["id"], offset), f"{s['a']} – {s['t']}" if s["a"] else s["t"], True,
-              {"t": s["t"], "a": s["a"], "al": s["al"], "img": img})
+    up = tid.startswith("upnp-")
+    img = _nd_url("getCoverArt", id=s["c"], size=500).replace("&f=json", "") \
+        if s.get("c") and (tid.startswith("cast-") or up) else ""
+    meta = {"t": s["t"], "a": s["a"], "al": s["al"], "img": img, "d": s.get("d") or 0,
+            "mime": dlna.MIME.get(s.get("x") or "", "audio/mpeg")}
+    _play_url(tid, stream_url(s["id"], 0 if up else offset, raw=up), f"{s['a']} – {s['t']}" if s["a"] else s["t"],
+              True, meta)
+    if up and offset:                                   # Original-Datei: am Player selbst spulen
+        for _ in range(20):
+            if _up_status(upnp_ip(tid), True).get("state") == "PLAYING":
+                break
+            time.sleep(0.25)
+        try:
+            dlna.seek(upnp_ip(tid), offset)
+        except Exception as e:
+            print("Musik: Seek", tid, e, flush=True)
     bump()
 
 
@@ -361,6 +406,8 @@ def _stop(tid):
         dn._heos(d["ip"], f"heos://player/set_play_state?pid={dn._pid(mac, d)}&state=stop")
     elif tid.startswith("cast-"):
         cast.stop(cast_ip(tid))
+    elif tid.startswith("upnp-"):
+        dlna.stop(upnp_ip(tid))
     else:
         _tab_cmd(tid, {"a": "stop"})
 
@@ -377,6 +424,11 @@ def _pause(tid, on):
         if p["mode"] == "radio" and not on:
             return play_radio(tid, p["radio"])
         (cast.pause if on else cast.resume)(cast_ip(tid))
+    elif tid.startswith("upnp-"):
+        if p["mode"] == "radio" and not on:
+            return play_radio(tid, p["radio"])
+        (dlna.pause if on else dlna.resume)(upnp_ip(tid))
+        _UPST.pop(upnp_ip(tid), None)
     else:
         if p["mode"] == "radio" and not on:
             return play_radio(tid, p["radio"])
@@ -452,6 +504,19 @@ def now(tid):
             o.update(src=c["app"], t=c["app"], state="input")
         elif c.get("ours") and c.get("title"):
             o.update(src="Cast", t=c["title"], a=c.get("artist") or "", cover=_img_key(c.get("image") or ""))
+    elif tid.startswith("upnp-"):
+        c = _up_status(upnp_ip(tid))
+        o.update(online=c.get("ok", False), power=True, vol=c.get("vol"), vmax=100, mute=bool(c.get("mute")),
+                 input="", inputs=[], step=2)
+        o["state"] = {"PLAYING": "play", "TRANSITIONING": "play", "PAUSED_PLAYBACK": "pause"}.get(c.get("state"), "stop")
+        if not c.get("ok"):
+            o["err"] = c.get("err") or "Player nicht erreichbar"
+        if p["mode"] == "queue" and p["queue"]:
+            s = p["queue"][p["i"]]
+            o.update(src="Navidrome" + (" · " + s["x"].upper() if s.get("x") else ""), t=s["t"], a=s["a"], al=s["al"],
+                     cover="n" + s["c"] if s["c"] else "", d=s["d"], i=p["i"] + 1, n=len(p["queue"]))
+        elif p["mode"] == "radio" and p["radio"]:
+            o.update(src="Radio", t=p["radio"].get("n") or "Radio", cover=_img_key(p["radio"].get("i") or ""))
     elif tid.startswith("tafel-"):
         r = TAB.get(tid) or {}
         o.update(online=time.time() - r.get("at", 0) < 90, power=True, vol=r.get("vol"), vmax=100, mute=False,
@@ -468,7 +533,10 @@ def now(tid):
             sen = p["radio"] if p["mode"] == "radio" and p["radio"] else {}
             o.update(src="Radio", t=r.get("name") or sen.get("n") or "Radio", a=r.get("title") or "",
                      cover=_img_key(sen.get("i") or ""))
-    if p["mode"] == "queue" and o["state"] in ("play", "pause"):
+    if p["mode"] == "queue" and o["state"] in ("play", "pause") and tid.startswith("upnp-") \
+            and _UPST.get(upnp_ip(tid), {}).get("pos"):
+        o["pos"] = int(_UPST[upnp_ip(tid)]["pos"])           # Player kennt die echte Position
+    elif p["mode"] == "queue" and o["state"] in ("play", "pause"):
         ref = p["paused_at"] or time.time()
         o["pos"] = max(0, int(ref - p["t0"] - p["paused"]))
         if o["d"]:
@@ -528,6 +596,19 @@ def act(pnl, a, v=None, extra=None):
             else:
                 p["mode"] = None
                 dn.set_av(tid, {"input": str(v)})
+        elif tid.startswith("upnp-"):
+            ip = upnp_ip(tid)
+            if a == "vol":
+                dlna.volume(ip, int(v))
+            elif a == "step":
+                cur = _up_status(ip, True).get("vol")
+                dlna.volume(ip, max(0, min(100, int(cur if cur is not None else 30) + (2 if int(v) > 0 else -2))))
+            elif a == "mute":
+                dlna.volume(ip, muted=bool(int(v)) if str(v).isdigit() else bool(v))
+            elif a == "power" and not v:
+                p["mode"] = None
+                dlna.stop(ip)
+            _UPST.pop(ip, None)
         elif tid.startswith("cast-"):
             ip = cast_ip(tid)
             if _atv(ip) and a in ("vol", "step", "mute"):
@@ -619,6 +700,11 @@ def act(pnl, a, v=None, extra=None):
             sec = max(0, int(float(v)))
             if d:
                 sec = min(sec, max(0, d - 2))
+            if tid.startswith("upnp-"):              # Netzwerkplayer spult selbst (Originaldatei)
+                dlna.seek(upnp_ip(tid), sec)
+                p["t0"] = time.time() - sec - p["paused"]
+                _UPST.pop(upnp_ip(tid), None)
+                return bump()
             return _start_track(tid, p, sec)
     if a == "qpos":                          # in der Warteschlange springen
         with _lock:
@@ -732,6 +818,7 @@ def listing(pnl, kind, id_="", text="", off=0):
         title = "Wiedergabe auf"
         for t in targets():
             sub = ("Receiver" if t["k"] == "denon" else "Google Cast" if t["k"] == "cast" else
+                   "Netzwerkplayer" if t["k"] == "upnp" else
                    "Tablet" + (" · " + t["bt"] if t.get("bt") else "")) + \
                   (" · " + t["r"] if t.get("r") else "") + ("" if t["on"] else " · nicht erreichbar")
             items.append(_it(t["id"], t["n"], sub, k="target"))
@@ -881,16 +968,58 @@ def _watch_denon(tid, p):
         bump()
 
 
+def _watch_upnp(tid, p):
+    """Netzwerkplayer: Titelende = STOPPED/NO_MEDIA nach PLAYING -> naechster Titel; frueh gestoppt = von Hand."""
+    ip = upnp_ip(tid)
+    st = _up_status(ip, True)
+    if not st.get("ok"):
+        return
+    age = time.time() - p.get("ts", p["t0"])
+    s0 = st.get("state")
+    if s0 == "PLAYING":
+        p["seen_play"] = True
+        if p["paused_at"]:
+            p["paused"] += time.time() - p["paused_at"]
+            p["paused_at"] = 0
+        if p["mode"] == "queue" and st.get("uri") and "/rest/stream" in st["uri"] and age > 8 \
+                and stream_url_id(st["uri"]) != p["queue"][p["i"]]["id"]:
+            p["mode"] = None                    # am Player/in einer App anderes gestartet
+            bump()
+        return
+    if s0 == "PAUSED_PLAYBACK":
+        if not p["paused_at"]:
+            p["paused_at"] = time.time()
+            bump()
+        return
+    if p["mode"] != "queue" or s0 not in ("STOPPED", "NO_MEDIA_PRESENT") or age < 4:
+        return
+    s = p["queue"][p["i"]]
+    played = time.time() - p["t0"] - p["paused"]
+    if not p["seen_play"]:
+        p["fails"] += 1
+        if p["fails"] >= 3:
+            p["mode"], p["err"] = None, "Der Netzwerkplayer spielt die Titel von Navidrome nicht ab – Adresse/Netz prüfen"
+            bump()
+            return
+    else:
+        p["fails"] = 0
+        if s["d"] and played < s["d"] - 15:
+            p["mode"] = None                    # von Hand gestoppt
+            bump()
+            return
+    _step(tid, 1)
+
+
 def _loop():
     while True:
         busy = False
         for tid, p in list(PL.items()):
-            if not p["mode"] or not tid.startswith("denon-"):
+            if not p["mode"] or not tid.startswith(("denon-", "upnp-")):
                 continue
             busy = True
             try:
                 with _lock:
-                    _watch_denon(tid, p)
+                    (_watch_denon if tid.startswith("denon-") else _watch_upnp)(tid, p)
             except Exception as e:
                 print("Musik:", tid, e, flush=True)
         for tid, r in list(TAB.items()):              # Tablet meldet sich nicht mehr
@@ -913,6 +1042,7 @@ def start():
 def view():
     c = cfg()
     return {"enabled": ENABLED, "nd_url": c["nd_url"], "nd_user": c["nd_user"], "nd_pass": bool(c["nd_pass"]),
+            "upnp": c["upnp"],
             "cast": [dict(x, st=cast.status(x["ip"]), atv_st=atv.status(x["ip"]) if x.get("atv") else None)
                      for x in c["cast"]], "atv": atv.available(), "targets": targets()}
 
@@ -929,6 +1059,14 @@ def save_cfg(d):
             c["nd_user"] = str(d["nd_user"] or "").strip()[:80]
         if d.get("nd_pass"):
             c["nd_pass"] = str(d["nd_pass"])[:200]
+        if isinstance(d.get("upnp"), list):
+            out = []
+            for x in d["upnp"][:20]:
+                ip = str((x or {}).get("ip") or "").strip()
+                if ip.count(".") == 3 and all(p.isdigit() and int(p) < 256 for p in ip.split(".")) \
+                        and ip not in [y["ip"] for y in out]:
+                    out.append({"ip": ip, "n": str(x.get("n") or "").strip()[:40] or ip})
+            c["upnp"] = out
         if isinstance(d.get("cast"), list):
             out = []
             for x in d["cast"][:20]:
@@ -971,3 +1109,9 @@ def atv_pair(ip, code=None):
         _save(c)
     bump()
     return r
+
+
+def upnp_scan(nets=None):
+    nets = nets or ["192.168.3", "192.168.5"]
+    have = {x["ip"] for x in cfg()["upnp"]}
+    return {"found": [dict(x, added=x["ip"] in have) for x in dlna.scan(nets[:4])]}
