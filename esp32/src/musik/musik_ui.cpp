@@ -232,44 +232,44 @@ static void buildNow() {
   lv_obj_center(lNoCover);
 
   const int X = 324, W = 456;
-  lv_obj_t* tb = box(pNow, X, 4, W, 176, BG, 0);              // Titelbereich: antippen = Warteschlange
+  lv_obj_t* tb = box(pNow, X, 2, W, 160, BG, 0);              // Titelbereich: antippen = Warteschlange
   lv_obj_add_flag(tb, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(tb, onTitle, LV_EVENT_CLICKED, nullptr);
-  lSrc = label(tb, &m_r18, MUTED, 0, 4, W, LV_LABEL_LONG_DOT);
-  lTitle = label(tb, &m_b28, FG, 0, 32, W, LV_LABEL_LONG_WRAP);
+  lSrc = label(tb, &m_r18, MUTED, 0, 0, W, LV_LABEL_LONG_DOT);
+  lTitle = label(tb, &m_b28, FG, 0, 26, W, LV_LABEL_LONG_WRAP);
   lv_obj_set_height(lTitle, 2 * lv_font_get_line_height(&m_b28));
   lv_label_set_long_mode(lTitle, LV_LABEL_LONG_DOT);
-  lArtist = label(tb, &m_r22, FG, 0, 104, W, LV_LABEL_LONG_DOT);
-  lAlbum = label(tb, &m_r18, MUTED, 0, 138, W, LV_LABEL_LONG_DOT);
+  lArtist = label(tb, &m_r22, FG, 0, 98, W, LV_LABEL_LONG_DOT);
+  lAlbum = label(tb, &m_r18, MUTED, 0, 130, W, LV_LABEL_LONG_DOT);
 
-  progBg = box(pNow, X, 186, W, 8, CARD2, 4);
+  progBg = box(pNow, X, 166, W, 8, CARD2, 4);
   progFill = box(progBg, 0, 0, 0, 8, BLUE, 4);
-  lPos = label(pNow, &m_r18, MUTED, X, 198);
-  lDur = label(pNow, &m_r18, MUTED, X + W - 80, 198, 80);
+  lPos = label(pNow, &m_r18, MUTED, X, 176);
+  lDur = label(pNow, &m_r18, MUTED, X + W - 80, 176, 80);
   lv_obj_set_style_text_align(lDur, LV_TEXT_ALIGN_RIGHT, 0);
 
-  bPrev = button(pNow, I_PREV, X, 230, 100, 76, onPrev, CARD2, &m_i40);
-  bPlay = button(pNow, I_PLAY, X + 112, 222, 136, 92, onPlay, BLUE, &m_i64);
-  bNext = button(pNow, I_NEXT, X + 260, 230, 100, 76, onNext, CARD2, &m_i40);
-  bPower = button(pNow, I_POWER, X + 372, 230, 84, 76, onPower, CARD2, &m_i40);
+  bPrev = button(pNow, I_PREV, X, 210, 100, 76, onPrev, CARD2, &m_i40);
+  bPlay = button(pNow, I_PLAY, X + 112, 204, 136, 88, onPlay, BLUE, &m_i64);
+  bNext = button(pNow, I_NEXT, X + 260, 210, 100, 76, onNext, CARD2, &m_i40);
+  bPower = button(pNow, I_POWER, X + 372, 210, 84, 76, onPower, CARD2, &m_i40);
 
-  bInput = button(pNow, "Eingang", 20, 300, 136, 44, onInput, CARD2, &m_b20);
-  bMute = button(pNow, I_MUTE, 164, 300, 136, 44, onMute, CARD2, &m_b20);
+  bInput = button(pNow, "Eingang", 20, 302, 136, 44, onInput, CARD2, &m_b20);
+  bMute = button(pNow, I_MUTE, 164, 302, 136, 44, onMute, CARD2, &m_b20);
 
-  bVolDn = button(pNow, I_MINUS, X, 300, 56, 44, onVolDn, CARD2, &m_b20);
-  volTrack = box(pNow, X + 66, 300, W - 66 - 66 - 60, 44, CARD, 22);
+  bVolDn = button(pNow, I_MINUS, X, 304, 56, 42, onVolDn, CARD2, &m_b20);
+  volTrack = box(pNow, X + 66, 304, W - 66 - 66 - 60, 42, CARD, 21);
   lv_obj_add_flag(volTrack, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_clear_flag(volTrack, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
-  volFill = box(volTrack, 0, 0, 16, 44, BLUE, 22);
+  volFill = box(volTrack, 0, 0, 16, 42, BLUE, 21);
   lv_obj_clear_flag(volFill, LV_OBJ_FLAG_CLICKABLE);
-  volKnob = box(volTrack, 0, 6, 32, 32, FG, 16);
+  volKnob = box(volTrack, 0, 5, 32, 32, FG, 16);
   lv_obj_clear_flag(volKnob, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(volTrack, onVolTouch, LV_EVENT_PRESSED, nullptr);
   lv_obj_add_event_cb(volTrack, onVolTouch, LV_EVENT_PRESSING, nullptr);
   lv_obj_add_event_cb(volTrack, onVolTouch, LV_EVENT_RELEASED, nullptr);
   lv_obj_add_event_cb(volTrack, onVolTouch, LV_EVENT_PRESS_LOST, nullptr);
-  bVolUp = button(pNow, I_PLUS, X + W - 116, 300, 56, 44, onVolUp, CARD2, &m_b20);
-  lVol = label(pNow, &m_b20, FG, X + W - 54, 310, 54);
+  bVolUp = button(pNow, I_PLUS, X + W - 116, 304, 56, 42, onVolUp, CARD2, &m_b20);
+  lVol = label(pNow, &m_b20, FG, X + W - 54, 313, 54);
   lv_obj_set_style_text_align(lVol, LV_TEXT_ALIGN_RIGHT, 0);
 }
 
@@ -296,7 +296,7 @@ static void renderTop() {
 static void renderNow() {
   tuerDataLock();
   MNow n = tuerData().now;
-  bool isD = n.id.startsWith("denon-");
+  bool isD = n.id.startsWith("denon-"), isC = n.id.startsWith("cast-");
   tuerDataUnlock();
   curState = n.state;
   String src = n.src;
@@ -313,7 +313,7 @@ static void renderNow() {
   btnText(bPlay, n.state == "play" ? I_PAUSE : I_PLAY);
   bool on = n.power || !isD;
   enable(bPlay, on && n.state != "input"); enable(bPrev, on); enable(bNext, on);
-  show(bPower, isD); show(bInput, isD); show(bMute, isD);
+  show(bPower, isD); show(bInput, isD); show(bMute, isD || isC);
   setBg(bPower, n.power ? GREEN : CARD2);
   setBg(bMute, n.mute ? AMBER : CARD2);
   btnText(bMute, n.mute ? I_MUTE "  stumm" : I_MUTE);
