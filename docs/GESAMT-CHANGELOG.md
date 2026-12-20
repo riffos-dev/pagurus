@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 20. Dezember 2026 · 337 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
+Stand: 20. Dezember 2026 · 338 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 20. Dezember 2026 · 337 Einträge · 30 Tage (20. November 2026 bis 20. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.115.0 | 20. Dezember 2026 |
+| Pagurus Cloud | 1.116.0 | 20. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2966,3 +2966,12 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - **Musik-Fernbedienung: Wiedergabelisten.** Unter Bibliothek → *Wiedergabelisten* stehen die Navidrome-Listen
   (mit Titelzahl, Dauer, Cover). Eine Liste öffnet sich wie ein Album: ganz abspielen, gemischt oder ab einem Titel.
   Kein Firmware-Update nötig.
+
+#### Pagurus Cloud 1.116.0 (BETA)
+
+- **Musik-Fernbedienung: Netzwerkplayer (UPnP/DLNA) als Ziel.** Raspberry Pi mit DAC (moOde, Volumio, upmpdcli),
+  WiiM, Bluesound und andere UPnP-Player am Verstärker. Navidrome-Titel gehen im **Original (FLAC)** an den Player,
+  mit Titel, Künstler, Album und Cover. Endet ein Titel, startet die Cloud den nächsten; Pause, Weiter, Suchlauf
+  (spult am Player selbst), Lautstärke und Stumm über UPnP; Radio ebenso.
+- Einrichtung unter Einstellungen → Geräte → Musik-Fernbedienung: „Name | IP“ oder **Suchen** (M-SEARCH an jede
+  Adresse der Netze – geht auch über VLAN-Grenzen, wo Multicast nicht durchkommt).
