@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 20. Dezember 2026 · 332 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
+Stand: 20. Dezember 2026 · 333 Einträge · 30 Tage (20. November 2026 bis 20. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 20. Dezember 2026 · 332 Einträge · 30 Tage (20. November 2026 bis 20. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.111.1 | 20. Dezember 2026 |
+| Pagurus Cloud | 1.112.0 | 20. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -2927,3 +2927,11 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Musik-Fernbedienung/Google Cast: Geräte mit fester Lautstärke (z. B. Google TV Streamer per HDMI am Verstärker)
   ließen sich nicht leiser/lauter stellen. Dann regelt die Cloud jetzt die Lautstärke des Streams selbst.
   Einstellungen zeigen je Cast-Gerät den Zustand (Lautstärke-Art, Verbindung).
+
+#### Pagurus Cloud 1.112.0 (BETA)
+
+- **Musik-Fernbedienung: Hauptlautstärke bei Google TV.** Google TV Streamer, Chromecast mit Google TV und
+  Android-TV-Geräte geben bei Cast oft nur eine feste Lautstärke frei. Die Cloud kann sich jetzt wie die
+  Google-Home-App als Fernbedienung koppeln (Android-TV-Remote-Protokoll v2, einmal Code vom Fernseher eingeben) und
+  regelt dann die Lautstärke des Geräts selbst – wie mit der Fernbedienung (Regler, ±, Stumm). Einstellungen →
+  Geräte → Musik-Fernbedienung → „Koppeln“ beim Cast-Gerät. Neue Abhängigkeit `androidtvremote2`.
