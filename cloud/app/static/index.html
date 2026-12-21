@@ -1804,7 +1804,7 @@ run(async()=>{AN=await api('anwesenheit/gateway',{method:'POST',body:{dev,remove
 function anScan(){run(async()=>{const r=await api('anwesenheit/scan',{method:'POST',body:{secs:60}});AN=r;anShow();if(r.errors&&r.errors.length)toast(r.errors.join('; '));let n=0;const t=setInterval(async()=>{if(++n>13||TAB!='an'){clearInterval(t);return}try{AN=await api('anwesenheit');anShow()}catch(e){}},5000)},'Suche läuft 60 s')}
 
 // ---------- Meldungen ----------
-const KIND={overpower:'Überlast',overtemp:'Übertemperatur',offline:'Offline',online:'Online',reset:'Reset',overvoltage:'Überspannung',update:'Update',finished:'Fertig',reminder:'Erinnerung',rule:'Regel',fridge:'Kühlgerät',window:'Fenster offen',info:'Hinweis',net:'Netz',water:'Wasser',smoke:'Rauchalarm',smoke_test:'Probealarm',open_long:'Lange offen',doorbell:'Klingel',camera:'Kamera',lock:'Schloss',battery:'Batterie',heating:'Warmwasser',adopt:'Neues Gerät'};
+const KIND={overpower:'Überlast',overtemp:'Übertemperatur',offline:'Offline',online:'Online',reset:'Reset',overvoltage:'Überspannung',update:'Update',finished:'Fertig',reminder:'Erinnerung',rule:'Regel',fridge:'Kühlgerät',window:'Fenster offen',info:'Hinweis',net:'Netz',water:'Wasser',smoke:'Rauchalarm',smoke_test:'Probealarm',open_long:'Lange offen',doorbell:'Klingel',camera:'Kamera',lock:'Schloss',battery:'Batterie',heating:'Heizung',adopt:'Neues Gerät'};
 KIND.presence='Anwesenheit';
 const QUIET=['online','reset','update','rule','finished'];
 async function loadAl(){const a=await api('alerts');const n=a.filter(x=>!x.ack&&!QUIET.includes(x.kind)).length;$('nb').textContent=n;$('nb').style.display=n?'':'none';

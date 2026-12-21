@@ -33,7 +33,7 @@ from fastapi import APIRouter, HTTPException, Request
 import gen2
 from datetime import timedelta
 
-from core import KEEP_POWER_DAYS, alert, dev_name, now_local, q, set_setting, setting
+from core import ALERT_NAMES, KEEP_POWER_DAYS, alert, dev_name, now_local, q, set_setting, setting
 
 router = APIRouter()
 POOL = ThreadPoolExecutor(max_workers=8)
@@ -464,6 +464,22 @@ def _check():
             alert(k, "heating", f"{name}: {text}", title=f"Heizung: {name}")
     _last.clear()
     _last.update({k: t for k, (_, t) in found.items()})
+
+
+def _alert_name(dev):
+    """Name fuer Meldungen mit dev „ww“ bzw. „r:<Heizer-ID>“ (statt der rohen ID in Liste und App)."""
+    c = cfg()
+    if dev == "ww":
+        return c["ww"].get("name") or "Warmwasser"
+    rid = dev[2:]
+    for r in c["rooms"]:
+        if r.get("id") == rid:
+            return r.get("name") or "Heizer"
+    return "Heizer (entfernt)"
+
+
+ALERT_NAMES["ww"] = _alert_name
+ALERT_NAMES["r:"] = _alert_name
 
 
 def _loop():
