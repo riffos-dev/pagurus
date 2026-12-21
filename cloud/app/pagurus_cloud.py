@@ -83,7 +83,7 @@ import vision
 import voice
 import winopen
 from bus import BUS, check_offline, ht_overdue, on_frame, seen, set_status
-from core import (DATA, dev_name, KEEP_POWER_DAYS, OFFLINE_AFTER, TZ, alert, now_local, price_eur_kwh, q, qid,
+from core import (DATA, dev_name, KEEP_POWER_DAYS, OFFLINE_AFTER, TZ, alert, alert_rows, now_local, price_eur_kwh, q, qid,
                   set_setting, setting, today)
 
 VERSION = json.loads((Path(__file__).parent / "version.json").read_text())["version"]
@@ -2009,7 +2009,7 @@ def hook(token: str):
 def alerts(limit: int = 200):
     rows = q("""SELECT a.*, COALESCE(NULLIF(d.name,''), a.dev) AS name FROM alerts a
                 LEFT JOIN devices d ON d.id=a.dev ORDER BY a.id DESC LIMIT ?""", (limit,))
-    return [dict(r) for r in rows]
+    return alert_rows(rows)
 
 
 @app.get("/api/alerts/wait")
@@ -2021,7 +2021,7 @@ async def alerts_wait(after: int = 0, timeout: int = 25):
                     LEFT JOIN devices d ON d.id=a.dev WHERE a.id>? ORDER BY a.id LIMIT 50""", (after,))
         if rows or time.time() >= end:
             last = q("SELECT MAX(id) AS m FROM alerts", one=True)["m"] or 0
-            return {"alerts": [dict(r) for r in rows], "last": last}
+            return {"alerts": alert_rows(rows), "last": last}
         await asyncio.sleep(1)
 
 

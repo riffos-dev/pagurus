@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.117.1 (BETA)
+- **Heizungs-Meldungen richtig benannt.** Störungen eines Raumheizers (z. B. Steckdose offline) standen in Liste und
+  App mit der internen Kennung („r:rmxwcm9z7“) statt des Heizer-Namens und unter der Art „Warmwasser“. Jetzt steht
+  dort der Name des Heizers (bzw. „Warmwasser“ für die Warmwasser-Logik) und die Art heißt **Heizung** – auch für
+  ältere Meldungen, in der App, im Portal und im Push-Titel („Heizungs-Störung“).
+- Die Cloud liefert je Meldung zusätzlich einen Kurznamen der Art (`kl`), den neue App-Versionen bevorzugt anzeigen.
+
 ## Pagurus Cloud 1.117.0 (BETA)
 - **Heizgerät aus Steckdose + Temperaturfühler.** Neuer Raumheizer-Typ *Steckdose + Temperaturfühler (Cloud regelt)*:
   irgendeine schaltbare Steckdose (Shelly Plug, RiffOS-Steckdose, FRITZ!DECT, Zigbee, WiZ …) plus ein oder mehrere

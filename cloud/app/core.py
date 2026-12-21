@@ -206,7 +206,7 @@ PUSH_KINDS = {
     "overpower": "Überlast", "overtemp": "Übertemperatur", "offline": "Gerät offline",
     "online": "Gerät wieder online", "reset": "Reset am Gerät", "finished": "Gerät fertig",
     "reminder": "Erinnerung", "fridge": "Kühlgerät-Warnung", "rule": "Regel", "update": "Updates",
-    "window": "Fenster offen (Heizen/Kühlen pausiert)", "heating": "Warmwasser-Störung",
+    "window": "Fenster offen (Heizen/Kühlen pausiert)", "heating": "Heizungs-Störung",
     "lock": "Türschloss", "battery": "Batterie schwach", "doorbell": "Klingel",
     "camera": "Kamera: Person/Fahrzeug erkannt", "adopt": "Neues Gerät gefunden",
     "net": "Netz (DHCP/DNS)", "smoke": "Rauchalarm", "smoke_test": "Rauchmelder-Probealarm",
@@ -225,6 +225,34 @@ NOTIFY = None                 # Modul notify (Empfaenger, Ruhezeiten, Versand) �
 def default_prio(kind):
     return 5 if kind in ("overpower", "overtemp", "fridge", "heating", "smoke", "water") else \
         4 if kind in ("finished", "offline", "doorbell", "open_long") else 3
+
+
+# Meldungen, deren dev keine Geraete-ID ist (z. B. „r:<Heizer-ID>“, „ww“ fuer Warmwasser): Module tragen hier
+# einen Namensgeber ein (Praefix -> fn(dev) -> Name oder None), sonst stuende die rohe ID in Liste, App und Portal.
+ALERT_NAMES = {}
+KIND_LABEL = {"heating": "Heizung"}     # Kurzname der Art fuer Apps (Feld kl), wo er vom alten App-Text abweicht
+
+
+def alert_rows(rows):
+    """Zeilen aus alerts (mit name aus dem devices-JOIN) fuer Oberflaeche/App/Portal aufbereiten."""
+    out = []
+    for r in rows:
+        d = dict(r)
+        dev = d.get("dev") or ""
+        if d.get("name") == dev:
+            for pre, fn in ALERT_NAMES.items():
+                if dev == pre or dev.startswith(pre):
+                    try:
+                        n = fn(dev)
+                    except Exception:
+                        n = None
+                    if n:
+                        d["name"] = n
+                    break
+        if d.get("kind") in KIND_LABEL:
+            d["kl"] = KIND_LABEL[d["kind"]]
+        out.append(d)
+    return out
 
 
 def alert(dev, kind, text, push=True, title=None, prio=None, img=None, to=None, alarm=False):
