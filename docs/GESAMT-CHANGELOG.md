@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 21. Dezember 2026 · 340 Einträge · 31 Tage (20. November 2026 bis 21. Dezember 2026)
+Stand: 21. Dezember 2026 · 341 Einträge · 31 Tage (20. November 2026 bis 21. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -13,7 +13,7 @@ Stand: 21. Dezember 2026 · 340 Einträge · 31 Tage (20. November 2026 bis 21. 
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
 | Pagurus Cloud | 1.117.1 | 21. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
-| Pagurus App (Android) | 1.9.1 | 11. Dezember 2026 |
+| Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
 | Türspion-App | 1.3.1 | 16. Dezember 2026 |
 | Pagurus Werkzeug | 1.0.12 | 15. Dezember 2026 |
@@ -3002,3 +3002,8 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   dort der Name des Heizers (bzw. „Warmwasser“ für die Warmwasser-Logik) und die Art heißt **Heizung** – auch für
   ältere Meldungen, in der App, im Portal und im Push-Titel („Heizungs-Störung“).
 - Die Cloud liefert je Meldung zusätzlich einen Kurznamen der Art (`kl`), den neue App-Versionen bevorzugt anzeigen.
+
+#### Pagurus App 1.9.2
+
+- Heizungs-Meldungen heißen „Heizung“ statt „Warmwasser“ (Liste und Benachrichtigung)
+- Die App zeigt die Art einer Meldung so, wie die Cloud sie benennt (Feld `kl`, ab Cloud 1.117.1)
