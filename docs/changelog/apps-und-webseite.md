@@ -77,3 +77,8 @@ Neue Einträge einfach unten anhängen; `tools/gesamt_changelog.py` sortiert nac
 - Webseite (riffos-dev/riffos): „Beta“-Schild neben dem Logo, Beta im Seitentitel und in der Kopfzeile, Status
   „Beta-Phase“ im Fahrplan; README mit Beta-Hinweis
 - Pagurus App (Handy): zeigt „RiffOS Beta“ neben der Version (ab der nächsten App-Version); README mit Beta-Hinweis
+
+## Pagurus App 1.9.2
+<!-- datum: 2026-12-21 -->
+- Heizungs-Meldungen heißen „Heizung“ statt „Warmwasser“ (Liste und Benachrichtigung)
+- Die App zeigt die Art einer Meldung so, wie die Cloud sie benennt (Feld `kl`, ab Cloud 1.117.1)
