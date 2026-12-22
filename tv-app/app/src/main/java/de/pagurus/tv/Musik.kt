@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.nativeKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -109,6 +111,11 @@ object Musik {
     var error by mutableStateOf<String?>(null)
     /** die naechsten Titel der Warteschlange (Titel, Kuenstler) */
     var upcoming by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    /** woraus gestartet wurde („track:<Album>:“, „song:<ID>“, „radio:<Nr>“), fuer die Markierung in der Liste */
+    var source by mutableStateOf("")
+    /** Zeile der Liste, die gerade laeuft */
+    fun isCurrent(k: String, id: String) = count > 0 && !ended && source.isNotEmpty() &&
+        "$k:$id" == (if (source.startsWith("track:")) source + index else source)
     private var connecting = false
 
     private val main = Executor { Handler(Looper.getMainLooper()).post(it) }
@@ -229,7 +236,7 @@ private fun kindIcon(k: String): ImageVector = when (k) {
 }
 
 @Composable
-fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
+fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester, openStage: () -> Unit = {}) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { Musik.connect(ctx) }
@@ -322,6 +329,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
     fun playSel(k: String, id: String) = scope.launch {
         try {
             Musik.play(m.api().musikTracks(k, id))
+            Musik.source = when (k) { "track" -> "track:" + id.substringBeforeLast(':') + ":"; "song", "radio" -> "$k:$id"; else -> "" }
         } catch (e: Exception) {
             Musik.error = "Fehler: " + (e.message ?: e.javaClass.simpleName)
         }
@@ -329,6 +337,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
     fun tap(i: Int, it: JSONObject) {
         posOf[cur] = i
         val id = it.optString("id"); val k = it.optString("k"); val t = it.optString("t")
+        if (Musik.isCurrent(k, id)) { openStage(); return }                     // laeuft schon: zweites OK oeffnet die Buehne
         when (k) {
             "lib" -> open(Lvl("lib", title = "Bibliothek"))
             "radiolist" -> open(Lvl("radio", title = "Radio"))
@@ -346,6 +355,14 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
     }
     BackHandler(enabled = stack.size > 1 || searching) {
         if (searching) searching = false else stack = stack.dropLast(1)
+    }
+
+    // Rechts-Taste am rechten Rand (Liste bzw. Buchstabenleiste) oeffnet die Buehne
+    val toStage = Modifier.onPreviewKeyEvent { e ->
+        val n = e.nativeKeyEvent
+        if (n.keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT && n.action == android.view.KeyEvent.ACTION_DOWN && n.repeatCount == 0 && Musik.count > 0) {
+            openStage(); true
+        } else false
     }
 
     Row(Modifier.fillMaxSize()) {
@@ -407,7 +424,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text("Lautstärke: mit der Fernbedienung", fontSize = 12.sp, color = SOFT)
+            Text((if (Musik.count > 0) "Bühne: in der Liste nach rechts   ·   " else "") + "Lautstärke: mit der Fernbedienung", fontSize = 12.sp, color = SOFT)
         }
 
         // ---------- rechts: Auswahl ----------
@@ -427,7 +444,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
             }
             msg?.let { Text(it, color = if (it.startsWith("Fehler")) RED else SOFT, fontSize = 16.sp); Spacer(Modifier.height(8.dp)) }
             Row(Modifier.fillMaxSize()) {
-            LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
+            LazyColumn(state = listState, modifier = Modifier.weight(1f).then(if (letters.size > 1) Modifier else toStage), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
                 itemsIndexed(items, key = { i, it -> "$i:" + it.optString("id") }) { i, it ->
                     val c = it.optString("c")
                     val k = it.optString("k")
@@ -452,7 +469,8 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                                     Text(s, fontSize = 14.sp, color = SOFT, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
-                            if (k in setOf("track", "song", "radio", "random", "shuffle")) Icon(Icons.Rounded.PlayArrow, null, tint = SOFT)
+                            if (Musik.isCurrent(k, it.optString("id"))) Icon(Icons.Rounded.GraphicEq, null, tint = ACCENT)
+                            else if (k in setOf("track", "song", "radio", "random", "shuffle")) Icon(Icons.Rounded.PlayArrow, null, tint = SOFT)
                             else Icon(Icons.Rounded.ChevronRight, null, tint = SOFT)
                         }
                     }
@@ -460,7 +478,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
             }
             if (letters.size > 1) {
                 Spacer(Modifier.width(8.dp))
-                LazyColumn(Modifier.width(44.dp), verticalArrangement = Arrangement.spacedBy(3.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
+                LazyColumn(Modifier.width(44.dp).then(toStage), verticalArrangement = Arrangement.spacedBy(3.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
                     itemsIndexed(letters, key = { _, l -> l.first }) { _, (ch, at) ->
                         Surface(
                             onClick = { scope.launch { focusItem(at) } },
@@ -530,7 +548,7 @@ fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
             Btn("", icon = Icons.Rounded.Settings, onClick = onSettings)
         }
         Spacer(Modifier.height(14.dp))
-        Box(Modifier.weight(1f).fillMaxWidth()) { MusikScreen(prefs, m, first) }
+        Box(Modifier.weight(1f).fillMaxWidth()) { MusikScreen(prefs, m, first, openStage) }
     }
     }
 }
