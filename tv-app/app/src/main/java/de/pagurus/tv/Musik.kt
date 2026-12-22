@@ -208,7 +208,7 @@ private fun NetImage(url: String, token: String?, size: androidx.compose.ui.unit
 private data class Lvl(val k: String, val id: String = "", val q: String = "", val title: String = "")
 
 private fun kindIcon(k: String): ImageVector = when (k) {
-    "radio" -> Icons.Rounded.Radio
+    "radio", "radiolist" -> Icons.Rounded.Radio
     "random", "shuffle" -> Icons.Rounded.Shuffle
     "albums", "album" -> Icons.Rounded.Album
     "artists", "artist" -> Icons.Rounded.Person
@@ -321,8 +321,10 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
     Row(Modifier.fillMaxSize()) {
         // ---------- links: was laeuft (Cover neben dem Titel, Tasten darunter in voller Breite) ----------
         Column(Modifier.weight(1.3f).fillMaxHeight().padding(end = 32.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                NetImage(Musik.img, prefs.token, 250.dp, if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, 16)
+            // etwas nach unten gerueckt; mit „Als Naechstes“ weniger, damit alles Platz hat
+            Spacer(Modifier.height(if (Musik.upcoming.isEmpty()) 44.dp else 12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NetImage(Musik.img, prefs.token, if (Musik.upcoming.isEmpty()) 250.dp else 190.dp, if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, 16)
                 Spacer(Modifier.width(24.dp))
                 Column(Modifier.weight(1f)) {
                     Text(Musik.title.ifEmpty { "Nichts ausgewählt" }, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT,
@@ -362,8 +364,8 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 Spacer(Modifier.height(18.dp))
                 Text("Als Nächstes", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DIM)
                 Spacer(Modifier.height(6.dp))
-                Column(Modifier.weight(1f, fill = false)) {
-                    Musik.upcoming.forEachIndexed { i, (t, a) ->
+                Column {
+                    Musik.upcoming.take(3).forEachIndexed { i, (t, a) ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
                             Text("${Musik.index + i + 2}", fontSize = 14.sp, color = DIM, modifier = Modifier.width(34.dp))
                             Text(t, fontSize = 16.sp, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -373,7 +375,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text("Lautstärke: mit der Fernbedienung", fontSize = 12.sp, color = DIM)
+            if (Musik.upcoming.isEmpty()) Text("Lautstärke: mit der Fernbedienung", fontSize = 12.sp, color = DIM)
         }
 
         // ---------- rechts: Auswahl ----------
@@ -447,11 +449,45 @@ private fun RiffBackground(prefs: Prefs) {
                 modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.8f }
                     .blur(60.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle))
         }
-        // abdunkeln, links etwas staerker (Lesbarkeit), unten fast schwarz
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+        // Nur ueber einem Cover abdunkeln (Lesbarkeit) – der eigene Verlauf ist dunkel genug
+        if (bmp != null) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
             listOf(Color(0xB30A0F16), Color(0x800A0F16), Color(0xA60A0F16)))))
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color(0x000A0F16), Color(0x730A0F16)))))
+        Waves(Musik.playing)
+    }
+}
+
+/** Klangwellen im unteren Drittel; bewegen sich, solange Musik laeuft. */
+@Composable
+private fun Waves(playing: Boolean) {
+    var t by remember { mutableStateOf(0f) }
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) withFrameNanos { n ->
+            if (n - last > 30_000_000L) { t += (n - last) / 1e9f; last = n }      // rund 30 Bilder/s genuegen
+        }
+    }
+    val path = remember { androidx.compose.ui.graphics.Path() }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val layers = listOf(
+            Triple(Color(0xFF2F9BE0), 0.74f, 1.0f), Triple(Color(0xFFB04BD8), 0.80f, -0.7f), Triple(Color(0xFF26C6B0), 0.87f, 0.5f))
+        layers.forEachIndexed { l, (c, y0, speed) ->
+            path.reset()
+            val amp = size.height * (0.055f - l * 0.010f)
+            val steps = 64
+            path.moveTo(0f, size.height)
+            for (i in 0..steps) {
+                val x = i / steps.toFloat()
+                val y = size.height * y0 +
+                    amp * kotlin.math.sin(x * (5.0f + l * 1.7f) + t * speed + l * 1.3f) +
+                    amp * 0.45f * kotlin.math.sin(x * (11.0f + l * 2.3f) - t * speed * 1.4f)
+                path.lineTo(x * size.width, y)
+            }
+            path.lineTo(size.width, size.height)
+            path.close()
+            drawPath(path, androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(c.copy(alpha = 0.38f), c.copy(alpha = 0.05f)), startY = size.height * (y0 - 0.06f), endY = size.height))
+        }
     }
 }
 

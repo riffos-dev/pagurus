@@ -1,7 +1,9 @@
 # Änderungen
 
 ## RiffBeat 1.0.3 (BETA)
-- Hintergrund ohne Musik kräftiger (Blau-Violett-Verlauf mit Lichtflecken), Cover-Hintergrund heller.
+- Neuer Hintergrund: Blau-Violett-Verlauf mit Lichtflecken und Klangwellen, die sich bei Musik bewegen;
+  das unscharfe Cover dahinter ist heller.
+- Linke Seite weiter unten, „Als Nächstes“ zeigt drei Titel, Radio hat ein eigenes Symbol.
 - Tastenreihe links: alle sechs Tasten passen wieder (linke Seite breiter).
 
 ## RiffBeat 1.0.2 (BETA)
