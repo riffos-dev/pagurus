@@ -441,13 +441,13 @@ private fun discOf(cover: Bitmap?, d: Int): Bitmap {
     p.strokeWidth = d / 372f
     var g = m * 0.98f
     var i = 0
-    while (g > m * 0.44f) {
+    while (g > m * 0.36f) {
         p.color = if (i % 9 == 0) 0x1AFFFFFF else 0x09FFFFFF
         c.drawCircle(m, m, g, p)
         g -= d / 124f; i++
     }
     p.style = Paint.Style.FILL
-    val r = m * 0.42f
+    val r = m * 0.333f
     p.color = 0xFF26303A.toInt()
     if (cover != null) {
         val s = minOf(cover.width, cover.height).toFloat()                       // mittig quadratisch
@@ -460,7 +460,7 @@ private fun discOf(cover: Bitmap?, d: Int): Bitmap {
     }
     c.drawCircle(m, m, r, p)
     p.shader = null
-    if (cover != null) { p.color = 0xFF0B0C10.toInt(); c.drawCircle(m, m, d * 0.015f, p) }
+    if (cover != null) { p.color = 0xFF0B0C10.toInt(); c.drawCircle(m, m, d * 0.012f, p) }
     return out
 }
 
@@ -485,7 +485,7 @@ private fun Disc(cover: Bitmap?, mo: Motion) {
                 if (d != null) Image(d, null, Modifier.fillMaxSize())
             }
         }
-        if (cover == null) Icon(if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, null, tint = ICON_FG, modifier = Modifier.size(70.dp))
+        if (cover == null) Icon(if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, null, tint = ICON_FG, modifier = Modifier.size(56.dp))
         Image(sheen, null, Modifier.fillMaxSize())
     }
 }

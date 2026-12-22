@@ -1,5 +1,8 @@
 # Änderungen
 
+## RiffBeat 1.1.3 (BETA)
+- Label auf der Schallplatte noch kleiner: ein Drittel der Platte, das Maß einer echten LP.
+
 ## RiffBeat 1.1.2 (BETA)
 - Bühne: Ist die Liste zu Ende (oder ein Titel nicht abspielbar), springt sie zurück zur Auswahl. „Play“ startet eine
   zu Ende gespielte Liste wieder von vorn.
