@@ -54,7 +54,6 @@ import androidx.media3.session.SessionToken
 import androidx.tv.material3.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -208,7 +207,7 @@ private fun NetImage(url: String, token: String?, size: androidx.compose.ui.unit
 private data class Lvl(val k: String, val id: String = "", val q: String = "", val title: String = "")
 
 private fun kindIcon(k: String): ImageVector = when (k) {
-    "radio" -> Icons.Rounded.Radio
+    "radio", "radiolist" -> Icons.Rounded.Radio
     "random", "shuffle" -> Icons.Rounded.Shuffle
     "albums", "album" -> Icons.Rounded.Album
     "artists", "artist" -> Icons.Rounded.Person
@@ -239,54 +238,72 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
     var msg by remember { mutableStateOf<String?>(null) }
     var searching by remember { mutableStateOf(false) }
     var total by remember { mutableStateOf(0) }
-    var more by remember { mutableStateOf(false) }
     val cur = stack.last()
     val listState = rememberLazyListState()
+    /** Eintrag, der den Fokus bekommt (Start, Ruecksprung in eine Liste, Buchstabensprung) */
+    var target by remember { mutableStateOf(0) }
+    // Schon geladene Listen und die zuletzt gewaehlte Stelle, damit „Zurück“ dort weitermacht
+    val cache = remember { mutableMapOf<Lvl, List<JSONObject>>() }
+    val posOf = remember { mutableMapOf<Lvl, Int>() }
 
-    // Lange Listen (Kuenstler/Alben A–Z) seitenweise nachladen, sobald das Ende in Sicht kommt
-    LaunchedEffect(cur, items.size, total) {
-        if (cur.k == "home" || items.size >= total || items.isEmpty()) return@LaunchedEffect
-        snapshotFlow { (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= items.size - 8 }
-            .first { it }
-        if (more) return@LaunchedEffect
-        more = true
-        try {
-            val r = m.api().musikList(cur.k, cur.id, cur.q, items.size)
-            val a = r.optJSONArray("items")
-            val add = if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }
-            total = if (add.isEmpty()) items.size else r.optInt("total", items.size + add.size)
-            items = items + add
-        } catch (e: Exception) {
-            total = items.size
-        }
-        more = false
+    suspend fun focusItem(i: Int) {
+        target = i.coerceIn(0, maxOf(0, items.size - 1))
+        listState.scrollToItem(target)
+        delay(80)
+        runCatching { first.requestFocus() }
     }
 
+    // Liste holen: erste Seite sofort zeigen, die uebrigen Seiten im Hintergrund anhaengen (Kuenstler/Alben A–Z)
     LaunchedEffect(cur) {
         msg = null
+        loading = false
         if (cur.k == "home") {
-            total = 0
+            cache.clear()
+            total = 2
             items = listOf(
                 JSONObject().put("id", "lib").put("t", "Bibliothek").put("s", "Navidrome: Alben, Künstler, Listen").put("k", "lib"),
                 JSONObject().put("id", "radio").put("t", "Radio").put("s", "Sender der Cloud").put("k", "radiolist"),
             )
+            focusItem(posOf[cur] ?: 0)
             return@LaunchedEffect
         }
+        var list = cache[cur] ?: emptyList()
+        if (list.isNotEmpty()) { items = list; total = list.size; focusItem(posOf[cur] ?: 0) }
         loading = true
-        try {
-            val r = m.api().musikList(cur.k, cur.id, cur.q)
-            val a = r.optJSONArray("items")
-            items = if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }
-            total = r.optInt("total", items.size)
-            r.optString("msg").takeIf { it.isNotEmpty() }?.let { msg = it }
-            if (items.isEmpty() && msg == null) msg = "Nichts gefunden"
-        } catch (e: Exception) {
-            items = emptyList(); total = 0; msg = "Fehler: " + (e.message ?: e.javaClass.simpleName)
+        var shown = list.isNotEmpty()
+        var tries = 0
+        while (true) {
+            try {
+                val r = m.api().musikList(cur.k, cur.id, cur.q, list.size)
+                val a = r.optJSONArray("items")
+                val add = if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }
+                tries = 0
+                list = list + add
+                cache[cur] = list
+                items = list
+                total = r.optInt("total", list.size)
+                if (!shown) {
+                    shown = true
+                    r.optString("msg").takeIf { it.isNotEmpty() }?.let { msg = it }
+                    if (list.isEmpty() && msg == null) msg = "Nichts gefunden"
+                    focusItem(0)
+                }
+                if (add.isEmpty() || list.size >= total || list.size >= 10_000) break
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e                                         // andere Liste geoeffnet
+            } catch (e: Exception) {
+                if (shown && ++tries < 4) { delay(1500); continue }
+                if (!shown) items = emptyList()
+                msg = "Fehler: " + (e.message ?: e.javaClass.simpleName)
+                break
+            }
         }
         loading = false
-        listState.scrollToItem(0)
-        delay(80)
-        if (stack.size > 1) runCatching { first.requestFocus() }
+    }
+
+    // Buchstabenleiste fuer die alphabetischen Listen: Buchstabe -> erster Eintrag
+    val letters = remember(items, cur) {
+        if (cur.k == "artists" || (cur.k == "albums" && cur.id == "alphabeticalByName")) letterIndex(items) else emptyList()
     }
 
     fun open(l: Lvl) { stack = stack + l }
@@ -297,7 +314,8 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
             Musik.error = "Fehler: " + (e.message ?: e.javaClass.simpleName)
         }
     }
-    fun tap(it: JSONObject) {
+    fun tap(i: Int, it: JSONObject) {
+        posOf[cur] = i
         val id = it.optString("id"); val k = it.optString("k"); val t = it.optString("t")
         when (k) {
             "lib" -> open(Lvl("lib", title = "Bibliothek"))
@@ -320,7 +338,9 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
 
     Row(Modifier.fillMaxSize()) {
         // ---------- links: was laeuft (Cover neben dem Titel, Tasten darunter in voller Breite) ----------
-        Column(Modifier.weight(1.1f).fillMaxHeight().padding(end = 36.dp)) {
+        Column(Modifier.weight(1.3f).fillMaxHeight().padding(end = 32.dp)) {
+            // Radio/Leerlauf: Block nach unten gerueckt; mit „Als Naechstes“ fuellt er die Hoehe schon aus
+            if (Musik.upcoming.isEmpty()) Spacer(Modifier.height(44.dp))
             Row(verticalAlignment = Alignment.Top) {
                 NetImage(Musik.img, prefs.token, 250.dp, if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, 16)
                 Spacer(Modifier.width(24.dp))
@@ -347,10 +367,10 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 Text("● Live", fontSize = 14.sp, color = RED)
             }
             Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("", icon = Icons.Rounded.SkipPrevious, enabled = !Musik.radio && Musik.count > 0) { Musik.prev() }
                 Btn("", icon = Icons.Rounded.FastRewind, enabled = !Musik.radio && dur > 0) { Musik.seekBy(-15_000) }
-                Btn(if (Musik.playing) "Pause" else "Abspielen", icon = if (Musik.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                Btn(if (Musik.playing) "Pause" else "Play", icon = if (Musik.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     primary = true, enabled = Musik.count > 0) { Musik.toggle() }
                 Btn("", icon = Icons.Rounded.FastForward, enabled = !Musik.radio && dur > 0) { Musik.seekBy(30_000) }
                 Btn("", icon = Icons.Rounded.SkipNext, enabled = !Musik.radio && Musik.index + 1 < Musik.count) { Musik.next() }
@@ -362,8 +382,8 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 Spacer(Modifier.height(18.dp))
                 Text("Als Nächstes", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DIM)
                 Spacer(Modifier.height(6.dp))
-                Column(Modifier.weight(1f, fill = false)) {
-                    Musik.upcoming.forEachIndexed { i, (t, a) ->
+                Column {
+                    Musik.upcoming.take(1).forEachIndexed { i, (t, a) ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
                             Text("${Musik.index + i + 2}", fontSize = 14.sp, color = DIM, modifier = Modifier.width(34.dp))
                             Text(t, fontSize = 16.sp, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -384,7 +404,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                     Spacer(Modifier.width(14.dp))
                 }
                 Text(cur.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (loading) { Spacer(Modifier.width(12.dp)); Text("lädt …", color = DIM, fontSize = 15.sp) }
+                if (loading) { Spacer(Modifier.width(12.dp)); Text(if (items.size in 1 until total) "lädt … ${items.size}" else "lädt …", color = DIM, fontSize = 15.sp) }
             }
             Spacer(Modifier.height(10.dp))
             if (searching) {
@@ -392,13 +412,14 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 Spacer(Modifier.height(10.dp))
             }
             msg?.let { Text(it, color = if (it.startsWith("Fehler")) RED else DIM, fontSize = 16.sp); Spacer(Modifier.height(8.dp)) }
-            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
+            Row(Modifier.fillMaxSize()) {
+            LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
                 itemsIndexed(items, key = { i, it -> "$i:" + it.optString("id") }) { i, it ->
                     val c = it.optString("c")
                     val k = it.optString("k")
                     Surface(
-                        onClick = { tap(it) },
-                        modifier = Modifier.fillMaxWidth().let { mm -> if (i == 0) mm.focusRequester(first) else mm },
+                        onClick = { tap(i, it) },
+                        modifier = Modifier.fillMaxWidth().let { mm -> if (i == target) mm.focusRequester(first) else mm },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
                         colors = ClickableSurfaceDefaults.colors(containerColor = CARD.copy(alpha = 0.72f), focusedContainerColor = CARD_F.copy(alpha = 0.92f),
                             contentColor = TXT, focusedContentColor = TXT),
@@ -423,7 +444,45 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                     }
                 }
             }
+            if (letters.size > 1) {
+                Spacer(Modifier.width(8.dp))
+                LazyColumn(Modifier.width(44.dp), verticalArrangement = Arrangement.spacedBy(3.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
+                    itemsIndexed(letters, key = { _, l -> l.first }) { _, (ch, at) ->
+                        Surface(
+                            onClick = { scope.launch { focusItem(at) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+                            colors = ClickableSurfaceDefaults.colors(containerColor = CARD.copy(alpha = 0.5f), focusedContainerColor = ACCENT,
+                                contentColor = TXT, focusedContentColor = TXT),
+                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+                        ) {
+                            Box(Modifier.fillMaxWidth().padding(vertical = 5.dp), contentAlignment = Alignment.Center) {
+                                Text(ch, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+            }
         }
+    }
+}
+
+private val ARTIKEL = Regex("^(the|el|la|los|las|le|les|os|as|o|a)\\s+")      // wie Navidrome (IgnoredArticles)
+
+private fun letterOf(t: String): String {
+    val k = java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD)
+        .dropWhile { !it.isLetterOrDigit() }.replace(ARTIKEL, "")
+    val c = k.firstOrNull()?.uppercaseChar() ?: '#'
+    return if (c in 'A'..'Z') c.toString() else "#"
+}
+
+/** Erster Eintrag je Buchstabe; einzelne falsch einsortierte Eintraege zaehlen nicht (Nachbar muss passen). */
+private fun letterIndex(items: List<JSONObject>): List<Pair<String, Int>> {
+    val l = items.map { letterOf(it.optString("t")) }
+    return l.distinct().sorted().map { ch ->
+        val i = l.indices.firstOrNull { l[it] == ch && l.getOrNull(it + 1) == ch } ?: l.indexOf(ch)
+        ch to i
     }
 }
 
@@ -433,18 +492,59 @@ private fun RiffBackground(prefs: Prefs) {
     val url = Musik.img
     val bmp by produceState<Bitmap?>(null, url) { value = if (url.isEmpty()) null else loadBitmap(url, prefs.token) }
     Box(Modifier.fillMaxSize().background(
-        androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF0B1A2E), Color(0xFF14213D), Color(0xFF2A1745)))
+        androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF0D2A4A), Color(0xFF162447), Color(0xFF3A1C5C)))
     )) {
+        // Lichtflecken (RiffOS-Blau oben links, Violett unten rechts, Tuerkis Mitte unten)
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(Color(0x662F9BE0), Color(0x002F9BE0)), center = androidx.compose.ui.geometry.Offset(250f, 120f), radius = 900f)))
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(Color(0x66B04BD8), Color(0x00B04BD8)), center = androidx.compose.ui.geometry.Offset(1750f, 950f), radius = 1000f)))
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(Color(0x3326C6B0), Color(0x0026C6B0)), center = androidx.compose.ui.geometry.Offset(950f, 1150f), radius = 800f)))
         androidx.compose.animation.Crossfade(bmp, animationSpec = androidx.compose.animation.core.tween(900), label = "bg") { b ->
             if (b != null) Image(b.asImageBitmap(), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.55f }
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.8f }
                     .blur(60.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle))
         }
-        // abdunkeln, links etwas staerker (Lesbarkeit), unten fast schwarz
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
-            listOf(Color(0xE60A0F16), Color(0xB30A0F16), Color(0xCC0A0F16)))))
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color(0x000A0F16), Color(0x990A0F16)))))
+        // Nur ueber einem Cover abdunkeln (Lesbarkeit) – der eigene Verlauf ist dunkel genug
+        if (bmp != null) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+            listOf(Color(0xB30A0F16), Color(0x800A0F16), Color(0xA60A0F16)))))
+        Waves(Musik.playing)
+    }
+}
+
+/** Klangwellen im unteren Drittel; bewegen sich, solange Musik laeuft. */
+@Composable
+private fun Waves(playing: Boolean) {
+    var t by remember { mutableStateOf(0f) }
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) withFrameNanos { n ->
+            if (n - last > 30_000_000L) { t += (n - last) / 1e9f; last = n }      // rund 30 Bilder/s genuegen
+        }
+    }
+    val path = remember { androidx.compose.ui.graphics.Path() }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val layers = listOf(
+            Triple(Color(0xFF2F9BE0), 0.74f, 1.0f), Triple(Color(0xFFB04BD8), 0.80f, -0.7f), Triple(Color(0xFF26C6B0), 0.87f, 0.5f))
+        layers.forEachIndexed { l, (c, y0, speed) ->
+            path.reset()
+            val amp = size.height * (0.055f - l * 0.010f)
+            val steps = 64
+            path.moveTo(0f, size.height)
+            for (i in 0..steps) {
+                val x = i / steps.toFloat()
+                val y = size.height * y0 +
+                    amp * kotlin.math.sin(x * (5.0f + l * 1.7f) + t * speed + l * 1.3f) +
+                    amp * 0.45f * kotlin.math.sin(x * (11.0f + l * 2.3f) - t * speed * 1.4f)
+                path.lineTo(x * size.width, y)
+            }
+            path.lineTo(size.width, size.height)
+            path.close()
+            drawPath(path, androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(c.copy(alpha = 0.38f), c.copy(alpha = 0.05f)), startY = size.height * (y0 - 0.06f), endY = size.height))
+        }
     }
 }
 
