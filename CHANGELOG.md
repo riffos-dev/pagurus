@@ -13,6 +13,7 @@
 - Geänderte Tafel-Einstellungen kommen sofort am Tablet an (vorher bis zu 20 s später).
 - Behoben: Der erste Befehl an ein neues Tablet (Sender starten) ging verloren.
 - Die Tablets müssen die Seite nach dem Update einmal neu laden.
+
 ## RiffBeat 1.0.2 (BETA)
 - Größere Anzeige: Cover und Titel größer, darunter „Als Nächstes“ mit den folgenden Titeln.
 - Neuer Hintergrund: das Cover des laufenden Titels groß, unscharf und abgedunkelt (weicher Übergang beim
