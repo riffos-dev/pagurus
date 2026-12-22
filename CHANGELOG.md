@@ -3,6 +3,8 @@
 ## RiffBeat 1.0.3 (BETA)
 - Neuer Hintergrund: Blau-Violett-Verlauf mit Lichtflecken und Klangwellen, die sich bei Musik bewegen;
   das unscharfe Cover dahinter ist heller.
+- Künstler/Alben A–Z laden jetzt vollständig im Hintergrund (hingen bisher am Scrollen). Rechts daneben eine
+  Buchstabenleiste zum Springen; „Zurück“ landet wieder an der letzten Stelle der Liste.
 - Linke Seite weiter unten, „Als Nächstes“ zeigt drei Titel, Radio hat ein eigenes Symbol.
 - Tastenreihe links: alle sechs Tasten passen wieder (linke Seite breiter).
 

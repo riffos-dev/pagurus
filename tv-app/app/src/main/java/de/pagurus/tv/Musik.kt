@@ -54,7 +54,6 @@ import androidx.media3.session.SessionToken
 import androidx.tv.material3.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -239,54 +238,72 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
     var msg by remember { mutableStateOf<String?>(null) }
     var searching by remember { mutableStateOf(false) }
     var total by remember { mutableStateOf(0) }
-    var more by remember { mutableStateOf(false) }
     val cur = stack.last()
     val listState = rememberLazyListState()
+    /** Eintrag, der den Fokus bekommt (Start, Ruecksprung in eine Liste, Buchstabensprung) */
+    var target by remember { mutableStateOf(0) }
+    // Schon geladene Listen und die zuletzt gewaehlte Stelle, damit „Zurück“ dort weitermacht
+    val cache = remember { mutableMapOf<Lvl, List<JSONObject>>() }
+    val posOf = remember { mutableMapOf<Lvl, Int>() }
 
-    // Lange Listen (Kuenstler/Alben A–Z) seitenweise nachladen, sobald das Ende in Sicht kommt
-    LaunchedEffect(cur, items.size, total) {
-        if (cur.k == "home" || items.size >= total || items.isEmpty()) return@LaunchedEffect
-        snapshotFlow { (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= items.size - 8 }
-            .first { it }
-        if (more) return@LaunchedEffect
-        more = true
-        try {
-            val r = m.api().musikList(cur.k, cur.id, cur.q, items.size)
-            val a = r.optJSONArray("items")
-            val add = if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }
-            total = if (add.isEmpty()) items.size else r.optInt("total", items.size + add.size)
-            items = items + add
-        } catch (e: Exception) {
-            total = items.size
-        }
-        more = false
+    suspend fun focusItem(i: Int) {
+        target = i.coerceIn(0, maxOf(0, items.size - 1))
+        listState.scrollToItem(target)
+        delay(80)
+        runCatching { first.requestFocus() }
     }
 
+    // Liste holen: erste Seite sofort zeigen, die uebrigen Seiten im Hintergrund anhaengen (Kuenstler/Alben A–Z)
     LaunchedEffect(cur) {
         msg = null
+        loading = false
         if (cur.k == "home") {
-            total = 0
+            cache.clear()
+            total = 2
             items = listOf(
                 JSONObject().put("id", "lib").put("t", "Bibliothek").put("s", "Navidrome: Alben, Künstler, Listen").put("k", "lib"),
                 JSONObject().put("id", "radio").put("t", "Radio").put("s", "Sender der Cloud").put("k", "radiolist"),
             )
+            focusItem(posOf[cur] ?: 0)
             return@LaunchedEffect
         }
+        var list = cache[cur] ?: emptyList()
+        if (list.isNotEmpty()) { items = list; total = list.size; focusItem(posOf[cur] ?: 0) }
         loading = true
-        try {
-            val r = m.api().musikList(cur.k, cur.id, cur.q)
-            val a = r.optJSONArray("items")
-            items = if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }
-            total = r.optInt("total", items.size)
-            r.optString("msg").takeIf { it.isNotEmpty() }?.let { msg = it }
-            if (items.isEmpty() && msg == null) msg = "Nichts gefunden"
-        } catch (e: Exception) {
-            items = emptyList(); total = 0; msg = "Fehler: " + (e.message ?: e.javaClass.simpleName)
+        var shown = list.isNotEmpty()
+        var tries = 0
+        while (true) {
+            try {
+                val r = m.api().musikList(cur.k, cur.id, cur.q, list.size)
+                val a = r.optJSONArray("items")
+                val add = if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }
+                tries = 0
+                list = list + add
+                cache[cur] = list
+                items = list
+                total = r.optInt("total", list.size)
+                if (!shown) {
+                    shown = true
+                    r.optString("msg").takeIf { it.isNotEmpty() }?.let { msg = it }
+                    if (list.isEmpty() && msg == null) msg = "Nichts gefunden"
+                    focusItem(0)
+                }
+                if (add.isEmpty() || list.size >= total || list.size >= 10_000) break
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e                                         // andere Liste geoeffnet
+            } catch (e: Exception) {
+                if (shown && ++tries < 4) { delay(1500); continue }
+                if (!shown) items = emptyList()
+                msg = "Fehler: " + (e.message ?: e.javaClass.simpleName)
+                break
+            }
         }
         loading = false
-        listState.scrollToItem(0)
-        delay(80)
-        if (stack.size > 1) runCatching { first.requestFocus() }
+    }
+
+    // Buchstabenleiste fuer die alphabetischen Listen: Buchstabe -> erster Eintrag
+    val letters = remember(items, cur) {
+        if (cur.k == "artists" || (cur.k == "albums" && cur.id == "alphabeticalByName")) letterIndex(items) else emptyList()
     }
 
     fun open(l: Lvl) { stack = stack + l }
@@ -297,7 +314,8 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
             Musik.error = "Fehler: " + (e.message ?: e.javaClass.simpleName)
         }
     }
-    fun tap(it: JSONObject) {
+    fun tap(i: Int, it: JSONObject) {
+        posOf[cur] = i
         val id = it.optString("id"); val k = it.optString("k"); val t = it.optString("t")
         when (k) {
             "lib" -> open(Lvl("lib", title = "Bibliothek"))
@@ -386,7 +404,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                     Spacer(Modifier.width(14.dp))
                 }
                 Text(cur.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (loading) { Spacer(Modifier.width(12.dp)); Text("lädt …", color = DIM, fontSize = 15.sp) }
+                if (loading) { Spacer(Modifier.width(12.dp)); Text(if (items.size in 1 until total) "lädt … ${items.size}" else "lädt …", color = DIM, fontSize = 15.sp) }
             }
             Spacer(Modifier.height(10.dp))
             if (searching) {
@@ -394,13 +412,14 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 Spacer(Modifier.height(10.dp))
             }
             msg?.let { Text(it, color = if (it.startsWith("Fehler")) RED else DIM, fontSize = 16.sp); Spacer(Modifier.height(8.dp)) }
-            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
+            Row(Modifier.fillMaxSize()) {
+            LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
                 itemsIndexed(items, key = { i, it -> "$i:" + it.optString("id") }) { i, it ->
                     val c = it.optString("c")
                     val k = it.optString("k")
                     Surface(
-                        onClick = { tap(it) },
-                        modifier = Modifier.fillMaxWidth().let { mm -> if (i == 0) mm.focusRequester(first) else mm },
+                        onClick = { tap(i, it) },
+                        modifier = Modifier.fillMaxWidth().let { mm -> if (i == target) mm.focusRequester(first) else mm },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
                         colors = ClickableSurfaceDefaults.colors(containerColor = CARD.copy(alpha = 0.72f), focusedContainerColor = CARD_F.copy(alpha = 0.92f),
                             contentColor = TXT, focusedContentColor = TXT),
@@ -425,7 +444,45 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                     }
                 }
             }
+            if (letters.size > 1) {
+                Spacer(Modifier.width(8.dp))
+                LazyColumn(Modifier.width(44.dp), verticalArrangement = Arrangement.spacedBy(3.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
+                    itemsIndexed(letters, key = { _, l -> l.first }) { _, (ch, at) ->
+                        Surface(
+                            onClick = { scope.launch { focusItem(at) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+                            colors = ClickableSurfaceDefaults.colors(containerColor = CARD.copy(alpha = 0.5f), focusedContainerColor = ACCENT,
+                                contentColor = TXT, focusedContentColor = TXT),
+                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+                        ) {
+                            Box(Modifier.fillMaxWidth().padding(vertical = 5.dp), contentAlignment = Alignment.Center) {
+                                Text(ch, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+            }
         }
+    }
+}
+
+private val ARTIKEL = Regex("^(the|el|la|los|las|le|les|os|as|o|a)\\s+")      // wie Navidrome (IgnoredArticles)
+
+private fun letterOf(t: String): String {
+    val k = java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD)
+        .dropWhile { !it.isLetterOrDigit() }.replace(ARTIKEL, "")
+    val c = k.firstOrNull()?.uppercaseChar() ?: '#'
+    return if (c in 'A'..'Z') c.toString() else "#"
+}
+
+/** Erster Eintrag je Buchstabe; einzelne falsch einsortierte Eintraege zaehlen nicht (Nachbar muss passen). */
+private fun letterIndex(items: List<JSONObject>): List<Pair<String, Int>> {
+    val l = items.map { letterOf(it.optString("t")) }
+    return l.distinct().sorted().map { ch ->
+        val i = l.indices.firstOrNull { l[it] == ch && l.getOrNull(it + 1) == ch } ?: l.indexOf(ch)
+        ch to i
     }
 }
 
