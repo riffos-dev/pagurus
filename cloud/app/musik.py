@@ -988,6 +988,13 @@ def _watch_denon(tid, p):
         return
     if p["mode"] != "queue":
         return
+    s = p["queue"][p["i"]]
+    if st == "play" and p["seen_play"] and s.get("d") and played_all > s["d"] + 8:
+        # Titel ist durch, HEOS spielt aber weiter: es hat von selbst den vorherigen Stream (Radio) fortgesetzt –
+        # beide melden nur „Url Stream“, am Fingerabdruck nicht zu erkennen -> naechster Titel bzw. am Ende Stopp
+        p["fails"] = 0
+        _step(tid, 1)
+        return
     if st == "stop" and age > 4:
         s = p["queue"][p["i"]]
         played = age - p["paused"]
