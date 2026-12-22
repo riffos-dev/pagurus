@@ -862,6 +862,63 @@ def listing(pnl, kind, id_="", text="", off=0):
     return {"title": title, "items": items[off:off + PAGE], "total": len(items), "off": off}
 
 
+# ======================= TV-App (Player auf dem Fernseher selbst) =======================
+# Die Google-TV-App spielt selbst ab (ExoPlayer) und holt hier nur Listen und Titel-Adressen (Anmeldung ueber /api).
+def tv_panel(ip=""):
+    """Gedachte Tafel fuer die TV-App: Senderliste der ersten Tafel mit eigener Liste, sonst die Grundliste."""
+    cfg = "{}"
+    for r in q("SELECT kind, cfg FROM panels ORDER BY id"):
+        try:
+            c = json.loads(r["cfg"]) if r["cfg"] and (r["kind"] or "") != "aussen" else {}
+        except ValueError:
+            c = {}
+        if isinstance(c, dict) and c.get("sender"):
+            cfg = json.dumps({"sender": c["sender"]})
+            break
+    return {"id": "tv-" + (ip or "app"), "name": "Fernseher", "control": True, "kind": "", "cfg": cfg}
+
+
+def _tv_track(s):
+    return {"id": s["id"], "t": s["t"], "a": s["a"], "al": s["al"], "d": s["d"], "x": s.get("x") or "",
+            "u": stream_url(s["id"], raw=True),
+            "img": _nd_url("getCoverArt", id=s["c"], size=600).replace("&f=json", "") if s.get("c") else ""}
+
+
+def tv_tracks(pnl, k, id_=""):
+    """Titel zum Abspielen: k = album (auch pl:<id>, Titel „<album>:<i>“ ab i) | shuffle | artist | random | song |
+    radio (Sender-Nr.). Liefert {items:[{t,a,al,d,u,img}], i, shuffle}."""
+    start, shuffle = 0, False
+    if k == "track":
+        id_, _, n = str(id_).rpartition(":")
+        start, k = int(n or 0), "album"
+    if k == "shuffle":
+        k, shuffle = "album", True
+        id_ = str(id_).removeprefix("shuffle:")
+    if k == "album":
+        songs = album_songs(id_)[0]
+    elif k == "artist":
+        songs, shuffle = artist_songs(str(id_).removeprefix("shuffle:")), True
+    elif k == "random":
+        songs = random_songs(100)
+    elif k == "song":
+        songs = [_song(nd("getSong", id=str(id_)).get("song") or {})]
+    elif k == "radio":
+        lst = radio_list(pnl)
+        i = int(id_)
+        if not 0 <= i < len(lst):
+            raise ValueError("Sender unbekannt")
+        x = lst[i]
+        return {"items": [{"t": x.get("n") or "Radio", "a": "", "al": "Radio", "d": 0, "u": x["u"],
+                           "img": x.get("i") or "", "radio": True}], "i": 0, "shuffle": False}
+    else:
+        raise ValueError("Unbekannte Auswahl")
+    items = [_tv_track(s) for s in songs if s.get("id")]
+    if shuffle:
+        random.shuffle(items)
+        start = 0
+    return {"items": items, "i": min(start, max(0, len(items) - 1)), "shuffle": shuffle}
+
+
 # ======================= Cover =======================
 def cover(key, size):
     """Cover als Baseline-JPEG size×size. key: n<coverArt-ID> (Navidrome) oder u<hash> (Adresse aus HEOS/Radio)."""
