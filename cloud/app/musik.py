@@ -121,7 +121,9 @@ def stream_url(song_id, offset=0, raw=False):
     if raw:
         return _nd_url("stream", id=song_id, format="raw").replace("&f=json", "")
     kw = {"timeOffset": int(offset)} if offset else {}
-    return _nd_url("stream", id=song_id, format="mp3", maxBitRate=320, **kw).replace("&f=json", "")
+    # estimateContentLength: Navidrome schickt sonst beim Umwandeln keine Laenge (chunked) – HEOS bricht da sofort ab
+    return _nd_url("stream", id=song_id, format="mp3", maxBitRate=320, estimateContentLength="true",
+                   **kw).replace("&f=json", "")
 
 
 def _song(s):
@@ -340,11 +342,12 @@ def _start_track(tid, p, offset=0):
     s = p["queue"][p["i"]]
     p.update(t0=time.time() - offset, ts=time.time(), paused_at=0, paused=0.0, seen_play=False, fp=None, err="")
     up = tid.startswith("upnp-")
+    raw = up or (tid.startswith("denon-") and not offset)   # Receiver: Originaldatei (FLAC/MP3/AAC, mit Laenge)
     img = _nd_url("getCoverArt", id=s["c"], size=500).replace("&f=json", "") \
         if s.get("c") and (tid.startswith("cast-") or up) else ""
     meta = {"t": s["t"], "a": s["a"], "al": s["al"], "img": img, "d": s.get("d") or 0,
             "mime": dlna.MIME.get(s.get("x") or "", "audio/mpeg")}
-    _play_url(tid, stream_url(s["id"], 0 if up else offset, raw=up), f"{s['a']} – {s['t']}" if s["a"] else s["t"],
+    _play_url(tid, stream_url(s["id"], 0 if up else offset, raw=raw), f"{s['a']} – {s['t']}" if s["a"] else s["t"],
               True, meta)
     if up and offset:                                   # Original-Datei: am Player selbst spulen
         for _ in range(20):

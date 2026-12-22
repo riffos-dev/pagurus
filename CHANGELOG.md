@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.117.2 (BETA)
+- Musik-Fernbedienung/Denon: Navidrome-Titel liefen am Receiver nicht an, die Warteschlange sprang sofort zum
+  nächsten Titel. Navidrome schickte beim Umwandeln nach MP3 keine Dateilänge, damit bricht HEOS ab. Der Receiver
+  bekommt jetzt die Originaldatei (FLAC/MP3/AAC mit Länge); beim Suchlauf und für alle anderen Ziele fordert die
+  Cloud die Länge mit an (`estimateContentLength`).
+
 ## Pagurus Cloud 1.117.1 (BETA)
 - **Heizungs-Meldungen richtig benannt.** Störungen eines Raumheizers (z. B. Steckdose offline) standen in Liste und
   App mit der internen Kennung („r:rmxwcm9z7“) statt des Heizer-Namens und unter der Art „Warmwasser“. Jetzt steht
