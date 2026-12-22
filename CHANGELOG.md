@@ -12,6 +12,26 @@
 - Multimedia: Schnittstelle für RiffBeat auf dem Handy (`/api/musik/app/…`): Ziele bedienen, Listen, Cover und der Ton
   selbst (Original oder MP3 128/192/320, mit Spulen). Navidrome muss dafür nicht von außen erreichbar sein.
 
+## RiffBeat 1.1.4, TV-Apps 1.4.2 (BETA)
+- Anmeldung und andere Eingabefelder: Die Pfeiltasten springen jetzt über die Felder, die Tastatur öffnet erst mit OK.
+  Hoch/Runter, „Weiter“ und Zurück verlassen die Eingabe. Vorher hing man in den Feldern fest.
+
+## Pagurus Cloud 1.120.0 (BETA)
+- Oberfläche aufgeräumt: Hauptmenü am PC links, am Handy als Leiste unten mit „Mehr“ (in der Pagurus-App oben).
+- Geräte: ein Raum (oder die Favoriten) auf einmal statt aller Räume untereinander. „Alle“ zeigt die bisherige Ansicht.
+- Automatik: Regeln, Zeitpläne und Szenen haben je eine eigene Seite, daneben Anwesenheit und Scripte.
+- Verlauf steht jetzt unter Energie → Messwerte, die Erkennung unter Kameras & Tür → Erkennung, Navidrome, Cast und
+  Geräteeinstellungen unter Multimedia → Einrichtung.
+- Einstellungen in fünf Gruppen (Allgemein, Geräte, Anzeigen, Dienste, Netzwerk). Die lange Seite „Geräte“ ist aufgeteilt
+  in Einbinden & Aufräumen, Shelly, Andere Marken sowie Firmware & Sicherung.
+- Musik: Künstler mit einem Album zeigen „1 Album“ statt „1 Alben“.
+- Funktionen, Geräte, Regeln und Einstellungen sind unverändert, gespeicherte Adressen (z. B. #en, #vl) gelten weiter.
+
+## RiffBeat 1.1.3 (BETA)
+- Label auf der Schallplatte noch kleiner (30 % der Platte).
+- Play-Taste der Fernbedienung startet eine beendete Liste von vorn statt nur den letzten Titel.
+- Radio: Schickt der Sender nur seinen Namen, steht er nicht mehr doppelt da.
+
 ## RiffBeat 1.1.2 (BETA)
 - Bühne: Ist die Liste zu Ende (oder ein Titel nicht abspielbar), springt sie zurück zur Auswahl. „Play“ startet eine
   zu Ende gespielte Liste wieder von vorn.

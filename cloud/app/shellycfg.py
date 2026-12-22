@@ -381,7 +381,7 @@ def plan_gen2(ch, info):
         if s["enable"]:
             url = s.get("server") or shellyws.out_url()
             if not url or not re.match(r"^wss?://\S{3,250}$", url):
-                raise ValueError("Adresse für den ausgehenden WebSocket fehlt (Einstellungen → Geräte → Verbindungswege)")
+                raise ValueError("Adresse für den ausgehenden WebSocket fehlt (Einstellungen → Shelly → Verbindungswege)")
             wc["server"] = url
             wc["ssl_ca"] = "*"
         steps.append(("WebSocket", "Ws.SetConfig", {"config": wc}))

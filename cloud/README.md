@@ -185,7 +185,7 @@ aus: Sprache, Zigbee, Tuya, DHCP, Drucker, ntfy). Erst ein Klick auf *Löschen* 
 
 ## Verlauf
 
-Reiter **Verlauf**: Gerät wählen, Messwerte und Zustände anklicken (bis zu 12, auch von mehreren Geräten – Haken
+*Energie → Messwerte*: Gerät wählen, Messwerte und Zustände anklicken (bis zu 12, auch von mehreren Geräten – Haken
 „vergleichen“ behält beim Gerätewechsel die bisherigen), Zeitraum Tag/Woche/Monat/Jahr, mit ‹ › blättern, mit der
 Maus einen Bereich zum Vergrößern ziehen. Linie = Mittelwert, Fläche = kleinster bis größter Wert. Zustände
 (an/aus, Kontakt offen, Bewegung, Schloss …) erscheinen als Zeitleiste, grau = Gerät war nicht erreichbar. Unter
@@ -206,7 +206,7 @@ Unter *Verlauf → Aufzeichnung* (Administrator): Aufzeichnung an/aus, was aufge
 Spannung/Strom der Steckdosen, Fühler, Klima, Rollo, Batterie, Victron, Elektronik-Temperatur, Zustände,
 Erreichbarkeit), Aufbewahrung, Größe der Datei, einzelne Werte oder alles löschen. Grob 60 Bytes je Wert: 60 Reihen
 brauchen etwa 35 MB für 30 Tage 5-Minuten-Werte und etwa 35 MB pro Jahr Stundenwerte. `HISTORY=0` in der `.env`
-schaltet das Modul ganz ab. Verbrauch in kWh je Tag/Monat steht weiter im Reiter **Energie**.
+schaltet das Modul ganz ab. Verbrauch in kWh je Tag/Monat steht weiter unter *Energie → Verbrauch*.
 
 API: `GET /api/history/series`, `GET /api/history/data?ids=1,2&kind=day|week|month|year&date=JJJJ-MM-TT`
 (oder `start`/`end` als Unix-Zeit), `GET /api/history/export.csv?…` mit denselben Angaben.
@@ -220,7 +220,7 @@ API: `GET /api/history/series`, `GET /api/history/data?ids=1,2&kind=day|week|mon
 - Topic-Präfix leer lassen (= Geräte-ID)
 
 **Shelly Gen2/Gen3/Gen4 mit Original-Firmware** (Plus, Pro, Gen3, Gen4 – auch neben der Shelly Cloud):
-am einfachsten in der Cloud unter *Einstellungen → Shelly Gen2+ anbinden* das Netz durchsuchen und
+am einfachsten in der Cloud unter *Einstellungen → Shelly → Gen2+ anbinden* das Netz durchsuchen und
 „Verbinden“ klicken. Die Cloud verbindet sich danach per WebSocket mit dem Gerät (siehe *Verbindungswege*) und
 trägt sich – Haken *MQTT als Reserveweg*, Standard an – zusätzlich als MQTT-Server ein (bei Gerätepasswort dieses
 angeben; dann startet das Gerät kurz neu). Shelly-App und Shelly Cloud laufen weiter – nur ein anderer
@@ -232,7 +232,7 @@ Von Hand geht es auch: *Einstellungen → MQTT*, gleicher Server und Zugang, Cli
 
 **Shelly Door/Window 2 und H&T (Gen1, Original-Firmware)** als Temperatur- und Helligkeitsfühler bzw.
 Temperatur-/Feuchtefühler: Taster am Gerät kurz drücken (dann bleibt es einige Minuten wach), sofort unter
-*Einstellungen → Shelly Gen2+ anbinden* suchen und „Verbinden“. Die Cloud schaltet am Gerät MQTT ein
+*Einstellungen → Shelly → Gen2+ anbinden* suchen und „Verbinden“. Die Cloud schaltet am Gerät MQTT ein
 (Server, Zugang, ID) – bei Gen1 geht dabei die Shelly Cloud aus. Übernommen werden nur Temperatur,
 Helligkeit (Lux), Feuchte und Batterie; Kontakt, Neigung und Vibration werden ignoriert. Die Fühler stehen
 dann unter *Beschattung → Fühler* und als Temperaturquelle in den Beschattungsregeln.
@@ -248,7 +248,7 @@ und hört auf allen gleichzeitig mit:
 1. **WebSocket zum Gerät** (`ws://<IP>/rpc`): Die Cloud hält zu jedem Shelly Gen2+ mit bekannter IP eine Verbindung
    offen – ohne Einrichtung am Gerät, ohne Neustart. Zustände (`NotifyStatus`) und Ereignisse (`NotifyEvent`:
    Tasten, BLU, Scripte) kommen sofort, Befehle gehen direkt ohne Broker. Mit Gerätepasswort meldet sich die Cloud
-   per Digest (SHA-256) an; das Passwort steht unter *Einstellungen → Geräte → Verbindungswege* (gemeinsam für alle
+   per Digest (SHA-256) an; das Passwort steht unter *Einstellungen → Shelly → Verbindungswege* (gemeinsam für alle
    oder je Gerät, beim Einbinden eingegebene Passwörter werden übernommen).
 2. **Ausgehender WebSocket**: Das Gerät verbindet sich selbst mit der Cloud (`ws://<Cloud>:<Port>/shelly/ws/<Schlüssel>`,
    Shelly-Einstellung *Outbound Websocket*). Geht über VLAN-, NAT- und Firewall-Grenzen, weil keine Verbindung zum
@@ -291,7 +291,7 @@ nach dem Neuverbinden erneut schickt.
 
 **Rauchmelder (Shelly Plus Smoke, Original-Firmware)** bleiben bei Shelly-Firmware und Shelly Cloud, die Cloud
 hängt sich nur per MQTT dazu. Der Melder schläft fast immer: Taste **3× kurz** drücken (Einrichtungsmodus, 2 min wach,
-grüne LED blinkt schnell), sofort unter *Einstellungen → Shelly Gen2+ anbinden* die IP suchen und „Verbinden“
+grüne LED blinkt schnell), sofort unter *Einstellungen → Shelly → Gen2+ anbinden* die IP suchen und „Verbinden“
 (die bisherige Konfiguration landet vorher unter *Sicherungen*).
 Danach meldet er sich alle 24 h (bzw. `sys.wakeup_period`), bei Rauch und beim Probealarm (Taste 3 s). Das Abmelden
 zum Schlafen ist kein Ausfall; erst wenn er seinen Rhythmus um mehr als 3 h verpasst (`SMOKE_GRACE`), kommt
@@ -344,7 +344,7 @@ vorher (`data/zeitplaene-geraete/<Gerät>_<Zeit>.json` und Geräte-Sicherung) un
 „Nicht übertragbare auch löschen“ ist an. Hat die Cloud keinen Standort, übernimmt sie ihn vom Gerät.
 API: `GET /api/schedules/devices`, `POST /api/schedules/devices/import` `{"devs": [...], "delete_rest": false}`.
 
-Ob Rollos zusätzlich unter *Geräte* stehen, steht unter *Einstellungen → Allgemein → Ansicht* (Standard: ja).
+Ob Rollos zusätzlich unter *Geräte* stehen, steht unter *Einstellungen → Ansicht & Strom* (Standard: ja).
 API: `GET /api/covers` (Beschattung, nächster Zeitplan, Fehler je Rollo), `POST /api/covers/move`
 `{"ids": [...], "action": "open|close|stop|pos", "pos": 0–100}` (mehrere versetzt: Antwort `queued`, `gap`),
 `POST /api/covers/<dev>/calibrate`, `POST /api/covers/settings` `{"in_devs", "stagger_s", "stagger_manual"}`.
@@ -408,7 +408,7 @@ Cloud steuert sie direkt, ohne WiZ-Cloud und ohne zusätzliche Software.
 
 1. WiZ-App → **Einstellungen → Sicherheit**: **Lokal zulassen** (ältere App: *Lokale Kommunikation zulassen*) und
    **Alle Steuerungen zulassen** einschalten.
-2. Cloud → **Einstellungen → Geräte → WiZ-Lampen und -Steckdosen** → **Jetzt suchen**. Gesucht wird in den
+2. Cloud → **Einstellungen → Andere Marken → WiZ-Lampen und -Steckdosen** → **Jetzt suchen**. Gesucht wird in den
    eingetragenen Netzen (leer = Netze von „Neue Pagurus-Geräte einbinden“, dort leer = Netz der Cloud als /24). Die Cloud fragt
    jede Adresse einzeln (Unicast) – das geht auch über VLAN-Grenzen und aus dem Docker-Netz. Einzelnes Gerät:
    IP eintragen → **Hinzufügen**.
@@ -499,7 +499,7 @@ damit per Name schalten statt per IP.
 - **Zeitserver (NTP, ab Dienst 1.1.0):** antwortet auf Port 123/UDP mit der Uhr des Rechners, unabhängig von der
   DHCP-Betriebsart – die Geräte behalten die richtige Zeit auch ohne Internet (der Rechner läuft mit seiner
   gepufferten Uhr weiter). Per DHCP-Option 42 mitgegeben (abschaltbar). Shellys werten die Option nicht aus:
-  *Einstellungen → Geräte → Uhrzeit der Geräte* zeigt Zeitserver und Uhrzeit je Gerät und stellt alle Shellys
+  *Einstellungen → Firmware & Sicherung → Uhrzeit der Geräte* zeigt Zeitserver und Uhrzeit je Gerät und stellt alle Shellys
   (Gen2+) und Pagurus-Geräte auf die Adresse des Dienstes (`Sys.SetConfig sntp.server`; Shellys können nur einen).
   Steht die Rechneruhr vor 2026, antwortet er nicht. `NTP_PORT=0` in der .env schaltet ihn ab.
   API: `GET /api/clocks`, `POST /api/clocks` `{"server": "192.168.3.3"}`.
@@ -524,7 +524,7 @@ damit per Name schalten statt per IP.
    DHCP_GATEWAY=192.168.3.1
    ```
    dann `docker compose up -d --build`.
-3. Cloud → *Einstellungen → Netz → Adressen → Neu*: MAC und Adresse dieser Karte als feste Adresse (Name z. B.
+3. Cloud → *Einstellungen → DHCP & DNS → Adressen → Neu*: MAC und Adresse dieser Karte als feste Adresse (Name z. B.
    `hermitcloud`). Der Dienst sieht den eigenen Rechner nicht und würde die Adresse sonst für frei halten.
 
 **Noch keine Karte im Gerätenetz:** `vmbr0` *VLAN aware*, Switch-Port führt das Geräte-VLAN getaggt, dann eine zweite
@@ -534,7 +534,7 @@ Karte mit VLAN-Tag, Firewall aus, ohne IP:
 - im Container bzw. in der VM in `/etc/network/interfaces`: `auto eth1` und `iface eth1 inet manual`, dann `ifup eth1`.
 Danach wie oben ab Schritt 2 (Schritt 3 entfällt).
 
-**Umstieg:** Cloud → **Einstellungen → Netz**: Bereich, Gateway und Lease-Dauer wie beim bisherigen DHCP eintragen,
+**Umstieg:** Cloud → **Einstellungen → DHCP & DNS**: Bereich, Gateway und Lease-Dauer wie beim bisherigen DHCP eintragen,
 Reservierungen unter *Adressen* anlegen → **Nur mitlesen** (Liste prüfen) → **Aktiv** → den bisherigen DHCP-Server aus,
 z. B. Omada *Netzwerk → DHCP-Server*. *Jetzt prüfen* zeigt, welcher Server noch antwortet. Pagurus übernimmt innerhalb
 einer Minute, nachdem kein anderer mehr antwortet. Zurück: bisherigen DHCP wieder an und hier *Aus*.
@@ -557,7 +557,7 @@ einer Minute, nachdem kein anderer mehr antwortet. Zurück: bisherigen DHCP wied
    DHCP2_GATEWAY=192.168.5.1
    ```
    dann `docker compose up -d --build dhcp`. Die Standardroute des Dienstes bleibt im Gerätenetz.
-3. Cloud → *Einstellungen → Netz* → **+ Netz** (Name, `192.168.5.0/24`). Das Netz zeigt dann seine Karte und
+3. Cloud → *Einstellungen → DHCP & DNS* → **+ Netz** (Name, `192.168.5.0/24`). Das Netz zeigt dann seine Karte und
    „Adresse 192.168.5.3“.
 4. Umstieg wie oben, mit dem neuen Netz oben ausgewählt: Bereich/Gateway/Lease-Dauer prüfen, feste Adressen unter
    *Adressen* → **Nur mitlesen** → *Jetzt prüfen* zeigt alle DHCP-Server im VLAN → **Aktiv** → bisherigen DHCP
@@ -725,7 +725,7 @@ Die Cloud dekodiert Funkthermometer, Wetterstationen, Regen-, Wind- und Bodenfü
 - **SDR-Stick mit rtl_433** auf einem beliebigen Rechner: `rtl_433 -F "mqtt://<Cloud>:1883,user=…,pass=…,events=rtl_433/stick1/events"`.
 - **OpenMQTTGateway / rtl_433_ESP** (ESP32 + CC1101, auch 868 MHz): Thema `home/+/RTL_433toMQTT/#`.
 
-Unter **Einstellungen → Funk** stehen alle empfangenen Sender (Modell, Kanal, ID, Werte, Abstand der Meldungen).
+Unter **Einstellungen → Funkfühler** stehen alle empfangenen Sender (Modell, Kanal, ID, Werte, Abstand der Meldungen).
 **Übernehmen** legt ein Gerät `rtl-<modell>-<kanal>-<id>` an: Temperatur, Feuchte, Wind, Böen, Windrichtung, Regen
 heute, Luftdruck, UV und Helligkeit erscheinen auf der Gerätekarte, im Verlauf, als Matter-Fühler (Temperatur/Feuchte)
 und im Regel-Auslöser **Messwert** (z. B. „Böen über 50 km/h → Rollos hoch“, mit Rückschaltabstand gegen Flattern).
@@ -1101,7 +1101,7 @@ Victron-Geräte senden ihre Messwerte verschlüsselt in der Bluetooth-Werbung. E
 Original-Firmware in Reichweite empfängt sie (Script `pagurus-victron`, Event `victron` über MQTT), die Cloud
 entschlüsselt mit dem Schlüssel aus VictronConnect. Nur lesen.
 
-1. Cloud → **Einstellungen → Geräte → Victron per Bluetooth**: Shelly wählen → **Als Victron-Empfänger einrichten**.
+1. Cloud → **Einstellungen → Andere Marken → Victron per Bluetooth**: Shelly wählen → **Als Victron-Empfänger einrichten**.
 2. VictronConnect → Gerät → Zahnrad → ⋮ → **Produktinfo** → **Instant Readout über Bluetooth** einschalten →
    **Anzeigen** (Schlüssel, 32 Zeichen).
 3. Das Gerät erscheint in der Liste der Cloud → **Schlüssel …** → eintragen. Danach gibt es `victron-<adresse>`.
@@ -1148,7 +1148,7 @@ Die Cloud fragt die FRITZ!Box über die AHA-HTTP-Schnittstelle ab (`/webservices
 Session-ID). Keine zusätzliche Software, kein Port nach außen.
 
 1. FRITZ!Box → **System → FRITZ!Box-Benutzer**: Benutzer anlegen (z. B. `pagurus`) mit dem Recht **Smart Home**.
-2. Cloud → **Einstellungen → Geräte → FRITZ!DECT über die FRITZ!Box**: Adresse der Box (IP oder `fritz.box`),
+2. Cloud → **Einstellungen → Andere Marken → FRITZ!DECT über die FRITZ!Box**: Adresse der Box (IP oder `fritz.box`),
    Benutzer, Kennwort, „Speichern & verbinden“. Die Tabelle darunter zeigt alle DECT-Geräte der Box.
 3. Die Geräte erscheinen unter **Geräte** als `fritz-<AIN>` (Abfrage alle 15 s, einstellbar):
 

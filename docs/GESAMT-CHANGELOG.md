@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 23. Dezember 2026 · 356 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
+Stand: 23. Dezember 2026 · 358 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 23. Dezember 2026 · 356 Einträge · 33 Tage (20. November 2026 bis 23. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.119.0 | 22. Dezember 2026 |
+| Pagurus Cloud | 1.120.0 | 23. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -3121,3 +3121,21 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Schneller zur Bühne: in der Liste (bzw. Buchstabenleiste) die Rechts-Taste, oder OK auf dem laufenden Titel. Der
   laufende Titel ist in der Liste markiert.
 - Kleineres Label auf der Schallplatte, wie bei einer echten LP.
+
+#### RiffBeat 1.1.3 (BETA)
+
+- Label auf der Schallplatte noch kleiner (30 % der Platte).
+- Play-Taste der Fernbedienung startet eine beendete Liste von vorn statt nur den letzten Titel.
+- Radio: Schickt der Sender nur seinen Namen, steht er nicht mehr doppelt da.
+
+#### Pagurus Cloud 1.120.0 (BETA)
+
+- Oberfläche aufgeräumt: Hauptmenü am PC links, am Handy als Leiste unten mit „Mehr“ (in der Pagurus-App oben).
+- Geräte: ein Raum (oder die Favoriten) auf einmal statt aller Räume untereinander. „Alle“ zeigt die bisherige Ansicht.
+- Automatik: Regeln, Zeitpläne und Szenen haben je eine eigene Seite, daneben Anwesenheit und Scripte.
+- Verlauf steht jetzt unter Energie → Messwerte, die Erkennung unter Kameras & Tür → Erkennung, Navidrome, Cast und
+  Geräteeinstellungen unter Multimedia → Einrichtung.
+- Einstellungen in fünf Gruppen (Allgemein, Geräte, Anzeigen, Dienste, Netzwerk). Die lange Seite „Geräte“ ist aufgeteilt
+  in Einbinden & Aufräumen, Shelly, Andere Marken sowie Firmware & Sicherung.
+- Musik: Künstler mit einem Album zeigen „1 Album“ statt „1 Alben“.
+- Funktionen, Geräte, Regeln und Einstellungen sind unverändert, gespeicherte Adressen (z. B. #en, #vl) gelten weiter.

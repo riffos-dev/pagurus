@@ -67,6 +67,7 @@ import java.util.concurrent.Executor
  */
 
 // ======================= Dienst =======================
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class MusikService : MediaSessionService() {
     private var session: MediaSession? = null
 
@@ -77,7 +78,10 @@ class MusikService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player.addListener(Beat.songListener())
-        session = MediaSession.Builder(this, player).build()
+        session = MediaSession.Builder(this, object : androidx.media3.common.ForwardingPlayer(player) {
+            // Play nach dem Ende (auch Medientaste der Fernbedienung): ganze Liste von vorn statt nur den letzten Titel
+            override fun seekToDefaultPosition() { if (playbackState == Player.STATE_ENDED) seekTo(0, 0L) else super.seekToDefaultPosition() }
+        }).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -112,6 +116,8 @@ object Musik {
     var upcoming by mutableStateOf<List<Pair<String, String>>>(emptyList())
     /** woraus gestartet wurde („track:<Album>:“, „song:<ID>“, „radio:<Nr>“), fuer die Markierung in der Liste */
     var source by mutableStateOf("")
+    /** Radio: laufender Song; leer, wenn der Sender nur seinen Namen schickt */
+    fun song(): String = Beat.song.takeIf { !it.equals(title.trim(), ignoreCase = true) } ?: ""
     /** Zeile der Liste, die gerade laeuft */
     fun isCurrent(k: String, id: String) = count > 0 && !ended && source.isNotEmpty() &&
         "$k:$id" == (if (source.startsWith("track:")) source + index else source)
@@ -376,8 +382,8 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester, openStage: () -
                     Text(Musik.title.ifEmpty { "Nichts ausgewählt" }, fontSize = titleSize(Musik.title), fontWeight = FontWeight.Bold, color = TXT,
                         maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 33.sp)
                     Spacer(Modifier.height(4.dp))
-                    if (Musik.radio && Beat.song.isNotEmpty())
-                        Text(Beat.song, fontSize = 21.sp, color = TXT, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)
+                    if (Musik.radio && Musik.song().isNotEmpty())
+                        Text(Musik.song(), fontSize = 21.sp, color = TXT, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)
                     if (Musik.artist.isNotEmpty()) Text(Musik.artist, fontSize = 21.sp, color = TXT, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (Musik.album.isNotEmpty() && !Musik.radio)
                         Text(Musik.album, fontSize = 17.sp, color = SOFT, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -555,18 +561,8 @@ fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
 @Composable
 private fun SearchBox(onDone: (String) -> Unit) {
     var q by remember { mutableStateOf("") }
-    val fr = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(80); runCatching { fr.requestFocus() } }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        BasicTextField(q, { q = it }, singleLine = true,
-            textStyle = TextStyle(color = TXT, fontSize = 20.sp), cursorBrush = SolidColor(ACCENT),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onDone(q.trim()) }),
-            modifier = Modifier.weight(1f).focusRequester(fr).onFocusChanged { focused = it.isFocused }
-                .background(CARD, RoundedCornerShape(10.dp))
-                .let { if (focused) it.background(CARD_F, RoundedCornerShape(10.dp)) else it }
-                .padding(horizontal = 16.dp, vertical = 12.dp))
+        TvInput(q, { q = it }, Modifier.weight(1f), startEditing = true, action = ImeAction.Search) { onDone(q.trim()) }
         Spacer(Modifier.width(12.dp))
         Btn("Suchen", icon = Icons.Rounded.Search, primary = true) { onDone(q.trim()) }
     }
