@@ -561,18 +561,8 @@ fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
 @Composable
 private fun SearchBox(onDone: (String) -> Unit) {
     var q by remember { mutableStateOf("") }
-    val fr = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(80); runCatching { fr.requestFocus() } }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        BasicTextField(q, { q = it }, singleLine = true,
-            textStyle = TextStyle(color = TXT, fontSize = 20.sp), cursorBrush = SolidColor(ACCENT),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onDone(q.trim()) }),
-            modifier = Modifier.weight(1f).focusRequester(fr).onFocusChanged { focused = it.isFocused }
-                .background(CARD, RoundedCornerShape(10.dp))
-                .let { if (focused) it.background(CARD_F, RoundedCornerShape(10.dp)) else it }
-                .padding(horizontal = 16.dp, vertical = 12.dp))
+        TvInput(q, { q = it }, Modifier.weight(1f), startEditing = true, action = ImeAction.Search) { onDone(q.trim()) }
         Spacer(Modifier.width(12.dp))
         Btn("Suchen", icon = Icons.Rounded.Search, primary = true) { onDone(q.trim()) }
     }
