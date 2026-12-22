@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 22. Dezember 2026 · 352 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
+Stand: 22. Dezember 2026 · 353 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -3088,3 +3088,12 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Geänderte Tafel-Einstellungen kommen sofort am Tablet an (vorher bis zu 20 s später).
 - Behoben: Der erste Befehl an ein neues Tablet (Sender starten) ging verloren.
 - Die Tablets müssen die Seite nach dem Update einmal neu laden.
+
+#### RiffBeat 1.0.3 (BETA)
+
+- Neuer Hintergrund: Blau-Violett-Verlauf mit Lichtflecken und Klangwellen, die sich bei Musik bewegen;
+  das unscharfe Cover dahinter ist heller.
+- Künstler/Alben A–Z laden jetzt vollständig im Hintergrund (hingen bisher am Scrollen). Rechts daneben eine
+  Buchstabenleiste zum Springen; „Zurück“ landet wieder an der letzten Stelle der Liste.
+- Linke Seite bei Radio und im Leerlauf weiter unten, Radio hat ein eigenes Symbol.
+- Tastenreihe links: alle sechs Tasten passen wieder (linke Seite breiter).
