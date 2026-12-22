@@ -1,5 +1,13 @@
 # Änderungen
 
+## RiffBeat 1.1.0 (BETA)
+- Neu: „Bühne“ – Vollbild mit drehender Schallplatte (Cover als Etikett) und Lichtring, der das Spektrum der laufenden
+  Musik zeigt. Öffnet über die Taste „Bühne“ oben oder von selbst nach 1 Minute ohne Tastendruck. OK = Pause,
+  Links/Rechts = Titel, Hoch/Runter/Zurück = zur Auswahl. Der Bildschirmschoner bleibt dabei aus, solange Musik läuft.
+- Hintergrund, Wellen und Lichtring übernehmen die Farben des Covers und bewegen sich zur Musik (synchron zum Ton,
+  das Tonsignal selbst bleibt unverändert).
+- Radio: laufender Song wird angezeigt, wenn der Sender ihn mitschickt.
+
 ## RiffBeat 1.0.3 (BETA)
 - Neuer Hintergrund: Blau-Violett-Verlauf mit Lichtflecken und Klangwellen, die sich bei Musik bewegen;
   das unscharfe Cover dahinter ist heller.
