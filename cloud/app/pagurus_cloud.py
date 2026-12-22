@@ -1186,6 +1186,82 @@ async def api_musik_tv_cover(k: str = "", s: int = 240):
     return Response(img, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
 
+# RiffBeat fuers Handy (riffbeat-app/): Fernbedienung fuer alle Ziele und eigener Player, zu Hause wie unterwegs
+def _app_panel(request):
+    return musik.tv_panel(request.client.host if request.client else "")
+
+
+async def _app(fn, *a, **kw):
+    try:
+        return await asyncio.to_thread(fn, *a, **kw)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, str(e) or type(e).__name__)
+
+
+@app.get("/api/musik/app/state")
+async def api_musik_app_state(request: Request, t: str = "", h: str = "", timeout: int = 20):
+    """Zustand des Ziels t (Long-Polling wie /wd/<tok>/musik)."""
+    _musik_on()
+    p = _app_panel(request)
+    end = time.time() + max(0, min(timeout, 30))
+    while True:
+        st = await _app(musik.app_state, p, t)
+        hs = musik.state_hash(st)
+        if hs != h or time.time() >= end or await request.is_disconnected():
+            return {**st, "h": hs, "ts": time.time()}
+        await asyncio.sleep(0.4)
+
+
+@app.post("/api/musik/app/act")
+async def api_musik_app_act(request: Request):
+    """Ziel bedienen: {t: Ziel, a, v, i?, shuffle?} – Befehle wie an der Fernbedienung (musik.act)."""
+    need(request, "user")
+    _musik_on()
+    d = await request.json()
+    p, t, a = _app_panel(request), str(d.get("t") or ""), str(d.get("a") or "")
+    if a == "target":
+        raise HTTPException(400, "Das Ziel wählt die App selbst")
+    await _app(musik.act, p, a, d.get("v"), d, t)
+    st = await _app(musik.app_state, p, t)
+    return {**st, "h": musik.state_hash(st), "ts": time.time()}
+
+
+@app.get("/api/musik/app/list")
+async def api_musik_app_list(request: Request, k: str = "lib", id: str = "", q: str = "", o: int = 0, t: str = "",
+                             n: int = 200):
+    """Listen (n Eintraege je Seite); fav, queue und inputs gelten fuer das Ziel t."""
+    _musik_on()
+    return await _app(musik.listing, _app_panel(request), k, id, q, o, t, max(1, min(n, 500)))
+
+
+@app.get("/api/musik/app/tracks")
+async def api_musik_app_tracks(request: Request, k: str = "album", id: str = ""):
+    """Titel zum Selbstabspielen: {items: [{id, t, a, al, d, c, x?, radio?, u?}], i, shuffle}"""
+    _musik_on()
+    return await _app(musik.app_tracks, _app_panel(request), k, id)
+
+
+@app.get("/api/musik/app/stream/{sid}")
+async def api_musik_app_stream(sid: str, request: Request, quality: str = "orig"):
+    """Ton eines Titels: quality = orig | 320 | 192 | 128 (MP3), mit Range."""
+    from fastapi.responses import StreamingResponse
+    _musik_on()
+    code, hdr, gen = await _app(musik.app_stream, sid, quality, request.headers.get("range", ""))
+    if gen is None:
+        return Response(status_code=code, headers=hdr)
+    return StreamingResponse(gen, status_code=code, headers=hdr, media_type=hdr.pop("Content-Type"))
+
+
+@app.get("/api/musik/app/cover.jpg")
+async def api_musik_app_cover(k: str = "", s: int = 240):
+    _musik_on()
+    return Response(await _app(musik.cover, k, s), media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+
 @app.get("/api/musik")
 def api_musik(request: Request):
     need(request, "admin")

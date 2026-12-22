@@ -30,6 +30,7 @@ import secrets
 import socket
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -780,10 +781,12 @@ def _fmt_d(sec):
     return f"{sec // 60}:{sec % 60:02d}" if sec else ""
 
 
-def listing(pnl, kind, id_="", text="", off=0):
-    """Listen fuer die Fernbedienung: {title, items:[{id,t,s?,c?,k?}], total, off}. k = was ein Tipp tut."""
+def listing(pnl, kind, id_="", text="", off=0, tid=None, page=PAGE):
+    """Listen fuer die Fernbedienung: {title, items:[{id,t,s?,c?,k?}], total, off}. k = was ein Tipp tut.
+    tid: Ziel vorgeben (Handy-App), sonst das an der Tafel gewaehlte."""
     off = max(0, int(off or 0))
-    tid, _ = selected(pnl["id"])
+    if tid is None:
+        tid, _ = selected(pnl["id"])
     items, title = [], ""
     if kind == "fav":
         dn = _denon()
@@ -819,12 +822,12 @@ def listing(pnl, kind, id_="", text="", off=0):
         title = "Wiedergabelisten"
     elif kind == "albums":
         typ = id_ if id_ in ("newest", "frequent", "recent", "alphabeticalByName", "random", "starred") else "newest"
-        r = nd("getAlbumList2", ttl=60, type=typ, size=PAGE, offset=off).get("albumList2", {}).get("album") or []
+        r = nd("getAlbumList2", ttl=60, type=typ, size=page, offset=off).get("albumList2", {}).get("album") or []
         items = [_it(a["id"], a.get("name") or "", " · ".join(x for x in (a.get("artist") or "", str(a.get("year") or "")) if x),
                      "n" + (a.get("coverArt") or a["id"]), "album") for a in r]
         title = {"newest": "Neue Alben", "frequent": "Oft gehört", "recent": "Zuletzt gehört",
                  "alphabeticalByName": "Alben A–Z"}.get(typ, "Alben")
-        more = len(r) == PAGE
+        more = len(r) == page
         return {"title": title, "items": items, "total": off + len(items) + (1 if more else 0), "off": off}
     elif kind == "artist":
         ar = nd("getArtist", ttl=300, id=id_).get("artist") or {}
@@ -856,7 +859,7 @@ def listing(pnl, kind, id_="", text="", off=0):
         if p["mode"] == "queue":
             items = [_it(str(i), s["t"], s["a"] + (" · " + _fmt_d(s["d"]) if s["d"] else ""), k="qpos")
                      for i, s in enumerate(p["queue"])]
-            off = off if off else max(0, p["i"] - 2) // PAGE * PAGE
+            off = off if off else max(0, p["i"] - 2) // page * page
     elif kind == "inputs":
         dn = _denon()
         title = "Eingang"
@@ -872,7 +875,7 @@ def listing(pnl, kind, id_="", text="", off=0):
             items.append(_it(t["id"], t["n"], sub, k="target"))
     else:
         raise ValueError("Unbekannte Liste")
-    return {"title": title, "items": items[off:off + PAGE], "total": len(items), "off": off}
+    return {"title": title, "items": items[off:off + page], "total": len(items), "off": off}
 
 
 # ======================= TV-App (Player auf dem Fernseher selbst) =======================
@@ -895,7 +898,7 @@ def tv_panel(ip=""):
 
 def _tv_track(s):
     return {"id": s["id"], "t": s["t"], "a": s["a"], "al": s["al"], "d": s["d"], "x": s.get("x") or "",
-            "u": stream_url(s["id"], raw=True),
+            "c": s.get("c") or "", "u": stream_url(s["id"], raw=True),
             "img": _nd_url("getCoverArt", id=s["c"], size=600).replace("&f=json", "") if s.get("c") else ""}
 
 
@@ -932,6 +935,133 @@ def tv_tracks(pnl, k, id_=""):
         random.shuffle(items)
         start = 0
     return {"items": items, "i": min(start, max(0, len(items) - 1)), "shuffle": shuffle}
+
+
+# ======================= RiffBeat fuers Handy =======================
+# Die App bedient die Ziele wie die Fernbedienung (Ziel waehlt sie selbst, nichts wird in der Cloud gemerkt) und
+# spielt auch selbst. Unterwegs erreicht sie nur die Cloud, nicht Navidrome – darum laeuft der Ton durch die Cloud.
+APP_Q = {"orig": 0, "320": 320, "192": 192, "128": 128}
+
+
+def app_state(pnl, tid):
+    """Zustand fuer die App: {targets, sel, now, nd, radio}; tid leer = nur die Ziele."""
+    ts = targets()
+    tid = tid if any(x["id"] == tid for x in ts) else ""
+    o = {"targets": ts, "sel": tid, "nd": nd_ok(), "radio": bool(radio_list(pnl))}
+    if tid:
+        try:
+            o["now"] = now(tid)
+        except Exception as e:
+            o["now"] = {"id": tid, "err": str(e)[:160]}
+    return o
+
+
+def app_tracks(pnl, k, id_=""):
+    """Wie tv_tracks, aber ohne Navidrome-Adressen: Titel nur mit ID (Ton ueber app_stream) und Cover-Schluessel."""
+    r = tv_tracks(pnl, k, id_)
+    out = []
+    for x in r["items"]:
+        o = {"t": x["t"], "a": x["a"], "al": x["al"], "d": x["d"]}
+        if x.get("radio"):
+            o.update(id=str(id_), radio=True, u=x["u"], c=_img_key(x["img"]))
+        else:
+            o.update(id=x["id"], x=x["x"], c="n" + x["c"] if x.get("c") else "")
+        out.append(o)
+    return {**r, "items": out}
+
+
+def _range_start(h):
+    """„bytes=123-“ -> 123; anderes (mehrere Bereiche, vom Ende) kommt von der App nicht."""
+    h = str(h or "").strip().lower()
+    if h.startswith("bytes=") and "," not in h:
+        a = h[6:].partition("-")[0]
+        if a.isdigit():
+            return int(a)
+    return 0
+
+
+def app_stream(song_id, quality="orig", rng=""):
+    """Ton eines Titels fuer die App: (status, kopfzeilen, generator).
+
+    Original oder fertig umgewandelt: Laenge und Range kommen von Navidrome. Wandelt Navidrome gerade erst um, kennt es
+    die Laenge nicht; ohne Laenge faengt der Player nach einem Funkloch den Titel von vorn an. Die Cloud sagt dann eine
+    etwas zu grosse Laenge an (feste Bitrate × Dauer) und fuellt am Ende mit Nullen auf."""
+    br = APP_Q.get(quality)
+    if br is None:
+        raise ValueError("Unbekannte Qualität")
+    start = _range_start(rng)
+    if br:
+        url = _nd_url("stream", id=song_id, format="mp3", maxBitRate=br)
+    else:
+        url = _nd_url("stream", id=song_id, format="raw")
+    hdr = {"User-Agent": UA}
+    if start:
+        hdr["Range"] = f"bytes={start}-"
+    try:
+        up = urllib.request.urlopen(urllib.request.Request(url.replace("&f=json", ""), headers=hdr), timeout=20)
+    except urllib.error.HTTPError as e:
+        e.close()
+        if e.code == 416:                       # genau am bzw. hinter dem Ende: fuer den Player ist der Titel fertig
+            return 416, {"Content-Range": f"bytes */{start}"}, None
+        raise LookupError("Titel nicht gefunden") if e.code == 404 else NdError(f"Navidrome: HTTP {e.code}")
+    except Exception as e:
+        raise NdError(f"Navidrome nicht erreichbar: {e}")
+    mt = up.headers.get("Content-Type") or "audio/mpeg"
+    if mt.startswith(("application/json", "text/", "application/xml")):          # Subsonic meldet Fehler mit HTTP 200
+        up.close()
+        raise LookupError("Titel nicht gefunden")
+    out = {"Content-Type": mt, "Accept-Ranges": "bytes"}
+    size = up.headers.get("Content-Length")
+    if size is not None:
+        for k in ("Content-Length", "Content-Range"):
+            if up.headers.get(k):
+                out[k] = up.headers[k]
+        skip, total = (start if up.status == 200 else 0), int(size)
+        if skip:                                # Navidrome hat den Bereich nicht beachtet: selbst ueberspringen
+            if skip >= total:
+                up.close()
+                return 416, {"Content-Range": f"bytes */{start}"}, None
+            out["Content-Length"] = str(total - skip)
+            out["Content-Range"] = f"bytes {skip}-{total - 1}/{total}"
+        return (206 if start else 200), out, _pump(up, skip, total - skip, False)
+    try:
+        d = int((nd("getSong", ttl=3600, id=song_id).get("song") or {}).get("duration") or 0)
+    except Exception:
+        up.close()
+        raise
+    if not br or not d:                         # nichts, woraus sich eine Laenge rechnen laesst
+        return 200, out, _pump(up, 0, None, False)
+    total = (d + 2) * br * 125 + 8192           # Rest unter 128 KB, so weit sucht der MP3-Dekoder nach dem naechsten Block
+    if start >= total:
+        up.close()
+        return 416, {"Content-Range": f"bytes */{start}"}, None
+    out["Content-Length"] = str(total - start)
+    if start:
+        out["Content-Range"] = f"bytes {start}-{total - 1}/{total}"
+    return (206 if start else 200), out, _pump(up, start, total - start, True)
+
+
+def _pump(up, skip, left, pad):
+    """Daten durchreichen: skip Bytes ueberspringen, hoechstens left Bytes liefern, bei pad mit Nullen auffuellen."""
+    try:
+        while skip > 0:
+            b = up.read(min(65536, skip))
+            if not b:
+                break
+            skip -= len(b)
+        while left is None or left > 0:
+            b = up.read(65536 if left is None else min(65536, left))
+            if not b:
+                break
+            if left is not None:
+                left -= len(b)
+            yield b
+        while pad and left:
+            b = bytes(min(65536, left))
+            left -= len(b)
+            yield b
+    finally:
+        up.close()
 
 
 # ======================= Cover =======================
