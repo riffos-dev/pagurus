@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.117.6 (BETA)
+- Musik-Fernbedienung/Denon: Nach einem einzelnen Titel (bzw. am Ende der Warteschlange) lief weiter Radio. HEOS
+  setzt nach dem Titel von selbst den vorherigen Stream fort und meldet beides nur als „Url Stream“. Die Cloud
+  erkennt das Titelende jetzt an der Laufzeit: nächster Titel, am Ende Stopp.
+
 ## Pagurus Cloud 1.117.5 (BETA)
 - Musik-Fernbedienung/Denon: Am Titelende startete HEOS von selbst das vorher gespielte Radio wieder, die Cloud
   hielt das für eine Bedienung von Hand und beendete die Warteschlange. Passiert das am Titelende, kommt jetzt der
