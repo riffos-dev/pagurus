@@ -459,7 +459,7 @@ def _dev(dev):
     mac = dev.split("~")[0][len("wiz-"):]
     d = cfg()["devices"].get(mac)
     if not d or not d.get("ip"):
-        raise RuntimeError(f"{dev_name(dev)}: WiZ-Gerät unbekannt – bitte unter Einstellungen → Geräte → WiZ suchen")
+        raise RuntimeError(f"{dev_name(dev)}: WiZ-Gerät unbekannt – bitte unter Einstellungen → Andere Marken → WiZ suchen")
     return mac, d
 
 
@@ -476,7 +476,7 @@ def _set(dev, params):
     order = ([None] if not d.get("pro") else []) + keys
     if not order:
         raise RuntimeError(f"{dev_name(dev)}: Firmware verlangt signierte Befehle – Schlüssel (udp_signing_key) "
-                           "aus der WiZ-App unter Einstellungen → Geräte → WiZ eintragen")
+                           "aus der WiZ-App unter Einstellungen → Andere Marken → WiZ eintragen")
     last = None
     for key in order:
         try:
@@ -500,7 +500,7 @@ def _set(dev, params):
         raise RuntimeError(f"{dev_name(dev)}: Schlüssel passt nicht (Security error) – udp_signing_key prüfen")
     if last is not None and last.code == E_PARAMS and not keys:
         raise RuntimeError(f"{dev_name(dev)}: Befehl abgelehnt (Invalid params) – neuere Firmware verlangt den "
-                           "Schlüssel aus der WiZ-App (Einstellungen → Geräte → WiZ)")
+                           "Schlüssel aus der WiZ-App (Einstellungen → Andere Marken → WiZ)")
     raise RuntimeError(f"{dev_name(dev)}: {last}")
 
 

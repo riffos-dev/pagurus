@@ -341,7 +341,7 @@ def _warnings():
             out.append("„DNS weiter an als zweiten DNS mitgeben“ ist an – Geräte fragen dann teils direkt dort, "
                        "Werbung rutscht durch. Unter Netz ausschalten.")
         if not c.get("dns_on", True):
-            out.append("Der DNS-Server des Dienstes ist aus (Einstellungen → Netz → DNS-Server an).")
+            out.append("Der DNS-Server des Dienstes ist aus (Einstellungen → DHCP & DNS → DNS-Server an).")
         if not any(sc.get("mode") == "on" for sc in dhcp.scopes(c)):
             out.append("Pagurus-DHCP vergibt noch keine Adressen – Geräte bekommen den Filter nur, wenn sie "
                        "die Adresse des Dienstes als DNS eingetragen haben.")
