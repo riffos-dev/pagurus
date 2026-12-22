@@ -1,5 +1,10 @@
 # Änderungen
 
+## RiffBeat 1.0.0 – Musik-Player für Google TV (BETA)
+- Neue eigene App „RiffBeat“ (de.pagurus.tv.riffbeat): nur der Musik-Player, startet direkt in Bibliothek/Radio,
+  spielt auf dem Fernseher bzw. Streamer selbst. Release-Tag `tv-riffbeat-<Version>`, Selbst-Update wie die
+  anderen TV-Apps.
+
 ## TV-Apps 1.4.1 (BETA)
 - Reiter „Musik“: Bedienfeld war unten abgeschnitten (Cover zu groß). Cover jetzt kleiner neben dem Titel, linke
   Spalte breiter, Tasten in voller Breite darunter.

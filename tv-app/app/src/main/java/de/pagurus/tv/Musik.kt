@@ -379,6 +379,35 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
     }
 }
 
+/** RiffBeat: eigene App nur fuer Musik (Flavor riffbeat). */
+@Composable
+fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
+    val first = remember { FocusRequester() }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    LaunchedEffect(Unit) { delay(400); runCatching { first.requestFocus() } }
+    Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.GraphicEq, null, tint = ACCENT, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("RiffBeat", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TXT, maxLines = 1)
+                Text("RiffOS", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
+            }
+            Spacer(Modifier.weight(1f))
+            Updater.available?.let { u ->
+                Btn("Update ${u.version}", icon = Icons.Rounded.SystemUpdate, primary = true, onClick = onSettings)
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(java.util.Date(now)), fontSize = 26.sp, color = TXT)
+            Spacer(Modifier.width(14.dp))
+            Btn("", icon = Icons.Rounded.Settings, onClick = onSettings)
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.weight(1f).fillMaxWidth()) { MusikScreen(prefs, m, first) }
+    }
+}
+
 @Composable
 private fun SearchBox(onDone: (String) -> Unit) {
     var q by remember { mutableStateOf("") }

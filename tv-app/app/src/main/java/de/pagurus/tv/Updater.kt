@@ -32,9 +32,9 @@ import java.net.URL
 object Updater {
     private const val API = "https://api.github.com/repos/riffos-dev/pagurus"
     private const val MIRROR = "https://pagurus.dakonet.de/release/tv/"
-    private val KEY = if (BuildConfig.CONTROL) "schalten" else "tv"
-    private val TAG = if (BuildConfig.CONTROL) Regex("^refs/tags/tv-schalten-(\\d+(?:\\.\\d+)*)$") else Regex("^refs/tags/tv-(\\d+(?:\\.\\d+)*)$")
-    private val PREFIX = if (BuildConfig.CONTROL) "tv-schalten-" else "tv-"
+    private val KEY = if (BuildConfig.MUSIK) "riffbeat" else if (BuildConfig.CONTROL) "schalten" else "tv"
+    private val PREFIX = if (BuildConfig.MUSIK) "tv-riffbeat-" else if (BuildConfig.CONTROL) "tv-schalten-" else "tv-"
+    private val TAG = Regex("^refs/tags/" + Regex.escape(PREFIX) + "(\\d+(?:\\.\\d+)*)$")
 
     class Rel(val version: String, val url: String, val size: Long, val sha256: String = "")
 

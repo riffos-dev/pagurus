@@ -12,6 +12,8 @@ val tvVersion: String = props.getProperty("TV_VERSION")
 val tvCode: Int = props.getProperty("TV_CODE").toInt()
 val ctrlVersion: String = props.getProperty("CTRL_VERSION")
 val ctrlCode: Int = props.getProperty("CTRL_CODE").toInt()
+val rbVersion: String = props.getProperty("RB_VERSION")
+val rbCode: Int = props.getProperty("RB_CODE").toInt()
 
 android {
     namespace = "de.pagurus.tv"
@@ -32,6 +34,7 @@ android {
             versionCode = tvCode
             versionName = tvVersion
             buildConfigField("boolean", "CONTROL", "false")
+            buildConfigField("boolean", "MUSIK", "false")
         }
         create("control") {
             dimension = "app"
@@ -39,6 +42,16 @@ android {
             versionCode = ctrlCode
             versionName = ctrlVersion
             buildConfigField("boolean", "CONTROL", "true")
+            buildConfigField("boolean", "MUSIK", "false")
+        }
+        // RiffBeat: nur der Musik-Player (spielt auf dem Fernseher selbst)
+        create("riffbeat") {
+            dimension = "app"
+            applicationId = "de.pagurus.tv.riffbeat"
+            versionCode = rbCode
+            versionName = rbVersion
+            buildConfigField("boolean", "CONTROL", "false")
+            buildConfigField("boolean", "MUSIK", "true")
         }
     }
 
