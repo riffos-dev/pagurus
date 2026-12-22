@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 22. Dezember 2026 · 342 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
+Stand: 22. Dezember 2026 · 343 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 22. Dezember 2026 · 342 Einträge · 32 Tage (20. November 2026 bis 22. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.117.2 | 22. Dezember 2026 |
+| Pagurus Cloud | 1.117.3 | 22. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -3016,3 +3016,9 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   nächsten Titel. Navidrome schickte beim Umwandeln nach MP3 keine Dateilänge, damit bricht HEOS ab. Der Receiver
   bekommt jetzt die Originaldatei (FLAC/MP3/AAC mit Länge); beim Suchlauf und für alle anderen Ziele fordert die
   Cloud die Länge mit an (`estimateContentLength`).
+
+#### Pagurus Cloud 1.117.3 (BETA)
+
+- Musik-Fernbedienung/Denon: HEOS spielt Adressen mit Abfrageteil (Navidrome `?u=…&t=…`) nicht ab, Radio dagegen
+  schon. Der Receiver bekommt jetzt eine kurze Cloud-Adresse `/musik/hs/<Schlüssel>.<Endung>`, die Cloud reicht den
+  Navidrome-Stream durch (mit Länge und Range).
