@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.117.5 (BETA)
+- Musik-Fernbedienung/Denon: Am Titelende startete HEOS von selbst das vorher gespielte Radio wieder, die Cloud
+  hielt das für eine Bedienung von Hand und beendete die Warteschlange. Passiert das am Titelende, kommt jetzt der
+  nächste Titel.
+
 ## Pagurus Cloud 1.117.4 (BETA)
 - Musik-Fernbedienung/Denon: Titel laufen jetzt, aber die Warteschlange hielt nach ein paar Sekunden an. HEOS liest
   die Tags der Datei nach und ändert den Titelnamen – das galt als „anderes gestartet“. Erkennung nur noch über die
