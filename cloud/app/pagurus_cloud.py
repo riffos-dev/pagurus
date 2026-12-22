@@ -930,6 +930,7 @@ async def wd_door(tok: str, request: Request, after: int = -1, h: str = "", time
         if first or new or hs != h or time.time() >= end or await request.is_disconnected():
             return {**st, "h": hs, "seq": seq, "events": new, "recent": mine[-8:] if first else [], "ts": time.time()}
         await asyncio.sleep(0.4)
+        p = panel.by_id(p["id"]) or p           # geaenderte Tafel-Einstellungen (Radio …) sofort ausliefern
 
 
 @app.post("/wd/{tok}/post/{mid}/ok")
@@ -956,15 +957,84 @@ async def wd_radio_search(tok: str, request: Request, q: str = ""):
 
 @app.post("/wd/{tok}/radio")
 async def wd_radio_save(tok: str, request: Request):
-    """Radio-Seite: Senderliste der Tafel speichern {sender: [{n, u, i?}]}."""
+    """Radio-Seite am Geraet: Senderliste aendern {op: add|del|move, …} (radio.edit; {sender: […]} = ganze Liste, alte
+    Seiten) oder Radio-Einstellungen {cfg: {own?, set?: {vs, vm, off}}}. Antwort: neuer Stand."""
     p = _panel(tok, request)
     d = await request.json()
     try:
-        return {"sender": radio.save_sender(p["id"], d.get("sender"))}
+        radio.need_radio(p["id"])
+        if isinstance(d.get("cfg"), dict):
+            radio.configure(p["id"], {k: d["cfg"][k] for k in ("own", "set") if k in d["cfg"]})
+        else:
+            radio.edit(p["id"], d if d.get("op") else {"op": "set", "sender": d.get("sender")})
+        c = panel.inner_cfg(panel.by_id(p["id"])) or {}
+        return {"sender": radio.sender(c), "rset": radio.view(c)}
     except LookupError as e:
         raise HTTPException(404, str(e))
     except PermissionError as e:
         raise HTTPException(403, str(e))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+
+
+# ======================= Reiter Multimedia (radio.py, musik.py) =======================
+async def _mm(fn, *a):
+    try:
+        await asyncio.to_thread(fn, *a)
+        return await asyncio.to_thread(musik.multimedia)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, str(e) or type(e).__name__)
+
+
+@app.get("/api/multimedia")
+async def api_mm():
+    return await asyncio.to_thread(musik.multimedia)
+
+
+@app.get("/api/multimedia/search")
+async def api_mm_search(request: Request, q: str = ""):
+    """Sender im Verzeichnis radio-browser.info suchen."""
+    need(request, "user")
+    try:
+        return {"list": await asyncio.to_thread(radio.search, q)}
+    except Exception as e:
+        raise HTTPException(502, f"Senderverzeichnis nicht erreichbar: {e}")
+
+
+@app.post("/api/multimedia/sender")
+async def api_mm_sender(request: Request):
+    """Senderliste aendern {panel?: Tafel-ID, op: add|del|move|edit|text, …}; ohne panel die gemeinsame Liste."""
+    need(request, "user")
+    d = await request.json()
+    pid = int(d["panel"]) if d.get("panel") else None
+    return await _mm(radio.edit, pid, d, request.state.user["name"])
+
+
+@app.post("/api/multimedia/device/{pid}")
+async def api_mm_device(pid: int, request: Request):
+    """Geraet einstellen {on?, own?, set?: {vs, vm, off}, adopt?: true = seine Liste zur gemeinsamen machen}"""
+    need(request, "admin")
+    d = await request.json()
+    who = request.state.user["name"]
+    return await (_mm(radio.adopt, pid, who) if d.get("adopt") else _mm(radio.configure, pid, d, who))
+
+
+@app.post("/api/multimedia/play")
+async def api_mm_play(request: Request):
+    """Ziel bedienen {id, u: Sender-Adresse} oder {id, a: play|pause|stop|next|prev|vol|mute, v?}"""
+    need(request, "user")
+    _musik_on()
+    d = await request.json()
+    tid, a = str(d.get("id") or ""), str(d.get("a") or "")
+    if d.get("u"):
+        return await _mm(musik.mm_play, tid, str(d["u"]))
+    if a not in ("play", "pause", "stop", "next", "prev", "vol", "mute"):
+        raise HTTPException(400, "Unbekannter Befehl")
+    return await _mm(musik.act, {"id": "mm", "name": "Cloud", "control": 1, "kind": "", "cfg": ""}, a, d.get("v"), {}, tid)
 
 
 # ======================= Musik-Fernbedienung (musik.py) =======================
@@ -2665,7 +2735,8 @@ def used_areas():
             "sh": _has("SELECT 1 FROM devices WHERE comp LIKE 'cover:%' AND hidden=0 LIMIT 1")
                   or _has("SELECT 1 FROM shades LIMIT 1"),
             "vl": history.has_data(),
-            "an": anwesenheit.ENABLED}
+            "an": anwesenheit.ENABLED,
+            "mm": musik.ENABLED or _has("SELECT 1 FROM panels WHERE cfg LIKE '%\"radio\": true%' LIMIT 1")}
 
 
 @app.get("/api/info")

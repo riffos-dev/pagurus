@@ -35,7 +35,7 @@ label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}input,select
 <section class="tab" id="c"><div class="card"><h2>Pagurus Cloud</h2>
 <label>Adresse der Cloud</label><input id="c_u" placeholder="http://192.168.4.102:8080">
 <label>Tafel-Schlüssel („-“ = die Tafel ist in der Cloud an dieses Gerät gebunden)</label><input id="c_k" placeholder="-">
-<div class="l" style="margin-top:8px">In der Cloud unter <b>Einstellungen → Wandtafeln</b> eine Tafel anlegen, „Schalten erlaubt“ an und unter <b>Gerät</b> diese Fernbedienung wählen. Dann bleibt der Schlüssel „-“. Ohne Bindung den Schlüssel aus der Adresse der Tafel eintragen (…/wd/<b>Schlüssel</b>). Navidrome und Ziele (Denon, Tablets) richtet man in der Cloud unter <b>Einstellungen → Geräte → Musik-Fernbedienung</b> ein, Radiosender kommen aus der Senderliste der Tafel.</div>
+<div class="l" style="margin-top:8px">In der Cloud unter <b>Einstellungen → Wandtafeln</b> eine Tafel anlegen, „Schalten erlaubt“ an und unter <b>Gerät</b> diese Fernbedienung wählen. Dann bleibt der Schlüssel „-“. Ohne Bindung den Schlüssel aus der Adresse der Tafel eintragen (…/wd/<b>Schlüssel</b>). Navidrome und Ziele (Denon, Tablets) richtet man in der Cloud unter <b>Multimedia</b> ein, dort steht auch die Senderliste.</div>
 <div class="ck"><input type="checkbox" id="c_sd"><span>Cover auf der SD-Karte zwischenspeichern (schnelleres Blättern)</span></div>
 <div class="row"><button class="bt p" onclick="saveC()">Speichern</button></div></div></section>
 <section class="tab" id="b"><div class="card"><h2>Helligkeit und Zeiten</h2>

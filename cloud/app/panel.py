@@ -62,6 +62,10 @@ def by_ip(ip):
     return None
 
 
+def by_id(pid):
+    return q("SELECT * FROM panels WHERE id=?", (int(pid),), one=True)
+
+
 def by_token(tok):
     return q("SELECT * FROM panels WHERE token=?", (tok,), one=True) if tok else None
 
@@ -84,6 +88,16 @@ def save(d):
     else:
         kind = "aussen" if d.get("kind") == "aussen" else ""
         cfg = _clean_cfg(d.get("cfg") or {}) if kind else _clean_haus(d.get("cfg") or {})
+        if not kind and old and old["cfg"]:     # Radio stellt der Reiter Multimedia ein – hier nur mitnehmen
+            try:
+                oc = json.loads(old["cfg"])
+            except ValueError:
+                oc = {}
+            new = d.get("cfg") or {}
+            keep = {k: oc[k] for k in ("sender", "sender_own", "radio_set") if oc.get(k) and k not in new
+                    and not (k == "sender" and "sender_text" in new)}
+            if keep:
+                cfg = {**(cfg or {}), **keep}
         if cfg and cfg.get("sender") and old and old["cfg"]:   # Senderlogos (vom Tablet gesucht) behalten
             try:
                 icons = {x.get("u"): x.get("i") for x in (json.loads(old["cfg"]).get("sender") or []) if x.get("i")}
@@ -299,6 +313,7 @@ def door_state(p, tok):
         if ic.get("radio"):                              # Internetradio-Seite (Abspielen macht die Tuerspion-App)
             import radio
             st["radio"] = radio.sender(ic)
+            st["rset"] = radio.view(ic)                  # Liste gemeinsam/eigen, Lautstaerken, Aus nach … min
         if ic.get("radio"):                              # Musik-Fernbedienung: Befehle an die App (musik.py)
             try:
                 import musik
@@ -454,7 +469,8 @@ def _clean_haus(c):
     """Einstellungen einer Station drinnen: haus = Haussteuerung, post = Telegram-Nachrichten anzeigen (tafelpost),
     bad = Seite Heizung & Bad wie das AZ-Touch (heizbad.py) mit Quellen heiz, notuer = keine Tuer-Seite und keine
     Klingel, wake = Eingaenge ("Geraet|input:N", z. B. Bewegungsmelder), die das Tablet hell machen,
-    radio = Internetradio-Seite (radio.py) mit eigener Senderliste sender [{n, u, i?}]."""
+    radio = Internetradio-Seite (radio.py), sender = eigene Senderliste [{n, u, i?}] (fehlt = gemeinsame Liste),
+    sender_own = beiseitegelegte eigene Liste, radio_set = Lautstaerken und Abschaltzeit."""
     import heizbad
     out = {k: True for k in ("haus", "post", "bad", "notuer", "radio") if c.get(k)}
     h = heizbad.clean(c.get("heiz"))
@@ -473,6 +489,13 @@ def _clean_haus(c):
         lst = radio.clean_sender(c.get("sender"))
         if lst:
             out["sender"] = lst
+    if c.get("sender_own") or c.get("radio_set"):
+        import radio
+        lst, rs = radio.clean_sender(c.get("sender_own")), radio.clean_set(c.get("radio_set"))
+        if lst:
+            out["sender_own"] = lst
+        if rs:
+            out["radio_set"] = rs
     return out or None
 
 

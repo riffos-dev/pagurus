@@ -166,7 +166,8 @@ body.hm.nav1 #nav{display:none}body.hm.nav1 #hs{bottom:0}
 .rs .ri{width:2.6rem;height:2.6rem;border-radius:.5rem;background:var(--c2);display:flex;align-items:center;justify-content:center;font-size:1.4rem;overflow:hidden;flex:none}
 .rs .rn2{font-size:1.05rem;font-weight:600;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .rs.ed{padding-top:2.6rem}.rs .re{position:absolute;right:.25rem;top:.25rem;display:flex;gap:.25rem}.rs .re span{background:#000b;border-radius:.4rem;padding:.25rem .5rem;font-size:1rem}
-#rsr{position:fixed;inset:0;background:#000e;display:none;flex-direction:column;z-index:6;padding:1rem 1.2rem}
+#rcf .cr{margin-bottom:1.1rem}#rcf .cr>div:first-child{font-size:1.15rem;font-weight:600;margin-bottom:.45rem}#rcf .cr small{display:block;color:var(--m);font-weight:400}#rcf .ch{display:flex;flex-wrap:wrap;gap:.5rem}#rcf .ch .b{padding:.7rem 1.1rem;font-size:1.1rem}#rcf .ch .b.a{background:var(--a)}#rcb{flex:1;overflow-y:auto}
+#rsr,#rcf{position:fixed;inset:0;background:#000e;display:none;flex-direction:column;z-index:6;padding:1rem 1.2rem}#rcf{background:#0b0e12}
 #rsr .rq{display:flex;gap:.6rem;margin-bottom:.8rem}#rsr input{flex:1;font-size:1.4rem;padding:.7rem;border-radius:.6rem;border:0;background:var(--c2);color:var(--fg)}
 #rsr .rq .b{padding:.7rem 1.2rem}#rsl{flex:1;overflow-y:auto}
 #rsl .rh2{display:flex;align-items:center;gap:.7rem;background:var(--c);border-radius:.8rem;padding:.5rem .7rem;margin-bottom:.45rem}
@@ -210,6 +211,7 @@ body.hm.nav1 #nav{display:none}body.hm.nav1 #hs{bottom:0}
  <div id="ptext"></div><div class="b" id="pok" onclick="postOk()">✔ Gelesen</div></div></div>
 <div id="rsr"><div class="rq"><input id="rsq" placeholder="Sender suchen, z. B. NDR, ffn, Jazz …" onkeydown="if(event.key=='Enter')rSearch()">
  <div class="b" onclick="rSearch()">🔍 Suchen</div><div class="b" onclick="rSearchClose()">✕</div></div><div id="rsl"></div></div>
+<div id="rcf"><div class="rq" style="display:flex;margin-bottom:.8rem"><b style="flex:1;font-size:1.5rem">Radio-Einstellungen</b><div class="b" style="padding:.7rem 1.2rem" onclick="rCfgClose()">✕</div></div><div id="rcb"></div></div>
 <div id="dim" onclick="wake()"></div><div id="toast"></div>
 <script>
 const TOK=location.pathname.split('/').filter(Boolean)[1]||'-',$=i=>document.getElementById(i);
@@ -228,7 +230,7 @@ const hm=ts=>new Date(ts*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute
 // liegt dann nur noch bei 0 % drueber – sonst waere es auch bei 99 % dunkel.
 function dimOpacity(){if(!APP)return .93;let p=null;try{if(APP.dimPct)p=+APP.dimPct()}catch(e){}return p===0?.93:0}
 function wake(){LAST=Date.now();if(DIMMED){DIMMED=false;$('dim').classList.remove('on');try{APP&&APP.hell()}catch(e){}}}
-function idle(){if(D&&D.awake)LAST=Date.now();if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&!$('bov').style.display.includes('flex')&&!$('rsr').style.display.includes('flex')&&!POST.length&&Date.now()-LAST>DIM_S*1000){
+function idle(){if(D&&D.awake)LAST=Date.now();if(!DIMMED&&!RING&&!TALK&&!CALL&&!$('pin').style.display.includes('flex')&&!$('txt').style.display.includes('flex')&&!$('bov').style.display.includes('flex')&&!$('rsr').style.display.includes('flex')&&!$('rcf').style.display.includes('flex')&&!POST.length&&Date.now()-LAST>DIM_S*1000){
  DIMMED=true;if(HAUS&&PAGE!=HP[0][0]){go(HP[0][0]);DIMMED=true}$('dim').style.setProperty('--dimop',dimOpacity());$('dim').classList.add('on');try{APP&&APP.dunkel()}catch(e){}}}
 ['touchstart','mousedown','keydown'].forEach(e=>document.addEventListener(e,()=>{if(!DIMMED)LAST=Date.now()},{passive:true,capture:true}));
 let taps=[];function secret(){const t=Date.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=5){taps=[];
@@ -241,7 +243,7 @@ async function poll(){for(;;){
  const ac=window.AbortController?new AbortController():null,to=ac&&setTimeout(()=>ac.abort(),35000);
  try{const r=await fetch(`/wd/${TOK}/door?after=${SEQ}&h=${H}&timeout=20`,{cache:'no-store',signal:ac?ac.signal:undefined});clearTimeout(to);
   if(!r.ok)throw new Error(r.status==404?'Tafel unbekannt – in der Cloud eine Wandtafel anlegen und an dieses Gerät binden':'Cloud: HTTP '+r.status);
-  const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;RSND=j.radio||[];hausSet(j);mCmd(j.mcmd);
+  const j=await r.json();ERR='';const first=SEQ<0;SEQ=j.seq;H=j.h;D=j;RSND=j.radio||[];RSET=j.rset||RSET;hausSet(j);mCmd(j.mcmd);
   if(j.wake!=null){if(WK!=null&&j.wake>WK)wake();WK=j.wake}
   if(first)REC=j.recent||[];
   for(const e of j.events||[]){REC.push(e);if(e.kind=='ring'&&e.age<30)ring(e)}
@@ -583,10 +585,11 @@ function badHtml(){if(!BS)return `<div class="he">${esc(BERR||'Lade …')}</div>
 
 // ---- Musik-Fernbedienung (musik.py): Befehle der Cloud in der App ausfuehren, Zustand zurueckmelden
 let MK=null,MREP=0,MLAST='';
-function mCmd(m){if(!m||!APP||!APP.radio||!D||!D.radio)return;
+function mCmd(m){if(!m&&MK==null)MK=+(localStorage.getItem('mk')||0)||1;     // seit Cloud-Start noch kein Befehl: der nächste ist neu
+ if(!m||!APP||!APP.radio||!D||!D.radio)return;
  if(MK==null){MK=+(localStorage.getItem('mk')||0);if(!MK){MK=m.n;localStorage.setItem('mk',MK);return}}
  let did=false;for(const c of m.c||[]){if(c.k<=MK)continue;MK=c.k;localStorage.setItem('mk',MK);did=true;
-  try{if(c.a=='play'){if(c.once&&APP.radioOnce)APP.radioOnce(c.u,c.n);else APP.radio(c.u,c.n)}
+  try{if(c.a=='play'){if(c.once&&APP.radioOnce)APP.radioOnce(c.u,c.n);else rPlay(c.u,c.n);RONCE=!!c.once}
    else if(c.a=='stop')APP.radioStop();
    else if(c.a=='pause'){if(APP.radioPause)APP.radioPause(true);else APP.radioStop()}
    else if(c.a=='resume'){if(APP.radioPause)APP.radioPause(false)}
@@ -599,16 +602,18 @@ setInterval(()=>{if(!APP||!APP.radioState||!D||!D.radio)return;let s='';try{s=(J
  if(s&&s!='aus'||Date.now()<MREP)mRep();else if(Date.now()-(mRep.at||0)>30000)mRep()},2000);
 
 // ---- Radio: Senderliste aus der Cloud (Tafel-Einstellung), Abspielen nativ in der Türspion-App (APP.radio …)
+let RSET={own:true,vs:0,vm:100,off:0},RONCE=false;
 let RSND=[],REDIT=false,RST={},RKEY='',RRES=[];
 const rIcon=(x,big)=>x&&x.i?`<img src="${esc(x.i)}" onerror="this.replaceWith('📻')" alt="">`:'📻';
 function rState(){try{RST=JSON.parse(APP.radioState())||{}}catch(e){RST={}}return RST}
-function rRender(){const st=rState(),key=JSON.stringify([RSND,REDIT,st.url,st.state=='aus']);
+function rRender(){const st=rState(),key=JSON.stringify([RSND,RSET.own,REDIT,st.url,st.state=='aus']);
  if(key!=RKEY){RKEY=key;$('htitle').textContent='Radio';
-  $('hacts').innerHTML=B('🔵 Bluetooth','rBt()')+B('＋ Sender','rSearchOpen()')+B(REDIT?'✔ Fertig':'✎ Bearbeiten','rEdit()',REDIT?'red':'');
+  $('hacts').innerHTML=B('🔵 Bluetooth','rBt()')+B('＋ Sender','rSearchOpen()')+B('⚙','rCfgOpen()')+B(REDIT?'✔ Fertig':'✎ Bearbeiten','rEdit()',REDIT?'red':'');
   const cur=RSND.find(x=>x.u==st.url)||(st.url?{n:st.name,u:st.url}:null);
   $('hb').innerHTML=`<div id="rnow"><div class="ri">${rIcon(cur)}</div><div class="rx"><div id="rnn"></div><div id="rnt"></div><div id="rno"></div></div>
    <div class="rc"><div id="rvol">${B('−','rVol(-10)')}<input type="range" min="0" max="100" id="rvr" oninput="rVolSet(this.value)">${B('+','rVol(10)')}<span id="rvv"></span></div>
    ${B(st.state&&st.state!='aus'?'⏹':'▶',st.state&&st.state!='aus'?'rStop()':'rResume()',st.state&&st.state!='aus'?'red':'')}</div></div>
+   ${REDIT&&!RSET.own?'<div class="he" style="padding:.3rem 0 .7rem">Gemeinsame Liste – Änderungen gelten auf allen Geräten. Eigene Liste nur für dieses Gerät: ⚙</div>':''}
    <div class="rl">${RSND.map((x,i)=>`<div class="rs ${x.u==st.url&&st.state!='aus'?'a':''} ${REDIT?'ed':''}" onclick="rTap(${i})"><div class="ri">${rIcon(x)}</div><div class="rn2">${esc(x.n)}</div>
     ${REDIT?`<div class="re"><span onclick="event.stopPropagation();rMove(${i},-1)">◀</span><span onclick="event.stopPropagation();rMove(${i},1)">▶</span><span onclick="event.stopPropagation();rDel(${i})">✕</span></div>`:''}</div>`).join('')}</div>
    ${RSND.length?'':'<div class="he">Keine Sender – oben „＋ Sender“ tippen.</div>'}`}
@@ -619,17 +624,34 @@ function rRender(){const st=rState(),key=JSON.stringify([RSND,REDIT,st.url,st.st
  if(document.activeElement!==$('rvr'))$('rvr').value=st.vol??50;$('rvv').textContent=(st.vol??'–')+' %'}
 setInterval(()=>{if(HAUS&&PAGE=='radio'&&!DIMMED&&APP&&APP.radioState)rRender()},1000);
 function rTap(i){if(REDIT)return;const x=RSND[i];if(!x)return;LAST=Date.now();
- const st=rState();if(st.url==x.u&&st.state!='aus'&&st.state!='fehler')return;APP.radio(x.u,x.n);setTimeout(()=>{RKEY='';rRender()},150)}
+ const st=rState();if(st.url==x.u&&st.state!='aus'&&st.state!='fehler')return;rPlay(x.u,x.n);setTimeout(()=>{RKEY='';rRender()},150)}
 function rStop(){APP.radioStop();setTimeout(()=>{RKEY='';rRender()},150)}
-function rResume(){const st=rState(),x=st.url?{u:st.url,n:st.name}:RSND[0];if(x){APP.radio(x.u,x.n);setTimeout(()=>{RKEY='';rRender()},150)}}
-function rVol(d){rVolSet(Math.max(0,Math.min(100,(+rState().vol||0)+d)))}
-function rVolSet(v){LAST=Date.now();APP.radioVol(+v);$('rvv').textContent=v+' %'}
+function rResume(){const st=rState(),x=st.url?{u:st.url,n:st.name}:RSND[0];if(x){rPlay(x.u,x.n);setTimeout(()=>{RKEY='';rRender()},150)}}
+function rVol(d){rVolSet(Math.max(0,Math.min(RSET.vm||100,(+rState().vol||0)+d)))}
+function rVolSet(v){LAST=Date.now();v=Math.min(+v,RSET.vm||100);APP.radioVol(+v);$('rvv').textContent=v+' %'}
 function rBt(){LAST=Date.now();try{APP.bt()}catch(e){toast('Bluetooth braucht Türspion-App 1.3.0')}}
 function rEdit(){REDIT=!REDIT;RKEY='';rRender()}
-async function rSave(list){try{const r=await fetch(`/wd/${TOK}/radio`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sender:list})});
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||'HTTP '+r.status);RSND=j.sender;RKEY='';rRender()}catch(e){toast(e.message,5000)}}
-function rMove(i,d){const L=RSND.slice(),j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];rSave(L)}
-function rDel(i){const L=RSND.slice();L.splice(i,1);rSave(L)}
+async function rSave(body){try{const r=await fetch(`/wd/${TOK}/radio`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||'HTTP '+r.status);RSND=j.sender;RSET=j.rset||RSET;RKEY='';rRender();return true}catch(e){toast(e.message,5000)}return false}
+function rMove(i,d){if(i+d<0||i+d>=RSND.length)return;rSave({op:'move',u:RSND[i].u,d})}
+function rDel(i){rSave({op:'del',u:RSND[i].u})}
+// Radio-Einstellungen: gelten für dieses Gerät, stehen in der Cloud (Multimedia) und lassen sich dort wie hier ändern
+function rPlay(u,n){const s=rState().state;if(RSET.vs&&(!s||s=='aus'||s=='fehler'))try{APP.radioVol(RSET.vs)}catch(e){}RONCE=false;APP.radio(u,n)}
+function rGuard(){if(!APP||!APP.radioState||!D||!D.radio)return;const st=rState(),on=st.state&&st.state!='aus'&&st.state!='fehler';
+ if(on&&RSET.vm<100&&+st.vol>RSET.vm+4)try{APP.radioVol(RSET.vm)}catch(e){}       // +4: Tablets haben nur grobe Stufen
+ let t=null;try{t=JSON.parse(localStorage.getItem('roff')||'null')}catch(e){}
+ if(!on||!RSET.off||RONCE){if(t)localStorage.removeItem('roff');return}
+ if(!t||t.u!=st.url||t.off!=RSET.off){localStorage.setItem('roff',JSON.stringify({u:st.url,off:RSET.off,t:Date.now()}));return}
+ if(Date.now()-t.t>RSET.off*60000){localStorage.removeItem('roff');rStop();toast('Radio nach '+RSET.off+' min ausgeschaltet')}}
+setInterval(rGuard,2000);
+function rCfgOpen(){LAST=Date.now();$('rcf').style.display='flex';rCfgShow()}
+function rCfgClose(){$('rcf').style.display='none';LAST=Date.now()}
+function rCfgShow(){const row=(t,s,k,cur,L)=>`<div class="cr"><div>${t}<small>${s}</small></div><div class="ch">${(L.some(x=>x[0]===cur)?L:[...L,[cur,k=='off'?cur+' min':cur+' %']]).map(x=>B(x[1],`rCfgSet('${k}',${x[0]})`,x[0]===cur?'a':'')).join('')}</div></div>`,P=a=>a.map(v=>[v,v+' %']);
+ $('rcb').innerHTML=row('Senderliste','Gemeinsam: dieselbe Liste auf allen Geräten, Änderungen gelten überall. Eigene: nur für dieses Gerät.','own',!!RSET.own,[[false,'Gemeinsame Liste'],[true,'Eigene Liste']])
+ +row('Lautstärke beim Einschalten','','vs',+RSET.vs||0,[[0,'wie zuletzt'],...P([10,20,30,40,50,60,70])])
+ +row('Höchste Lautstärke','','vm',+RSET.vm||100,[...P([30,40,50,60,70,80,90]),[100,'ohne Grenze']])
+ +row('Radio ausschalten nach','Zählt ab dem Start eines Senders bzw. ab dem Einstellen','off',+RSET.off||0,[[0,'nie'],...[15,30,60,90,120,240].map(v=>[v,v<60?v+' min':(v/60).toLocaleString('de-DE')+' h'])])}
+async function rCfgSet(k,v){LAST=Date.now();if(await rSave({cfg:k=='own'?{own:v}:{set:{[k]:v}}}))rCfgShow()}
 function rSearchOpen(){$('rsr').style.display='flex';$('rsl').innerHTML='<div class="he">Name eingeben, z. B. „NDR“, „Jazz“ oder „Schlager“.</div>';setTimeout(()=>$('rsq').focus(),100)}
 function rSearchClose(){$('rsr').style.display='none';LAST=Date.now()}
 async function rSearch(){const t=$('rsq').value.trim();if(t.length<2)return;LAST=Date.now();$('rsl').innerHTML='<div class="he">Suche …</div>';
@@ -638,8 +660,8 @@ async function rSearch(){const t=$('rsq').value.trim();if(t.length<2)return;LAST
   $('rsl').innerHTML=RRES.length?RRES.map((x,i)=>`<div class="rh2"><div class="ri">${rIcon(x)}</div><div class="x"><b>${esc(x.n)}</b><small>${esc([x.c,x.t,x.k].filter(Boolean).join(' · '))}</small></div>
    ${B('▶ Hören',`rTry(${i})`)}${RSND.some(s=>s.u==x.u)?B('✔ In der Liste','',''):B('＋ Hinzufügen',`rAdd(${i})`)}</div>`).join(''):'<div class="he">Nichts gefunden.</div>'}
  catch(e){$('rsl').innerHTML=`<div class="he" style="color:var(--e)">${esc(e.message)}</div>`}}
-function rTry(i){const x=RRES[i];if(x){LAST=Date.now();APP.radio(x.u,x.n);toast('Spielt: '+x.n)}}
-async function rAdd(i){const x=RRES[i];if(!x)return;await rSave([...RSND,{n:x.n,u:x.u,i:x.i}]);toast('„'+x.n+'“ hinzugefügt');rSearch()}
+function rTry(i){const x=RRES[i];if(x){LAST=Date.now();rPlay(x.u,x.n);toast('Spielt: '+x.n)}}
+async function rAdd(i){const x=RRES[i];if(!x)return;if(await rSave({op:'add',n:x.n,u:x.u,i:x.i})){toast('„'+x.n+'“ hinzugefügt');rSearch()}}
 
 // ---- Telegram-Nachrichten (Tafel-Einstellung „Telegram-Nachrichten anzeigen“): groß anzeigen, hell + Gong,
 // Erinnerung alle 2 min, „Gelesen“ meldet es dem Absender in Telegram.

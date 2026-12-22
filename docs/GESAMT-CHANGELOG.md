@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 22. Dezember 2026 · 351 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
+Stand: 22. Dezember 2026 · 352 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 22. Dezember 2026 · 351 Einträge · 32 Tage (20. November 2026 bis 22. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.118.0 | 22. Dezember 2026 |
+| Pagurus Cloud | 1.119.0 | 22. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -3073,3 +3073,18 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Titelwechsel), ohne Titel ein dunkelblau-violetter Verlauf; Listen leicht durchscheinend.
 - Lange Listen (Künstler A–Z, Alben A–Z, Neue Alben …) laden beim Runterscrollen weiter – bisher endeten sie nach
   60 Einträgen (bei A).
+
+#### Pagurus Cloud 1.119.0 (BETA)
+
+- Neuer Bereich „Multimedia“: alle Radio-Einstellungen an einer Stelle.
+  - Gemeinsame Senderliste für Tablets, Musik-Fernbedienung und RiffBeat: suchen, eintragen, sortieren, bearbeiten.
+    Jedes Gerät kann stattdessen eine eigene Liste haben. Bestehende eigene Listen bleiben erhalten und lassen sich mit
+    einem Klick zur gemeinsamen machen.
+  - Je Tablet: Radio an/aus, Lautstärke beim Einschalten, höchste Lautstärke, Radio nach … Minuten ausschalten.
+  - Wiedergabe: auf jedem Abspielgerät (Tablet, Receiver, Cast, Netzwerkplayer) Sender starten, Pause, Stopp, Lautstärke.
+  - Navidrome, Google Cast und Netzwerkplayer sind von Einstellungen → Geräte hierher umgezogen.
+- Tablet, Seite Radio: neue Taste ⚙ mit denselben Einstellungen. Änderungen am Tablet stehen sofort in der Cloud und
+  umgekehrt; bei der gemeinsamen Liste gelten sie auf allen Geräten. Zwei Geräte überschreiben sich dabei nichts mehr.
+- Geänderte Tafel-Einstellungen kommen sofort am Tablet an (vorher bis zu 20 s später).
+- Behoben: Der erste Befehl an ein neues Tablet (Sender starten) ging verloren.
+- Die Tablets müssen die Seite nach dem Update einmal neu laden.
