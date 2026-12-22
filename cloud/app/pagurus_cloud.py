@@ -17,6 +17,7 @@ import secrets
 import re
 import threading
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -1005,6 +1006,42 @@ async def wd_musik_act(tok: str, request: Request):
         raise HTTPException(502, str(e))
     st = await asyncio.to_thread(musik.state, p)
     return {**st, "h": musik.state_hash(st), "ts": time.time()}
+
+
+@app.api_route("/musik/hs/{name}", methods=["GET", "HEAD"])
+async def musik_relay(name: str, request: Request):
+    """Navidrome-Stream fuer HEOS durchreichen (Adresse ohne Abfrageteil, siehe musik.relay_url)."""
+    from fastapi.responses import StreamingResponse
+    url = musik.relay_target(name)
+    if not url:
+        raise HTTPException(404, "unbekannt")
+    hdr = {"User-Agent": "RiffOS-Musik"}
+    if request.headers.get("range"):
+        hdr["Range"] = request.headers["range"]
+    try:
+        up = await asyncio.to_thread(lambda: urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=20))
+    except urllib.error.HTTPError as e:
+        raise HTTPException(e.code, "Navidrome")
+    except Exception as e:
+        raise HTTPException(502, str(e))
+    out = {k: up.headers[k] for k in ("Content-Length", "Content-Range", "Accept-Ranges", "Last-Modified")
+           if up.headers.get(k)}
+    out.setdefault("Accept-Ranges", "bytes")
+    mt = up.headers.get("Content-Type") or "audio/mpeg"
+    if request.method == "HEAD":
+        up.close()
+        return Response(status_code=up.status, headers=out, media_type=mt)
+
+    async def gen():
+        try:
+            while True:
+                b = await asyncio.to_thread(up.read, 65536)
+                if not b:
+                    break
+                yield b
+        finally:
+            up.close()
+    return StreamingResponse(gen(), status_code=up.status, headers=out, media_type=mt)
 
 
 @app.get("/wd/{tok}/musik/list")

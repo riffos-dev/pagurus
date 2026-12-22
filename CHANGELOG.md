@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.117.3 (BETA)
+- Musik-Fernbedienung/Denon: HEOS spielt Adressen mit Abfrageteil (Navidrome `?u=…&t=…`) nicht ab, Radio dagegen
+  schon. Der Receiver bekommt jetzt eine kurze Cloud-Adresse `/musik/hs/<Schlüssel>.<Endung>`, die Cloud reicht den
+  Navidrome-Stream durch (mit Länge und Range).
+
 ## Pagurus Cloud 1.117.2 (BETA)
 - Musik-Fernbedienung/Denon: Navidrome-Titel liefen am Receiver nicht an, die Warteschlange sprang sofort zum
   nächsten Titel. Navidrome schickte beim Umwandeln nach MP3 keine Dateilänge, damit bricht HEOS ab. Der Receiver
