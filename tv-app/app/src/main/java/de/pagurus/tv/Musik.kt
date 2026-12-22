@@ -203,6 +203,12 @@ private fun NetImage(url: String, token: String?, size: androidx.compose.ui.unit
 }
 
 // ======================= Oberflaeche =======================
+/** Nebentext, heller als DIM: liegt hier auf farbigem Hintergrund */
+private val SOFT = Color(0xFFC3CDD8)
+
+/** Lange Woerter („Signalrunners“) kleiner setzen, statt sie mitten im Wort zu trennen. */
+private fun titleSize(t: String) = (310f / (t.split(' ', '-').maxOf { it.length }.coerceAtLeast(1))).coerceIn(18f, 28f).sp
+
 private data class Lvl(val k: String, val id: String = "", val q: String = "", val title: String = "")
 
 private fun kindIcon(k: String): ImageVector = when (k) {
@@ -344,14 +350,14 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 NetImage(Musik.img, prefs.token, 250.dp, if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, 16)
                 Spacer(Modifier.width(24.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(Musik.title.ifEmpty { "Nichts ausgewählt" }, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT,
+                    Text(Musik.title.ifEmpty { "Nichts ausgewählt" }, fontSize = titleSize(Musik.title), fontWeight = FontWeight.Bold, color = TXT,
                         maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 33.sp)
                     Spacer(Modifier.height(4.dp))
                     if (Musik.radio && Beat.song.isNotEmpty())
                         Text(Beat.song, fontSize = 21.sp, color = TXT, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)
                     if (Musik.artist.isNotEmpty()) Text(Musik.artist, fontSize = 21.sp, color = TXT, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (Musik.album.isNotEmpty() && !Musik.radio)
-                        Text(Musik.album, fontSize = 17.sp, color = DIM, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(Musik.album, fontSize = 17.sp, color = SOFT, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (Musik.count > 1) { Spacer(Modifier.height(6.dp)); Text("Titel ${Musik.index + 1} von ${Musik.count}", fontSize = 15.sp, color = ACCENT, maxLines = 1) }
                 }
             }
@@ -362,7 +368,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 }
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    Text(fmt(pos), fontSize = 14.sp, color = DIM); Spacer(Modifier.weight(1f)); Text(fmt(dur), fontSize = 14.sp, color = DIM)
+                    Text(fmt(pos), fontSize = 14.sp, color = SOFT); Spacer(Modifier.weight(1f)); Text(fmt(dur), fontSize = 14.sp, color = SOFT)
                 }
             } else if (Musik.radio && Musik.playing) {
                 Text("● Live", fontSize = 14.sp, color = RED)
@@ -381,20 +387,20 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
             // Als Naechstes: die folgenden Titel der Warteschlange
             if (Musik.upcoming.isNotEmpty()) {
                 Spacer(Modifier.height(18.dp))
-                Text("Als Nächstes", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DIM)
+                Text("Als Nächstes", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SOFT)
                 Spacer(Modifier.height(6.dp))
                 Column {
                     Musik.upcoming.take(1).forEachIndexed { i, (t, a) ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
-                            Text("${Musik.index + i + 2}", fontSize = 14.sp, color = DIM, modifier = Modifier.width(34.dp))
+                            Text("${Musik.index + i + 2}", fontSize = 14.sp, color = SOFT, modifier = Modifier.width(34.dp))
                             Text(t, fontSize = 16.sp, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            if (a.isNotEmpty()) Text("  ·  $a", fontSize = 14.sp, color = DIM, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (a.isNotEmpty()) Text("  ·  $a", fontSize = 14.sp, color = SOFT, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text("Lautstärke: mit der Fernbedienung", fontSize = 12.sp, color = DIM)
+            Text("Lautstärke: mit der Fernbedienung", fontSize = 12.sp, color = SOFT)
         }
 
         // ---------- rechts: Auswahl ----------
@@ -405,14 +411,14 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                     Spacer(Modifier.width(14.dp))
                 }
                 Text(cur.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (loading) { Spacer(Modifier.width(12.dp)); Text(if (items.size in 1 until total) "lädt … ${items.size}" else "lädt …", color = DIM, fontSize = 15.sp) }
+                if (loading) { Spacer(Modifier.width(12.dp)); Text(if (items.size in 1 until total) "lädt … ${items.size}" else "lädt …", color = SOFT, fontSize = 15.sp) }
             }
             Spacer(Modifier.height(10.dp))
             if (searching) {
                 SearchBox { q -> searching = false; if (q.length >= 2) open(Lvl("search", q = q, title = "Suche „$q“")) }
                 Spacer(Modifier.height(10.dp))
             }
-            msg?.let { Text(it, color = if (it.startsWith("Fehler")) RED else DIM, fontSize = 16.sp); Spacer(Modifier.height(8.dp)) }
+            msg?.let { Text(it, color = if (it.startsWith("Fehler")) RED else SOFT, fontSize = 16.sp); Spacer(Modifier.height(8.dp)) }
             Row(Modifier.fillMaxSize()) {
             LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
                 itemsIndexed(items, key = { i, it -> "$i:" + it.optString("id") }) { i, it ->
@@ -436,11 +442,11 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                             Column(Modifier.weight(1f)) {
                                 Text(it.optString("t"), fontSize = 18.sp, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 it.optString("s").takeIf { s -> s.isNotEmpty() }?.let { s ->
-                                    Text(s, fontSize = 14.sp, color = DIM, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(s, fontSize = 14.sp, color = SOFT, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
-                            if (k in setOf("track", "song", "radio", "random", "shuffle")) Icon(Icons.Rounded.PlayArrow, null, tint = DIM)
-                            else Icon(Icons.Rounded.ChevronRight, null, tint = DIM)
+                            if (k in setOf("track", "song", "radio", "random", "shuffle")) Icon(Icons.Rounded.PlayArrow, null, tint = SOFT)
+                            else Icon(Icons.Rounded.ChevronRight, null, tint = SOFT)
                         }
                     }
                 }
