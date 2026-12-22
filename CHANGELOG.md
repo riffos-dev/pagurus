@@ -2,6 +2,8 @@
 
 ## RiffBeat 1.0.2 (BETA)
 - Größere Anzeige: Cover und Titel größer, darunter „Als Nächstes“ mit den folgenden Titeln.
+- Neuer Hintergrund: das Cover des laufenden Titels groß, unscharf und abgedunkelt (weicher Übergang beim
+  Titelwechsel), ohne Titel ein dunkelblau-violetter Verlauf; Listen leicht durchscheinend.
 - Lange Listen (Künstler A–Z, Alben A–Z, Neue Alben …) laden beim Runterscrollen weiter – bisher endeten sie nach
   60 Einträgen (bei A).
 

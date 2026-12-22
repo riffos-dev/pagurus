@@ -24,7 +24,9 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -398,7 +400,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                         onClick = { tap(it) },
                         modifier = Modifier.fillMaxWidth().let { mm -> if (i == 0) mm.focusRequester(first) else mm },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = CARD, focusedContainerColor = CARD_F,
+                        colors = ClickableSurfaceDefaults.colors(containerColor = CARD.copy(alpha = 0.72f), focusedContainerColor = CARD_F.copy(alpha = 0.92f),
                             contentColor = TXT, focusedContentColor = TXT),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
                         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, ACCENT))),
@@ -425,6 +427,27 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
     }
 }
 
+/** Hintergrund: Cover des laufenden Titels gross, unscharf und abgedunkelt; ohne Cover ein ruhiger Verlauf. */
+@Composable
+private fun RiffBackground(prefs: Prefs) {
+    val url = Musik.img
+    val bmp by produceState<Bitmap?>(null, url) { value = if (url.isEmpty()) null else loadBitmap(url, prefs.token) }
+    Box(Modifier.fillMaxSize().background(
+        androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF0B1A2E), Color(0xFF14213D), Color(0xFF2A1745)))
+    )) {
+        androidx.compose.animation.Crossfade(bmp, animationSpec = androidx.compose.animation.core.tween(900), label = "bg") { b ->
+            if (b != null) Image(b.asImageBitmap(), null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.55f }
+                    .blur(60.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle))
+        }
+        // abdunkeln, links etwas staerker (Lesbarkeit), unten fast schwarz
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+            listOf(Color(0xE60A0F16), Color(0xB30A0F16), Color(0xCC0A0F16)))))
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(Color(0x000A0F16), Color(0x990A0F16)))))
+    }
+}
+
 /** RiffBeat: eigene App nur fuer Musik (Flavor riffbeat). */
 @Composable
 fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
@@ -432,6 +455,8 @@ fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     LaunchedEffect(Unit) { delay(400); runCatching { first.requestFocus() } }
+    Box(Modifier.fillMaxSize()) {
+    RiffBackground(prefs)
     Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.GraphicEq, null, tint = ACCENT, modifier = Modifier.size(30.dp))
@@ -451,6 +476,7 @@ fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
         }
         Spacer(Modifier.height(14.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) { MusikScreen(prefs, m, first) }
+    }
     }
 }
 
