@@ -287,40 +287,40 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
     }
 
     Row(Modifier.fillMaxSize()) {
-        // ---------- links: was laeuft ----------
-        Column(Modifier.width(420.dp).fillMaxHeight().padding(end = 28.dp)) {
-            NetImage(Musik.img, prefs.token, 300.dp, if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, 16)
+        // ---------- links: was laeuft (Cover neben dem Titel, Tasten darunter in voller Breite) ----------
+        Column(Modifier.width(560.dp).fillMaxHeight().padding(end = 28.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                NetImage(Musik.img, prefs.token, 170.dp, if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, 14)
+                Spacer(Modifier.width(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(Musik.title.ifEmpty { "Nichts ausgewählt" }, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = TXT,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 25.sp)
+                    if (Musik.artist.isNotEmpty()) Text(Musik.artist, fontSize = 17.sp, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (Musik.album.isNotEmpty() && !Musik.radio)
+                        Text(Musik.album, fontSize = 14.sp, color = DIM, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (Musik.count > 1) Text("Titel ${Musik.index + 1} von ${Musik.count}", fontSize = 14.sp, color = DIM, maxLines = 1)
+                }
+            }
             Spacer(Modifier.height(16.dp))
-            Text(Musik.title.ifEmpty { "Nichts ausgewählt" }, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TXT,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (Musik.artist.isNotEmpty()) Text(Musik.artist, fontSize = 18.sp, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val sub = listOfNotNull(Musik.album.takeIf { it.isNotEmpty() && !Musik.radio },
-                if (Musik.count > 1) "Titel ${Musik.index + 1} von ${Musik.count}" else null).joinToString(" · ")
-            if (sub.isNotEmpty()) Text(sub, fontSize = 14.sp, color = DIM, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(12.dp))
             if (!Musik.radio && dur > 0) {
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF2E3A42))) {
                     Box(Modifier.fillMaxWidth((pos.toFloat() / dur).coerceIn(0f, 1f)).fillMaxHeight().background(ACCENT))
                 }
+                Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    Text(fmt(pos), fontSize = 13.sp, color = DIM); Spacer(Modifier.weight(1f)); Text(fmt(dur), fontSize = 13.sp, color = DIM)
+                    Text(fmt(pos), fontSize = 14.sp, color = DIM); Spacer(Modifier.weight(1f)); Text(fmt(dur), fontSize = 14.sp, color = DIM)
                 }
             } else if (Musik.radio && Musik.playing) {
                 Text("● Live", fontSize = 14.sp, color = RED)
             }
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Btn("", icon = Icons.Rounded.SkipPrevious, enabled = !Musik.radio && Musik.count > 0) { Musik.prev() }
-                Spacer(Modifier.width(8.dp))
                 Btn("", icon = Icons.Rounded.FastRewind, enabled = !Musik.radio && dur > 0) { Musik.seekBy(-15_000) }
-                Spacer(Modifier.width(8.dp))
                 Btn(if (Musik.playing) "Pause" else "Abspielen", icon = if (Musik.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     primary = true, enabled = Musik.count > 0) { Musik.toggle() }
-                Spacer(Modifier.width(8.dp))
                 Btn("", icon = Icons.Rounded.FastForward, enabled = !Musik.radio && dur > 0) { Musik.seekBy(30_000) }
-                Spacer(Modifier.width(8.dp))
                 Btn("", icon = Icons.Rounded.SkipNext, enabled = !Musik.radio && Musik.index + 1 < Musik.count) { Musik.next() }
-                Spacer(Modifier.width(8.dp))
                 Btn("", icon = Icons.Rounded.Stop, enabled = Musik.count > 0) { Musik.stop() }
             }
             Musik.error?.let { Spacer(Modifier.height(10.dp)); Text("⚠ $it", color = RED, fontSize = 14.sp, maxLines = 2) }
@@ -376,6 +376,35 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 }
             }
         }
+    }
+}
+
+/** RiffBeat: eigene App nur fuer Musik (Flavor riffbeat). */
+@Composable
+fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
+    val first = remember { FocusRequester() }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    LaunchedEffect(Unit) { delay(400); runCatching { first.requestFocus() } }
+    Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.GraphicEq, null, tint = ACCENT, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("RiffBeat", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TXT, maxLines = 1)
+                Text("RiffOS", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
+            }
+            Spacer(Modifier.weight(1f))
+            Updater.available?.let { u ->
+                Btn("Update ${u.version}", icon = Icons.Rounded.SystemUpdate, primary = true, onClick = onSettings)
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(java.util.Date(now)), fontSize = 26.sp, color = TXT)
+            Spacer(Modifier.width(14.dp))
+            Btn("", icon = Icons.Rounded.Settings, onClick = onSettings)
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.weight(1f).fillMaxWidth()) { MusikScreen(prefs, m, first) }
     }
 }
 

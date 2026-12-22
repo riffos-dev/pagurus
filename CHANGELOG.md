@@ -1,5 +1,14 @@
 # Änderungen
 
+## RiffBeat 1.0.0 – Musik-Player für Google TV (BETA)
+- Neue eigene App „RiffBeat“ (de.pagurus.tv.riffbeat): nur der Musik-Player, startet direkt in Bibliothek/Radio,
+  spielt auf dem Fernseher bzw. Streamer selbst. Release-Tag `tv-riffbeat-<Version>`, Selbst-Update wie die
+  anderen TV-Apps.
+
+## TV-Apps 1.4.1 (BETA)
+- Der Reiter „Musik“ aus 1.4.0 ist wieder entfernt (Musik gibt es jetzt nur in RiffBeat). Bedienfeld in RiffBeat:
+  Cover kleiner neben dem Titel, Tasten in voller Breite darunter (war unten abgeschnitten).
+
 ## Pagurus Cloud 1.118.0 + TV-Apps 1.4.0 (BETA)
 - TV-Apps (Anzeige und Licht & Rollos): neuer Reiter „Musik“. Der Fernseher bzw. Google TV Streamer spielt selbst ab
   (Navidrome im Original, z. B. FLAC, und Radio): Bibliothek mit Wiedergabelisten, Alben, Künstlern, Zufallsmix und

@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
         val prefs = Prefs(this)
         prefs.applyExtras(intent)
         applyKeepOn(prefs.keepOn)
-        AlertService.start(this)
+        if (!BuildConfig.MUSIK) AlertService.start(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = BG, surface = BG, onSurface = TXT, primary = ACCENT)) {
                 Box(Modifier.fillMaxSize().background(BG)) { App(prefs, { applyKeepOn(it) }) }
@@ -154,7 +154,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         Prefs(this).applyExtras(intent)
-        AlertService.start(this)
+        if (!BuildConfig.MUSIK) AlertService.start(this)
     }
 
     private fun applyKeepOn(on: Boolean) {
@@ -221,7 +221,7 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, start
             Scr.CAMERA -> { BackHandler { scr = Scr.MAIN; camBell = false }; CameraScreen(prefs, camBell) { scr = Scr.MAIN; camBell = false } }
             Scr.FAVS -> FavEditScreen(m, back)
             Scr.ROOMS -> RoomSortScreen(m, back)
-            Scr.MAIN -> MainScreen(prefs, m, startTab,
+            Scr.MAIN -> if (BuildConfig.MUSIK) RiffBeatScreen(prefs, m) { scr = Scr.SETTINGS } else MainScreen(prefs, m, startTab,
                 onSettings = { scr = Scr.SETTINGS }, onCamera = { scr = Scr.CAMERA },
                 onFavs = { scr = Scr.FAVS }, onRooms = { scr = Scr.ROOMS }, openDetail = { detail = it.id })
         }
@@ -263,7 +263,6 @@ fun MainScreen(
     val tabs = buildList {
         add("fav" to "Favoriten"); add("rooms" to "Räume")
         if (covers.isNotEmpty()) add("covers" to "Rollos")
-        if (m.musik) add("musik" to "Musik")
         if (!BuildConfig.CONTROL) { add("overview" to "Übersicht"); add("temps" to "Temperaturen") }
     }
     var tab by remember { mutableStateOf(startTab ?: prefs.tabKey) }
