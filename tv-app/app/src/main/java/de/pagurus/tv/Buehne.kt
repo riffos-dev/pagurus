@@ -294,7 +294,13 @@ fun RiffStageHost(prefs: Prefs, content: @Composable (openStage: () -> Unit) -> 
             val mine = k in setOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
                 KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
             if (!mine) return@h false
-            if (e.action == KeyEvent.ACTION_DOWN) { if (e.repeatCount == 0) down = k; return@h true }
+            val dir = when (k) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
+            if (e.action == KeyEvent.ACTION_DOWN) {
+                if (e.repeatCount == 0) down = k
+                else if (dir != 0 && down == k) Musik.scrubStep(dir, e.repeatCount)      // halten = spulen
+                return@h true
+            }
+            if (e.action == KeyEvent.ACTION_UP && Musik.scrub >= 0) { Musik.scrubEnd(); down = 0; return@h true }
             if (e.action == KeyEvent.ACTION_UP && down == k) when (k) {
                 KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> stage = false
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (!Musik.radio) Musik.prev()
@@ -315,6 +321,8 @@ fun RiffStageHost(prefs: Prefs, content: @Composable (openStage: () -> Unit) -> 
             if (stage && Musik.count == 0) stage = false
         }
     }
+    // Loslassen verpasst (z. B. Fernbedienung weg): trotzdem an die gewaehlte Stelle springen
+    LaunchedEffect(Musik.scrub) { if (Musik.scrub >= 0) { delay(1500); Musik.scrubEnd() } }
     // Liste zu Ende oder Fehler -> zurueck zur Auswahl
     LaunchedEffect(Musik.ended, Musik.error) { if (Musik.ended || Musik.error != null) stage = false }
     val view = LocalView.current
@@ -345,6 +353,9 @@ private fun Stage(cover: Bitmap?, pal: Pal, mo: Motion, lastKey: Long) {
             delay(500)
         }
     }
+    val scrub = Musik.scrub
+    LaunchedEffect(scrub < 0) { if (scrub < 0) Musik.ctl?.let { pos = it.currentPosition } }
+    val shown = if (scrub >= 0) scrub else pos
     var hint by remember { mutableStateOf(true) }
     LaunchedEffect(lastKey) { hint = true; delay(6000); hint = false }
     val hintA by animateFloatAsState(if (hint) 1f else 0f, tween(800), label = "hint")
@@ -383,12 +394,13 @@ private fun Stage(cover: Bitmap?, pal: Pal, mo: Motion, lastKey: Long) {
             if (!Musik.radio && dur > 0) {
                 Spacer(Modifier.height(24.dp))
                 Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF))) {
-                    Box(Modifier.fillMaxWidth((pos.toFloat() / dur).coerceIn(0f, 1f)).fillMaxHeight()
+                    Box(Modifier.fillMaxWidth((shown.toFloat() / dur).coerceIn(0f, 1f)).fillMaxHeight()
                         .background(Brush.horizontalGradient(listOf(pal.b, lerp(pal.a, Color.White, 0.2f)))))
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    Text(fmt(pos), fontSize = 14.sp, color = Color(0xB3FFFFFF)); Spacer(Modifier.weight(1f))
+                    Text(fmt(shown), fontSize = if (scrub >= 0) 34.sp else 14.sp, fontWeight = if (scrub >= 0) FontWeight.Bold else FontWeight.Normal,
+                        color = if (scrub >= 0) Color.White else Color(0xB3FFFFFF)); Spacer(Modifier.weight(1f))
                     Text(fmt(dur), fontSize = 14.sp, color = Color(0xB3FFFFFF))
                 }
             }
@@ -401,7 +413,7 @@ private fun Stage(cover: Bitmap?, pal: Pal, mo: Motion, lastKey: Long) {
     Box(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp)) {
         Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(java.util.Date(now)),
             fontSize = 22.sp, color = Color(0xB3FFFFFF), modifier = Modifier.align(Alignment.TopEnd))
-        Text(if (Musik.radio) "OK: Pause   ·   Hoch/Runter: zur Auswahl" else "OK: Pause   ·   Links/Rechts: Titel   ·   Hoch/Runter: zur Auswahl",
+        Text(if (Musik.radio) "OK: Pause   ·   Hoch/Runter: zur Auswahl" else "OK: Pause   ·   Links/Rechts: Titel, halten: spulen   ·   Hoch/Runter: zur Auswahl",
             fontSize = 13.sp, color = Color(0xB3FFFFFF), modifier = Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = hintA })
     }
 }

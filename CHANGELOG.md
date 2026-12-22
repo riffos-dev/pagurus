@@ -1,5 +1,9 @@
 # Änderungen
 
+## RiffBeat 1.1.5 (BETA)
+- Bühne: Links/Rechts halten spult (wird schneller, je länger man hält, die Zeit steht groß dabei), beim Loslassen
+  geht es an der Stelle weiter. Kurz drücken wechselt wie bisher den Titel.
+
 ## RiffBeat 1.1.4, TV-Apps 1.4.2 (BETA)
 - Anmeldung und andere Eingabefelder: Die Pfeiltasten springen jetzt über die Felder, die Tastatur öffnet erst mit OK.
   Hoch/Runter, „Weiter“ und Zurück verlassen die Eingabe. Vorher hing man in den Feldern fest.
