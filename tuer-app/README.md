@@ -26,6 +26,7 @@ die App keinen Schlüssel (`-`). Ohne Bindung den Schlüssel aus der Tafel-Adres
 - Klingel: Tür-Gong über den Wecker-Kanal, Lautstärke `laut` (Standard 80 %) und Anzahl `gongs` (Standard 2).
 - 5× auf die Uhr tippen → Admin-PIN → Einstellungen, Neu laden, Kiosk beenden, Android-Einstellungen.
 - Radio (Cloud ab 1.93.0, Tafel-Einstellung *Radio*): Seite 📻 Radio in der Leiste, Ton über Bluetooth-Lautsprecher.
+  Senderliste, Lautstärken und Abschaltzeit: ab Cloud 1.119.0 unter *Multimedia* oder am Tablet über ⚙.
   Koppeln: Radio → 🔵 Bluetooth (oder Admin-Menü → „Bluetooth-Lautsprecher koppeln“), Lautsprecher in den Koppelmodus.
 - Seitenparameter: `…/tuer?dim=90&ring=90&frame=600` (Sekunden bis dunkel, Klingelanzeige, Bildabstand in ms).
 

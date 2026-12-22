@@ -92,7 +92,7 @@ def _nd_params(c):
 def _nd_url(path, **kw):
     c = cfg()
     if not (c["nd_url"] and c["nd_user"] and c["nd_pass"]):
-        raise NdError("Navidrome ist nicht eingerichtet (Einstellungen → Geräte → Musik)")
+        raise NdError("Navidrome ist nicht eingerichtet (Multimedia → Musikquellen)")
     p = _nd_params(c)
     p.update({k: v for k, v in kw.items() if v is not None})
     return c["nd_url"].rstrip("/") + "/rest/" + path + "?" + urllib.parse.urlencode(p)
@@ -361,6 +361,14 @@ def _tab_cmd(tid, c):
         x["c"] = (x["c"] + [c])[-5:]          # door_state traegt die Befehle -> Hash aendert sich -> Long-Poll kommt
 
 
+def _tab_max(tid):
+    """Hoechste Lautstaerke des Tablets (Multimedia → Geraete)."""
+    import panel
+    import radio
+    r = q("SELECT * FROM panels WHERE id=?", (int(tid.split("-", 1)[1]),), one=True)
+    return radio.view(panel.inner_cfg(r) if r else {})["vm"]
+
+
 def tab_cmds(pid):
     """Fuer door_state: Befehle an diese Tafel (tuer.html fuehrt die mit k > zuletzt ausgefuehrt aus)."""
     x = CMD.get(pid)
@@ -554,7 +562,7 @@ def now(tid):
             o.update(src="Radio", t=p["radio"].get("n") or "Radio", cover=_img_key(p["radio"].get("i") or ""))
     elif tid.startswith("tafel-"):
         r = TAB.get(tid) or {}
-        o.update(online=time.time() - r.get("at", 0) < 90, power=True, vol=r.get("vol"), vmax=100, mute=False,
+        o.update(online=time.time() - r.get("at", 0) < 90, power=True, vol=r.get("vol"), vmax=_tab_max(tid), mute=False,
                  input="", inputs=[], step=5, bt=r.get("bt") or "")
         s0 = r.get("state") or "aus"
         o["state"] = {"laeuft": "play", "verbindet": "play", "pause": "pause", "fehler": "stop", "ende": "stop"}.get(s0, "stop")
@@ -608,11 +616,15 @@ def radio_list(pnl):
 
 
 # ======================= Bedienung =======================
-def act(pnl, a, v=None, extra=None):
+def act(pnl, a, v=None, extra=None, tid=None):
+    """tid: Ziel vorgeben (Reiter Multimedia), sonst das an der Tafel gewaehlte."""
     extra = extra or {}
     if a == "target":
         return select(pnl["id"], str(v))
-    tid, _ = selected(pnl["id"])
+    if tid is None:
+        tid, _ = selected(pnl["id"])
+    elif not any(x["id"] == tid for x in targets()):
+        raise ValueError("Unbekanntes Ziel")
     if not tid:
         raise ValueError("Kein Ziel – Denon einbinden oder an einer Tafel Radio einschalten")
     p = _pl(tid)
@@ -667,10 +679,11 @@ def act(pnl, a, v=None, extra=None):
                 cast.stop(ip)
         else:
             r = TAB.setdefault(tid, {})
+            top = _tab_max(tid)
             if a == "vol":
-                r["vol"] = max(0, min(100, int(v)))
+                r["vol"] = max(0, min(top, int(v)))
             elif a == "step":
-                r["vol"] = max(0, min(100, int(r.get("vol") or 50) + (5 if int(v) > 0 else -5)))
+                r["vol"] = max(0, min(top, int(r.get("vol") or 50) + (5 if int(v) > 0 else -5)))
             else:
                 return bump()
             _tab_cmd(tid, {"a": "vol", "v": r["vol"]})
@@ -865,9 +878,11 @@ def listing(pnl, kind, id_="", text="", off=0):
 # ======================= TV-App (Player auf dem Fernseher selbst) =======================
 # Die Google-TV-App spielt selbst ab (ExoPlayer) und holt hier nur Listen und Titel-Adressen (Anmeldung ueber /api).
 def tv_panel(ip=""):
-    """Gedachte Tafel fuer die TV-App: Senderliste der ersten Tafel mit eigener Liste, sonst die Grundliste."""
+    """Gedachte Tafel fuer die TV-App: gemeinsame Senderliste (Multimedia). Ist dort noch nichts eingetragen, die
+    der ersten Tafel mit eigener Liste, sonst die Grundliste."""
+    import radio
     cfg = "{}"
-    for r in q("SELECT kind, cfg FROM panels ORDER BY id"):
+    for r in [] if radio.common_set() else q("SELECT kind, cfg FROM panels ORDER BY id"):
         try:
             c = json.loads(r["cfg"]) if r["cfg"] and (r["kind"] or "") != "aussen" else {}
         except ValueError:
@@ -1142,6 +1157,48 @@ def start():
     atv.on_change = bump
     if ENABLED:
         threading.Thread(target=_loop, daemon=True).start()
+
+
+# ======================= Reiter Multimedia =======================
+def multimedia():
+    """Alles fuer den Reiter: gemeinsame Senderliste, Geraete mit ihren Radio-Einstellungen, Ziele mit Zustand."""
+    import panel
+    import radio
+    devs, sel = [], cfg()["sel"]
+    for p in q("SELECT * FROM panels ORDER BY name"):
+        if (p["kind"] or "") == "aussen":
+            continue
+        c = panel.inner_cfg(p) or {}
+        remote = str(p["id"]) in sel and not c.get("radio")
+        devs.append({"id": p["id"], "n": p["name"], "radio": bool(c.get("radio")), "remote": remote,
+                     "sender": c.get("sender") or [], "seen": panel.SEEN.get(p["id"], 0), **radio.view(c)})
+    tgs = []
+    for t in targets() if ENABLED else []:
+        try:
+            n = now(t["id"])
+        except Exception as e:
+            n = {"id": t["id"], "state": "stop", "err": str(e)[:160]}
+        p = _pl(t["id"])
+        n["url"] = (TAB.get(t["id"]) or {}).get("url") or "" if t["id"].startswith("tafel-") else \
+            ((p["radio"] or {}).get("u") or "" if p["mode"] == "radio" else "")
+        n.pop("inputs", None)
+        tgs.append({**t, "now": n})
+    return {"sender": radio.common(), "standard": not radio.common_set(), "log": radio.log(), "devices": devs,
+            "targets": tgs, "musik": ENABLED}
+
+
+def mm_play(tid, u):
+    """Sender (Adresse aus einer der Listen) auf einem Ziel starten."""
+    import radio
+    if not any(x["id"] == tid for x in targets()):
+        raise ValueError("Unbekanntes Ziel")
+    lst = radio.common()
+    if tid.startswith("tafel-"):
+        lst = radio.sender(radio._panel(int(tid[6:]))[1]) + lst
+    s = next((x for x in lst if x["u"] == u), None)
+    if not s:
+        raise ValueError("Der Sender steht nicht mehr in der Liste")
+    play_radio(tid, s)
 
 
 # ======================= Einstellungen =======================

@@ -51,6 +51,8 @@ tr.ack{color:var(--m)}.scroll{overflow-x:auto}
 .kind.overpower,.kind.overtemp,.kind.offline,.kind.fridge{background:#5a1d1d}.kind.online,.kind.reset,.kind.finished{background:#1d4a2a}.kind.reminder{background:#4d3b10}
 #login{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:20}
 #login .card{width:320px}
+.mmp,.mms{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--b)}.mmp:first-child,.mms:first-child{border-top:0}.mmp.off{opacity:.6}.mmn{width:190px;flex:none}.mmx{flex:1;min-width:0}.mmx>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mmc{gap:6px;flex-wrap:nowrap}.mmc select{width:170px}.mmc input{width:110px}.mmv{min-width:22px;text-align:right}.mmi{width:34px;height:34px;border-radius:6px;background:var(--b);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}.mmi img{width:100%;height:100%;object-fit:contain}#mm_d select{width:auto}
+@media(max-width:700px){.mmp{flex-wrap:wrap}.mmn{width:auto;flex:1}.mmp .mmx{flex:1 1 100%;order:3}.mmc{order:4;width:100%}.mmc select{flex:1;width:auto;min-width:0}}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:6px;display:none;color:#fff;background:var(--e);z-index:30;max-width:90vw}
 #toast.ok{background:var(--on)}
 .empty{color:var(--m);padding:24px;text-align:center}
@@ -187,6 +189,31 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 <div class="l" style="margin-top:8px">Linie = Mittelwert, Fläche = Bereich zwischen kleinstem und größtem Wert. Mit der Maus einen Bereich ziehen zum Vergrößern. Verbrauch in kWh pro Tag/Monat: Reiter <a class="lk" onclick="goTab('en')">Energie</a>.</div>
 <div class="scroll" style="margin-top:12px"><table id="vl_tab"></table></div></div>
 <div class="card admin-only"><h2>Aufzeichnung</h2><div id="vl_cfgb" class="l">…</div></div>
+</section>
+
+<section class="tab" id="mm">
+<div class="card"><h2>Wiedergabe</h2><div id="mm_t"></div></div>
+<div class="card"><div class="row sp"><h2 style="margin:0">Radiosender</h2><div class="row"><label class="l">Liste</label><select id="mm_l" onchange="MML=this.value;mmList()"></select></div></div>
+<p class="l" id="mm_li"></p>
+<div id="mm_s"></div>
+<div class="row user-only" style="margin-top:10px;gap:6px"><button class="bt" onclick="mmSearchDlg()">Sender suchen</button><button class="bt g" onclick="mmEditDlg()">Adresse eintragen</button><button class="bt g" onclick="mmTextDlg()">Als Text bearbeiten</button></div></div>
+<div class="card"><h2>Geräte</h2><p class="l">Gilt sofort auf dem Gerät. Dort lässt sich alles ebenso ändern (Seite Radio → ⚙, ＋ Sender, ✎ Bearbeiten), die Änderung steht dann hier.</p><div class="scroll"><table id="mm_d"></table></div></div>
+<div class="card"><h2>Letzte Änderungen</h2><div class="scroll"><table id="mm_g"></table></div></div>
+<div class="card admin-only" id="mu_card"><div class="row sp"><h2 style="margin:0">Musikquellen und Abspielgeräte</h2><span id="mu_st" class="l"></span></div>
+<p class="l">Das 7"-Display <b>RiffOS Musik</b> (ESP32-8048S070) spielt Musik aus <b>Navidrome</b>, Internetradio und HEOS-Favoriten auf dem Denon-Receiver oder auf Tablets mit Radio-Seite (Türspion-App). Das Display braucht eine Wandtafel mit „Schalten erlaubt“, die unter <b>Gerät</b> an das Display gebunden ist (wie beim Türspion). Radiosender kommen aus der gemeinsamen Senderliste oben (oder einer eigenen Liste dieser Tafel).</p>
+<div class="f"><label>Navidrome-Adresse</label><input id="mu_u" placeholder="http://192.168.5.116:4533">
+<label>Benutzer</label><input id="mu_n" autocomplete="off">
+<label>Passwort</label><input id="mu_p" type="password" autocomplete="new-password" placeholder="leer = unverändert"></div>
+<div class="row" style="margin-top:8px"><button class="bt g" onclick="muSave()">Speichern</button><button class="bt g s" onclick="muTest()">Verbindung testen</button></div>
+<div class="f" style="margin-top:10px"><label>Google Cast (Chromecast, Google TV Streamer, Nest) – je Zeile „Name | IP“</label><textarea id="mu_c" rows="3" placeholder="Esszimmer | 192.168.5.50"></textarea>
+<label>Suchen in Netzen</label><input id="mu_cn" value="192.168.3, 192.168.5"></div>
+<div class="row" style="margin-top:8px"><button class="bt g" onclick="muCast()">Cast-Geräte speichern</button><button class="bt g s" onclick="muScan()">Suchen</button></div>
+<div id="mu_cs" class="l" style="margin-top:6px"></div>
+<div id="mu_atv" style="margin-top:8px"></div>
+<div class="f" style="margin-top:10px"><label>Netzwerkplayer UPnP/DLNA (Raspberry Pi mit moOde/Volumio, WiiM …, spielt FLAC im Original) – je Zeile „Name | IP“</label><textarea id="mu_d" rows="2" placeholder="Wohnzimmer Pi | 192.168.5.60"></textarea></div>
+<div class="row" style="margin-top:8px"><button class="bt g" onclick="muUp()">Player speichern</button><button class="bt g s" onclick="muUpScan()">Suchen</button></div>
+<div id="mu_ds" class="l" style="margin-top:6px"></div>
+<div id="mu_t" class="l" style="margin-top:8px"></div></div>
 </section>
 
 <section class="tab" id="rl">
@@ -613,22 +640,6 @@ In der FRITZ!Box unter <b>System → FRITZ!Box-Benutzer</b> einen Benutzer mit d
 <div class="row" style="margin-top:8px"><button class="bt g" onclick="dnSave()">Speichern</button><button class="bt g s" onclick="run(loadDn)">Neu laden</button></div>
 <div class="scroll"><table id="dntab" style="margin-top:8px"></table></div></div>
 
-<div data-sg="dev" class="card admin-only" id="mu_card"><div class="row sp"><h2 style="margin:0">Musik-Fernbedienung</h2><span id="mu_st" class="l"></span></div>
-<p class="l">Das 7"-Display <b>RiffOS Musik</b> (ESP32-8048S070) spielt Musik aus <b>Navidrome</b>, Internetradio und HEOS-Favoriten auf dem Denon-Receiver oder auf Tablets mit Radio-Seite (Türspion-App). Das Display braucht eine Wandtafel mit „Schalten erlaubt“, die unter <b>Gerät</b> an das Display gebunden ist (wie beim Türspion). Radiosender kommen aus der Senderliste dieser Tafel.</p>
-<div class="f"><label>Navidrome-Adresse</label><input id="mu_u" placeholder="http://192.168.5.116:4533">
-<label>Benutzer</label><input id="mu_n" autocomplete="off">
-<label>Passwort</label><input id="mu_p" type="password" autocomplete="new-password" placeholder="leer = unverändert"></div>
-<div class="row" style="margin-top:8px"><button class="bt g" onclick="muSave()">Speichern</button><button class="bt g s" onclick="muTest()">Verbindung testen</button></div>
-<div class="f" style="margin-top:10px"><label>Google Cast (Chromecast, Google TV Streamer, Nest) – je Zeile „Name | IP“</label><textarea id="mu_c" rows="3" placeholder="Esszimmer | 192.168.5.50"></textarea>
-<label>Suchen in Netzen</label><input id="mu_cn" value="192.168.3, 192.168.5"></div>
-<div class="row" style="margin-top:8px"><button class="bt g" onclick="muCast()">Cast-Geräte speichern</button><button class="bt g s" onclick="muScan()">Suchen</button></div>
-<div id="mu_cs" class="l" style="margin-top:6px"></div>
-<div id="mu_atv" style="margin-top:8px"></div>
-<div class="f" style="margin-top:10px"><label>Netzwerkplayer UPnP/DLNA (Raspberry Pi mit moOde/Volumio, WiiM …, spielt FLAC im Original) – je Zeile „Name | IP“</label><textarea id="mu_d" rows="2" placeholder="Wohnzimmer Pi | 192.168.5.60"></textarea></div>
-<div class="row" style="margin-top:8px"><button class="bt g" onclick="muUp()">Player speichern</button><button class="bt g s" onclick="muUpScan()">Suchen</button></div>
-<div id="mu_ds" class="l" style="margin-top:6px"></div>
-<div id="mu_t" class="l" style="margin-top:8px"></div></div>
-
 <div data-sg="dev" class="card admin-only" id="wz_card"><div class="row sp"><h2 style="margin:0">WiZ-Lampen und -Steckdosen</h2><span id="wz_st" class="l"></span></div>
 <p class="l">WiZ-Lampen (Farbe, Weißton, dimmbar) und -Steckdosen lokal per WLAN steuern, ohne WiZ-Cloud: an/aus, Helligkeit, Farbe, Weißton, Szenen – auch in Regeln, Szenen, Zeitplänen und über Matter (Alexa, Google, Apple).
 Vorher in der WiZ-App unter <b>Einstellungen → Sicherheit</b> <b>„Lokal zulassen“</b> (ältere App: „Lokale Kommunikation zulassen“) und <b>„Alle Steuerungen zulassen“</b> einschalten.</p>
@@ -774,7 +785,7 @@ const hm=t=>new Date(t*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'
 const devName=id=>{const d=DEVS.find(x=>x.id==id);return d?(d.name||d.id):id};
 const devUrl=d=>d.web||`http://${d.ip}/`;   // hinter Shelly-Range-Extender: Portweiterleitung am Extender
 // Navigation: Hauptbereiche, darunter Unterreiter; Bereiche ohne Inhalt werden ausgeblendet
-const NAV=[{t:'dv',n:'Geräte'},{g:'rol',n:'Rollos',ts:['rl','sh']},{g:'kli',n:'Klima',ts:['kl','hz']},{g:'hh',n:'Haushalt',ts:['wa','kg']},{t:'en',n:'Energie'},{t:'vl',n:'Verlauf'},{t:'km',n:'Kameras'},{g:'aut',n:'Automatik',ts:['au','an','sc']},{t:'al',n:'Meldungen'},{t:'se',n:'Einstellungen'}];
+const NAV=[{t:'dv',n:'Geräte'},{g:'rol',n:'Rollos',ts:['rl','sh']},{g:'kli',n:'Klima',ts:['kl','hz']},{g:'hh',n:'Haushalt',ts:['wa','kg']},{t:'en',n:'Energie'},{t:'vl',n:'Verlauf'},{t:'km',n:'Kameras'},{t:'mm',n:'Multimedia'},{g:'aut',n:'Automatik',ts:['au','an','sc']},{t:'al',n:'Meldungen'},{t:'se',n:'Einstellungen'}];
 const TN={rl:'Rollos',kl:'Heizen/Kühlen',hz:'Warmwasser',sh:'Beschattung',wa:'Wäsche',kg:'Kühlgeräte',au:'Regeln & Zeitpläne',an:'Anwesenheit',sc:'Scripte'};
 let USED=null,NAV_ALL=false,CV_IN_DEVS=true,NAVSIG='',GLAST={};
 function tabOn(t){if(t=='sc')return isAdmin();if(NAV_ALL||!USED||!(t in USED))return true;return !!USED[t]||t==TAB}
@@ -1875,7 +1886,7 @@ const po=s.portal||{};$('po_url').value=po.url||'';$('po_tok').placeholder=po.to
 $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">verbunden</span> · zuletzt ${ago(po.last)}${po.active?' · Portal gerade offen':''}`:po.ok===false?`<span style="color:var(--e)">Fehler: ${esc(po.err)}</span>`:'wird verbunden …';
 if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadOrph(),loadDn(),loadMu(),loadNt(),loadFl(),loadDr(),loadWg(),loadUp(),loadMc(),loadTvg(),loadBn(),loadVo(),loadZb(),loadRf()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadOrph(),loadDn(),loadNt(),loadFl(),loadDr(),loadWg(),loadUp(),loadMc(),loadTvg(),loadBn(),loadVo(),loadZb(),loadRf()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -1904,8 +1915,7 @@ return `<div class="pnh">${f('pn_hww','Warmwasser-Logik IP',h.ww_ip)}${f('pn_hws
 <div class="row" style="margin-top:3px"><select id="pn_wd" style="flex:1;min-width:0;width:auto">${DEVS.filter(d=>!d.id.includes('~')&&d.comp!='camera:0').map(d=>`<option value="${esc(d.id)}">${esc(d.name||d.id)}${d.room?' · '+esc(d.room):''}</option>`).join('')}</select>
 <select id="pn_wi" style="width:auto">${[0,1,2,3].map(i=>`<option value="input:${i}">Eingang ${i+1}</option>`).join('')}</select><a class="lk" onclick="pnWk(1)">hinzufügen</a></div></div>
 <label class="pnck"><input type="checkbox" id="pn_radio" ${(p.cfg||{}).radio?'checked':''} style="width:auto" onchange="$('pn_rdw').style.display=this.checked?'':'none'"> Radio – Seite „Radio“ mit Senderliste; spielt über die Türspion-App auf dem Tablet bzw. einem gekoppelten Bluetooth-Lautsprecher</label>
-<div id="pn_rdw" style="${(p.cfg||{}).radio?'':'display:none'}"><textarea id="pn_snd" rows="5" placeholder="Leer = Grundliste (NDR 2, NDR 1, ffn, Deutschlandfunk …). Je Zeile: Name | Stream-Adresse">${esc(((p.cfg||{}).sender||[]).map(x=>x.n+' | '+x.u).join('\n'))}</textarea>
-<div class="l" style="font-size:12px;margin:2px 0 4px">Sender lassen sich auch am Tablet suchen und hinzufügen (Radio → ＋ Sender). Lautsprecher koppeln: Radio → Bluetooth. Braucht Türspion-App ab 1.3.0 und Haussteuerung oder Heizung &amp; Bad.</div></div></div>
+<div id="pn_rdw" style="${(p.cfg||{}).radio?'':'display:none'}"><div class="l" style="font-size:12px;margin:2px 0 4px">Senderliste, Lautstärken und Abschaltzeit: Reiter <a class="lk" onclick="closeDlg();goTab('mm')">Multimedia</a>. Lautsprecher koppeln: am Tablet Radio → Bluetooth. Braucht Türspion-App ab 1.3.0 und Haussteuerung oder Heizung &amp; Bad.</div></div></div>
 <div id="pn_aus" style="${p.kind=='aussen'?'':'display:none'}"><div class="l" style="font-size:12px;margin:4px 0">Draußen (z. B. hinter Plexiglas): Begrüßung, nach dem Klingeln „Bitte warten“, dann die Nachricht, die drinnen an einer Station angetippt wird. Bekommt jede Klingel. Gleiche Türspion-App, Adresse …/tuer.</div>
 <input id="pn_aw" placeholder="Begrüßung: Herzlich willkommen" value="${esc((p.cfg||{}).welcome||'')}" style="margin-bottom:4px">
 <input id="pn_as" placeholder="Zeile darunter: Bitte klingeln" value="${esc((p.cfg||{}).sub||'')}" style="margin-bottom:4px">
@@ -1932,7 +1942,7 @@ ${rooms.map(r=>`<div style="break-inside:avoid;margin-bottom:8px"><b>${r?esc(r):
 function pnSave(id){const tiles=[...document.querySelectorAll('.pn_t:checked')].map(c=>c.value);
 const b=$('pn_b').value=='ip'?$('pn_ip').value.trim():$('pn_b').value;
 run(async()=>{await api('panels',{method:'POST',body:{id:id||undefined,name:$('pn_n').value,control:$('pn_c').checked,tiles,bind:b,new_token:$('pn_k')?$('pn_k').checked:false,pin:$('pn_pin').value.trim(),pin_clear:$('pn_pc')?$('pn_pc').checked:false,
- kind:$('pn_kind').value,cfg:{welcome:$('pn_aw').value,sub:$('pn_as').value,wait:$('pn_at').value,msgs:$('pn_am').value,show_s:$('pn_ad').value,talk:$('pn_atk').checked,haus:$('pn_hs').checked,post:$('pn_post').checked,bad:$('pn_bad').checked,notuer:$('pn_nt').checked,radio:$('pn_radio').checked,sender_text:$('pn_snd').value,wake:JSON.parse($('pn_wk').dataset.v||'[]'),
+ kind:$('pn_kind').value,cfg:{welcome:$('pn_aw').value,sub:$('pn_as').value,wait:$('pn_at').value,msgs:$('pn_am').value,show_s:$('pn_ad').value,talk:$('pn_atk').checked,haus:$('pn_hs').checked,post:$('pn_post').checked,bad:$('pn_bad').checked,notuer:$('pn_nt').checked,radio:$('pn_radio').checked,wake:JSON.parse($('pn_wk').dataset.v||'[]'),
  heiz:{ww_ip:$('pn_hww').value.trim(),ww_sid:$('pn_hws').value.trim(),zirk_ip:$('pn_hzi').value.trim(),zirk_tid:$('pn_hzt').value.trim(),hl_ip:$('pn_hhl').value.trim(),hl_name:$('pn_hhn').value.trim()}}}});closeDlg();await loadPanels()},'Gespeichert')}
 function pnWk(add,del){const el=$('pn_wk');let v=JSON.parse(el.dataset.v||'[]');
  if(add){const k=$('pn_wd').value+'|'+$('pn_wi').value;if($('pn_wd').value&&!v.includes(k))v.push(k)}if(del!=null)v.splice(del,1);el.dataset.v=JSON.stringify(v);
@@ -2000,7 +2010,7 @@ $('hs').textContent=(i.mqtt?'Broker verbunden':'⚠ Broker nicht verbunden')+' �
 $('bk').textContent=(i.broker||location.hostname)+':1883';{const b=i.broker||location.hostname;if(!$('g2_br').value)$('g2_br').value=b;if(!$('g2_net').value&&/^\d+\.\d+\.\d+\.\d+$/.test(b))$('g2_net').value=b.replace(/\.\d+$/,'.0/24')}$('me').textContent=ME.open?'Ohne Anmeldung (keine Benutzer angelegt)':'Angemeldet als '+ME.name;$('lo').style.display=ME.open?'none':'';renderNav()}
 let busy=false;
 async function refresh(force){if(busy&&!force)return;busy=true;try{await loadInfo();await loadDevs();await loadAl();
-if(TAB=='km')await loadCams(force);if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='vl')await loadVl(force);if(TAB=='au'&&force)await loadAuto();if(TAB=='an')await loadAn(force);if(TAB=='sh')await loadShade();if(TAB=='rl')await loadRl(force);if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
+if(TAB=='km')await loadCams(force);if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='vl')await loadVl(force);if(TAB=='au'&&force)await loadAuto();if(TAB=='an')await loadAn(force);if(TAB=='sh')await loadShade();if(TAB=='rl')await loadRl(force);if(TAB=='mm')await loadMm(force);if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
 refresh(true);setInterval(()=>{if(!$('dlg').open&&!document.hidden)refresh()},5000);
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
@@ -2926,6 +2936,50 @@ if(s.output&&h&&!h.err){o+=`<div class="row" style="gap:8px;margin-top:8px;align
 return o}
 function dnSet(id,b){run(async()=>{await api('denon/'+encodeURIComponent(id)+'/set',{method:'POST',body:b});await loadDevs()})}
 async function dnFav(id,el){if(el.dataset.ok)return;el.dataset.ok=1;try{const r=await api('denon/'+encodeURIComponent(id)+'/favorites');el.innerHTML='<option value="">HEOS-Favorit …</option>'+r.favorites.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join('')}catch(e){el.dataset.ok='';toast(e.message||String(e))}}
+// ---------- Multimedia: Radio-Senderlisten, Geräte-Einstellungen, Wiedergabe (radio.py, musik.py) ----------
+let MM=null,MML='',MMR=[],MMSIG={};
+async function loadMm(force){MM=await api('multimedia');mmShow(force);if(force&&isAdmin())await loadMu()}
+function mmPut(id,html,force){const e=$(id);if(!force&&(MMSIG[id]==html||e.contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName)))return false;MMSIG[id]=html;e.innerHTML=html;return true}
+function mmShow(force){const sel=[['','Gemeinsame Liste'],...MM.devices.filter(d=>d.own).map(d=>[String(d.id),'Eigene Liste: '+d.n])];if(!sel.some(x=>x[0]==MML))MML='';
+ mmPut('mm_l',sel.map(x=>`<option value="${x[0]}">${esc(x[1])}</option>`).join(''),force);$('mm_l').value=MML;
+ mmPlayers(force);mmList(force);mmDevs(force);
+ mmPut('mm_g',MM.log.length?MM.log.slice(0,10).map(x=>`<tr><td style="white-space:nowrap">${dt(x.ts)}</td><td>${esc(x.who)}</td><td>${esc(x.what)}</td></tr>`).join(''):'<tr><td class="empty">Noch keine Änderung.</td></tr>',force)}
+const mmLst=()=>MML?(MM.devices.find(d=>d.id==MML)||{}).sender||[]:MM.sender;
+const mmIc=x=>`<span class="mmi">${x&&x.i?`<img src="${esc(x.i)}" alt="" loading="lazy" onerror="this.replaceWith('📻')">`:'📻'}</span>`;
+function mmTgtList(t){const d=t.k=='tafel'?MM.devices.find(x=>'tafel-'+x.id==t.id):null;return d&&d.own?d.sender:MM.sender}
+function mmPlayers(force){const N={denon:'Receiver',cast:'Google Cast',upnp:'Netzwerkplayer',tafel:'Tablet'},S={play:'läuft',pause:'angehalten',stop:'aus',off:'Standby',input:'anderer Eingang'};
+ if(!MM.musik){mmPut('mm_t','<div class="empty">Das Plugin „Musik-Fernbedienung“ ist aus (Einstellungen → Plugins) – Bedienung von hier geht nur damit. Senderlisten und Geräte-Einstellungen wirken trotzdem.</div>',force);return}
+ mmPut('mm_t',MM.targets.length?MM.targets.map((t,i)=>{const n=t.now||{},L=mmTgtList(t),act=n.state=='play'||n.state=='pause',title=act||n.state=='input'?[n.t,n.a].filter(Boolean).join(' – '):'';
+ return `<div class="mmp${t.on?'':' off'}"><div class="mmn"><b>${esc(t.n)}</b><div class="l">${N[t.k]||''}${t.r?' · '+esc(t.r):''}${t.bt?' · 🔵 '+esc(t.bt):''}${t.on?'':' · nicht erreichbar'}</div></div>
+ <div class="mmx"><div>${esc(title||S[n.state]||'aus')}</div><div class="l">${n.err?`<span style="color:var(--e)">${esc(n.err)}</span>`:act?S[n.state]+(n.src?' · '+esc(n.src):''):'&nbsp;'}</div></div>
+ <div class="row user-only mmc"><select aria-label="Sender" onchange="if(this.value)mmDo(${i},{u:this.value})"><option value="">Sender starten …</option>${L.map(x=>`<option value="${esc(x.u)}"${act&&x.u==n.url?' selected':''}>${esc(x.n)}</option>`).join('')}</select>
+ <button class="bt g s" title="${n.state=='play'?'Pause':'Weiter abspielen'}" onclick="mmDo(${i},{a:'${n.state=='play'?'pause':'play'}'})">${n.state=='play'?'⏸':'▶'}</button><button class="bt g s" title="Stopp" onclick="mmDo(${i},{a:'stop'})">⏹</button>
+ <input type="range" aria-label="Lautstärke" min="0" max="${n.vmax||100}" value="${n.vol??0}" onchange="this.blur();mmDo(${i},{a:'vol',v:+this.value})"><span class="l mmv">${n.vol??'–'}</span></div></div>`}).join(''):'<div class="empty">Noch kein Abspielgerät. Radio bei einem Tablet einschalten (unten unter Geräte) oder Receiver, Cast-Gerät bzw. Netzwerkplayer einrichten.</div>',force)}
+function mmDo(i,b){const id=MM.targets[i].id;run(async()=>{MM=await api('multimedia/play',{method:'POST',body:{id,...b}});if(document.activeElement)document.activeElement.blur();mmShow(true)})}
+function mmList(force){const L=mmLst(),d=MML&&MM.devices.find(x=>x.id==MML);const use=MM.devices.filter(x=>!x.own&&(x.radio||x.remote)).map(x=>esc(x.n));
+ $('mm_li').innerHTML=d?`Gilt nur für <b>${esc(d.n)}</b>. <a class="lk admin-only" onclick="mmAdopt(${d.id})">Als gemeinsame Liste übernehmen</a>`:`Gilt für RiffBeat und alle Geräte ohne eigene Liste${use.length?': '+use.join(', '):''}.${MM.standard?' Zurzeit ist das die mitgelieferte Grundliste.':''}`;
+ mmPut('mm_s',L.map((x,i)=>`<div class="mms">${mmIc(x)}<div class="mmx"><b>${esc(x.n)}</b><div class="l">${esc(x.u)}</div></div><div class="row user-only" style="gap:4px;flex-wrap:nowrap"><button class="bt g s" title="Nach oben" ${i?'':'disabled'} onclick="mmOp({op:'move',u:mmLst()[${i}].u,d:-1})">↑</button><button class="bt g s" title="Nach unten" ${i<L.length-1?'':'disabled'} onclick="mmOp({op:'move',u:mmLst()[${i}].u,d:1})">↓</button><button class="bt g s" title="Bearbeiten" onclick="mmEditDlg(${i})">✎</button><button class="bt g s" title="Entfernen" onclick="mmDel(${i})">✕</button></div></div>`).join(''),force)}
+async function mmSend(b){MM=await api('multimedia/sender',{method:'POST',body:{panel:MML||undefined,...b}});mmShow(true)}
+function mmOp(b){run(()=>mmSend(b))}
+function mmDel(i){const x=mmLst()[i];if(confirm(`„${x.n}“ aus der Liste entfernen?`))mmOp({op:'del',u:x.u})}
+function mmEditDlg(i){const x=i==null?null:mmLst()[i];dlg(`<h2>${x?'Sender bearbeiten':'Sender eintragen'}</h2><div class="f"><label>Name</label><input id="mm_en" value="${esc(x?x.n:'')}"><label>Stream-Adresse</label><input id="mm_eu" placeholder="https://…/stream.mp3" value="${esc(x?x.u:'')}"></div>
+<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" id="mm_eb">Speichern</button></div>`);
+ $('mm_eb').addEventListener('click',()=>run(async()=>{const n=$('mm_en').value.trim(),u=$('mm_eu').value.trim();await mmSend(x?{op:'edit',u:x.u,n,nu:u}:{op:'add',n,u});closeDlg()},'Gespeichert'))}
+function mmTextDlg(){dlg(`<h2>Senderliste als Text</h2><p class="l">Je Zeile: Name | Stream-Adresse.${MML?'':' Leer = mitgelieferte Grundliste.'}</p><textarea id="mm_tx" rows="16" style="width:100%">${esc(mmLst().map(x=>x.n+' | '+x.u).join('\n'))}</textarea>
+<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="run(async()=>{await mmSend({op:'text',text:$('mm_tx').value});closeDlg()},'Gespeichert')">Speichern</button></div>`)}
+function mmSearchDlg(){dlg(`<h2>Sender suchen</h2><div class="row"><input id="mm_q" style="flex:1" placeholder="z. B. NDR, ffn, Jazz" onkeydown="if(event.key=='Enter')mmSearch()"><button class="bt" onclick="mmSearch()">Suchen</button></div><div id="mm_r" style="margin-top:10px"></div>
+<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="bt g" onclick="closeDlg()">Fertig</button></div>`)}
+function mmSearch(){run(async()=>{const t=$('mm_q').value.trim();if(t.length<2)return;$('mm_r').innerHTML='<div class="empty">Suche …</div>';
+ try{MMR=(await api('multimedia/search?q='+encodeURIComponent(t))).list}catch(e){$('mm_r').innerHTML='';throw e}mmRes()})}
+function mmRes(){$('mm_r').innerHTML=MMR.length?MMR.map((x,i)=>`<div class="mms">${mmIc(x)}<div class="mmx"><b>${esc(x.n)}</b><div class="l">${esc([x.c,x.t,x.k].filter(Boolean).join(' · '))}</div></div>${mmLst().some(s=>s.u==x.u)?'<span class="tag g">in der Liste</span>':`<button class="bt g s" onclick="run(async()=>{const x=MMR[${i}];await mmSend({op:'add',n:x.n,u:x.u,i:x.i});mmRes()})">Hinzufügen</button>`}</div>`).join(''):'<div class="empty">Nichts gefunden.</div>'}
+function mmDevs(force){const ad=isAdmin()?'':'disabled',opt=(L,c)=>(L.some(x=>x[0]==c)?L:[...L,[c,c]].sort((a,b)=>a[0]-b[0])).map(x=>`<option value="${x[0]}" ${x[0]==c?'selected':''}>${x[1]}</option>`).join(''),pc=a=>a.map(v=>[v,v+' %']);
+ const sl=(d,k,L)=>`<select ${ad} onchange="mmDev(${d.id},{set:{${k}:+this.value}})">${opt(L,d[k])}</select>`;
+ mmPut('mm_d',MM.devices.length?'<tr><th>Gerät</th><th>Radio</th><th>Senderliste</th><th>Lautstärke beim Einschalten</th><th>Höchste Lautstärke</th><th>Aus nach</th></tr>'+MM.devices.map(d=>`<tr><td><b>${esc(d.n)}</b>${d.remote?'<div class="l">Musik-Fernbedienung</div>':d.radio?`<div class="l">${d.seen&&Date.now()/1000-d.seen<90?'verbunden':'nicht verbunden'}</div>`:''}</td>
+ <td><input type="checkbox" aria-label="Radio" ${ad} ${d.radio?'checked':''} onchange="mmDev(${d.id},{on:this.checked})"></td>${d.radio||d.remote?`<td><select ${ad} onchange="mmDev(${d.id},{own:this.value=='1'})"><option value="0">gemeinsame</option><option value="1" ${d.own?'selected':''}>eigene</option></select></td>`:'<td></td>'}
+ ${d.radio?`<td>${sl(d,'vs',[[0,'wie zuletzt'],...pc([10,20,30,40,50,60,70])])}</td><td>${sl(d,'vm',[...pc([30,40,50,60,70,80,90]),[100,'ohne Grenze']])}</td><td>${sl(d,'off',[[0,'nie'],[15,'15 min'],[30,'30 min'],[60,'1 h'],[90,'1,5 h'],[120,'2 h'],[240,'4 h']])}</td>`:'<td></td><td></td><td></td>'}</tr>`).join(''):'<tr><td class="empty">Noch keine Wandtafel (Einstellungen → Wandtafeln).</td></tr>',force)}
+function mmDev(id,b){run(async()=>{try{MM=await api('multimedia/device/'+id,{method:'POST',body:b})}finally{if(document.activeElement)document.activeElement.blur();mmShow(true)}},'Gespeichert')}
+function mmAdopt(id){const d=MM.devices.find(x=>x.id==id);if(!confirm(`Die Liste von „${d.n}“ ersetzt die gemeinsame Liste und gilt dann auf allen Geräten ohne eigene Liste. Fortfahren?`))return;MML='';mmDev(id,{adopt:true})}
+
 let MU=null;async function loadMu(){if(ADDONS.musik===false||!$('mu_card')){if($('mu_card'))$('mu_card').style.display='none';return}MU=await api('musik');muShow()}
 function muShow(){const w=MU;if(!w)return;$('mu_u').value=w.nd_url||'';$('mu_n').value=w.nd_user||'';$('mu_p').value='';
  $('mu_st').textContent=w.nd_url&&w.nd_user&&w.nd_pass?'Navidrome eingerichtet':'Navidrome nicht eingerichtet';
