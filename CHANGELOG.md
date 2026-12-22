@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.117.4 (BETA)
+- Musik-Fernbedienung/Denon: Titel laufen jetzt, aber die Warteschlange hielt nach ein paar Sekunden an. HEOS liest
+  die Tags der Datei nach und ändert den Titelnamen – das galt als „anderes gestartet“. Erkennung nur noch über die
+  Medien-ID.
+
 ## Pagurus Cloud 1.117.3 (BETA)
 - Musik-Fernbedienung/Denon: HEOS spielt Adressen mit Abfrageteil (Navidrome `?u=…&t=…`) nicht ab, Radio dagegen
   schon. Der Receiver bekommt jetzt eine kurze Cloud-Adresse `/musik/hs/<Schlüssel>.<Endung>`, die Cloud reicht den
