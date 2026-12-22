@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 23. Dezember 2026 · 356 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
+Stand: 23. Dezember 2026 · 357 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -3121,3 +3121,9 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Schneller zur Bühne: in der Liste (bzw. Buchstabenleiste) die Rechts-Taste, oder OK auf dem laufenden Titel. Der
   laufende Titel ist in der Liste markiert.
 - Kleineres Label auf der Schallplatte, wie bei einer echten LP.
+
+#### RiffBeat 1.1.3 (BETA)
+
+- Label auf der Schallplatte noch kleiner (30 % der Platte).
+- Play-Taste der Fernbedienung startet eine beendete Liste von vorn statt nur den letzten Titel.
+- Radio: Schickt der Sender nur seinen Namen, steht er nicht mehr doppelt da.
