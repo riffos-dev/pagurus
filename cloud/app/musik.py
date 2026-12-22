@@ -276,7 +276,11 @@ def _heos_np(d):
 
 
 def _fp(m):
-    return str(m.get("mid") or "") + "|" + str(m.get("song") or "") + "|" + str(m.get("station") or "")
+    # Nur die Medien-ID: bei Titeln liest HEOS nach ein paar Sekunden die Tags der Datei und aendert „song“
+    # (vorher „Url Stream“) – das ist kein anderer Titel.
+    if m.get("mid"):
+        return "mid|" + str(m["mid"])
+    return str(m.get("song") or "") + "|" + str(m.get("station") or "")
 
 
 def _denon_dev(tid):
