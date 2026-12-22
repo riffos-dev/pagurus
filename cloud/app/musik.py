@@ -807,7 +807,7 @@ def listing(pnl, kind, id_="", text="", off=0):
         idx = nd("getArtists", ttl=600).get("artists", {}).get("index") or []
         for g in idx:
             for a in g.get("artist") or []:
-                items.append(_it(a["id"], a.get("name") or "", f"{a.get('albumCount') or 0} Alben",
+                items.append(_it(a["id"], a.get("name") or "", f"{a.get('albumCount') or 0} {'Album' if a.get('albumCount') == 1 else 'Alben'}",
                                  "n" + (a.get("coverArt") or a["id"]), "artist"))
         title = "Künstler"
     elif kind == "albums" and id_ == "playlists":          # Wiedergabelisten (oeffnen wie ein Album)

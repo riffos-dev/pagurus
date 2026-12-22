@@ -8,6 +8,7 @@
   Geräteeinstellungen unter Multimedia → Einrichtung.
 - Einstellungen in fünf Gruppen (Allgemein, Geräte, Anzeigen, Dienste, Netzwerk). Die lange Seite „Geräte“ ist aufgeteilt
   in Einbinden & Aufräumen, Shelly, Andere Marken sowie Firmware & Sicherung.
+- Musik: Künstler mit einem Album zeigen „1 Album“ statt „1 Alben“.
 - Funktionen, Geräte, Regeln und Einstellungen sind unverändert, gespeicherte Adressen (z. B. #en, #vl) gelten weiter.
 
 ## RiffBeat 1.1.2 (BETA)
