@@ -360,7 +360,7 @@ private fun Stage(cover: Bitmap?, pal: Pal, mo: Motion, lastKey: Long) {
         }
         Spacer(Modifier.width(30.dp))
         Column(Modifier.weight(1f)) {
-            val song = if (Musik.radio) Beat.song else ""
+            val song = if (Musik.radio) Musik.song() else ""
             val cut = song.indexOf(" - ")
             val title = if (song.isEmpty()) Musik.title else if (cut > 0) song.substring(cut + 3) else song
             val artist = if (song.isEmpty()) Musik.artist else if (cut > 0) song.substring(0, cut) else ""
@@ -441,13 +441,13 @@ private fun discOf(cover: Bitmap?, d: Int): Bitmap {
     p.strokeWidth = d / 372f
     var g = m * 0.98f
     var i = 0
-    while (g > m * 0.36f) {
+    while (g > m * 0.33f) {
         p.color = if (i % 9 == 0) 0x1AFFFFFF else 0x09FFFFFF
         c.drawCircle(m, m, g, p)
         g -= d / 124f; i++
     }
     p.style = Paint.Style.FILL
-    val r = m * 0.333f
+    val r = m * 0.30f
     p.color = 0xFF26303A.toInt()
     if (cover != null) {
         val s = minOf(cover.width, cover.height).toFloat()                       // mittig quadratisch
@@ -460,7 +460,7 @@ private fun discOf(cover: Bitmap?, d: Int): Bitmap {
     }
     c.drawCircle(m, m, r, p)
     p.shader = null
-    if (cover != null) { p.color = 0xFF0B0C10.toInt(); c.drawCircle(m, m, d * 0.012f, p) }
+    if (cover != null) { p.color = 0xFF0B0C10.toInt(); c.drawCircle(m, m, d * 0.011f, p) }
     return out
 }
 
@@ -485,7 +485,7 @@ private fun Disc(cover: Bitmap?, mo: Motion) {
                 if (d != null) Image(d, null, Modifier.fillMaxSize())
             }
         }
-        if (cover == null) Icon(if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, null, tint = ICON_FG, modifier = Modifier.size(56.dp))
+        if (cover == null) Icon(if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, null, tint = ICON_FG, modifier = Modifier.size(52.dp))
         Image(sheen, null, Modifier.fillMaxSize())
     }
 }
