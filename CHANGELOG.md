@@ -5,7 +5,7 @@
   das unscharfe Cover dahinter ist heller.
 - Künstler/Alben A–Z laden jetzt vollständig im Hintergrund (hingen bisher am Scrollen). Rechts daneben eine
   Buchstabenleiste zum Springen; „Zurück“ landet wieder an der letzten Stelle der Liste.
-- Linke Seite weiter unten, „Als Nächstes“ zeigt drei Titel, Radio hat ein eigenes Symbol.
+- Linke Seite bei Radio und im Leerlauf weiter unten, Radio hat ein eigenes Symbol.
 - Tastenreihe links: alle sechs Tasten passen wieder (linke Seite breiter).
 
 ## RiffBeat 1.0.2 (BETA)

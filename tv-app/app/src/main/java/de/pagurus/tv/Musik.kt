@@ -339,10 +339,10 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
     Row(Modifier.fillMaxSize()) {
         // ---------- links: was laeuft (Cover neben dem Titel, Tasten darunter in voller Breite) ----------
         Column(Modifier.weight(1.3f).fillMaxHeight().padding(end = 32.dp)) {
-            // etwas nach unten gerueckt; mit „Als Naechstes“ weniger, damit alles Platz hat
-            Spacer(Modifier.height(if (Musik.upcoming.isEmpty()) 44.dp else 12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                NetImage(Musik.img, prefs.token, if (Musik.upcoming.isEmpty()) 250.dp else 190.dp, if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, 16)
+            // Radio/Leerlauf: Block nach unten gerueckt; mit „Als Naechstes“ fuellt er die Hoehe schon aus
+            if (Musik.upcoming.isEmpty()) Spacer(Modifier.height(44.dp))
+            Row(verticalAlignment = Alignment.Top) {
+                NetImage(Musik.img, prefs.token, 250.dp, if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, 16)
                 Spacer(Modifier.width(24.dp))
                 Column(Modifier.weight(1f)) {
                     Text(Musik.title.ifEmpty { "Nichts ausgewählt" }, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT,
@@ -383,7 +383,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 Text("Als Nächstes", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DIM)
                 Spacer(Modifier.height(6.dp))
                 Column {
-                    Musik.upcoming.take(3).forEachIndexed { i, (t, a) ->
+                    Musik.upcoming.take(1).forEachIndexed { i, (t, a) ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
                             Text("${Musik.index + i + 2}", fontSize = 14.sp, color = DIM, modifier = Modifier.width(34.dp))
                             Text(t, fontSize = 16.sp, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -393,7 +393,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            if (Musik.upcoming.isEmpty()) Text("Lautstärke: mit der Fernbedienung", fontSize = 12.sp, color = DIM)
+            Text("Lautstärke: mit der Fernbedienung", fontSize = 12.sp, color = DIM)
         }
 
         // ---------- rechts: Auswahl ----------
