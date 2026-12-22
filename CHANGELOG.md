@@ -1,5 +1,10 @@
 # Änderungen
 
+## RiffBeat 1.0.2 (BETA)
+- Größere Anzeige: Cover und Titel größer, darunter „Als Nächstes“ mit den folgenden Titeln.
+- Lange Listen (Künstler A–Z, Alben A–Z, Neue Alben …) laden beim Runterscrollen weiter – bisher endeten sie nach
+  60 Einträgen (bei A).
+
 ## RiffBeat 1.0.1 (BETA)
 - Einstellungen/Anmeldung zeigen jetzt „RiffBeat“ und nur noch, was der Musik-Player braucht (keine Kameras,
   Klingel, Favoriten oder Räume mehr).
