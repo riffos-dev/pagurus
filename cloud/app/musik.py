@@ -976,6 +976,13 @@ def _watch_denon(tid, p):
             p["paused"] += time.time() - p["paused_at"]
             p["paused_at"] = 0
     if p["fp"] is not None and fp != p["fp"] and st == "play" and age > 8:
+        if p["mode"] == "queue":
+            s = p["queue"][p["i"]]
+            if s.get("d") and played_all >= s["d"] - 15:
+                # Titel zu Ende, HEOS hat von selbst das Vorherige (z. B. Radio) wieder gestartet -> naechster Titel
+                p["fails"] = 0
+                _step(tid, 1)
+                return
         p["mode"] = None                        # anderes am Receiver/in der HEOS-App gestartet
         bump()
         return
