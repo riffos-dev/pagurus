@@ -80,7 +80,7 @@ dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 .bar{height:10px;background:var(--c2);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--a);border-radius:0 5px 5px 0}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .rng a{padding:4px 9px;border-radius:5px;background:var(--bg);font-size:12px;cursor:pointer;color:var(--fg)}.rng a.a{background:var(--a)}
-#se_nav a{font-size:13px;padding:6px 12px}#subnav{display:none;gap:6px;width:100%;order:3}#subnav.on{display:flex}#subnav a{color:var(--fg);padding:5px 12px;border-radius:14px;border:1px solid var(--b);font-size:13px;cursor:pointer;user-select:none;white-space:nowrap}#subnav a.a{background:var(--c2);border-color:var(--a);color:#fff}#hs{order:4}#se [data-sg].sg-off{display:none!important}
+#se_nav a{font-size:13px;padding:6px 12px}#subnav{display:none;gap:6px}#subnav.on{display:flex}#subnav a{color:var(--fg);padding:5px 12px;border-radius:14px;border:1px solid var(--b);font-size:13px;cursor:pointer;user-select:none;white-space:nowrap}#subnav a.a{background:var(--c2);border-color:var(--a);color:#fff}#hs{order:4}#se [data-sg].sg-off{display:none!important}
 .app.cool{border-color:#2f9be044}.app.alarm{border-color:var(--e);box-shadow:0 0 18px #f8514922}.app.alarm .st{color:var(--e)}.app.cool .st{color:var(--a)}
 .app.cool .ai svg .drum{animation:spin 14s linear infinite;transform-box:fill-box;transform-origin:center}.tl{position:relative}.app.heat{border-color:#e8833a66}.app.heat .st{color:#e8833a}.app.cool2{border-color:#2f9be066}.app.cool2 .st{color:var(--a)}
 .app.paused{border-color:var(--w)}.app.paused .st{color:var(--w)}.tg{padding:4px 9px;font-size:12px}.cltgt{font-size:22px;font-weight:700;min-width:70px;text-align:center}.tl svg{display:block;width:100%;height:auto}
@@ -97,6 +97,35 @@ dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 .ras .rai{font-size:17px;width:22px;text-align:center;flex:none}.ras .rat{flex:1;min-width:0;display:flex;flex-direction:column}.ras .rat .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ras .ar{color:var(--m);transition:transform .15s}.ras[open]>summary .ar{transform:rotate(180deg)}.ras>.f{padding:4px 12px 14px}.ras:not(.on) .rat b{color:var(--m)}
 .rast{background:var(--bg);border:1px solid var(--b);border-radius:10px;padding:10px 12px}.ralog{font-size:12px;max-height:220px;overflow:auto;margin-top:4px}.ralog div{padding:2px 0}
 .f input[type=radio]{width:auto}.raex{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--b)}.raex input{margin-top:3px}.raex.ack b{color:var(--m)}
+/* Aufbau ab 1.120: Menü links (PC), Leiste unten (Handy), in der App oben */
+.pg-off{display:none!important}#ptitle{font-size:22px;font-weight:700;margin:2px 0 12px}
+#subnav{margin:0 0 14px}
+#nav svg,.mi svg{width:18px;height:18px;flex:none;display:block}.mi svg{width:22px;height:22px}#nav a{position:relative}
+.rnav a.sel{background:var(--c2);color:#fff;border-color:var(--rc)}
+#devs.one .roomh{cursor:default}#devs.one .roomh .ar{display:none}#devs.one .room.zu .devs{display:grid}
+.moreg a{display:flex;gap:14px;align-items:center;padding:13px 4px;border-top:1px solid var(--b);font-size:16px;cursor:pointer}.moreg a.a{color:#5cb8f2}
+#se_nav{display:flex}#se_nav .sg{display:contents}#se_sel{display:none}
+@media(min-width:900px){
+body{display:grid;grid-template-columns:212px minmax(0,1fr);align-items:start}
+header{flex-direction:column;align-items:stretch;justify-content:flex-start;flex-wrap:nowrap;height:calc(var(--vh,1vh)*100);overflow-y:auto;padding:16px 10px;gap:14px;border-right:1px solid var(--b)}
+h1{padding:0 8px;font-size:16px;flex-wrap:wrap;gap:4px 8px}h1 small{display:none}h1 b{margin-left:0!important}
+#nav{flex-direction:column;gap:2px;flex-wrap:nowrap}#nav a{background:none;padding:9px 12px;font-size:14px;display:flex;align-items:center;gap:11px}
+#nav a:hover{background:var(--bg)}#nav a.a{background:var(--c2);box-shadow:inset 3px 0 0 var(--a)}#nav .sep{height:1px;background:var(--b);margin:8px 4px;flex:none}#nav .badge{margin-left:auto}
+#hs{margin-top:auto;padding:0 8px}
+main{width:100%;max-width:1200px;margin:0;padding:16px 24px}
+#se.a{display:grid;grid-template-columns:190px minmax(0,1fr);column-gap:24px;align-items:start}
+#se>.card{grid-column:2;margin:0 0 14px}#se>.sehead{grid-column:1;grid-row:1/span 80;display:block;margin:0!important}
+.ro #se.a{display:block}
+#se_nav{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0}#se_nav .sg{display:block;margin-bottom:12px}#se_nav a{display:block;background:none;padding:6px 10px;border-radius:6px}#se_nav a:hover{background:var(--c)}#se_nav a.a{background:var(--c2);color:#fff}
+#se_nav b{display:block;font-size:12px;color:var(--m);font-weight:600;margin:0 10px 4px}
+}
+@media(max-width:899px){
+#nav{position:fixed;left:0;right:0;bottom:0;margin:0;width:auto;z-index:9;background:var(--c);border-top:1px solid var(--b);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:4px 4px calc(6px + env(safe-area-inset-bottom));overflow:visible}
+#nav a{background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:6px 0;color:var(--m)}#nav a.a{background:none;color:#5cb8f2}#nav svg{width:22px;height:22px}#nav .sep{display:none}#nav .badge{position:absolute;top:0;left:50%;margin-left:6px}
+body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}#toast{bottom:80px}h1 small{display:none}#hs{width:auto!important;margin-left:auto}#ptitle{font-size:19px;margin:6px 0 8px}
+#subnav{width:100%;padding:0 0 2px}#se_nav{display:none!important}#se_sel{display:block;width:100%;padding:11px;font-size:16px}#se>.sehead>.row{width:100%}.ro #se_sel{display:none}
+body.inapp{padding-bottom:0}.inapp #nav{order:5;position:static;border-top:0;padding:0;width:100%}body.inapp #toast{bottom:18px}
+}
 .ro .admin-only{display:none!important}.vo .user-only{display:none!important}
 @media(max-width:600px){.sw{width:58px;height:58px}main{padding:6px}.card{padding:12px}.hm{display:none}header{position:static}}
 @media(max-width:600px){header{padding:8px 12px;gap:6px}h1{font-size:17px}
@@ -108,19 +137,21 @@ dialog{width:calc(100vw - 16px);max-width:none;padding:14px}
 .apps{grid-template-columns:1fr}.f .row{flex-wrap:wrap}h3{margin-top:12px}}
 </style></head><body>
 <header><h1><img src="/icon-192.png" alt="">Pagurus Cloud<small style="font-size:11px;font-weight:400;opacity:.6">RiffOS</small><b title="RiffOS ist in der Beta-Phase: Funktionen können sich noch ändern, Fehler sind möglich." style="font-size:10px;font-weight:700;letter-spacing:.05em;background:#d29922;color:#111;border-radius:4px;padding:1px 6px;margin-left:8px;vertical-align:middle">BETA</b></h1>
-<nav id="nav"></nav><nav id="subnav"></nav>
+<nav id="nav"></nav>
 <span class="l" id="hs"></span></header>
 <main>
+<div id="ptitle"></div><nav id="subnav"></nav>
 <section class="tab a" id="dv"><div id="scbar" class="row user-only" style="margin:6px 0 2px"></div><div id="adbar" class="admin-only"></div><div id="devs"></div></section>
 
 <section class="tab" id="km">
-<div class="row sp"><h3 style="margin:8px 0">Kameras</h3><button class="bt admin-only" onclick="camDlg()">Kamera hinzufügen</button></div>
+<div data-p="km"><div class="row sp"><h3 style="margin:8px 0">Kameras</h3><button class="bt admin-only" onclick="camDlg()">Kamera hinzufügen</button></div>
 <div class="cams" id="cams"></div>
 <div class="row sp"><h3 style="margin:16px 0 8px">Klingel</h3><button class="bt admin-only" onclick="bellDlg()">Klingel hinzufügen</button></div>
 <div class="card" style="margin-top:0"><div class="scroll"><table id="bells"></table></div>
 <p class="l">Klingeln kommt von einem Eingang eines Shelly Gen2+ (z. B. i4 im Taster-Modus, mit der Cloud verbunden) oder per URL-Aufruf (Shelly-Aktion „Taster gedrückt“ → URL). Beim Klingeln: Meldung, Push mit Bild der ersten Kamera und Einblendung auf den Fernsehern (Pagurus-TV-App).</p></div>
 <div class="card"><h2>Letzte Ereignisse</h2><div class="scroll"><table id="camev"></table></div></div>
-<div id="vis_wrap"><div class="row sp"><h3 style="margin:16px 0 8px">Erkennung: Gesichter, QR-Codes, Kennzeichen</h3><button class="bt g admin-only" onclick="visCfgDlg()">Einstellungen</button></div>
+</div>
+<div id="vis_wrap" data-p="vis"><div class="row sp"><h3 style="margin:16px 0 8px">Erkennung: Gesichter, QR-Codes, Kennzeichen</h3><button class="bt g admin-only" onclick="visCfgDlg()">Einstellungen</button></div>
 <div class="card" style="margin-top:0"><div id="vstat" class="vst"></div><div class="scroll"><table id="vcams"></table></div></div>
 <div class="card"><div class="row sp"><h2>Personen</h2><button class="bt s admin-only" onclick="visPerson()">Person hinzufügen</button></div><div id="vpers"></div>
 <p class="l">Pro Person 3–5 Fotos von vorn, gern bei unterschiedlichem Licht. Fotos hochladen, das aktuelle Bild einer Kamera nehmen oder unten im Verlauf ein unbekanntes Gesicht zuordnen.</p></div>
@@ -186,20 +217,20 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 <div class="card"><div class="row sp"><h2 style="margin:0">Verlauf</h2><div class="row rng" id="vl_rng"><a data-k="day" class="a">Tag</a><a data-k="week">Woche</a><a data-k="month">Monat</a><a data-k="year">Jahr</a><a id="vl_zr" style="display:none">⟲ zurück</a></div></div>
 <div class="row sp" style="margin:12px 0 4px"><button class="bt g s" id="vl_prev">‹</button><div style="text-align:center"><div class="v" id="vl_title">–</div><a class="lk" style="font-size:12px;visibility:hidden" id="vl_now">heute</a></div><button class="bt g s" id="vl_next">›</button></div>
 <div id="vl_charts"></div>
-<div class="l" style="margin-top:8px">Linie = Mittelwert, Fläche = Bereich zwischen kleinstem und größtem Wert. Mit der Maus einen Bereich ziehen zum Vergrößern. Verbrauch in kWh pro Tag/Monat: Reiter <a class="lk" onclick="goTab('en')">Energie</a>.</div>
+<div class="l" style="margin-top:8px">Linie = Mittelwert, Fläche = Bereich zwischen kleinstem und größtem Wert. Mit der Maus einen Bereich ziehen zum Vergrößern. Verbrauch in kWh pro Tag/Monat: Energie → <a class="lk" onclick="goTab('en')">Verbrauch</a>.</div>
 <div class="scroll" style="margin-top:12px"><table id="vl_tab"></table></div></div>
 <div class="card admin-only"><h2>Aufzeichnung</h2><div id="vl_cfgb" class="l">…</div></div>
 </section>
 
 <section class="tab" id="mm">
-<div class="card"><h2>Wiedergabe</h2><div id="mm_t"></div></div>
-<div class="card"><div class="row sp"><h2 style="margin:0">Radiosender</h2><div class="row"><label class="l">Liste</label><select id="mm_l" onchange="MML=this.value;mmList()"></select></div></div>
+<div class="card" data-p="mm"><h2>Wiedergabe</h2><div id="mm_t"></div></div>
+<div class="card" data-p="mm"><div class="row sp"><h2 style="margin:0">Radiosender</h2><div class="row"><label class="l">Liste</label><select id="mm_l" onchange="MML=this.value;mmList()"></select></div></div>
 <p class="l" id="mm_li"></p>
 <div id="mm_s"></div>
 <div class="row user-only" style="margin-top:10px;gap:6px"><button class="bt" onclick="mmSearchDlg()">Sender suchen</button><button class="bt g" onclick="mmEditDlg()">Adresse eintragen</button><button class="bt g" onclick="mmTextDlg()">Als Text bearbeiten</button></div></div>
-<div class="card"><h2>Geräte</h2><p class="l">Gilt sofort auf dem Gerät. Dort lässt sich alles ebenso ändern (Seite Radio → ⚙, ＋ Sender, ✎ Bearbeiten), die Änderung steht dann hier.</p><div class="scroll"><table id="mm_d"></table></div></div>
-<div class="card"><h2>Letzte Änderungen</h2><div class="scroll"><table id="mm_g"></table></div></div>
-<div class="card admin-only" id="mu_card"><div class="row sp"><h2 style="margin:0">Musikquellen und Abspielgeräte</h2><span id="mu_st" class="l"></span></div>
+<div class="card" data-p="mms"><h2>Geräte</h2><p class="l">Gilt sofort auf dem Gerät. Dort lässt sich alles ebenso ändern (Seite Radio → ⚙, ＋ Sender, ✎ Bearbeiten), die Änderung steht dann hier.</p><div class="scroll"><table id="mm_d"></table></div></div>
+<div class="card" data-p="mms"><h2>Letzte Änderungen</h2><div class="scroll"><table id="mm_g"></table></div></div>
+<div class="card admin-only" data-p="mms" id="mu_card"><div class="row sp"><h2 style="margin:0">Musikquellen und Abspielgeräte</h2><span id="mu_st" class="l"></span></div>
 <p class="l">Das 7"-Display <b>RiffOS Musik</b> (ESP32-8048S070) spielt Musik aus <b>Navidrome</b>, Internetradio und HEOS-Favoriten auf dem Denon-Receiver oder auf Tablets mit Radio-Seite (Türspion-App). Das Display braucht eine Wandtafel mit „Schalten erlaubt“, die unter <b>Gerät</b> an das Display gebunden ist (wie beim Türspion). Radiosender kommen aus der gemeinsamen Senderliste oben (oder einer eigenen Liste dieser Tafel).</p>
 <div class="f"><label>Navidrome-Adresse</label><input id="mu_u" placeholder="http://192.168.5.116:4533">
 <label>Benutzer</label><input id="mu_n" autocomplete="off">
@@ -243,9 +274,9 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 </section>
 
 <section class="tab" id="au">
-<div class="card"><div class="row sp"><h2 style="margin:0">Szenen</h2><button class="bt admin-only" onclick="scnDlg()">Szene anlegen</button></div><p class="l">Mehrere Geräte mit einem Klick – auch als Ziel in Zeitplänen und Regeln, im Portal und für Sprachsteuerung.</p><div class="scroll"><table id="scntab" style="margin-top:8px"></table></div></div>
-<div class="card"><div class="row sp"><h2 style="margin:0">Zeitpläne</h2><div class="row admin-only"><button class="bt g" onclick="devSchDlg()" title="Zeitpläne, die direkt auf Shellys liegen, in die Cloud übernehmen">Von Geräten übernehmen</button><button class="bt" onclick="schDlg()">Zeitplan anlegen</button></div></div><div class="scroll"><table id="stab" style="margin-top:8px"></table></div><div id="dcu" style="display:none;margin-top:10px"></div></div>
-<div class="card"><div class="row sp"><h2 style="margin:0">Regeln (Wenn – Dann)</h2><button class="bt admin-only" onclick="ruleDlg()">Regel anlegen</button></div><div class="scroll"><table id="ltab" style="margin-top:8px"></table></div></div>
+<div class="card" data-p="sn"><div class="row sp"><h2 style="margin:0">Szenen</h2><button class="bt admin-only" onclick="scnDlg()">Szene anlegen</button></div><p class="l">Mehrere Geräte mit einem Klick – auch als Ziel in Zeitplänen und Regeln, im Portal und für Sprachsteuerung.</p><div class="scroll"><table id="scntab" style="margin-top:8px"></table></div></div>
+<div class="card" data-p="zp"><div class="row sp"><h2 style="margin:0">Zeitpläne</h2><div class="row admin-only"><button class="bt g" onclick="devSchDlg()" title="Zeitpläne, die direkt auf Shellys liegen, in die Cloud übernehmen">Von Geräten übernehmen</button><button class="bt" onclick="schDlg()">Zeitplan anlegen</button></div></div><div class="scroll"><table id="stab" style="margin-top:8px"></table></div><div id="dcu" style="display:none;margin-top:10px"></div></div>
+<div class="card" data-p="au"><div class="row sp"><h2 style="margin:0">Regeln (Wenn – Dann)</h2><button class="bt admin-only" onclick="ruleDlg()">Regel anlegen</button></div><div class="scroll"><table id="ltab" style="margin-top:8px"></table></div></div>
 </section>
 <section class="tab" id="an">
 <div class="row sp"><h3 style="margin:8px 0">Wer ist zuhause?</h3><div class="row"><span class="l" id="an_sum"></span><button class="bt admin-only" onclick="anDlg()">Person hinzufügen</button></div></div>
@@ -290,7 +321,7 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 </section>
 
 <section class="tab" id="se">
-<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="pl">Plugins</a><a data-g="bn">Benachrichtigungen</a><a data-g="dev">Geräte</a><a data-g="sk">Shelly</a><a data-g="mt" id="se_mt">Matter</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funk</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="net" id="se_net" style="display:none">Netz</a><a data-g="flt" id="se_flt" style="display:none">Werbefilter</a><a data-g="dr" id="se_dr" style="display:none">Drucker</a><a data-g="wg" id="se_wg" style="display:none">VPN</a><a data-g="up" id="se_up" style="display:none">UPnP</a><a data-g="mc" id="se_mc" style="display:none">MeshCore</a><a data-g="tvg" id="se_tvg" style="display:none">TV-Begrüßung</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
+<div class="row sp sehead" style="margin:8px 0"><div class="row rng" id="se_nav"><div class="sg"><b>Allgemein</b><a data-g="allg">Ansicht &amp; Strom</a><a data-g="bn">Benachrichtigungen</a><a data-g="zu">Benutzer &amp; Zugang</a><a data-g="sys">Update &amp; System</a><a data-g="pl">Plugins</a></div><div class="sg"><b>Geräte</b><a data-g="dev">Einbinden &amp; Aufräumen</a><a data-g="sk">Shelly</a><a data-g="mk" id="se_mk">Andere Marken</a><a data-g="zb" id="se_zb" style="display:none">Zigbee</a><a data-g="rf" id="se_rf" style="display:none">Funkfühler</a><a data-g="fw">Firmware &amp; Sicherung</a></div><div class="sg"><b>Anzeigen</b><a data-g="wd">Wandtafeln</a><a data-g="tvg" id="se_tvg" style="display:none">TV-Begrüßung</a></div><div class="sg"><b>Dienste</b><a data-g="mt" id="se_mt">Matter</a><a data-g="sp" id="se_sp" style="display:none">Sprache</a><a data-g="mc" id="se_mc" style="display:none">MeshCore</a><a data-g="dr" id="se_dr" style="display:none">Drucker</a></div><div class="sg"><b>Netzwerk</b><a data-g="net" id="se_net" style="display:none">DHCP &amp; DNS</a><a data-g="flt" id="se_flt" style="display:none">Werbefilter</a><a data-g="wg" id="se_wg" style="display:none">VPN</a><a data-g="up" id="se_up" style="display:none">UPnP</a></div></div><select id="se_sel" aria-label="Bereich" onchange="seTab(this.value)"></select>
 <div class="row"><span class="l" id="me"></span><button class="bt g s" id="lo" onclick="logout()" style="display:none">Abmelden</button></div></div>
 <div data-sg="allg" class="card admin-only"><h2>Ansicht</h2><label class="ck"><input type="checkbox" id="s_navall" style="width:auto" onchange="saveNavAll()"> Alle Bereiche anzeigen, auch ungenutzte</label><p class="l" style="margin:6px 0 0">Sonst blendet die Cloud Bereiche ohne Geräte aus (z. B. Kameras, Warmwasser, Beschattung) – zum Einrichten hier einschalten.</p>
 <label class="ck" style="margin-top:10px;display:block"><input type="checkbox" id="s_cvdev" style="width:auto" onchange="saveCvDev()"> Rollos auch unter „Geräte“ zeigen</label><p class="l" style="margin:6px 0 0">Aus: Rollos stehen nur in der Rubrik „Rollos“.</p></div>
@@ -622,7 +653,7 @@ sieht und bedient genau die ausgewählten Kacheln, ohne Anmeldung.<br>
 <div class="row" style="margin-top:8px"><button class="bt g" onclick="adCfg()">Speichern</button><span class="l" id="ad_st"></span></div>
 <div class="scroll"><table id="adtab" style="margin-top:8px"></table></div></div>
 
-<div data-sg="dev" class="card admin-only" id="fz_card"><div class="row sp"><h2 style="margin:0">FRITZ!DECT über die FRITZ!Box</h2><span id="fz_st" class="l"></span></div>
+<div data-sg="mk" class="card admin-only" id="fz_card"><div class="row sp"><h2 style="margin:0">FRITZ!DECT über die FRITZ!Box</h2><span id="fz_st" class="l"></span></div>
 <p class="l">Steckdosen (DECT 200/210, Smart Energy), Heizkörperregler (DECT 301/302, Comet DECT), Lampen (DECT 500) und Fühler (DECT 440, Repeater, Kontakte) erscheinen als eigene Geräte und lassen sich wie Shellys schalten, in Regeln, Szenen, Zeitplänen und über Matter nutzen.
 In der FRITZ!Box unter <b>System → FRITZ!Box-Benutzer</b> einen Benutzer mit dem Recht <b>Smart Home</b> anlegen und hier eintragen.</p>
 <div class="f"><label>FRITZ!Box</label><input id="fz_h" placeholder="z. B. 192.168.3.1 oder fritz.box">
@@ -632,7 +663,7 @@ In der FRITZ!Box unter <b>System → FRITZ!Box-Benutzer</b> einen Benutzer mit d
 <div class="row" style="margin-top:8px"><button class="bt" onclick="fzSave()">Speichern &amp; verbinden</button><button class="bt g s" onclick="run(loadFz)">Neu laden</button><button class="bt r s" id="fz_lo" onclick="fzLogout()">Abmelden</button></div>
 <div class="scroll"><table id="fztab" style="margin-top:8px"></table></div></div>
 
-<div data-sg="dev" class="card admin-only" id="dn_card"><div class="row sp"><h2 style="margin:0">Denon-/Marantz-Receiver</h2><span id="dn_st" class="l"></span></div>
+<div data-sg="mk" class="card admin-only" id="dn_card"><div class="row sp"><h2 style="margin:0">Denon-/Marantz-Receiver</h2><span id="dn_st" class="l"></span></div>
 <p class="l">AV-Receiver lokal im Netz steuern, ohne Hersteller-Cloud: an/Standby, Lautstärke, stumm, Eingang, Klangmodus und HEOS (was läuft, Play/Pause, Favoriten) – an/aus auch in Regeln, Szenen, Zeitplänen und über Matter. Am Receiver muss <b>Netzwerk → Netzwerk-Steuerung „Immer ein“</b> gesetzt sein, sonst ist er im Standby nicht erreichbar.</p>
 <div class="f"><label>Receiver per IP</label><div class="row"><input id="dn_ip" placeholder="z. B. 192.168.5.175" style="flex:1"><button class="bt g" onclick="dnAdd()">Hinzufügen</button></div>
 <label>Abfrage alle</label><div class="row"><input id="dn_i" type="number" min="2" max="300" style="width:90px"> <span class="l">Sekunden</span></div>
@@ -640,7 +671,7 @@ In der FRITZ!Box unter <b>System → FRITZ!Box-Benutzer</b> einen Benutzer mit d
 <div class="row" style="margin-top:8px"><button class="bt g" onclick="dnSave()">Speichern</button><button class="bt g s" onclick="run(loadDn)">Neu laden</button></div>
 <div class="scroll"><table id="dntab" style="margin-top:8px"></table></div></div>
 
-<div data-sg="dev" class="card admin-only" id="wz_card"><div class="row sp"><h2 style="margin:0">WiZ-Lampen und -Steckdosen</h2><span id="wz_st" class="l"></span></div>
+<div data-sg="mk" class="card admin-only" id="wz_card"><div class="row sp"><h2 style="margin:0">WiZ-Lampen und -Steckdosen</h2><span id="wz_st" class="l"></span></div>
 <p class="l">WiZ-Lampen (Farbe, Weißton, dimmbar) und -Steckdosen lokal per WLAN steuern, ohne WiZ-Cloud: an/aus, Helligkeit, Farbe, Weißton, Szenen – auch in Regeln, Szenen, Zeitplänen und über Matter (Alexa, Google, Apple).
 Vorher in der WiZ-App unter <b>Einstellungen → Sicherheit</b> <b>„Lokal zulassen“</b> (ältere App: „Lokale Kommunikation zulassen“) und <b>„Alle Steuerungen zulassen“</b> einschalten.</p>
 <div class="f"><label>Netze</label><input id="wz_net" placeholder="leer = wie bei „Neue Pagurus-Geräte“">
@@ -652,7 +683,7 @@ Vorher in der WiZ-App unter <b>Einstellungen → Sicherheit</b> <b>„Lokal zula
 <div class="row" style="margin-top:8px"><button class="bt" id="wz_sc" onclick="wzScan()">Jetzt suchen</button><button class="bt g" onclick="wzSave()">Speichern</button><button class="bt g s" onclick="run(loadWz)">Neu laden</button><button class="bt r s" id="wz_kd" onclick="wzKeyDel()">Schlüssel löschen</button></div>
 <div class="scroll"><table id="wztab" style="margin-top:8px"></table></div></div>
 
-<div data-sg="dev" class="card admin-only" id="vc_card"><div class="row sp"><h2 style="margin:0">Victron per Bluetooth</h2><button class="bt g s" onclick="run(loadVc)">Neu laden</button></div>
+<div data-sg="mk" class="card admin-only" id="vc_card"><div class="row sp"><h2 style="margin:0">Victron per Bluetooth</h2><button class="bt g s" onclick="run(loadVc)">Neu laden</button></div>
 <p class="l">Messwerte wie in VictronConnect (SmartSolar/BlueSolar MPPT, SmartShunt/BMV, Battery Sense, Orion, Phoenix, Blue Smart IP22/65, MultiPlus/Quattro mit VE.Bus-Dongle, Multi RS, Lithium Smart, Lynx Smart BMS, BatteryProtect) – lokal, ohne GX und VRM, nur lesen.
 Empfänger ist ein Shelly Gen2+/Gen3/Gen4 mit Original-Firmware in Bluetooth-Reichweite (bis ca. 10–20 m): Die Cloud spielt das Script <code>pagurus-victron</code> auf und schaltet Bluetooth ein.
 Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → <b>Instant Readout über Bluetooth</b> einschalten → Schlüssel <b>Anzeigen</b> und hier eintragen.</p>
@@ -660,7 +691,7 @@ Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → 
 <div class="row" style="margin-top:8px"><select id="vc_sel" style="max-width:260px"></select><button class="bt" onclick="vcGw()">Als Victron-Empfänger einrichten</button></div>
 <div class="scroll"><table id="vctab" style="margin-top:8px"></table></div></div>
 
-<div data-sg="dev" class="card admin-only"><h2>Shelly Gen2+ mit Original-Firmware anbinden</h2>
+<div data-sg="sk" class="card admin-only"><h2>Shelly Gen2+ mit Original-Firmware anbinden</h2>
 <p class="l">Gen2/Gen3/Gen4 können Shelly Cloud, MQTT und WebSocket gleichzeitig – App und Shelly Cloud laufen weiter. Die Cloud verbindet sich per <b>WebSocket</b> direkt mit dem Gerät (schnellster Weg, nichts am Gerät nötig). <b>MQTT</b> richtet sie auf Wunsch als Reserveweg ein; dafür startet das Gerät kurz neu (Relais bleiben in ihrem Zustand). Ein Gerät kann nur einen MQTT-Server haben.</p>
 <p class="l">Gen1-Fühler (Door/Window 2, H&amp;T) mit Original-Firmware: vorher den Taster am Gerät kurz drücken, damit er wach ist und gefunden wird. Übernommen werden Temperatur, Helligkeit bzw. Feuchte und Batterie. Bei Gen1 schaltet MQTT die Shelly Cloud ab.</p>
 <div class="f"><label>Netz durchsuchen</label><div class="row"><input id="g2_net" placeholder="192.168.0.0/24 oder 192.168.0.10-80" style="flex:1"><button class="bt g" onclick="g2Scan()">Suchen</button></div>
@@ -670,7 +701,7 @@ Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → 
 <label class="ck"><input type="checkbox" id="g2_wo" style="width:auto"> Gerät verbindet sich selbst mit der Cloud (ausgehender WebSocket – für andere Netze/VLANs, Batteriegeräte)</label></div></div>
 <div class="scroll"><table id="g2tab" style="margin-top:8px"></table></div></div>
 
-<div data-sg="dev" class="card admin-only" id="sw_card"><div class="row sp"><h2 style="margin:0">Verbindungswege zu Shelly-Geräten</h2><span id="sw_st" class="l"></span></div>
+<div data-sg="sk" class="card admin-only" id="sw_card"><div class="row sp"><h2 style="margin:0">Verbindungswege zu Shelly-Geräten</h2><span id="sw_st" class="l"></span></div>
 <p class="l">Die Cloud nimmt für jedes Gerät automatisch den schnellsten Weg, der gerade steht: <b>WebSocket</b> (direkt, Meldungen und Tasten sofort) vor <b>MQTT</b> (über den Broker) vor <b>HTTP</b> (Abfrage alle paar Sekunden). Fällt ein Weg aus, übernimmt sofort der nächste; doppelt ankommende Meldungen zählen nur einmal. Shelly Gen2/Gen3/Gen4 brauchen für den WebSocket nichts am Gerät. RiffOS-Geräte bleiben bei MQTT, HTTP ist ihr Reserveweg.</p>
 <div class="f"><label>WebSocket zum Gerät</label><label class="ck"><input type="checkbox" id="sw_in" style="width:auto"> Cloud verbindet sich mit jedem Shelly Gen2+ (<code>ws://&lt;IP&gt;/rpc</code>)</label>
 <label>Ausgehender WebSocket</label><label class="ck"><input type="checkbox" id="sw_out" style="width:auto"> Geräte dürfen sich selbst mit der Cloud verbinden – für Geräte hinter VLAN-/Firewall-Grenzen und Batteriegeräte</label>
@@ -685,7 +716,7 @@ Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → 
 <p class="l">Geräte, die nicht mehr in der Cloud sind, aber noch Fühlerwerte, Automatiken oder Verweise in Regeln, Szenen, Favoriten oder der Matter-Bridge hinterlassen haben (z. B. aus Versionen vor 1.97, die beim Entfernen nicht alles bereinigt haben).</p>
 <div class="scroll"><table id="ortab" style="margin-top:8px"></table></div></div>
 
-<div data-sg="dev" class="card admin-only" id="lr_card"><div class="row sp"><h2 style="margin:0">Regeln im Gerät</h2><span id="lr_st" class="l"></span></div>
+<div data-sg="fw" class="card admin-only" id="lr_card"><div class="row sp"><h2 style="margin:0">Regeln im Gerät</h2><span id="lr_st" class="l"></span></div>
 <p class="l">Einfache Regeln und Zeitpläne laufen direkt in den RiffOS-Geräten (ab 1.38) – Taster, Uhrzeiten, Sonnenauf-/-untergang, Leistung und Add-on-Fühler schalten dann auch, wenn Cloud, Broker oder Router ausfallen, und ohne Umweg übers Netz. Andere RiffOS-Geräte schaltet ein Gerät direkt per UDP (mit Schlüssel signiert, quittiert), Original-Shellys ohne Passwort per HTTP. Die Cloud bleibt der Editor: sie entscheidet beim Speichern, wo etwas läuft, zeigt das an jeder Regel an und schickt Benachrichtigungen weiter selbst. Anwesenheit, Kameras, Nuki, WiZ, Zigbee, FRITZ!DECT, AV-Receiver und die Rollo-Automatik bleiben in der Cloud. Uhrzeit bekommen die Geräte per NTP (DHCP-Add-on oder Einstellungen → „Uhrzeit der Geräte“).</p>
 <div class="f"><label>Regeln im Gerät</label><label class="ck"><input type="checkbox" id="lr_en" style="width:auto" onchange="lrSet({enabled:this.checked})"> einschalten (sonst alles in der Cloud)</label>
 <label>Schlüssel</label><div class="row"><code id="lr_key" style="flex:1"></code><button class="bt g s" onclick="lrNewKey()">Neuer Schlüssel</button></div></div>
@@ -721,14 +752,14 @@ Je Victron-Gerät in VictronConnect: Zahnrad → ⋮ → <b>Produktinfo</b> → 
 
 <div data-sg="bn" class="card admin-only"><div class="row sp"><h2 style="margin:0">Zuletzt gesendet</h2><button class="bt g s" onclick="run(loadBn)">Neu laden</button></div><div class="scroll"><table id="bn_log" style="margin-top:6px"></table></div></div>
 
-<div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Firmware</h2><div class="row"><button class="bt g" onclick="fwCheck()">Prüfen</button><button class="bt" id="fw_all" onclick="fwAll()">Alle aktualisieren</button></div></div>
+<div data-sg="fw" class="card admin-only"><div class="row sp"><h2 style="margin:0">Firmware</h2><div class="row"><button class="bt g" onclick="fwCheck()">Prüfen</button><button class="bt" id="fw_all" onclick="fwAll()">Alle aktualisieren</button></div></div>
 <div class="l" id="fw_s" style="margin:6px 0"></div><div class="scroll"><table id="fwtab"></table></div></div>
 
-<div data-sg="dev" class="card admin-only" id="clk_card"><div class="row sp"><h2 style="margin:0">Uhrzeit der Geräte</h2><button class="bt g" onclick="clkLoad()">Geräte prüfen</button></div>
+<div data-sg="fw" class="card admin-only" id="clk_card"><div class="row sp"><h2 style="margin:0">Uhrzeit der Geräte</h2><button class="bt g" onclick="clkLoad()">Geräte prüfen</button></div>
 <p class="l">Shellys und Pagurus-Geräte holen die Uhrzeit per NTP, ab Werk aus dem Internet. Ohne Internet haben sie nach einem Stromausfall keine Uhrzeit. Mit dem Add-on DHCP/DNS bringt die Cloud einen Zeitserver im Gerätenetz mit. Die Zeitpläne der Cloud brauchen die Uhr der Geräte nicht.</p>
 <div class="row" style="gap:6px;margin-top:6px"><span class="l">Zeitserver</span><input id="clk_srv" style="width:180px" placeholder="z. B. 192.168.3.3"><button class="bt" onclick="clkSet()">Alle Geräte darauf stellen</button></div>
 <div id="clk_list" style="margin-top:8px"></div></div>
-<div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Sicherungen der Geräte-Einstellungen</h2><button class="bt" onclick="bkNow()">Jetzt sichern</button></div>
+<div data-sg="fw" class="card admin-only"><div class="row sp"><h2 style="margin:0">Sicherungen der Geräte-Einstellungen</h2><button class="bt" onclick="bkNow()">Jetzt sichern</button></div>
 <p class="l">Jede Nacht automatisch, die letzten 10 je Gerät. Zurückgespielt werden Name, Zeit, LED, Schalter-/Licht-/Eingangs-Einstellungen und Aktionen – kein WLAN, kein MQTT.</p><div class="scroll"><table id="bktab"></table></div></div>
 
 <div data-sg="zu" class="card admin-only"><div class="row sp"><h2 style="margin:0">Benutzer</h2><button class="bt" onclick="userDlg()">Benutzer anlegen</button></div>
@@ -784,23 +815,33 @@ const dt=t=>new Date(t*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digi
 const hm=t=>new Date(t*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
 const devName=id=>{const d=DEVS.find(x=>x.id==id);return d?(d.name||d.id):id};
 const devUrl=d=>d.web||`http://${d.ip}/`;   // hinter Shelly-Range-Extender: Portweiterleitung am Extender
-// Navigation: Hauptbereiche, darunter Unterreiter; Bereiche ohne Inhalt werden ausgeblendet
-const NAV=[{t:'dv',n:'Geräte'},{g:'rol',n:'Rollos',ts:['rl','sh']},{g:'kli',n:'Klima',ts:['kl','hz']},{g:'hh',n:'Haushalt',ts:['wa','kg']},{t:'en',n:'Energie'},{t:'vl',n:'Verlauf'},{t:'km',n:'Kameras'},{t:'mm',n:'Multimedia'},{g:'aut',n:'Automatik',ts:['au','an','sc']},{t:'al',n:'Meldungen'},{t:'se',n:'Einstellungen'}];
-const TN={rl:'Rollos',kl:'Heizen/Kühlen',hz:'Warmwasser',sh:'Beschattung',wa:'Wäsche',kg:'Kühlgeräte',au:'Regeln & Zeitpläne',an:'Anwesenheit',sc:'Scripte'};
-let USED=null,NAV_ALL=false,CV_IN_DEVS=true,NAVSIG='',GLAST={};
-function tabOn(t){if(t=='sc')return isAdmin();if(NAV_ALL||!USED||!(t in USED))return true;return !!USED[t]||t==TAB}
-function grpOf(t){return NAV.find(x=>x.t==t||(x.ts&&x.ts.includes(t)))}
-function renderNav(){const sig=JSON.stringify([USED,NAV_ALL,isAdmin(),TAB]);if(sig==NAVSIG)return;NAVSIG=sig;
-const cur=grpOf(TAB);let h='';
-for(const x of NAV){if(x.t){if(!tabOn(x.t))continue;h+=`<a data-t="${x.t}" class="${x.t==TAB?'a':''}">${x.n}${x.t=='al'?'<span class="badge" id="nb" style="display:none"></span>':''}</a>`;continue}
-const v=x.ts.filter(tabOn);if(!v.length)continue;h+=`<a data-g="${x.g}" class="${cur===x?'a':''}">${v.length==1?(TN[v[0]]||x.n):x.n}</a>`}
-const nb=$('nb'),nbt=nb?nb.textContent:'',nbd=nb?nb.style.display:'none';$('nav').innerHTML=h;if($('nb')){$('nb').textContent=nbt;$('nb').style.display=nbd}
-const sv=cur&&cur.ts?cur.ts.filter(tabOn):[];$('subnav').innerHTML=sv.length>1?sv.map(t=>`<a data-t="${t}" class="${t==TAB?'a':''}">${TN[t]}</a>`).join(''):'';$('subnav').classList.toggle('on',sv.length>1);
-document.querySelectorAll('#nav a,#subnav a').forEach(a=>a.onclick=()=>{if(a.dataset.t)goTab(a.dataset.t);else{const g=NAV.find(x=>x.g==a.dataset.g),v=g.ts.filter(tabOn);goTab(v.includes(GLAST[g.g])?GLAST[g.g]:v[0])}})}
-function goTab(t){if(!$(t))return;document.querySelectorAll('.tab').forEach(x=>x.classList.remove('a'));$(t).classList.add('a');TAB=t;const g=grpOf(t);if(g&&g.g)GLAST[g.g]=t;
-history.replaceState(null,'','#'+t);renderNav();navShow();refresh(true)}
-function navShow(){for(const id of ['nav','subnav']){const n=$(id),a=n.querySelector('a.a');if(a&&n.scrollWidth>n.clientWidth)n.scrollBy({left:a.getBoundingClientRect().left-n.getBoundingClientRect().left-n.clientWidth/2+a.offsetWidth/2})}}
-{const h=location.hash.slice(1);if(h&&$(h)&&$(h).classList.contains('tab')){document.querySelectorAll('.tab').forEach(x=>x.classList.remove('a'));$(h).classList.add('a');TAB=h;const g=grpOf(h);if(g&&g.g)GLAST[g.g]=h}}
+// Navigation: Hauptbereiche (Menü links, am Handy Leiste unten), darunter Unterseiten; Bereiche ohne Inhalt werden ausgeblendet.
+// Unterseiten sind Reiter (<section class="tab">) oder Teile davon: PART nennt den Reiter, data-p im HTML den Teil.
+const NAV=[{k:'dv',n:'Geräte',ts:['dv']},{k:'rl',n:'Rollos',ts:['rl','sh']},{k:'kl',n:'Klima',ts:['kl','hz']},{k:'en',n:'Energie',ts:['en','vl']},{k:'hh',n:'Haushalt',ts:['wa','kg']},{k:'km',n:'Kameras & Tür',ts:['km','vis']},{k:'mm',n:'Multimedia',ts:['mm','mms']},{k:'au',n:'Automatik',ts:['au','zp','sn','an','sc']},{sep:1},{k:'al',n:'Meldungen',ts:['al']},{k:'se',n:'Einstellungen',ts:['se']}];
+const TN={rl:'Rollos',sh:'Beschattung',kl:'Heizen/Kühlen',hz:'Warmwasser',en:'Verbrauch',vl:'Messwerte',wa:'Wäsche',kg:'Kühlgeräte',km:'Kameras & Klingel',vis:'Erkennung',mm:'Wiedergabe & Sender',mms:'Einrichtung',au:'Regeln',zp:'Zeitpläne',sn:'Szenen',an:'Anwesenheit',sc:'Scripte'};
+const PART={vis:'km',mms:'mm',zp:'au',sn:'au'},NBAR=['dv','rl','kl','au','en','hh','km','mm'];
+const NIC={dv:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',rl:'M4 4h16M5 4v13h14V4M5 8h14M5 12h14M12 17v3',kl:'M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0z',hh:'M5 3h14v18H5zM5 8h14M12 18a4 4 0 100-8 4 4 0 000 8z',en:'M13 3L5 14h6l-1 7 8-11h-6z',km:'M3 7h11v10H3zM14 11l7-4v10l-7-4z',mm:'M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z',au:'M12 7v5l4 2M12 21a9 9 0 100-18 9 9 0 000 18z',al:'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4',se:'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5',mo:'M5 12h.01M12 12h.01M19 12h.01'};
+const nic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k=='mo'?3:1.7}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NIC[k]}"/></svg>`;
+if(/; wv\)/.test(navigator.userAgent))document.body.classList.add('inapp');   // Android-App hat unten schon eine eigene Leiste
+const NPH=matchMedia('(max-width:899px)');
+let USED=null,NAV_ALL=false,CV_IN_DEVS=true,NAVSIG='',GLAST={},SUB='dv';
+function tabOn(t){const b=PART[t]||t;if(t=='sc')return isAdmin();if(t=='vis'&&ADDONS.vision===false)return false;if(NAV_ALL||!USED||!(b in USED))return true;return !!USED[b]||b==TAB}
+function grpOf(t){return NAV.find(x=>x.ts&&x.ts.includes(t))}
+function navGo(k){const v=NAV.find(x=>x.k==k).ts.filter(tabOn);goTab(v.includes(GLAST[k])?GLAST[k]:v[0])}
+function navList(){return NAV.filter(x=>x.sep||x.ts.some(tabOn))}
+function navBar(){return NBAR.map(k=>navList().find(x=>x.k==k)).filter(Boolean).slice(0,4)}
+function renderNav(){const ph=NPH.matches,sig=JSON.stringify([USED,NAV_ALL,isAdmin(),SUB,ph,ADDONS.vision]);if(sig==NAVSIG)return;NAVSIG=sig;
+const cur=grpOf(SUB),L=ph?navBar():navList(),nb=$('nb'),nbt=nb?nb.textContent:'',nbd=nb?nb.style.display:'none',bdg='<span class="badge" id="nb" style="display:none"></span>';
+$('nav').innerHTML=L.map(x=>x.sep?'<div class="sep"></div>':`<a data-k="${x.k}" class="${cur===x?'a':''}">${nic(x.k)}<span>${esc(x.n)}</span>${x.k=='al'?bdg:''}</a>`).join('')+(ph?`<a data-k="mo" class="${L.includes(cur)?'':'a'}">${nic('mo')}<span>Mehr</span>${bdg}</a>`:'');
+$('nb').textContent=nbt;$('nb').style.display=nbd;
+$('ptitle').textContent=cur.n;const sv=cur.ts.filter(tabOn);$('subnav').innerHTML=sv.length>1?sv.map(t=>`<a data-t="${t}" class="${t==SUB?'a':''}">${esc(TN[t])}</a>`).join(''):'';$('subnav').classList.toggle('on',sv.length>1);
+document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>a.dataset.k=='mo'?navMore():navGo(a.dataset.k));document.querySelectorAll('#subnav a').forEach(a=>a.onclick=()=>goTab(a.dataset.t))}
+function navMore(){const L=navBar(),n=$('nb').style.display=='none'?'':$('nb').textContent;dlg(`<h2>Mehr</h2><div class="moreg">${navList().filter(x=>x.k&&!L.includes(x)).map(x=>`<a class="${grpOf(SUB)===x?'a':''}" onclick="closeDlg();navGo('${x.k}')"><span class="mi">${nic(x.k)}</span>${esc(x.n)}${x.k=='al'&&n?`<span class="badge">${n}</span>`:''}</a>`).join('')}</div>`)}
+function showSub(t){const b=PART[t]||t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('a',x.id==b));$(b).querySelectorAll('[data-p]').forEach(e=>e.classList.toggle('pg-off',e.dataset.p!=t));TAB=b;SUB=t;GLAST[grpOf(t).k]=t}
+function goTab(t){if(!grpOf(t))return;showSub(t);history.replaceState(null,'','#'+t);renderNav();navShow();scrollTo(0,0);refresh(true)}
+function navShow(){const n=$('subnav'),a=n.querySelector('a.a');if(a&&n.scrollWidth>n.clientWidth)n.scrollBy({left:a.getBoundingClientRect().left-n.getBoundingClientRect().left-n.clientWidth/2+a.offsetWidth/2})}
+{const h=location.hash.slice(1);if(grpOf(h))showSub(h)}
+NPH.addEventListener?NPH.addEventListener('change',renderNav):NPH.addListener(renderNav);
 renderNav();setTimeout(navShow,0);
 
 // ---------- Kameras + Klingel ----------
@@ -1052,10 +1093,12 @@ SCN=await api('scenes');$('scbar').innerHTML=SCN.map(x=>`<button class="bt g" on
 const groups={};DEVS.filter(d=>!d.meter_hidden&&!d.combined_into&&(CV_IN_DEVS||!isCv(d))).forEach(d=>(groups[d.room||'']=groups[d.room||'']||[]).push(d));
 const keys=roomOrd(Object.keys(groups)),fv=favList();
 ROOMK=keys;const zu=roomsZu(),rn=k=>k?k:(keys.length>1?'Ohne Raum':'Alle Geräte'),rid=k=>'rm_'+encodeURIComponent(k||'-').replace(/%/g,'_');
-const nav=(fv.length?`<a style="--rc:#f2c14e" onclick="roomGo('rm_fav')">★ Favoriten</a>`:'')+(keys.length>2?keys.map(k=>`<a style="--rc:${roomCol(k)}" onclick="roomGo('${rid(k)}')">${esc(rn(k))}</a>`).join(''):'')
+let sel=ROOMSEL;if(sel!='*'&&!(sel=='rm_fav'?fv.length:keys.some(k=>rid(k)==sel)))sel=fv.length?'rm_fav':'*';const chips=keys.length>2;if(!chips)sel='*';
+$('devs').classList.toggle('one',sel!='*');const sc=i=>i==sel?'class="sel" ':'',show=i=>sel=='*'||sel==i;
+const nav=(chips?`<a ${sc('*')}style="--rc:var(--m)" onclick="roomGo('*')">Alle</a>`:'')+(fv.length&&chips?`<a ${sc('rm_fav')}style="--rc:#f2c14e" onclick="roomGo('rm_fav')">★ Favoriten</a>`:'')+(keys.length>2?keys.map(k=>`<a ${sc(rid(k))}style="--rc:${roomCol(k)}" onclick="roomGo('${rid(k)}')">${esc(rn(k))}</a>`).join(''):'')
  +(canSw()?`<a class="ed" onclick="favDlg()" title="Wichtigste Schalter oben sammeln">☆ Favoriten wählen</a>`+(keys.filter(Boolean).length>1?`<a class="ed" onclick="roomSortDlg()" title="Reihenfolge der Räume">⇅ Räume sortieren</a>`:''):'');
-const fvh=fv.length?`<div class="room ${zu.includes('★')?'zu':''}" id="rm_fav" style="--rc:#f2c14e"><div class="roomh" onclick="roomTog(this,-1)"><span class="ar">▾</span><span class="rn">★ Favoriten</span><span class="rs">${roomSum(fv.filter(x=>!x.scene))}</span><span class="rb user-only" onclick="event.stopPropagation()"><button class="bt g s" onclick="favDlg()">Bearbeiten</button></span></div><div class="devs">${fv.filter(x=>x.scene).length?`<div class="row" style="grid-column:1/-1;gap:6px">${fv.filter(x=>x.scene).map(x=>`<button class="bt g" onclick="scnRun(${x.scene.id},this)">▶ ${esc(x.scene.name)}</button>`).join('')}</div>`:''}${fv.filter(x=>!x.scene).map(devCard).join('')}</div></div>`:'';
-$('devs').innerHTML=smkBanner()+(DEVS.length?(nav?`<div class="rnav">${nav}</div>`:'')+fvh+keys.map(k=>{const g=groups[k];
+const fvh=fv.length&&show('rm_fav')?`<div class="room ${zu.includes('★')?'zu':''}" id="rm_fav" style="--rc:#f2c14e"><div class="roomh" onclick="roomTog(this,-1)"><span class="ar">▾</span><span class="rn">★ Favoriten</span><span class="rs">${roomSum(fv.filter(x=>!x.scene))}</span><span class="rb user-only" onclick="event.stopPropagation()"><button class="bt g s" onclick="favDlg()">Bearbeiten</button></span></div><div class="devs">${fv.filter(x=>x.scene).length?`<div class="row" style="grid-column:1/-1;gap:6px">${fv.filter(x=>x.scene).map(x=>`<button class="bt g" onclick="scnRun(${x.scene.id},this)">▶ ${esc(x.scene.name)}</button>`).join('')}</div>`:''}${fv.filter(x=>!x.scene).map(devCard).join('')}</div></div>`:'';
+$('devs').innerHTML=smkBanner()+(DEVS.length?(nav?`<div class="rnav">${nav}</div>`:'')+fvh+keys.filter(k=>show(rid(k))).map(k=>{const g=groups[k];
 return `<div class="room ${zu.includes(k)?'zu':''}" id="${rid(k)}" style="--rc:${roomCol(k)}"><div class="roomh" onclick="roomTog(this,${keys.indexOf(k)})"><span class="ar">▾</span><span class="rn">${esc(rn(k))}</span><span class="rs">${roomSum(g)}</span><span class="l">${g.length} ${g.length==1?'Gerät':'Geräte'}</span></div><div class="devs">${g.map(devCard).join('')}</div></div>`}).join('')
 :'<div class="empty">Noch keine Geräte. Unter „Einstellungen“ steht, wie sie sich verbinden.</div>')}
 function roomCol(k){if(!k)return 'var(--m)';let h=0;for(const c of k)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h},60%,62%)`}
@@ -1066,8 +1109,9 @@ function roomSum(g){let on=0,sw=0,w=0,hw=false,t=null,h=null;for(const d of g){c
  for(const x of d.addon||[])if(x.age<=900&&d.online){if(x.comp.startsWith('temp')&&t==null)t=x.value;else if(x.comp.startsWith('hum')&&h==null)h=x.value}}
  return [t!=null?'🌡 '+fmt(t,1,'°C'):'',h!=null?fmt(h,0,'%'):'',sw?`${on} von ${sw} an`:'',hw&&w>0.5?'⚡ '+fmt(w,0,'W'):''].filter(Boolean).join(' · ')}
 function roomsZu(){try{return JSON.parse(localStorage.getItem('rooms_zu')||'[]')}catch(e){return []}}
-let ROOMK=[];function roomTog(el,i){const k=i<0?'★':ROOMK[i],r=el.parentNode;r.classList.toggle('zu');let z=roomsZu().filter(x=>x!==k);if(r.classList.contains('zu'))z.push(k);try{localStorage.setItem('rooms_zu',JSON.stringify(z))}catch(e){}}
-function roomGo(id){const r=$(id);if(!r)return;if(r.classList.contains('zu'))r.querySelector('.roomh').click();r.scrollIntoView({behavior:'smooth',block:'start'})}
+let ROOMK=[];function roomTog(el,i){if($('devs').classList.contains('one'))return;const k=i<0?'★':ROOMK[i],r=el.parentNode;r.classList.toggle('zu');let z=roomsZu().filter(x=>x!==k);if(r.classList.contains('zu'))z.push(k);try{localStorage.setItem('rooms_zu',JSON.stringify(z))}catch(e){}}
+let ROOMSEL='rm_fav';try{ROOMSEL=localStorage.getItem('room_sel')||ROOMSEL}catch(e){}   // gewählter Raum, '*' = alle
+function roomGo(id){ROOMSEL=id;try{localStorage.setItem('room_sel',id)}catch(e){}const n=document.querySelector('#devs .rnav'),x=n?n.scrollLeft:0;run(async()=>{await loadDevs();const m=document.querySelector('#devs .rnav');if(m)m.scrollLeft=x})}
 // Ziehen mit Maus und Finger: Griff (☰) festhalten und verschieben
 function srtInit(box,onEnd){box.querySelectorAll('.hd').forEach(h=>h.onpointerdown=e=>{const it=h.closest('.srt>div');if(!it)return;e.preventDefault();h.setPointerCapture(e.pointerId);it.classList.add('drag');let y0=e.clientY;
  h.onpointermove=ev=>{const dy=ev.clientY-y0,pr=it.previousElementSibling,nx=it.nextElementSibling,b=it.offsetTop;
@@ -1915,7 +1959,7 @@ return `<div class="pnh">${f('pn_hww','Warmwasser-Logik IP',h.ww_ip)}${f('pn_hws
 <div class="row" style="margin-top:3px"><select id="pn_wd" style="flex:1;min-width:0;width:auto">${DEVS.filter(d=>!d.id.includes('~')&&d.comp!='camera:0').map(d=>`<option value="${esc(d.id)}">${esc(d.name||d.id)}${d.room?' · '+esc(d.room):''}</option>`).join('')}</select>
 <select id="pn_wi" style="width:auto">${[0,1,2,3].map(i=>`<option value="input:${i}">Eingang ${i+1}</option>`).join('')}</select><a class="lk" onclick="pnWk(1)">hinzufügen</a></div></div>
 <label class="pnck"><input type="checkbox" id="pn_radio" ${(p.cfg||{}).radio?'checked':''} style="width:auto" onchange="$('pn_rdw').style.display=this.checked?'':'none'"> Radio – Seite „Radio“ mit Senderliste; spielt über die Türspion-App auf dem Tablet bzw. einem gekoppelten Bluetooth-Lautsprecher</label>
-<div id="pn_rdw" style="${(p.cfg||{}).radio?'':'display:none'}"><div class="l" style="font-size:12px;margin:2px 0 4px">Senderliste, Lautstärken und Abschaltzeit: Reiter <a class="lk" onclick="closeDlg();goTab('mm')">Multimedia</a>. Lautsprecher koppeln: am Tablet Radio → Bluetooth. Braucht Türspion-App ab 1.3.0 und Haussteuerung oder Heizung &amp; Bad.</div></div></div>
+<div id="pn_rdw" style="${(p.cfg||{}).radio?'':'display:none'}"><div class="l" style="font-size:12px;margin:2px 0 4px">Senderliste, Lautstärken und Abschaltzeit: Reiter <a class="lk" onclick="closeDlg();goTab('mms')">Multimedia → Einrichtung</a>. Lautsprecher koppeln: am Tablet Radio → Bluetooth. Braucht Türspion-App ab 1.3.0 und Haussteuerung oder Heizung &amp; Bad.</div></div></div>
 <div id="pn_aus" style="${p.kind=='aussen'?'':'display:none'}"><div class="l" style="font-size:12px;margin:4px 0">Draußen (z. B. hinter Plexiglas): Begrüßung, nach dem Klingeln „Bitte warten“, dann die Nachricht, die drinnen an einer Station angetippt wird. Bekommt jede Klingel. Gleiche Türspion-App, Adresse …/tuer.</div>
 <input id="pn_aw" placeholder="Begrüßung: Herzlich willkommen" value="${esc((p.cfg||{}).welcome||'')}" style="margin-bottom:4px">
 <input id="pn_as" placeholder="Zeile darunter: Bitte klingeln" value="${esc((p.cfg||{}).sub||'')}" style="margin-bottom:4px">
@@ -2093,7 +2137,7 @@ if(N.key&&!N.known)h+=`<div style="color:var(--e)">Der Dienst kennt dieses Netz 
 else h+=`<div>${multi?'<b>'+esc(N.name)+'</b>: ':''}Karte <b>${esc(ns.iface_eff||c.iface||(c.relay?'– (Relay)':'– (nur Relay)'))}</b>${ns.server_ip?' · Adresse '+esc(ns.server_ip):''} · ${sx.ack||0} vergeben, ${sx.nak||0} abgelehnt</div>`;
 if(N.key&&N.known&&!ns.iface_eff&&c.mode!='off'&&!c.relay)h+=`<div style="color:var(--e)">Kein Bein im Netz ${esc(c.net||'')}: zweite Karte einrichten (<code>DHCP2_PARENT</code>/<code>DHCP2_IP</code>, siehe Anleitung) oder DHCP-Relay im Router auf ${esc((ntNets()[0].state||{}).server_ip||'die Dienst-Adresse')} und Haken „per DHCP-Relay“.</div>`}
 if(st.dhcp_err)h+=`<div style="color:var(--e)">DHCP: ${esc(st.dhcp_err)}</div>`;else if(ns.dhcp_err)h+=`<div style="color:var(--e)">DHCP: ${esc(ns.dhcp_err)}</div>`;if(dns.err)h+=`<div style="color:var(--e)">DNS: ${esc(dns.err)}</div>`;
-const tp=v.ntp||{},tps=N.key?ns.server_ip:tp.server;if(v.alive)h+=tp.listen?`<div>Zeitserver (NTP): ${tps?'<b>'+esc(tps)+'</b> · ':''}${tp.q||0} Anfragen von ${tp.clients||0} Geräten · <a class="lk" onclick="seTab('dev');clkLoad()">Uhren der Geräte</a></div>`:`<div${tp.err?' style="color:var(--e)"':''}>Zeitserver (NTP): ${tp.err?esc(tp.err):'aus (Dienst zu alt? docker compose up -d --build dhcp)'}</div>`;
+const tp=v.ntp||{},tps=N.key?ns.server_ip:tp.server;if(v.alive)h+=tp.listen?`<div>Zeitserver (NTP): ${tps?'<b>'+esc(tps)+'</b> · ':''}${tp.q||0} Anfragen von ${tp.clients||0} Geräten · <a class="lk" onclick="seTab('fw');clkLoad()">Uhren der Geräte</a></div>`:`<div${tp.err?' style="color:var(--e)"':''}>Zeitserver (NTP): ${tp.err?esc(tp.err):'aus (Dienst zu alt? docker compose up -d --build dhcp)'}</div>`;
 if(ns.block)h+=`<div style="color:var(--e)"><b>${esc(ns.block)}</b> – Pagurus vergibt hier erst Adressen, wenn er nicht mehr antwortet.</div>`;
 h+=`<div>Prüfung auf fremde DHCP-Server: ${pr.ts?ago(pr.ts)+(pr.err?' – '+esc(pr.err):pr.servers&&pr.servers.length?' – <b style="color:var(--e)">Antwort von '+pr.servers.map(x=>esc(x.server)+' (bietet '+esc(x.offer)+')').join(', ')+'</b>':' – <span style="color:var(--on)">keiner antwortet</span>'):'noch nicht'}</div>`;
 if(fo.length)h+=`<div>Gesehen: ${fo.map(([ip,f])=>`<span class="tag ${Date.now()/1000-f.seen<180?'r':''}">${esc(ip)}</span> ${esc(f.via||'')}, ${ago(f.seen)}`).join(' · ')}</div>`;
@@ -2343,10 +2387,14 @@ if(g=='tvg')setTimeout(()=>{if(typeof tgFit=='function')tgFit()},0);
 if(g=='sk'&&isAdmin())setTimeout(()=>loadSk().catch(e=>{if($('sk_st'))$('sk_st').textContent=e.message}),0);
 $('se_nav').style.display=isAdmin()?'':'none'}
 document.querySelectorAll('#se_nav a').forEach(a=>a.onclick=()=>seTab(a.dataset.g));
+// Gruppen ohne sichtbaren Punkt ausblenden, Auswahlliste fürs Handy nachführen (Punkte erscheinen erst, wenn das Plugin geladen ist)
+function seSel(){let h='';document.querySelectorAll('#se_nav .sg').forEach(g=>{const l=[...g.querySelectorAll('a')].filter(a=>a.style.display!='none');g.style.display=l.length?'':'none';
+if(l.length)h+=`<optgroup label="${esc(g.querySelector('b').textContent)}">`+l.map(a=>`<option value="${a.dataset.g}" ${a.classList.contains('a')?'selected':''}>${esc(a.textContent)}</option>`).join('')+'</optgroup>'});if(h!=seSel.h){seSel.h=h;$('se_sel').innerHTML=h}}
+new MutationObserver(seSel).observe($('se_nav'),{subtree:true,attributes:true,attributeFilter:['style','class']});
 {let g='allg';try{g=localStorage.getItem('seTab')||g}catch(e){}seTab(g)}
 // ---------- Plugins (plugins.py) ----------
 let PL=null,PL_T=null;const PL_KIND={modul:'Funktion',paket:'Bibliotheken',dienst:'eigener Dienst'},PL_PF={docker:'Docker',native:'Linux ohne Docker',windows:'Windows'};
-function plUi(){const h=(id,on)=>{const e=$(id);if(e)e.style.display=on?'':'none'};h('se_mt',ADDONS.matter!==false);h('fz_card',ADDONS.fritz!==false);h('vc_card',ADDONS.victron!==false);h('vis_wrap',ADDONS.vision!==false);
+function plUi(){const h=(id,on)=>{const e=$(id);if(e)e.style.display=on?'':'none'};h('se_mt',ADDONS.matter!==false);h('fz_card',ADDONS.fritz!==false);h('vc_card',ADDONS.victron!==false);h('vis_wrap',ADDONS.vision!==false);h('se_mk',['fritz','denon','wiz','victron'].some(k=>ADDONS[k]!==false));if(ADDONS.vision===false&&SUB=='vis')goTab('km');
 if(ADDONS.matter===false&&document.querySelector('#se_nav a.a')?.dataset.g=='mt')seTab('allg')}
 async function loadPl(){PL=await api('plugins');plShow();if(PL.busy)plPoll()}
 function plShow(){const P=PL,j=P.job,off=P.busy||P.manager=='none'?'disabled':'';
@@ -2644,7 +2692,7 @@ if(a.paused)t.push('<span class="tag" title="Zeiten und Beschattung ruhen bis mo
 if(a.hold)t.push(`<span class="tag" title="Von Hand bewegt – die Automatik lässt das Rollo in Ruhe">✋ Automatik ruht ${esc(a.hold_txt)}</span>`);
 if(a.shade.active&&!a.wind.active)t.push(`<span class="tag y">☀ Beschattung ${a.shade.pos} %</span>`);
 if(a.pending)t.push(`<span class="tag b">⏳ ${esc(a.pending)}</span>`);
-if(a.loc_missing)t.push('<span class="tag r">Standort fehlt (Einstellungen → Allgemein)</span>');return t}
+if(a.loc_missing)t.push('<span class="tag r">Standort fehlt (Einstellungen → Ansicht &amp; Strom)</span>');return t}
 function raOn(id,on){run(async()=>{await api('rolloauto/'+encodeURIComponent(id)+'/on',{method:'POST',body:{on}});await loadRl()},on?'Automatik an':'Automatik aus')}
 function raAll(on){if(!confirm(`Automatik aller eingerichteten Rollos ${on?'einschalten':'ausschalten'}?`))return;run(async()=>{RLX=await api('rolloauto-all',{method:'POST',body:{on}});RLH='';rlRender()},on?'Automatik an':'Automatik aus')}
 function raDlg(id){run(async()=>{const r=await api('rolloauto/'+encodeURIComponent(id));RAD={...r,dev:id,cfg:JSON.parse(JSON.stringify(r.cfg||r.default)),isNew:!r.cfg,enabled:r.cfg?r.enabled:true};RAO={};raRender(true)})}
@@ -2790,7 +2838,7 @@ if(TAB=='au')loadAuto().catch(()=>{});return}
 const D=H.devices.filter(d=>d.jobs.length),E=H.devices.filter(d=>d.err&&!d.jobs.length);
 let h=`<p class="l">${H.checked} Geräte geprüft${H.pagurus?', davon '+H.pagurus+' mit Pagurus OS (keine eigenen Zeitpläne)':''}.</p>`;
 if(!D.length)h+='<p><span class="tag g">Keine Zeitpläne auf den Geräten</span></p>';
-const sun=D.some(d=>d.jobs.some(j=>String(j.timespec||'').startsWith('@')));if(sun&&!H.location)h+='<p class="l">Für Sonnenauf-/untergang übernimmt die Cloud den Standort vom Gerät (Einstellungen → Allgemein).</p>';
+const sun=D.some(d=>d.jobs.some(j=>String(j.timespec||'').startsWith('@')));if(sun&&!H.location)h+='<p class="l">Für Sonnenauf-/untergang übernimmt die Cloud den Standort vom Gerät (Einstellungen → Ansicht &amp; Strom).</p>';
 h+=D.map((d,i)=>`<div class="card" style="margin:8px 0"><label class="ck"><input type="checkbox" class="dsc" data-i="${i}" checked style="width:auto"> <b>${esc(d.name)}</b></label>
 <div class="scroll"><table style="margin-top:6px"><tr><th>Auf dem Gerät</th><th>In der Cloud</th></tr>${d.jobs.map(j=>`<tr><td><code>${esc(j.timespec)}</code>${j.enable?'':' <span class="tag">aus</span>'}<div class="l">${j.calls.map(c=>esc(c.method)).join(', ')}</div></td><td>${j.err?'<span style="color:var(--e)">'+esc(j.err)+'</span>':j.items.map(x=>esc(x.txt)).join('<br>')}</td></tr>`).join('')}</table></div></div>`).join('');
 if(E.length)h+=`<details><summary class="l" style="cursor:pointer">${E.length} Geräte nicht lesbar</summary>${E.map(d=>'<div class="l">'+esc(d.name)+': '+esc(d.err)+'</div>').join('')}</details>`;
@@ -3069,7 +3117,7 @@ ${w.ap&&w.ap.enable!==null?`${skH('Access Point')}<label>AP</label><div>${skC('s
 ${d.ap_clients&&d.ap_clients.length?`<label>Am AP</label><div>${d.ap_clients.map(c=>`<div class="row" style="gap:6px;margin:2px 0"><span>${c.dev?esc(c.dev.name):esc(c.mac||'')}</span><span class="l">${esc(c.ip||'')}${c.addr?' · '+esc(c.addr):''}</span>${c.addr?`<button class="bt g s" onclick="skOpen({addr:'${esc(c.addr)}'})">Öffnen</button>`:''}${c.dev&&SK.devices.some(x=>x.id==c.dev.id)?`<button class="bt g s" onclick="skOpen({dev:'${c.dev.id}'})">in der Cloud</button>`:''}</div>`).join('')}</div>`:''}
 ${m?`${skH('MQTT')}<label>MQTT</label><div>${skC('sk_mq',m.enable,'an')} <span class="l">${m.connected==null?'':m.connected?'verbunden':'nicht verbunden'}</span></div><label>Server</label><div class="row" style="gap:6px">${skI('sk_ms',m.server,SK.broker||'192.168.4.102:1883','text','200px')}${SK.broker&&m.server!=SK.broker?`<button class="bt g s" onclick="$('sk_ms').value='${esc(SK.broker)}'">Broker der Cloud</button>`:''}</div><label>Benutzer</label>${skI('sk_mu',m.user,SK.mqtt_user)}<label>Passwort</label><input id="sk_mp" type="password" placeholder="leer = bleibt" autocomplete="new-password"><label>Präfix</label><div class="row" style="gap:6px">${skI('sk_mx',m.topic_prefix,d.id||'','text','220px')}${d.id&&m.topic_prefix!=d.id?`<button class="bt g s" onclick="$('sk_mx').value='${esc(d.id)}'">= Geräte-ID</button>`:''}</div>${m.rpc_ntf!=null?`<label>Meldungen</label><div>${skC('sk_mr',m.rpc_ntf,'RPC-Ereignisse')} ${skC('sk_mt',m.status_ntf,'Status')}</div>`:''}`:''}
 ${d.cloud?`${skH('Shelly Cloud')}<label>Shelly Cloud</label><div>${skC('sk_cl',d.cloud.enable,'an')} <span class="l">${d.cloud.connected==null?'':d.cloud.connected?'verbunden':'nicht verbunden'}${d.gen==1?' · Gen1: MQTT und Shelly Cloud gehen nicht gleichzeitig':''}</span></div>`:''}
-${d.ws?`${skH('WebSocket zur Cloud')}<label>Ausgehend</label><div>${skC('sk_ws',d.ws.enable,'Gerät verbindet sich selbst mit dieser Cloud')} <span class="l">${d.ws.connected?'verbunden':''}${d.ws.enable&&d.ws.server&&!d.ws.this_cloud?' · zeigt auf '+esc(d.ws.server):''}</span><div class="l">geht auch hinter Range-Extender/NAT, ohne MQTT-Passwort · Ziel ${esc(SK.ws_url||'– (Einstellungen → Geräte → Verbindungswege)')}</div></div>`:''}
+${d.ws?`${skH('WebSocket zur Cloud')}<label>Ausgehend</label><div>${skC('sk_ws',d.ws.enable,'Gerät verbindet sich selbst mit dieser Cloud')} <span class="l">${d.ws.connected?'verbunden':''}${d.ws.enable&&d.ws.server&&!d.ws.this_cloud?' · zeigt auf '+esc(d.ws.server):''}</span><div class="l">geht auch hinter Range-Extender/NAT, ohne MQTT-Passwort · Ziel ${esc(SK.ws_url||'– (unten: Verbindungswege)')}</div></div>`:''}
 ${skH('Gerätepasswort')}<label>Zugang</label><div class="row" style="gap:6px"><select id="sk_au" style="width:auto"><option value="">bleibt (${d.auth_en?'gesetzt':'keins'})</option><option value="set">setzen</option>${d.auth_en?'<option value="off">entfernen</option>':''}</select><input id="sk_aup" type="password" placeholder="neues Passwort" autocomplete="new-password" style="width:170px"></div>
 ${skH('Danach')}<label>Aktion</label><select id="sk_ac"><option value="">keine</option><option value="reboot">Neustart</option><option value="check">Firmware prüfen</option><option value="update_stable">Firmware aktualisieren (stabil)</option>${d.gen>1&&!d.pagurus?'<option value="update_beta">Firmware aktualisieren (Beta)</option>':''}</select></div>
 <div id="sk_res" style="margin-top:8px"></div>

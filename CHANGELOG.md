@@ -1,5 +1,15 @@
 # Änderungen
 
+## Pagurus Cloud 1.120.0 (BETA)
+- Oberfläche aufgeräumt: Hauptmenü am PC links, am Handy als Leiste unten mit „Mehr“ (in der Pagurus-App oben).
+- Geräte: ein Raum (oder die Favoriten) auf einmal statt aller Räume untereinander. „Alle“ zeigt die bisherige Ansicht.
+- Automatik: Regeln, Zeitpläne und Szenen haben je eine eigene Seite, daneben Anwesenheit und Scripte.
+- Verlauf steht jetzt unter Energie → Messwerte, die Erkennung unter Kameras & Tür → Erkennung, Navidrome, Cast und
+  Geräteeinstellungen unter Multimedia → Einrichtung.
+- Einstellungen in fünf Gruppen (Allgemein, Geräte, Anzeigen, Dienste, Netzwerk). Die lange Seite „Geräte“ ist aufgeteilt
+  in Einbinden & Aufräumen, Shelly, Andere Marken sowie Firmware & Sicherung.
+- Funktionen, Geräte, Regeln und Einstellungen sind unverändert, gespeicherte Adressen (z. B. #en, #vl) gelten weiter.
+
 ## RiffBeat 1.1.2 (BETA)
 - Bühne: Ist die Liste zu Ende (oder ein Titel nicht abspielbar), springt sie zurück zur Auswahl. „Play“ startet eine
   zu Ende gespielte Liste wieder von vorn.

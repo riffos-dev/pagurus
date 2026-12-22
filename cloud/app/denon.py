@@ -326,7 +326,7 @@ def _dev(dev):
     mac = dev.split("~")[0][len("denon-"):]
     d = cfg()["devices"].get(mac)
     if not d or not d.get("ip"):
-        raise RuntimeError(f"{dev_name(dev)}: Receiver unbekannt – bitte unter Einstellungen → Geräte → Denon einbinden")
+        raise RuntimeError(f"{dev_name(dev)}: Receiver unbekannt – bitte unter Einstellungen → Andere Marken → Denon einbinden")
     return mac, d
 
 
