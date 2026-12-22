@@ -76,7 +76,6 @@ class TvModel(private val prefs: Prefs, private val scope: CoroutineScope) {
                 metaAt = now
                 runCatching { scenes = api.scenes() }
                 runCatching { loadLayout(api) }
-                runCatching { musik = api.musikOk() }
             }
             val anyCover = devices?.any { it.isCover } == true
             if (anyCover && coversApi && (now - coversAt > 15_000 || devices?.any { it.moving } == true && now - coversAt > 4000)) {

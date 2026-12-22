@@ -263,7 +263,6 @@ fun MainScreen(
     val tabs = buildList {
         add("fav" to "Favoriten"); add("rooms" to "Räume")
         if (covers.isNotEmpty()) add("covers" to "Rollos")
-        if (m.musik) add("musik" to "Musik")
         if (!BuildConfig.CONTROL) { add("overview" to "Übersicht"); add("temps" to "Temperaturen") }
     }
     var tab by remember { mutableStateOf(startTab ?: prefs.tabKey) }
