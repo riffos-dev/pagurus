@@ -315,6 +315,8 @@ fun RiffStageHost(prefs: Prefs, content: @Composable (openStage: () -> Unit) -> 
             if (stage && Musik.count == 0) stage = false
         }
     }
+    // Liste zu Ende oder Fehler -> zurueck zur Auswahl
+    LaunchedEffect(Musik.ended, Musik.error) { if (Musik.ended || Musik.error != null) stage = false }
     val view = LocalView.current
     val awake = stage && Musik.playing
     DisposableEffect(awake) { view.keepScreenOn = awake; onDispose { view.keepScreenOn = false } }

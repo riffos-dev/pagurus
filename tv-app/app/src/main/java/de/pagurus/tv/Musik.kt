@@ -97,6 +97,8 @@ class MusikService : MediaSessionService() {
 object Musik {
     var ctl by mutableStateOf<MediaController?>(null)
     var playing by mutableStateOf(false)
+    /** Warteschlange zu Ende gespielt */
+    var ended by mutableStateOf(false)
     var title by mutableStateOf("")
     var artist by mutableStateOf("")
     var album by mutableStateOf("")
@@ -133,6 +135,7 @@ object Musik {
     fun sync() {
         val c = ctl ?: return
         playing = c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING)
+        ended = c.playbackState == Player.STATE_ENDED
         val m = c.mediaMetadata
         title = m.title?.toString() ?: ""
         artist = m.artist?.toString() ?: ""
@@ -167,7 +170,11 @@ object Musik {
         c.play()
     }
 
-    fun toggle() { ctl?.let { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } } }
+    fun toggle() { ctl?.let { if (it.isPlaying) it.pause() else {
+        if (it.playbackState == Player.STATE_IDLE) it.prepare()
+        if (it.playbackState == Player.STATE_ENDED) it.seekTo(0, 0L)          // Liste war zu Ende: von vorn
+        it.play()
+    } } }
     fun next() { ctl?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } }
     fun prev() { ctl?.let { if (it.currentPosition > 5000 || !it.hasPreviousMediaItem()) it.seekTo(0) else it.seekToPreviousMediaItem() } }
     fun stop() { ctl?.let { it.stop(); it.clearMediaItems() } }
