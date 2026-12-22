@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 22. Dezember 2026 · 354 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
+Stand: 22. Dezember 2026 · 355 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -3106,3 +3106,8 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Hintergrund, Wellen und Lichtring übernehmen die Farben des Covers und bewegen sich zur Musik (synchron zum Ton,
   das Tonsignal selbst bleibt unverändert).
 - Radio: laufender Song wird angezeigt, wenn der Sender ihn mitschickt.
+
+#### RiffBeat 1.1.1 (BETA)
+
+- Animationen flüssiger: Hintergrund wird klein berechnet und hochgezogen, Schallplatte und Glanz sind fertige Bilder.
+- Nebentexte heller (auf farbigem Hintergrund besser lesbar), lange Wörter im Titel werden nicht mehr zerteilt.
