@@ -1,5 +1,12 @@
 # Änderungen
 
+## RiffBeat 1.1.2 (BETA)
+- Bühne: Ist die Liste zu Ende (oder ein Titel nicht abspielbar), springt sie zurück zur Auswahl. „Play“ startet eine
+  zu Ende gespielte Liste wieder von vorn.
+- Schneller zur Bühne: in der Liste (bzw. Buchstabenleiste) die Rechts-Taste, oder OK auf dem laufenden Titel. Der
+  laufende Titel ist in der Liste markiert.
+- Kleineres Label auf der Schallplatte, wie bei einer echten LP.
+
 ## RiffBeat 1.1.1 (BETA)
 - Animationen flüssiger: Hintergrund wird klein berechnet und hochgezogen, Schallplatte und Glanz sind fertige Bilder.
 - Nebentexte heller (auf farbigem Hintergrund besser lesbar), lange Wörter im Titel werden nicht mehr zerteilt.
