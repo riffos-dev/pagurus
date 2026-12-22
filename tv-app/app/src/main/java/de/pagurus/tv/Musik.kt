@@ -67,6 +67,7 @@ import java.util.concurrent.Executor
  */
 
 // ======================= Dienst =======================
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class MusikService : MediaSessionService() {
     private var session: MediaSession? = null
 
@@ -77,7 +78,10 @@ class MusikService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player.addListener(Beat.songListener())
-        session = MediaSession.Builder(this, player).build()
+        session = MediaSession.Builder(this, object : androidx.media3.common.ForwardingPlayer(player) {
+            // Play nach dem Ende (auch Medientaste der Fernbedienung): ganze Liste von vorn statt nur den letzten Titel
+            override fun seekToDefaultPosition() { if (playbackState == Player.STATE_ENDED) seekTo(0, 0L) else super.seekToDefaultPosition() }
+        }).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -112,6 +116,8 @@ object Musik {
     var upcoming by mutableStateOf<List<Pair<String, String>>>(emptyList())
     /** woraus gestartet wurde („track:<Album>:“, „song:<ID>“, „radio:<Nr>“), fuer die Markierung in der Liste */
     var source by mutableStateOf("")
+    /** Radio: laufender Song; leer, wenn der Sender nur seinen Namen schickt */
+    fun song(): String = Beat.song.takeIf { !it.equals(title.trim(), ignoreCase = true) } ?: ""
     /** Zeile der Liste, die gerade laeuft */
     fun isCurrent(k: String, id: String) = count > 0 && !ended && source.isNotEmpty() &&
         "$k:$id" == (if (source.startsWith("track:")) source + index else source)
@@ -376,8 +382,8 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester, openStage: () -
                     Text(Musik.title.ifEmpty { "Nichts ausgewählt" }, fontSize = titleSize(Musik.title), fontWeight = FontWeight.Bold, color = TXT,
                         maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 33.sp)
                     Spacer(Modifier.height(4.dp))
-                    if (Musik.radio && Beat.song.isNotEmpty())
-                        Text(Beat.song, fontSize = 21.sp, color = TXT, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)
+                    if (Musik.radio && Musik.song().isNotEmpty())
+                        Text(Musik.song(), fontSize = 21.sp, color = TXT, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)
                     if (Musik.artist.isNotEmpty()) Text(Musik.artist, fontSize = 21.sp, color = TXT, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (Musik.album.isNotEmpty() && !Musik.radio)
                         Text(Musik.album, fontSize = 17.sp, color = SOFT, maxLines = 2, overflow = TextOverflow.Ellipsis)
