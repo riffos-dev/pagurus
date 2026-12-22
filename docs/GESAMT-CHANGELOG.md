@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 22. Dezember 2026 · 343 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
+Stand: 22. Dezember 2026 · 344 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 22. Dezember 2026 · 343 Einträge · 32 Tage (20. November 2026 bis 22. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.117.3 | 22. Dezember 2026 |
+| Pagurus Cloud | 1.117.4 | 22. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -3022,3 +3022,9 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Musik-Fernbedienung/Denon: HEOS spielt Adressen mit Abfrageteil (Navidrome `?u=…&t=…`) nicht ab, Radio dagegen
   schon. Der Receiver bekommt jetzt eine kurze Cloud-Adresse `/musik/hs/<Schlüssel>.<Endung>`, die Cloud reicht den
   Navidrome-Stream durch (mit Länge und Range).
+
+#### Pagurus Cloud 1.117.4 (BETA)
+
+- Musik-Fernbedienung/Denon: Titel laufen jetzt, aber die Warteschlange hielt nach ein paar Sekunden an. HEOS liest
+  die Tags der Datei nach und ändert den Titelnamen – das galt als „anderes gestartet“. Erkennung nur noch über die
+  Medien-ID.
