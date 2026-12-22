@@ -1,5 +1,9 @@
 # Änderungen
 
+## RiffBeat 1.1.4, TV-Apps 1.4.2 (BETA)
+- Anmeldung und andere Eingabefelder: Die Pfeiltasten springen jetzt über die Felder, die Tastatur öffnet erst mit OK.
+  Hoch/Runter, „Weiter“ und Zurück verlassen die Eingabe. Vorher hing man in den Feldern fest.
+
 ## Pagurus Cloud 1.120.0 (BETA)
 - Oberfläche aufgeräumt: Hauptmenü am PC links, am Handy als Leiste unten mit „Mehr“ (in der Pagurus-App oben).
 - Geräte: ein Raum (oder die Favoriten) auf einmal statt aller Räume untereinander. „Alle“ zeigt die bisherige Ansicht.

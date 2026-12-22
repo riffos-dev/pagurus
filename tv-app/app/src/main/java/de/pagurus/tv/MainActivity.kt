@@ -24,7 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -611,18 +613,72 @@ fun Field(
     label: String, value: String, onChange: (String) -> Unit,
     type: KeyboardType = KeyboardType.Text, modifier: Modifier = Modifier, password: Boolean = false,
 ) {
-    var focused by remember { mutableStateOf(false) }
     Text(label, color = DIM, fontSize = 14.sp)
-    BasicTextField(
-        value = value, onValueChange = onChange, singleLine = true,
-        textStyle = TextStyle(color = TXT, fontSize = 20.sp),
-        cursorBrush = SolidColor(GREEN),
-        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = ImeAction.Next),
-        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-        modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)
-            .onFocusChanged { focused = it.isFocused }
-            .background(CARD, RoundedCornerShape(10.dp))
-            .border(2.dp, if (focused) GREEN else CARD_F, RoundedCornerShape(10.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    )
+    TvInput(value, onChange, modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp), type, password)
+}
+
+/**
+ * Eingabefeld fuer die Fernbedienung: Die Pfeiltasten springen einfach darueber, erst OK oeffnet Tastatur und Eingabe.
+ * (Ein blankes BasicTextField oeffnet die Tastatur schon beim Darueberspringen und haelt die Pfeiltasten fest.)
+ * Hoch/Runter, „Weiter“ und Zurueck verlassen die Eingabe wieder. onAction: Taste unten rechts auf der Tastatur.
+ */
+@Composable
+fun TvInput(
+    value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, type: KeyboardType = KeyboardType.Text,
+    password: Boolean = false, startEditing: Boolean = false, action: ImeAction = ImeAction.Next, onAction: (() -> Unit)? = null,
+) {
+    var editing by remember { mutableStateOf(startEditing) }
+    var typing by remember { mutableStateOf(false) }                            // Textfeld hat den Fokus wirklich
+    val box = remember { FocusRequester() }
+    val text = remember { FocusRequester() }
+    val fm = androidx.compose.ui.platform.LocalFocusManager.current
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    fun leave(dir: androidx.compose.ui.focus.FocusDirection? = null) {
+        kb?.hide()
+        runCatching { box.requestFocus() }                                      // erst auf den Rahmen, von dort weiter
+        editing = false
+        if (dir != null) fm.moveFocus(dir)
+    }
+    LaunchedEffect(editing) {
+        if (editing) { delay(60); runCatching { text.requestFocus() }; kb?.show() }
+    }
+    BackHandler(enabled = editing) { leave() }
+    Surface(
+        onClick = { editing = true },
+        modifier = modifier.focusRequester(box),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = CARD, focusedContainerColor = CARD_F, contentColor = TXT, focusedContentColor = TXT),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(2.dp, if (typing) GREEN else CARD_F), shape = RoundedCornerShape(10.dp)),
+            focusedBorder = Border(BorderStroke(2.dp, if (typing) GREEN else ACCENT), shape = RoundedCornerShape(10.dp))),
+    ) {
+        BasicTextField(
+            value = value, onValueChange = onChange, singleLine = true,
+            textStyle = TextStyle(color = TXT, fontSize = 20.sp),
+            cursorBrush = SolidColor(GREEN),
+            keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = action),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onAny = {
+                if (onAction != null) { leave(); onAction() } else leave(androidx.compose.ui.focus.FocusDirection.Down)
+            }),
+            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)
+                .focusRequester(text)
+                .focusProperties { canFocus = editing }
+                .onFocusChanged {
+                    if (typing && !it.isFocused) editing = false
+                    typing = it.isFocused
+                }
+                .onPreviewKeyEvent { e ->
+                    val n = e.nativeKeyEvent
+                    val dir = when (n.keyCode) {
+                        android.view.KeyEvent.KEYCODE_DPAD_UP -> androidx.compose.ui.focus.FocusDirection.Up
+                        android.view.KeyEvent.KEYCODE_DPAD_DOWN -> androidx.compose.ui.focus.FocusDirection.Down
+                        else -> null
+                    }
+                    if (dir != null && n.action == android.view.KeyEvent.ACTION_DOWN) leave(dir)
+                    dir != null
+                },
+        )
+    }
 }
