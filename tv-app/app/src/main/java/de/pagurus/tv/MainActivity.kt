@@ -263,6 +263,7 @@ fun MainScreen(
     val tabs = buildList {
         add("fav" to "Favoriten"); add("rooms" to "Räume")
         if (covers.isNotEmpty()) add("covers" to "Rollos")
+        if (m.musik) add("musik" to "Musik")
         if (!BuildConfig.CONTROL) { add("overview" to "Übersicht"); add("temps" to "Temperaturen") }
     }
     var tab by remember { mutableStateOf(startTab ?: prefs.tabKey) }
@@ -316,7 +317,9 @@ fun MainScreen(
         }
         Spacer(Modifier.height(14.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (list == null || roomDevs == null) {
+            if (cur == "musik") {
+                MusikScreen(prefs, m, first)
+            } else if (list == null || roomDevs == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(m.error ?: "Lade Geräte …", color = DIM, fontSize = 22.sp) }
             } else when (cur) {
                 "fav" -> FavoritesScreen(m, canSw, first, openDetail, onFavs)

@@ -1,0 +1,410 @@
+package de.pagurus.tv
+
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionToken
+import androidx.tv.material3.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executor
+
+/*
+ * Musik auf dem Fernseher selbst: Die App spielt Navidrome-Titel (Originaldatei, z. B. FLAC) und Radio mit ExoPlayer
+ * ab, die Cloud liefert nur Listen und Adressen (/api/musik/tv/…, ab Cloud 1.118.0). Der Player laeuft in einem
+ * Media-Dienst weiter, auch wenn die App im Hintergrund ist; Play/Pause der Fernbedienung wirkt ueber die MediaSession.
+ */
+
+// ======================= Dienst =======================
+class MusikService : MediaSessionService() {
+    private var session: MediaSession? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val player = ExoPlayer.Builder(this)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+        session = MediaSession.Builder(this, player).build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onTaskRemoved(rootIntent: android.content.Intent?) {
+        val p = session?.player
+        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
+    }
+
+    override fun onDestroy() {
+        session?.run { player.release(); release() }
+        session = null
+        super.onDestroy()
+    }
+}
+
+// ======================= Steuerung (aus der Oberflaeche) =======================
+object Musik {
+    var ctl by mutableStateOf<MediaController?>(null)
+    var playing by mutableStateOf(false)
+    var title by mutableStateOf("")
+    var artist by mutableStateOf("")
+    var album by mutableStateOf("")
+    var img by mutableStateOf("")
+    var radio by mutableStateOf(false)
+    var index by mutableStateOf(0)
+    var count by mutableStateOf(0)
+    var error by mutableStateOf<String?>(null)
+    private var connecting = false
+
+    private val main = Executor { Handler(Looper.getMainLooper()).post(it) }
+
+    fun connect(ctx: Context) {
+        if (ctl != null || connecting) return
+        connecting = true
+        val app = ctx.applicationContext
+        val f = MediaController.Builder(app, SessionToken(app, ComponentName(app, MusikService::class.java))).buildAsync()
+        f.addListener({
+            connecting = false
+            val c = runCatching { f.get() }.getOrNull() ?: return@addListener
+            c.addListener(object : Player.Listener {
+                override fun onEvents(player: Player, events: Player.Events) = sync()
+                override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
+                    error = "Wiedergabe: " + (e.errorCodeName.removePrefix("ERROR_CODE_"))
+                }
+            })
+            ctl = c
+            sync()
+        }, main)
+    }
+
+    fun sync() {
+        val c = ctl ?: return
+        playing = c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING)
+        val m = c.mediaMetadata
+        title = m.title?.toString() ?: ""
+        artist = m.artist?.toString() ?: ""
+        album = m.albumTitle?.toString() ?: ""
+        img = m.artworkUri?.toString() ?: ""
+        radio = m.extras?.getBoolean("radio") == true
+        index = c.currentMediaItemIndex
+        count = c.mediaItemCount
+        if (c.isPlaying) error = null
+    }
+
+    fun play(tracks: JSONObject) {
+        val c = ctl ?: run { error = "Player startet noch – gleich nochmal"; return }
+        val arr = tracks.optJSONArray("items") ?: return
+        val items = (0 until arr.length()).map { i ->
+            val t = arr.getJSONObject(i)
+            val md = MediaMetadata.Builder()
+                .setTitle(t.optString("t")).setArtist(t.optString("a")).setAlbumTitle(t.optString("al"))
+                .setExtras(android.os.Bundle().apply { putBoolean("radio", t.optBoolean("radio")) })
+            t.optString("img").takeIf { it.isNotEmpty() }?.let { md.setArtworkUri(Uri.parse(it)) }
+            MediaItem.Builder().setUri(t.optString("u")).setMediaId(t.optString("id", "$i")).setMediaMetadata(md.build()).build()
+        }
+        if (items.isEmpty()) { error = "Keine Titel"; return }
+        error = null
+        c.setMediaItems(items, tracks.optInt("i", 0).coerceIn(0, items.size - 1), 0L)
+        c.repeatMode = Player.REPEAT_MODE_OFF
+        c.prepare()
+        c.play()
+    }
+
+    fun toggle() { ctl?.let { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } } }
+    fun next() { ctl?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } }
+    fun prev() { ctl?.let { if (it.currentPosition > 5000 || !it.hasPreviousMediaItem()) it.seekTo(0) else it.seekToPreviousMediaItem() } }
+    fun stop() { ctl?.let { it.stop(); it.clearMediaItems() } }
+    fun seekBy(ms: Long) { ctl?.let { if (!radio && it.duration > 0) it.seekTo((it.currentPosition + ms).coerceIn(0, it.duration - 1000)) } }
+}
+
+// ======================= Bilder (Cover, Senderlogos) =======================
+private val imgCache = object : LinkedHashMap<String, Bitmap>(64, 0.75f, true) {
+    override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 60
+}
+
+private suspend fun loadBitmap(url: String, token: String?): Bitmap? = withContext(Dispatchers.IO) {
+    synchronized(imgCache) { imgCache[url] }?.let { return@withContext it }
+    runCatching {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 5000; c.readTimeout = 10000
+        if (!token.isNullOrEmpty() && url.contains("/api/")) c.setRequestProperty("Authorization", "Bearer $token")
+        c.instanceFollowRedirects = true
+        val b = c.inputStream.use { BitmapFactory.decodeStream(it) }
+        c.disconnect()
+        b?.also { synchronized(imgCache) { imgCache[url] = it } }
+    }.getOrNull()
+}
+
+@Composable
+private fun NetImage(url: String, token: String?, size: androidx.compose.ui.unit.Dp, icon: ImageVector, radius: Int = 10) {
+    val bmp by produceState<Bitmap?>(null, url) { value = if (url.isEmpty()) null else loadBitmap(url, token) }
+    Box(Modifier.size(size).clip(RoundedCornerShape(radius.dp)).background(ICON_BG), contentAlignment = Alignment.Center) {
+        val b = bmp
+        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Icon(icon, null, tint = ICON_FG, modifier = Modifier.size(size * 0.45f))
+    }
+}
+
+// ======================= Oberflaeche =======================
+private data class Lvl(val k: String, val id: String = "", val q: String = "", val title: String = "")
+
+private fun kindIcon(k: String): ImageVector = when (k) {
+    "radio" -> Icons.Rounded.Radio
+    "random", "shuffle" -> Icons.Rounded.Shuffle
+    "albums", "album" -> Icons.Rounded.Album
+    "artists", "artist" -> Icons.Rounded.Person
+    "search" -> Icons.Rounded.Search
+    "track", "song" -> Icons.Rounded.MusicNote
+    else -> Icons.Rounded.LibraryMusic
+}
+
+@Composable
+fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { Musik.connect(ctx) }
+    // Position laufend fuer den Balken
+    var pos by remember { mutableStateOf(0L) }
+    var dur by remember { mutableStateOf(0L) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            Musik.ctl?.let { pos = it.currentPosition; dur = it.duration.coerceAtLeast(0) }
+            delay(500)
+        }
+    }
+
+    // Start: Bibliothek + Radio als zwei Einstiege
+    var stack by remember { mutableStateOf(listOf(Lvl("home", title = "Musik"))) }
+    var items by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    val cur = stack.last()
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(cur) {
+        msg = null
+        if (cur.k == "home") {
+            items = listOf(
+                JSONObject().put("id", "lib").put("t", "Bibliothek").put("s", "Navidrome: Alben, Künstler, Listen").put("k", "lib"),
+                JSONObject().put("id", "radio").put("t", "Radio").put("s", "Sender der Cloud").put("k", "radiolist"),
+            )
+            return@LaunchedEffect
+        }
+        loading = true
+        try {
+            val r = m.api().musikList(cur.k, cur.id, cur.q)
+            val a = r.optJSONArray("items")
+            items = if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }
+            r.optString("msg").takeIf { it.isNotEmpty() }?.let { msg = it }
+            if (items.isEmpty() && msg == null) msg = "Nichts gefunden"
+        } catch (e: Exception) {
+            items = emptyList(); msg = "Fehler: " + (e.message ?: e.javaClass.simpleName)
+        }
+        loading = false
+        listState.scrollToItem(0)
+        delay(80)
+        if (stack.size > 1) runCatching { first.requestFocus() }
+    }
+
+    fun open(l: Lvl) { stack = stack + l }
+    fun playSel(k: String, id: String) = scope.launch {
+        try {
+            Musik.play(m.api().musikTracks(k, id))
+        } catch (e: Exception) {
+            Musik.error = "Fehler: " + (e.message ?: e.javaClass.simpleName)
+        }
+    }
+    fun tap(it: JSONObject) {
+        val id = it.optString("id"); val k = it.optString("k"); val t = it.optString("t")
+        when (k) {
+            "lib" -> open(Lvl("lib", title = "Bibliothek"))
+            "radiolist" -> open(Lvl("radio", title = "Radio"))
+            "radio" -> playSel("radio", id)
+            "random" -> playSel("random", "")
+            "albums" -> open(Lvl("albums", id, title = t))
+            "artists" -> open(Lvl("artists", title = t))
+            "search" -> searching = true
+            "artist" -> if (id.startsWith("shuffle:")) playSel("artist", id.removePrefix("shuffle:")) else open(Lvl("artist", id, title = t))
+            "album" -> open(Lvl("album", id, title = t))
+            "shuffle" -> playSel("shuffle", id)
+            "track" -> playSel("track", id)
+            "song" -> playSel("song", id)
+        }
+    }
+    BackHandler(enabled = stack.size > 1 || searching) {
+        if (searching) searching = false else stack = stack.dropLast(1)
+    }
+
+    Row(Modifier.fillMaxSize()) {
+        // ---------- links: was laeuft ----------
+        Column(Modifier.width(420.dp).fillMaxHeight().padding(end = 28.dp)) {
+            NetImage(Musik.img, prefs.token, 300.dp, if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, 16)
+            Spacer(Modifier.height(16.dp))
+            Text(Musik.title.ifEmpty { "Nichts ausgewählt" }, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TXT,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (Musik.artist.isNotEmpty()) Text(Musik.artist, fontSize = 18.sp, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sub = listOfNotNull(Musik.album.takeIf { it.isNotEmpty() && !Musik.radio },
+                if (Musik.count > 1) "Titel ${Musik.index + 1} von ${Musik.count}" else null).joinToString(" · ")
+            if (sub.isNotEmpty()) Text(sub, fontSize = 14.sp, color = DIM, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(12.dp))
+            if (!Musik.radio && dur > 0) {
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF2E3A42))) {
+                    Box(Modifier.fillMaxWidth((pos.toFloat() / dur).coerceIn(0f, 1f)).fillMaxHeight().background(ACCENT))
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    Text(fmt(pos), fontSize = 13.sp, color = DIM); Spacer(Modifier.weight(1f)); Text(fmt(dur), fontSize = 13.sp, color = DIM)
+                }
+            } else if (Musik.radio && Musik.playing) {
+                Text("● Live", fontSize = 14.sp, color = RED)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Btn("", icon = Icons.Rounded.SkipPrevious, enabled = !Musik.radio && Musik.count > 0) { Musik.prev() }
+                Spacer(Modifier.width(8.dp))
+                Btn("", icon = Icons.Rounded.FastRewind, enabled = !Musik.radio && dur > 0) { Musik.seekBy(-15_000) }
+                Spacer(Modifier.width(8.dp))
+                Btn(if (Musik.playing) "Pause" else "Abspielen", icon = if (Musik.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    primary = true, enabled = Musik.count > 0) { Musik.toggle() }
+                Spacer(Modifier.width(8.dp))
+                Btn("", icon = Icons.Rounded.FastForward, enabled = !Musik.radio && dur > 0) { Musik.seekBy(30_000) }
+                Spacer(Modifier.width(8.dp))
+                Btn("", icon = Icons.Rounded.SkipNext, enabled = !Musik.radio && Musik.index + 1 < Musik.count) { Musik.next() }
+                Spacer(Modifier.width(8.dp))
+                Btn("", icon = Icons.Rounded.Stop, enabled = Musik.count > 0) { Musik.stop() }
+            }
+            Musik.error?.let { Spacer(Modifier.height(10.dp)); Text("⚠ $it", color = RED, fontSize = 14.sp, maxLines = 2) }
+            Spacer(Modifier.weight(1f))
+            Text("Lautstärke: mit der Fernbedienung", fontSize = 12.sp, color = DIM)
+        }
+
+        // ---------- rechts: Auswahl ----------
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (stack.size > 1) {
+                    Btn("Zurück", icon = Icons.Rounded.ArrowBack) { stack = stack.dropLast(1) }
+                    Spacer(Modifier.width(14.dp))
+                }
+                Text(cur.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (loading) { Spacer(Modifier.width(12.dp)); Text("lädt …", color = DIM, fontSize = 15.sp) }
+            }
+            Spacer(Modifier.height(10.dp))
+            if (searching) {
+                SearchBox { q -> searching = false; if (q.length >= 2) open(Lvl("search", q = q, title = "Suche „$q“")) }
+                Spacer(Modifier.height(10.dp))
+            }
+            msg?.let { Text(it, color = if (it.startsWith("Fehler")) RED else DIM, fontSize = 16.sp); Spacer(Modifier.height(8.dp)) }
+            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
+                itemsIndexed(items, key = { i, it -> "$i:" + it.optString("id") }) { i, it ->
+                    val c = it.optString("c")
+                    val k = it.optString("k")
+                    Surface(
+                        onClick = { tap(it) },
+                        modifier = Modifier.fillMaxWidth().let { mm -> if (i == 0) mm.focusRequester(first) else mm },
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = CARD, focusedContainerColor = CARD_F,
+                            contentColor = TXT, focusedContentColor = TXT),
+                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
+                        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, ACCENT))),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+                            if (c.isNotEmpty()) NetImage(coverUrl(prefs, c), prefs.token, 48.dp, kindIcon(k), 6)
+                            else Box(Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(ICON_BG), contentAlignment = Alignment.Center) {
+                                Icon(kindIcon(k), null, tint = ICON_FG, modifier = Modifier.size(24.dp))
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(it.optString("t"), fontSize = 18.sp, color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                it.optString("s").takeIf { s -> s.isNotEmpty() }?.let { s ->
+                                    Text(s, fontSize = 14.sp, color = DIM, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            if (k in setOf("track", "song", "radio", "random", "shuffle")) Icon(Icons.Rounded.PlayArrow, null, tint = DIM)
+                            else Icon(Icons.Rounded.ChevronRight, null, tint = DIM)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchBox(onDone: (String) -> Unit) {
+    var q by remember { mutableStateOf("") }
+    val fr = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(80); runCatching { fr.requestFocus() } }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BasicTextField(q, { q = it }, singleLine = true,
+            textStyle = TextStyle(color = TXT, fontSize = 20.sp), cursorBrush = SolidColor(ACCENT),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onDone(q.trim()) }),
+            modifier = Modifier.weight(1f).focusRequester(fr).onFocusChanged { focused = it.isFocused }
+                .background(CARD, RoundedCornerShape(10.dp))
+                .let { if (focused) it.background(CARD_F, RoundedCornerShape(10.dp)) else it }
+                .padding(horizontal = 16.dp, vertical = 12.dp))
+        Spacer(Modifier.width(12.dp))
+        Btn("Suchen", icon = Icons.Rounded.Search, primary = true) { onDone(q.trim()) }
+    }
+}
+
+private fun coverUrl(prefs: Prefs, key: String): String {
+    val b = prefs.url.trim().trimEnd('/').let { if (it.startsWith("http")) it else "http://$it" }
+    return "$b/api/musik/tv/cover.jpg?s=120&k=" + java.net.URLEncoder.encode(key, "UTF-8")
+}
+
+private fun fmt(ms: Long): String {
+    val s = ms / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}

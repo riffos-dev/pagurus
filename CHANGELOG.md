@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.118.0 + TV-Apps 1.4.0 (BETA)
+- TV-Apps (Anzeige und Licht & Rollos): neuer Reiter „Musik“. Der Fernseher bzw. Google TV Streamer spielt selbst ab
+  (Navidrome im Original, z. B. FLAC, und Radio): Bibliothek mit Wiedergabelisten, Alben, Künstlern, Zufallsmix und
+  Suche, links Cover, Titel, Fortschritt, Zurück/Weiter, Spulen, Pause und Stopp. Spielt im Hintergrund weiter,
+  Play/Pause der TV-Fernbedienung wirkt. Der Reiter erscheint, sobald die Cloud Musik anbietet.
+- Cloud: `/api/musik/tv/list`, `/api/musik/tv/tracks` (Titel mit Stream-Adressen), `/api/musik/tv/cover.jpg`.
+  Radio nimmt die Senderliste der ersten Tafel mit eigener Liste.
 ## Pagurus Cloud 1.117.6 (BETA)
 - Musik-Fernbedienung/Denon: Nach einem einzelnen Titel (bzw. am Ende der Warteschlange) lief weiter Radio. HEOS
   setzt nach dem Titel von selbst den vorherigen Stream fort und meldet beides nur als „Url Stream“. Die Cloud

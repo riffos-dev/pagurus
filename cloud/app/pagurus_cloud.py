@@ -1078,6 +1078,44 @@ async def wd_musik_rep(tok: str, request: Request):
     return await asyncio.to_thread(musik.tab_report, p["id"], await request.json())
 
 
+@app.get("/api/musik/tv/list")
+async def api_musik_tv_list(request: Request, k: str = "lib", id: str = "", q: str = "", o: int = 0):
+    """TV-App: Listen wie die Fernbedienung (lib|radio|artists|albums|artist|album|search)."""
+    _musik_on()
+    p = musik.tv_panel(request.client.host if request.client else "")
+    try:
+        return await asyncio.to_thread(musik.listing, p, k, id, q, o)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+
+@app.get("/api/musik/tv/tracks")
+async def api_musik_tv_tracks(request: Request, k: str = "album", id: str = ""):
+    """TV-App: Titel mit Stream-Adresse (Original/FLAC) zum Abspielen auf dem Fernseher selbst."""
+    _musik_on()
+    p = musik.tv_panel(request.client.host if request.client else "")
+    try:
+        return await asyncio.to_thread(musik.tv_tracks, p, k, id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+
+@app.get("/api/musik/tv/cover.jpg")
+async def api_musik_tv_cover(k: str = "", s: int = 240):
+    _musik_on()
+    try:
+        img = await asyncio.to_thread(musik.cover, k, s)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"Cover: {e}")
+    return Response(img, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+
 @app.get("/api/musik")
 def api_musik(request: Request):
     need(request, "admin")

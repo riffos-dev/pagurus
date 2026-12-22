@@ -97,6 +97,16 @@ class Api(base: String, private val token: String?) {
         JSONObject(call("/api/rolloauto/${enc(dev)}/apply", "POST", JSONObject())).optString("result")
     suspend fun autoAll(on: Boolean) { call("/api/rolloauto-all", "POST", JSONObject().put("on", on)) }
 
+    // ---------- Musik auf dem Fernseher (Cloud ab 1.118.0) ----------
+    private fun q(v: String) = java.net.URLEncoder.encode(v, "UTF-8")
+    /** Liste wie an der Fernbedienung: k = lib|radio|artists|albums|artist|album|search */
+    suspend fun musikList(k: String, id: String = "", text: String = ""): JSONObject =
+        JSONObject(call("/api/musik/tv/list?k=${q(k)}&id=${q(id)}&q=${q(text)}"))
+    /** Titel mit Stream-Adressen: {items:[{t,a,al,d,u,img,radio?}], i} */
+    suspend fun musikTracks(k: String, id: String): JSONObject = JSONObject(call("/api/musik/tv/tracks?k=${q(k)}&id=${q(id)}"))
+    /** Kennt die Cloud die TV-Musik? (404 = zu alt oder Musik abgeschaltet) */
+    suspend fun musikOk(): Boolean = callOrNull("/api/musik/tv/list?k=lib") != null
+
     // ---------- Szenen ----------
     suspend fun scenes(): List<Scene> {
         val arr = JSONArray(call("/api/scenes"))
