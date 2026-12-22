@@ -157,6 +157,10 @@ class MainActivity : ComponentActivity() {
         if (!BuildConfig.MUSIK) AlertService.start(this)
     }
 
+    /** RiffBeat-Buehne: Tasten zuerst an RiffKeys (ohne Buehne reicht der Handler alles durch) */
+    @android.annotation.SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = RiffKeys.on(event) || super.dispatchKeyEvent(event)
+
     private fun applyKeepOn(on: Boolean) {
         if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

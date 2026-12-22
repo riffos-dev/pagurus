@@ -24,9 +24,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -73,10 +71,11 @@ class MusikService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this)
+        val player = ExoPlayer.Builder(this, Beat.renderers(this))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .build()
+        player.addListener(Beat.songListener())
         session = MediaSession.Builder(this, player).build()
     }
 
@@ -180,7 +179,7 @@ private val imgCache = object : LinkedHashMap<String, Bitmap>(64, 0.75f, true) {
     override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 60
 }
 
-private suspend fun loadBitmap(url: String, token: String?): Bitmap? = withContext(Dispatchers.IO) {
+internal suspend fun loadBitmap(url: String, token: String?): Bitmap? = withContext(Dispatchers.IO) {
     synchronized(imgCache) { imgCache[url] }?.let { return@withContext it }
     runCatching {
         val c = URL(url).openConnection() as HttpURLConnection
@@ -348,6 +347,8 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                     Text(Musik.title.ifEmpty { "Nichts ausgewählt" }, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT,
                         maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 33.sp)
                     Spacer(Modifier.height(4.dp))
+                    if (Musik.radio && Beat.song.isNotEmpty())
+                        Text(Beat.song, fontSize = 21.sp, color = TXT, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)
                     if (Musik.artist.isNotEmpty()) Text(Musik.artist, fontSize = 21.sp, color = TXT, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (Musik.album.isNotEmpty() && !Musik.radio)
                         Text(Musik.album, fontSize = 17.sp, color = DIM, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -486,68 +487,6 @@ private fun letterIndex(items: List<JSONObject>): List<Pair<String, Int>> {
     }
 }
 
-/** Hintergrund: Cover des laufenden Titels gross, unscharf und abgedunkelt; ohne Cover ein ruhiger Verlauf. */
-@Composable
-private fun RiffBackground(prefs: Prefs) {
-    val url = Musik.img
-    val bmp by produceState<Bitmap?>(null, url) { value = if (url.isEmpty()) null else loadBitmap(url, prefs.token) }
-    Box(Modifier.fillMaxSize().background(
-        androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF0D2A4A), Color(0xFF162447), Color(0xFF3A1C5C)))
-    )) {
-        // Lichtflecken (RiffOS-Blau oben links, Violett unten rechts, Tuerkis Mitte unten)
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(
-            listOf(Color(0x662F9BE0), Color(0x002F9BE0)), center = androidx.compose.ui.geometry.Offset(250f, 120f), radius = 900f)))
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(
-            listOf(Color(0x66B04BD8), Color(0x00B04BD8)), center = androidx.compose.ui.geometry.Offset(1750f, 950f), radius = 1000f)))
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(
-            listOf(Color(0x3326C6B0), Color(0x0026C6B0)), center = androidx.compose.ui.geometry.Offset(950f, 1150f), radius = 800f)))
-        androidx.compose.animation.Crossfade(bmp, animationSpec = androidx.compose.animation.core.tween(900), label = "bg") { b ->
-            if (b != null) Image(b.asImageBitmap(), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.8f }
-                    .blur(60.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle))
-        }
-        // Nur ueber einem Cover abdunkeln (Lesbarkeit) – der eigene Verlauf ist dunkel genug
-        if (bmp != null) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
-            listOf(Color(0xB30A0F16), Color(0x800A0F16), Color(0xA60A0F16)))))
-        Waves(Musik.playing)
-    }
-}
-
-/** Klangwellen im unteren Drittel; bewegen sich, solange Musik laeuft. */
-@Composable
-private fun Waves(playing: Boolean) {
-    var t by remember { mutableStateOf(0f) }
-    LaunchedEffect(playing) {
-        if (!playing) return@LaunchedEffect
-        var last = withFrameNanos { it }
-        while (true) withFrameNanos { n ->
-            if (n - last > 30_000_000L) { t += (n - last) / 1e9f; last = n }      // rund 30 Bilder/s genuegen
-        }
-    }
-    val path = remember { androidx.compose.ui.graphics.Path() }
-    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-        val layers = listOf(
-            Triple(Color(0xFF2F9BE0), 0.74f, 1.0f), Triple(Color(0xFFB04BD8), 0.80f, -0.7f), Triple(Color(0xFF26C6B0), 0.87f, 0.5f))
-        layers.forEachIndexed { l, (c, y0, speed) ->
-            path.reset()
-            val amp = size.height * (0.055f - l * 0.010f)
-            val steps = 64
-            path.moveTo(0f, size.height)
-            for (i in 0..steps) {
-                val x = i / steps.toFloat()
-                val y = size.height * y0 +
-                    amp * kotlin.math.sin(x * (5.0f + l * 1.7f) + t * speed + l * 1.3f) +
-                    amp * 0.45f * kotlin.math.sin(x * (11.0f + l * 2.3f) - t * speed * 1.4f)
-                path.lineTo(x * size.width, y)
-            }
-            path.lineTo(size.width, size.height)
-            path.close()
-            drawPath(path, androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(c.copy(alpha = 0.38f), c.copy(alpha = 0.05f)), startY = size.height * (y0 - 0.06f), endY = size.height))
-        }
-    }
-}
-
 /** RiffBeat: eigene App nur fuer Musik (Flavor riffbeat). */
 @Composable
 fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
@@ -555,8 +494,7 @@ fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     LaunchedEffect(Unit) { delay(400); runCatching { first.requestFocus() } }
-    Box(Modifier.fillMaxSize()) {
-    RiffBackground(prefs)
+    RiffStageHost(prefs) { openStage ->
     Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.GraphicEq, null, tint = ACCENT, modifier = Modifier.size(30.dp))
@@ -569,6 +507,10 @@ fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
             Updater.available?.let { u ->
                 Btn("Update ${u.version}", icon = Icons.Rounded.SystemUpdate, primary = true, onClick = onSettings)
                 Spacer(Modifier.width(10.dp))
+            }
+            if (Musik.count > 0) {
+                Btn("Bühne", icon = Icons.Rounded.Fullscreen, onClick = openStage)
+                Spacer(Modifier.width(16.dp))
             }
             Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(java.util.Date(now)), fontSize = 26.sp, color = TXT)
             Spacer(Modifier.width(14.dp))
@@ -605,7 +547,7 @@ private fun coverUrl(prefs: Prefs, key: String): String {
     return "$b/api/musik/tv/cover.jpg?s=120&k=" + java.net.URLEncoder.encode(key, "UTF-8")
 }
 
-private fun fmt(ms: Long): String {
+internal fun fmt(ms: Long): String {
     val s = ms / 1000
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
