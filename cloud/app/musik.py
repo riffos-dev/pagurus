@@ -317,6 +317,32 @@ def _play_url(tid, url, name, once, meta=None):
         raise ValueError("Unbekanntes Ziel")
 
 
+# ======================= Weiterleitung fuer HEOS =======================
+# HEOS (Denon/Marantz) spielt Adressen mit Abfrageteil (?u=…&t=…&s=…) nicht zuverlaessig – Radio-Adressen ohne
+# „?“ laufen, Navidrome-Adressen nicht. Der Receiver bekommt deshalb eine kurze Cloud-Adresse
+# /musik/hs/<Schluessel>.<Endung>, die Cloud reicht den Navidrome-Stream durch (mit Range/Laenge).
+_relay = {}                     # Schluessel -> (Navidrome-Adresse, gueltig bis)
+RELAY_TTL = 12 * 3600
+
+
+def relay_url(url, ext="mp3"):
+    import fwmirror
+    base = fwmirror.base_url()
+    if not base:
+        return url
+    now = time.time()
+    for k in [k for k, v in _relay.items() if v[1] < now]:
+        _relay.pop(k, None)
+    k = secrets.token_urlsafe(12)
+    _relay[k] = (url, now + RELAY_TTL)
+    return f"{base}/musik/hs/{k}.{(ext or 'mp3').lower()}"
+
+
+def relay_target(name):
+    v = _relay.get(str(name).split(".", 1)[0])
+    return v[0] if v and v[1] > time.time() else None
+
+
 def _heos_enc(v):
     """HEOS CLI: in Werten nur & = % maskieren (Spezifikation), der Rest bleibt wie er ist."""
     return str(v).replace("%", "%25").replace("&", "%26").replace("=", "%3D")
@@ -347,8 +373,10 @@ def _start_track(tid, p, offset=0):
         if s.get("c") and (tid.startswith("cast-") or up) else ""
     meta = {"t": s["t"], "a": s["a"], "al": s["al"], "img": img, "d": s.get("d") or 0,
             "mime": dlna.MIME.get(s.get("x") or "", "audio/mpeg")}
-    _play_url(tid, stream_url(s["id"], 0 if up else offset, raw=raw), f"{s['a']} – {s['t']}" if s["a"] else s["t"],
-              True, meta)
+    url = stream_url(s["id"], 0 if up else offset, raw=raw)
+    if tid.startswith("denon-"):
+        url = relay_url(url, (s.get("x") or "mp3") if raw else "mp3")
+    _play_url(tid, url, f"{s['a']} – {s['t']}" if s["a"] else s["t"], True, meta)
     if up and offset:                                   # Original-Datei: am Player selbst spulen
         for _ in range(20):
             if _up_status(upnp_ip(tid), True).get("state") == "PLAYING":
