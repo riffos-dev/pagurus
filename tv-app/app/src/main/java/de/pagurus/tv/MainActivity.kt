@@ -480,20 +480,22 @@ fun SettingsScreen(
 
     Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 22.dp), horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally)) {
         Column(Modifier.width(520.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
-            Text(if (BuildConfig.CONTROL) "Licht & Rollos" else "Pagurus Cloud verbinden", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
-            Text("RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
+            Text(if (BuildConfig.MUSIK) "RiffBeat" else if (BuildConfig.CONTROL) "Licht & Rollos" else "Pagurus Cloud verbinden", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
+            Text(if (BuildConfig.MUSIK) "Musik · RiffOS – mit der Pagurus Cloud verbinden" else "RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
             Spacer(Modifier.height(16.dp))
             if (loggedIn) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Btn("Zurück", Modifier.focusRequester(first), primary = true, icon = Icons.Rounded.ArrowBack, onClick = onDone)
-                    Btn("Favoriten …", icon = Icons.Rounded.Star, onClick = onFavs)
-                    Btn("Räume sortieren …", icon = Icons.Rounded.SwapVert, onClick = onRooms)
+                    if (!BuildConfig.MUSIK) {
+                        Btn("Favoriten …", icon = Icons.Rounded.Star, onClick = onFavs)
+                        Btn("Räume sortieren …", icon = Icons.Rounded.SwapVert, onClick = onRooms)
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (onPick != null) Btn("Geräte auswählen …", icon = Icons.Rounded.Checklist, onClick = onPick)
                     Btn("Bildschirm anlassen: " + if (keepOn) "an" else "aus") { keepOn = !keepOn; prefs.keepOn = keepOn; onKeepOn(keepOn) }
-                    if (!BuildConfig.CONTROL) Btn("Schalten mit OK: " + if (allowSw) "an" else "aus") { allowSw = !allowSw; prefs.allowSwitch = allowSw }
+                    if (!BuildConfig.CONTROL && !BuildConfig.MUSIK) Btn("Schalten mit OK: " + if (allowSw) "an" else "aus") { allowSw = !allowSw; prefs.allowSwitch = allowSw }
                 }
                 Spacer(Modifier.height(22.dp))
             }
@@ -523,7 +525,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(22.dp))
             UpdateBox(prefs)
         }
-        if (!BuildConfig.CONTROL) AlertSettings(prefs, onBell)
+        if (!BuildConfig.CONTROL && !BuildConfig.MUSIK) AlertSettings(prefs, onBell)
     }
 }
 
