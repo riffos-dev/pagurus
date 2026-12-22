@@ -1,5 +1,19 @@
 # Änderungen
 
+## Pagurus Cloud 1.119.0 (BETA)
+- Neuer Bereich „Multimedia“: alle Radio-Einstellungen an einer Stelle.
+  - Gemeinsame Senderliste für Tablets, Musik-Fernbedienung und RiffBeat: suchen, eintragen, sortieren, bearbeiten.
+    Jedes Gerät kann stattdessen eine eigene Liste haben. Bestehende eigene Listen bleiben erhalten und lassen sich mit
+    einem Klick zur gemeinsamen machen.
+  - Je Tablet: Radio an/aus, Lautstärke beim Einschalten, höchste Lautstärke, Radio nach … Minuten ausschalten.
+  - Wiedergabe: auf jedem Abspielgerät (Tablet, Receiver, Cast, Netzwerkplayer) Sender starten, Pause, Stopp, Lautstärke.
+  - Navidrome, Google Cast und Netzwerkplayer sind von Einstellungen → Geräte hierher umgezogen.
+- Tablet, Seite Radio: neue Taste ⚙ mit denselben Einstellungen. Änderungen am Tablet stehen sofort in der Cloud und
+  umgekehrt; bei der gemeinsamen Liste gelten sie auf allen Geräten. Zwei Geräte überschreiben sich dabei nichts mehr.
+- Geänderte Tafel-Einstellungen kommen sofort am Tablet an (vorher bis zu 20 s später).
+- Behoben: Der erste Befehl an ein neues Tablet (Sender starten) ging verloren.
+- Die Tablets müssen die Seite nach dem Update einmal neu laden.
+
 ## RiffBeat 1.0.2 (BETA)
 - Größere Anzeige: Cover und Titel größer, darunter „Als Nächstes“ mit den folgenden Titeln.
 - Neuer Hintergrund: das Cover des laufenden Titels groß, unscharf und abgedunkelt (weicher Übergang beim
