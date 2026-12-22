@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 22. Dezember 2026 · 347 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
+Stand: 22. Dezember 2026 · 349 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -3049,3 +3049,14 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Play/Pause der TV-Fernbedienung wirkt. Der Reiter erscheint, sobald die Cloud Musik anbietet.
 - Cloud: `/api/musik/tv/list`, `/api/musik/tv/tracks` (Titel mit Stream-Adressen), `/api/musik/tv/cover.jpg`.
   Radio nimmt die Senderliste der ersten Tafel mit eigener Liste.
+
+#### TV-Apps 1.4.1 (BETA)
+
+- Der Reiter „Musik“ aus 1.4.0 ist wieder entfernt (Musik gibt es jetzt nur in RiffBeat). Bedienfeld in RiffBeat:
+  Cover kleiner neben dem Titel, Tasten in voller Breite darunter (war unten abgeschnitten).
+
+#### RiffBeat 1.0.0 – Musik-Player für Google TV (BETA)
+
+- Neue eigene App „RiffBeat“ (de.pagurus.tv.riffbeat): nur der Musik-Player, startet direkt in Bibliothek/Radio,
+  spielt auf dem Fernseher bzw. Streamer selbst. Release-Tag `tv-riffbeat-<Version>`, Selbst-Update wie die
+  anderen TV-Apps.
