@@ -1,5 +1,9 @@
 # Änderungen
 
+## RiffBeat 1.0.1 (BETA)
+- Einstellungen/Anmeldung zeigen jetzt „RiffBeat“ und nur noch, was der Musik-Player braucht (keine Kameras,
+  Klingel, Favoriten oder Räume mehr).
+
 ## RiffBeat 1.0.0 – Musik-Player für Google TV (BETA)
 - Neue eigene App „RiffBeat“ (de.pagurus.tv.riffbeat): nur der Musik-Player, startet direkt in Bibliothek/Radio,
   spielt auf dem Fernseher bzw. Streamer selbst. Release-Tag `tv-riffbeat-<Version>`, Selbst-Update wie die
