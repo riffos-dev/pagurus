@@ -11,6 +11,11 @@
 - Musik: Künstler mit einem Album zeigen „1 Album“ statt „1 Alben“.
 - Funktionen, Geräte, Regeln und Einstellungen sind unverändert, gespeicherte Adressen (z. B. #en, #vl) gelten weiter.
 
+## RiffBeat 1.1.3 (BETA)
+- Label auf der Schallplatte noch kleiner (30 % der Platte).
+- Play-Taste der Fernbedienung startet eine beendete Liste von vorn statt nur den letzten Titel.
+- Radio: Schickt der Sender nur seinen Namen, steht er nicht mehr doppelt da.
+
 ## RiffBeat 1.1.2 (BETA)
 - Bühne: Ist die Liste zu Ende (oder ein Titel nicht abspielbar), springt sie zurück zur Auswahl. „Play“ startet eine
   zu Ende gespielte Liste wieder von vorn.
