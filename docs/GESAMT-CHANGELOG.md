@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 22. Dezember 2026 · 350 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
+Stand: 22. Dezember 2026 · 351 Einträge · 32 Tage (20. November 2026 bis 22. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -3065,3 +3065,11 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 
 - Einstellungen/Anmeldung zeigen jetzt „RiffBeat“ und nur noch, was der Musik-Player braucht (keine Kameras,
   Klingel, Favoriten oder Räume mehr).
+
+#### RiffBeat 1.0.2 (BETA)
+
+- Größere Anzeige: Cover und Titel größer, darunter „Als Nächstes“ mit den folgenden Titeln.
+- Neuer Hintergrund: das Cover des laufenden Titels groß, unscharf und abgedunkelt (weicher Übergang beim
+  Titelwechsel), ohne Titel ein dunkelblau-violetter Verlauf; Listen leicht durchscheinend.
+- Lange Listen (Künstler A–Z, Alben A–Z, Neue Alben …) laden beim Runterscrollen weiter – bisher endeten sie nach
+  60 Einträgen (bei A).
