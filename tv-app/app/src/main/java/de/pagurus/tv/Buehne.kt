@@ -1,6 +1,14 @@
 package de.pagurus.tv
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.animation.Crossfade
@@ -11,7 +19,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
@@ -21,19 +28,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
@@ -159,46 +167,97 @@ private fun rememberMotion(fast: Boolean): Motion {
 }
 
 // ======================= Hintergrund =======================
+/**
+ * Malt den Hintergrund klein (320×180) im Rechen-Thread; der Fernseher zieht nur noch ein einziges Bild gross.
+ * Sechs durchscheinende Ebenen in voller Aufloesung schafft die Grafik des Streamers nicht fluessig, und weich soll es
+ * ohnehin sein.
+ */
+private class BgPainter {
+    private val w = 320
+    private val h = 180
+    private val buf = Array(3) { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }
+    private var n = 0
+    private var cur: Bitmap? = null
+    private var old: Bitmap? = null
+    private var mix = 1f
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val path = android.graphics.Path()
+    private val dst = RectF(-w * 0.1f, -h * 0.1f - (w - h) * 0.6f, w * 1.1f, h * 1.1f + (w - h) * 0.6f)       // quadratisch, mittig
+
+    fun paint(soft: Bitmap?, pal: Pal, mo: Motion, stage: Float, dt: Float): Bitmap {
+        if (soft !== cur) { old = cur; cur = soft; mix = 0f }
+        mix = (mix + dt / 1.2f).coerceAtMost(1f)
+        if (mix >= 1f) old = null
+        val out = buf[n]
+        n = (n + 1) % buf.size
+        val c = android.graphics.Canvas(out)
+        val dark = Color(0xFF070B14)
+        val t = mo.t
+        p.alpha = 255
+        p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(),
+            intArrayOf(lerp(dark, pal.a, 0.32f).toArgb(), lerp(dark, pal.b, 0.16f).toArgb(), lerp(dark, pal.b, 0.34f).toArgb()), null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = null
+        old?.let { p.alpha = (140 * (1f - mix)).toInt(); c.drawBitmap(it, null, dst, p) }
+        cur?.let { p.alpha = (140 * mix).toInt(); c.drawBitmap(it, null, dst, p) }
+        p.alpha = 255
+        c.drawColor(0x73060A12)                                                  // Text muss lesbar bleiben
+        fun spot(col: Color, x: Float, y: Float, r: Float, a: Float, from: Float = 0f) {
+            p.shader = RadialGradient(x * w, y * h, r * w, intArrayOf(col.copy(alpha = a.coerceIn(0f, 1f)).toArgb(), col.copy(alpha = 0f).toArgb()),
+                floatArrayOf(from, 1f), Shader.TileMode.CLAMP)
+            c.drawCircle(x * w, y * h, r * w, p)
+        }
+        spot(pal.a, 0.16f + 0.05f * sin(t * 0.21f), 0.10f + 0.06f * cos(t * 0.17f), 0.42f, 0.30f + 0.28f * mo.bass)
+        spot(pal.b, 0.88f + 0.05f * cos(t * 0.19f), 0.72f + 0.07f * sin(t * 0.23f), 0.46f, 0.30f + 0.24f * mo.mid)
+        for (l in 0..2) {
+            val col = when (l) { 0 -> pal.a; 1 -> pal.b; else -> pal.c }
+            val level = when (l) { 0 -> mo.bass; 1 -> mo.mid; else -> mo.high }
+            val y0 = 0.76f + l * 0.06f
+            val speed = when (l) { 0 -> 1.0f; 1 -> -0.7f; else -> 0.5f }
+            val amp = h * (0.030f + 0.060f * level)
+            val base = h * (y0 - 0.05f * level)
+            path.rewind()
+            path.moveTo(0f, h.toFloat())
+            for (i in 0..64) {
+                val x = i / 64f
+                path.lineTo(x * w, base + amp * sin(x * (5.0f + l * 1.7f) + t * speed + l * 1.3f) +
+                    amp * 0.45f * sin(x * (11.0f + l * 2.3f) - t * speed * 1.4f))
+            }
+            path.lineTo(w.toFloat(), h.toFloat())
+            path.close()
+            p.shader = LinearGradient(0f, h * (y0 - 0.14f), 0f, h.toFloat(), col.copy(alpha = 0.42f).toArgb(), col.copy(alpha = 0.06f).toArgb(), Shader.TileMode.CLAMP)
+            c.drawPath(path, p)
+        }
+        // Leuchten hinter der Platte (nur auf der Buehne)
+        if (stage > 0.01f) spot(pal.a, 0.28f, 0.5f, 0.262f + 0.02f * mo.bass, (0.20f + 0.45f * mo.bass) * stage, 0.72f)
+        p.shader = null
+        return out
+    }
+}
+
 @Composable
-private fun RiffBackground(cover: Bitmap?, pal: Pal, mo: Motion) {
+private fun RiffBackground(cover: Bitmap?, target: Pal, pal: Pal, mo: Motion, stage: () -> Float) {
     val soft by produceState<Bitmap?>(null, cover) { value = cover?.let { withContext(Dispatchers.Default) { softOf(it) } } }
-    val dark = Color(0xFF070B14)
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(
-        listOf(lerp(dark, pal.a, 0.32f), lerp(dark, pal.b, 0.16f), lerp(dark, pal.b, 0.34f))))) {
-        Crossfade(soft, animationSpec = tween(1200), label = "bg") { b ->
-            if (b != null) Image(b.asImageBitmap(), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.2f; scaleY = 1.2f; alpha = 0.55f })
+    val painter = remember { BgPainter() }
+    var img by remember { mutableStateOf<ImageBitmap?>(null) }
+    val palNow by rememberUpdatedState(pal)
+    val playing = Musik.playing
+    LaunchedEffect(playing, soft, target) {
+        val start = withFrameNanos { it }
+        var last = start - 33_000_000L
+        while (true) {
+            var n = 0L
+            withFrameNanos { n = it }
+            if (n - last < 30_000_000L) continue                                // rund 30 Bilder/s genuegen
+            val dt = ((n - last) / 1e9f).coerceAtMost(0.1f)
+            val b = withContext(Dispatchers.Default) { painter.paint(soft, palNow, mo, stage(), dt) }
+            img = b.asImageBitmap()
+            last = n
+            if (!playing && n - start > 4_000_000_000L) break
         }
-        // leicht abdunkeln, damit Text lesbar bleibt; die Lichter und Wellen liegen darueber
-        Box(Modifier.fillMaxSize().background(Color(0x73060A12)))
-        val path = remember { Path() }
-        Canvas(Modifier.fillMaxSize()) {
-            mo.tick
-            val w = size.width; val h = size.height; val t = mo.t
-            fun spot(c: Color, x: Float, y: Float, r: Float, a: Float) = Offset(x * w, y * h).let { o ->
-                drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), c.copy(alpha = 0f)), o, r * w), r * w, o)
-            }
-            spot(pal.a, 0.16f + 0.05f * sin(t * 0.21f), 0.10f + 0.06f * cos(t * 0.17f), 0.42f, 0.30f + 0.28f * mo.bass)
-            spot(pal.b, 0.88f + 0.05f * cos(t * 0.19f), 0.72f + 0.07f * sin(t * 0.23f), 0.46f, 0.30f + 0.24f * mo.mid)
-            for (l in 0..2) {
-                val c = when (l) { 0 -> pal.a; 1 -> pal.b; else -> pal.c }
-                val level = when (l) { 0 -> mo.bass; 1 -> mo.mid; else -> mo.high }
-                val y0 = 0.76f + l * 0.06f
-                val speed = when (l) { 0 -> 1.0f; 1 -> -0.7f; else -> 0.5f }
-                val amp = h * (0.030f + 0.060f * level)
-                val base = h * (y0 - 0.05f * level)
-                path.reset()
-                path.moveTo(0f, h)
-                for (i in 0..64) {
-                    val x = i / 64f
-                    path.lineTo(x * w, base + amp * sin(x * (5.0f + l * 1.7f) + t * speed + l * 1.3f) +
-                        amp * 0.45f * sin(x * (11.0f + l * 2.3f) - t * speed * 1.4f))
-                }
-                path.lineTo(w, h)
-                path.close()
-                drawPath(path, Brush.verticalGradient(listOf(c.copy(alpha = 0.42f), c.copy(alpha = 0.06f)), startY = h * (y0 - 0.14f), endY = h))
-            }
-        }
+    }
+    Canvas(Modifier.fillMaxSize().background(Color(0xFF070B14))) {
+        img?.let { drawImage(it, dstSize = IntSize(size.width.toInt() + 1, size.height.toInt() + 1), blendMode = BlendMode.Src) }
     }
 }
 
@@ -262,7 +321,7 @@ fun RiffStageHost(prefs: Prefs, content: @Composable (openStage: () -> Unit) -> 
 
     val f by animateFloatAsState(if (stage) 1f else 0f, tween(700), label = "stage")
     Box(Modifier.fillMaxSize()) {
-        RiffBackground(cover, pal, mo)
+        RiffBackground(cover, target, pal, mo) { f }
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - f }) {
             content { if (Musik.count > 0) stage = true }
         }
@@ -351,8 +410,6 @@ private fun Ring(pal: Pal, mo: Motion) {
     Canvas(Modifier.fillMaxSize()) {
         mo.tick
         val o = center
-        val glow = size.minDimension * (0.46f + 0.04f * mo.bass)
-        drawCircle(Brush.radialGradient(0.70f to pal.a.copy(alpha = 0.20f + 0.45f * mo.bass), 1f to pal.a.copy(alpha = 0f), center = o, radius = glow), glow, o)
         val r0 = 196.dp.toPx()
         val len = 42.dp.toPx()
         val sw = 7.dp.toPx()
@@ -370,36 +427,63 @@ private fun Ring(pal: Pal, mo: Motion) {
     }
 }
 
-/** Schallplatte mit dem Cover als Etikett; der Glanz dreht sich nicht mit. */
+/** Fertiges Bild der Schallplatte (Rillen, Cover als Etikett, Loch); gedreht wird nur noch das Bild. */
+private fun discOf(cover: Bitmap?, d: Int): Bitmap {
+    val out = Bitmap.createBitmap(d, d, Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(out)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    val m = d / 2f
+    p.color = 0xFF0B0C10.toInt()
+    c.drawCircle(m, m, m - 1f, p)
+    p.style = Paint.Style.STROKE
+    p.strokeWidth = d / 372f
+    var g = m * 0.98f
+    var i = 0
+    while (g > m * 0.62f) {
+        p.color = if (i % 9 == 0) 0x1AFFFFFF else 0x09FFFFFF
+        c.drawCircle(m, m, g, p)
+        g -= d / 124f; i++
+    }
+    p.style = Paint.Style.FILL
+    val r = m * 0.613f
+    p.color = 0xFF26303A.toInt()
+    if (cover != null) {
+        val s = minOf(cover.width, cover.height).toFloat()                       // mittig quadratisch
+        p.color = 0xFFFFFFFF.toInt()
+        p.shader = BitmapShader(cover, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(Matrix().apply {
+                setTranslate(-cover.width / 2f, -cover.height / 2f); postScale(2 * r / s, 2 * r / s); postTranslate(m, m)
+            })
+        }
+    }
+    c.drawCircle(m, m, r, p)
+    p.shader = null
+    if (cover != null) { p.color = 0xFF0B0C10.toInt(); c.drawCircle(m, m, d * 0.0215f, p) }
+    return out
+}
+
+/** Glanz auf der Platte, dreht sich nicht mit. */
+private fun sheenOf(d: Int): Bitmap {
+    val out = Bitmap.createBitmap(d, d, Bitmap.Config.ARGB_8888)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val z = 0x00FFFFFF
+    p.shader = SweepGradient(d / 2f, d / 2f, intArrayOf(z, 0x21FFFFFF, z, z, 0x1AFFFFFF, z, z), floatArrayOf(0f, 0.08f, 0.16f, 0.5f, 0.58f, 0.66f, 1f))
+    android.graphics.Canvas(out).drawCircle(d / 2f, d / 2f, d / 2f - 1f, p)
+    return out
+}
+
 @Composable
 private fun Disc(cover: Bitmap?, mo: Motion) {
+    val px = with(LocalDensity.current) { 372.dp.roundToPx() }
+    val disc by produceState<ImageBitmap?>(null, cover, px) { value = withContext(Dispatchers.Default) { discOf(cover, px).asImageBitmap() } }
+    val sheen = remember(px) { sheenOf(px / 2).asImageBitmap() }
     Box(Modifier.size(372.dp), contentAlignment = Alignment.Center) {
-        // eigene Ebene: die Platte wird einmal gezeichnet und danach nur noch gedreht
-        Box(Modifier.fillMaxSize().graphicsLayer { mo.tick; rotationZ = mo.angle; compositingStrategy = CompositingStrategy.Offscreen },
-            contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val r = size.minDimension / 2
-                drawCircle(Color(0xFF0B0C10), r)
-                var g = r * 0.985f
-                var i = 0
-                while (g > r * 0.62f) {
-                    drawCircle(Color.White.copy(alpha = if (i % 9 == 0) 0.10f else 0.035f), g, style = Stroke(1.dp.toPx()))
-                    g -= 3.dp.toPx(); i++
-                }
+        Box(Modifier.fillMaxSize().graphicsLayer { mo.tick; rotationZ = mo.angle }) {
+            Crossfade(disc, animationSpec = tween(900), label = "platte") { d ->
+                if (d != null) Image(d, null, Modifier.fillMaxSize())
             }
-            Crossfade(cover, animationSpec = tween(900), label = "label", modifier = Modifier.size(228.dp).clip(CircleShape)) { b ->
-                Box(Modifier.fillMaxSize().background(Color(0xFF26303A)), contentAlignment = Alignment.Center) {
-                    if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    else Icon(if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, null, tint = ICON_FG, modifier = Modifier.size(90.dp))
-                }
-            }
-            Box(Modifier.size(16.dp).clip(CircleShape).background(Color(0xFF0B0C10)))
         }
-        Canvas(Modifier.fillMaxSize()) {
-            val s = Color.White
-            drawCircle(Brush.sweepGradient(
-                0.00f to s.copy(alpha = 0f), 0.08f to s.copy(alpha = 0.13f), 0.16f to s.copy(alpha = 0f),
-                0.50f to s.copy(alpha = 0f), 0.58f to s.copy(alpha = 0.10f), 0.66f to s.copy(alpha = 0f), 1f to s.copy(alpha = 0f)))
-        }
+        if (cover == null) Icon(if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, null, tint = ICON_FG, modifier = Modifier.size(90.dp))
+        Image(sheen, null, Modifier.fillMaxSize())
     }
 }

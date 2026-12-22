@@ -1,5 +1,9 @@
 # Änderungen
 
+## RiffBeat 1.1.1 (BETA)
+- Animationen flüssiger: Hintergrund wird klein berechnet und hochgezogen, Schallplatte und Glanz sind fertige Bilder.
+- Nebentexte heller (auf farbigem Hintergrund besser lesbar), lange Wörter im Titel werden nicht mehr zerteilt.
+
 ## RiffBeat 1.1.0 (BETA)
 - Neu: „Bühne“ – Vollbild mit drehender Schallplatte (Cover als Etikett) und Lichtring, der das Spektrum der laufenden
   Musik zeigt. Öffnet über die Taste „Bühne“ oben oder von selbst nach 1 Minute ohne Tastendruck. OK = Pause,
