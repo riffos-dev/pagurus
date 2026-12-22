@@ -1,5 +1,9 @@
 # Änderungen
 
+## RiffBeat 1.0.3 (BETA)
+- Hintergrund ohne Musik kräftiger (Blau-Violett-Verlauf mit Lichtflecken), Cover-Hintergrund heller.
+- Tastenreihe links: alle sechs Tasten passen wieder (linke Seite breiter).
+
 ## RiffBeat 1.0.2 (BETA)
 - Größere Anzeige: Cover und Titel größer, darunter „Als Nächstes“ mit den folgenden Titeln.
 - Neuer Hintergrund: das Cover des laufenden Titels groß, unscharf und abgedunkelt (weicher Übergang beim

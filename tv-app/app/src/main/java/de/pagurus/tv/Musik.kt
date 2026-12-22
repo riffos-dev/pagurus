@@ -320,7 +320,7 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
 
     Row(Modifier.fillMaxSize()) {
         // ---------- links: was laeuft (Cover neben dem Titel, Tasten darunter in voller Breite) ----------
-        Column(Modifier.weight(1.1f).fillMaxHeight().padding(end = 36.dp)) {
+        Column(Modifier.weight(1.3f).fillMaxHeight().padding(end = 32.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 NetImage(Musik.img, prefs.token, 250.dp, if (Musik.radio) Icons.Rounded.Radio else Icons.Rounded.MusicNote, 16)
                 Spacer(Modifier.width(24.dp))
@@ -347,10 +347,10 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester) {
                 Text("● Live", fontSize = 14.sp, color = RED)
             }
             Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("", icon = Icons.Rounded.SkipPrevious, enabled = !Musik.radio && Musik.count > 0) { Musik.prev() }
                 Btn("", icon = Icons.Rounded.FastRewind, enabled = !Musik.radio && dur > 0) { Musik.seekBy(-15_000) }
-                Btn(if (Musik.playing) "Pause" else "Abspielen", icon = if (Musik.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                Btn(if (Musik.playing) "Pause" else "Play", icon = if (Musik.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     primary = true, enabled = Musik.count > 0) { Musik.toggle() }
                 Btn("", icon = Icons.Rounded.FastForward, enabled = !Musik.radio && dur > 0) { Musik.seekBy(30_000) }
                 Btn("", icon = Icons.Rounded.SkipNext, enabled = !Musik.radio && Musik.index + 1 < Musik.count) { Musik.next() }
@@ -433,18 +433,25 @@ private fun RiffBackground(prefs: Prefs) {
     val url = Musik.img
     val bmp by produceState<Bitmap?>(null, url) { value = if (url.isEmpty()) null else loadBitmap(url, prefs.token) }
     Box(Modifier.fillMaxSize().background(
-        androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF0B1A2E), Color(0xFF14213D), Color(0xFF2A1745)))
+        androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF0D2A4A), Color(0xFF162447), Color(0xFF3A1C5C)))
     )) {
+        // Lichtflecken (RiffOS-Blau oben links, Violett unten rechts, Tuerkis Mitte unten)
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(Color(0x662F9BE0), Color(0x002F9BE0)), center = androidx.compose.ui.geometry.Offset(250f, 120f), radius = 900f)))
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(Color(0x66B04BD8), Color(0x00B04BD8)), center = androidx.compose.ui.geometry.Offset(1750f, 950f), radius = 1000f)))
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(Color(0x3326C6B0), Color(0x0026C6B0)), center = androidx.compose.ui.geometry.Offset(950f, 1150f), radius = 800f)))
         androidx.compose.animation.Crossfade(bmp, animationSpec = androidx.compose.animation.core.tween(900), label = "bg") { b ->
             if (b != null) Image(b.asImageBitmap(), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.55f }
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.8f }
                     .blur(60.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle))
         }
         // abdunkeln, links etwas staerker (Lesbarkeit), unten fast schwarz
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
-            listOf(Color(0xE60A0F16), Color(0xB30A0F16), Color(0xCC0A0F16)))))
+            listOf(Color(0xB30A0F16), Color(0x800A0F16), Color(0xA60A0F16)))))
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color(0x000A0F16), Color(0x990A0F16)))))
+            listOf(Color(0x000A0F16), Color(0x730A0F16)))))
     }
 }
 
