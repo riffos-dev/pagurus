@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
@@ -253,7 +254,9 @@ class PlayService : MediaLibraryService() {
                 folder("f|radio|", "Radio", icon = R.drawable.ic_radio), folder("offline", "Handy", icon = R.drawable.ic_offline))
             "lib" -> listOf(playable("p|random|", "Zufallsmix", "100 zufällige Titel", ""), folder("f|albums|newest", "Neue Alben"),
                 folder("f|albums|frequent", "Oft gehört"), folder("f|albums|recent", "Zuletzt gehört"),
-                folder("letters|artists", "Künstler A–Z"), folder("letters|albums", "Alben A–Z"))
+                folder("letters|artists", "Künstler A–Z"), folder("letters|albums", "Alben A–Z")) +
+                // gibt es erst ab Cloud 1.122.0
+                (if (Api.list("lib").items().any { it.optString("id") == "singles" }) listOf(folder("letters|singles", "Einzeltitel A–Z")) else emptyList())
             "offline" -> Offline.groups.filter { it.have > 0 }.map { folder("off|" + it.key, it.title, it.sub, it.cover) }
                 .ifEmpty { listOf(folder("leer", "Noch nichts heruntergeladen")) }
             "off" -> {
@@ -269,7 +272,18 @@ class PlayService : MediaLibraryService() {
         }
     }
 
-    private suspend fun az(kind: String) = if (kind == "artists") all("artists") else all("albums", "alphabeticalByName")
+    /** Ganze Liste fuer die Buchstabenordner; kurz gemerkt, weil jeder Buchstabe sie wieder braucht. */
+    private suspend fun az(kind: String): List<JSONObject> {
+        azLast?.let { (k, at, l) -> if (k == kind && SystemClock.elapsedRealtime() - at < 600_000) return l }
+        val l = when (kind) {
+            "artists" -> all("artists")
+            "singles" -> all("album", "singles").filter { it.optString("k") == "track" }
+            else -> all("albums", "alphabeticalByName")
+        }
+        azLast = Triple(kind, SystemClock.elapsedRealtime(), l)
+        return l
+    }
+    private var azLast: Triple<String, Long, List<JSONObject>>? = null
 
     private fun entries(l: List<JSONObject>): List<MediaItem> = l.mapNotNull { o ->
         val id = o.optString("id"); val k = o.optString("k"); val t = o.optString("t"); val s = o.optString("s"); val c = o.optString("c")

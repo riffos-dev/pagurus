@@ -1,5 +1,9 @@
 # Änderungen
 
+## RiffBeat fürs Handy 1.0.1 (BETA)
+- „by RiffOS“ klein unter dem Namen in der Kopfzeile, bei der Einrichtung und in den Einstellungen.
+- „Einzeltitel A–Z“ (ab Cloud 1.122.0) mit Buchstabenleiste, in Android Auto nach Buchstaben geordnet.
+
 ## Pagurus Cloud 1.122.0 (BETA)
 - Musik: „Alben A–Z“ und „Neue Alben“ zeigen nur noch vollständige LPs (ab 4 Titeln, bis zu 3 fehlende Titel sind
   erlaubt). Alle übrigen Titel stehen in der Bibliothek unter „Einzeltitel A–Z“. Suche, Künstler, „Oft gehört“ und
