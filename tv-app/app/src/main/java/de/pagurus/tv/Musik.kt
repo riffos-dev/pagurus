@@ -552,7 +552,7 @@ fun RiffBeatScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Column {
                 Text("RiffBeat", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TXT, maxLines = 1)
-                Text("RiffOS", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
+                Text("by RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
             }
             Spacer(Modifier.weight(1f))
             Updater.available?.let { u ->
