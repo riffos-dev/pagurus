@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 23. Dezember 2026 · 361 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
+Stand: 23. Dezember 2026 · 363 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,10 +11,12 @@ Stand: 23. Dezember 2026 · 361 Einträge · 33 Tage (20. November 2026 bis 23. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.120.0 | 23. Dezember 2026 |
+| Pagurus Cloud | 1.121.0 | 23. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
+| RiffBeat (Fernseher) | 1.1.6 | 23. Dezember 2026 |
+| RiffBeat (Handy) | 1.0.0 | 23. Dezember 2026 |
 | Türspion-App | 1.3.1 | 16. Dezember 2026 |
 | Pagurus Werkzeug | 1.0.12 | 15. Dezember 2026 |
 | Scanner | 1.1.0 | 26. November 2026 |
@@ -3154,3 +3156,17 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 
 - Format und Bitrate des laufenden Titels auf der Startseite und der Bühne, bei FLAC mit Bittiefe und Abtastrate. Bei
   Radio, soweit der Sender die Bitrate mitschickt.
+
+#### Pagurus Cloud 1.121.0 (BETA)
+
+- Multimedia: Schnittstelle für RiffBeat auf dem Handy (`/api/musik/app/…`): Ziele bedienen, Listen, Cover und der Ton
+  selbst (Original oder MP3 128/192/320, mit Spulen). Navidrome muss dafür nicht von außen erreichbar sein.
+
+#### RiffBeat fürs Handy 1.0.0 (BETA)
+
+- Neue Android-App: Musik-Fernbedienung für alle Ziele (Receiver, Google Cast, Netzwerkplayer, Tablets) mit Lautstärke,
+  Spulen, Warteschlange, Eingängen und HEOS-Favoriten.
+- Das Handy spielt auch selbst: Navidrome und Radio, mit Sperrbildschirm-Steuerung und Android Auto (Bibliothek, Listen,
+  Radio, Suche, Sprachbefehl).
+- Alben und Wiedergabelisten aufs Handy laden, laufen ohne Netz.
+- Unterwegs verschlüsselt über die https-Adresse der Cloud, ohne VPN. Titel werden weit vorausgeladen; nach einem Funkloch lädt die App von selbst weiter.
