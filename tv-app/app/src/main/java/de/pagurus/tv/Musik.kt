@@ -190,6 +190,16 @@ object Musik {
     fun next() { ctl?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } }
     fun prev() { ctl?.let { if (it.currentPosition > 5000 || !it.hasPreviousMediaItem()) it.seekTo(0) else it.seekToPreviousMediaItem() } }
     fun stop() { ctl?.let { it.stop(); it.clearMediaItems() } }
+    /** Spulen mit gehaltener Taste: Zielzeit, -1 = nicht aktiv. Gesprungen wird erst beim Loslassen. */
+    var scrub by mutableStateOf(-1L)
+    fun scrubStep(dir: Int, repeat: Int) {
+        val c = ctl ?: return
+        if (radio || c.duration <= 0) return
+        val from = if (scrub >= 0) scrub else c.currentPosition
+        val step = if (repeat < 20) 1_000L else if (repeat < 60) 3_000L else 8_000L      // rund 20 Schritte je Sekunde
+        scrub = (from + dir * step).coerceIn(0, maxOf(0, c.duration - 3000))
+    }
+    fun scrubEnd() { if (scrub >= 0) { ctl?.seekTo(scrub); scrub = -1 } }
     fun seekBy(ms: Long) { ctl?.let { if (!radio && it.duration > 0) it.seekTo((it.currentPosition + ms).coerceIn(0, it.duration - 1000)) } }
 }
 
