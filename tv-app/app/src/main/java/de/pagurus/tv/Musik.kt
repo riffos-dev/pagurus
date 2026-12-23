@@ -78,6 +78,7 @@ class MusikService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player.addListener(Beat.songListener())
+        player.addListener(Beat.formatListener())
         session = MediaSession.Builder(this, object : androidx.media3.common.ForwardingPlayer(player) {
             // Play nach dem Ende (auch Medientaste der Fernbedienung): ganze Liste von vorn statt nur den letzten Titel
             override fun seekToDefaultPosition() { if (playbackState == Player.STATE_ENDED) seekTo(0, 0L) else super.seekToDefaultPosition() }
@@ -407,10 +408,14 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester, openStage: () -
                 }
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    Text(fmt(pos), fontSize = 14.sp, color = SOFT); Spacer(Modifier.weight(1f)); Text(fmt(dur), fontSize = 14.sp, color = SOFT)
+                    Text(fmt(pos), fontSize = 14.sp, color = SOFT); Spacer(Modifier.weight(1f))
+                    Text(Beat.format, fontSize = 14.sp, color = SOFT, maxLines = 1); Spacer(Modifier.weight(1f)); Text(fmt(dur), fontSize = 14.sp, color = SOFT)
                 }
             } else if (Musik.radio && Musik.playing) {
-                Text("● Live", fontSize = 14.sp, color = RED)
+                Row {
+                    Text("● Live", fontSize = 14.sp, color = RED)
+                    if (Beat.format.isNotEmpty()) Text("   " + Beat.format, fontSize = 14.sp, color = SOFT, maxLines = 1)
+                }
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
