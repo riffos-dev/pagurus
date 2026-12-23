@@ -488,7 +488,7 @@ fun SettingsScreen(
     Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 22.dp), horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally)) {
         Column(Modifier.width(520.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
             Text(if (BuildConfig.MUSIK) "RiffBeat" else if (BuildConfig.CONTROL) "Licht & Rollos" else "Pagurus Cloud verbinden", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
-            Text(if (BuildConfig.MUSIK) "Musik · RiffOS – mit der Pagurus Cloud verbinden" else "RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
+            Text(if (BuildConfig.MUSIK) "by RiffOS" else "RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
             Spacer(Modifier.height(16.dp))
             if (loggedIn) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
