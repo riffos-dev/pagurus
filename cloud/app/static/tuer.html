@@ -440,7 +440,7 @@ async function act(v,pin){if(!D||!D.lock)return;BUSY=true;render();
   const j=await r.json().catch(()=>({}));
   if(r.status==403){if(pin&&pin==memPin())setMemPin('');toast(j.detail||'PIN falsch',5000);if(/PIN falsch/.test(j.detail||'')){BUSY=false;ask(PV,1);pinShow(j.detail,1);return}}
   else if(!r.ok)throw new Error(j.detail||'HTTP '+r.status);
-  else{if(pin&&D.pin)setMemPin(pin);toast(j.queued?'Schloss schläft – Befehl wird beim Aufwachen ausgeführt':{unlatch:'Tür wird geöffnet',unlock:'Wird aufgeschlossen',lock:'Wird abgeschlossen'}[v||'lock'])}}
+  else{if(pin&&D.pin)setMemPin(pin);toast(j.via=='unlock_opener'?'Abgeschlossen – wird aufgeschlossen, dann öffnet die Tür':j.queued?'Schloss schläft – Befehl wird beim Aufwachen ausgeführt':{unlatch:'Tür wird geöffnet',unlock:'Wird aufgeschlossen',lock:'Wird abgeschlossen'}[v||'lock'])}}
  catch(e){toast(e.message,5000)}
  BUSY=false;H='';render()}
 

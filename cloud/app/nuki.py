@@ -166,6 +166,8 @@ def on_msg(topic, payload, retained):
         st["conn_ts"] = time.time()
     if live and (key == "lockActionEvent" or (key == "state" and old.get("state") != v)):
         _pending.pop(dev, None)                   # Schloss hat sich bewegt: nicht noch einmal senden
+    if live and key == "doorsensorState" and v == 3:
+        _then_strike.pop(dev, None)               # Tuer ist schon offen
     if live and key == "doorsensorState" and v == 3 and old.get("door") != 3 and \
             (_pending.get(dev) or {}).get("action") in OPENING:
         drop_pending(dev, "Tür wurde schon geöffnet")
@@ -179,6 +181,8 @@ def on_msg(topic, payload, retained):
     bus.set_status(dev, COMP, st, merge=True, live=live)
     if not live:
         return
+    if key == "state":
+        _on_state(dev, nid, v)
     if key != "commandResponse" and dev in _pending and time.time() - _pending[dev]["ts"] > 5:
         _flush_later(dev)
     name = dev_name(dev)
@@ -226,6 +230,10 @@ def _action_event(s):
 
 # ======================= Tuerfalle (elektrischer Tueroeffner) =======================
 UNLOCKED = (3, 5, 6)         # aufgeschlossen / Falle gezogen / Lock 'n' Go: da reicht der Tueroeffner
+UNLOCK_FIRST = (1, 2)        # abgeschlossen / schliesst gerade auf: erst aufschliessen, dann Tueroeffner
+STRIKE_HAND = 90             # s: von Hand – so lange nach dem Druecken darf der Tueroeffner noch ausloesen
+STRIKE_MOTOR = 10            # s: Zuschlag fuer den Motor, wenn der Befehl nur kurz gilt (Regel, Sprache)
+_then_strike = {}            # dev -> Zeitpunkt, bis zu dem nach „aufgeschlossen“ der Tueroeffner ausloest
 STRIKE_S = 3                 # s: Impuls, wenn der Schalter nicht als Taster mit eigener Dauer eingerichtet ist
 
 
@@ -249,23 +257,26 @@ def set_opener(dev, sw):
     return {"opener": sw or ""}
 
 
-def st_unlocked(dev):
+def _state(dev):
     r = q("SELECT status FROM devices WHERE id=?", (dev,), one=True)
-    return json.loads((r and r["status"]) or "{}").get("state") in UNLOCKED
+    return json.loads((r and r["status"]) or "{}").get("state")
 
 
-def _strike(dev):
-    """Tueroeffner ausloesen, wenn einer zugeordnet und die Tuer nur zugezogen ist. Ist sie abgeschlossen (oder der
-    Zustand unklar), kann nur das Schloss selbst oeffnen -> False."""
+def _opener_ready(dev):
+    """Zugeordneter, erreichbarer Tueroeffner oder None."""
     sw = openers().get(dev)
     if not sw:
-        return False
-    if not st_unlocked(dev):
-        return False
-    s = q("SELECT online, comp, push FROM devices WHERE id=?", (sw,), one=True)
+        return None
+    s = q("SELECT online FROM devices WHERE id=?", (sw,), one=True)
     if not s or not s["online"]:
         print(f"Nuki {dev}: Türöffner {sw} nicht erreichbar – Schloss öffnet selbst", flush=True)
-        return False
+        return None
+    return sw
+
+
+def _strike(dev, sw):
+    """Tueroeffner ausloesen. False = hat nicht geklappt."""
+    s = q("SELECT comp, push FROM devices WHERE id=?", (sw,), one=True)
     try:
         import anwesenheit
         anwesenheit.mark_cmd(sw)
@@ -279,6 +290,26 @@ def _strike(dev):
         return False
     print(f"Nuki {dev}: Öffnen über Türöffner {sw}", flush=True)
     return True
+
+
+def _strike_after(dev, nid):
+    """Schloss meldet „aufgeschlossen“ (eigener Thread, weil der Befehl auf die Antwort des Shelly wartet)."""
+    sw = _opener_ready(dev)
+    if not sw or not _strike(dev, sw):
+        _publish(nid, "unlatch", AUTO_TTL)
+
+
+def _on_state(dev, nid, v):
+    """Live-Zustand: nach dem Aufschliessen den Tueroeffner ausloesen – nur innerhalb der Frist, nie verspaetet."""
+    if v not in UNLOCKED:
+        return
+    until = _then_strike.pop(dev, None)
+    if not until or v == 5:
+        return
+    if time.time() > until:
+        print(f"Nuki {dev}: zu spät aufgeschlossen – Türöffner löst nicht mehr aus", flush=True)
+        return
+    threading.Thread(target=_strike_after, args=(dev, nid), daemon=True).start()
 
 
 def command(dev, action, ttl=None):
@@ -295,8 +326,15 @@ def command(dev, action, ttl=None):
     if not BUS or not BUS.connected:
         raise RuntimeError("Broker nicht verbunden")
     ttl = PENDING_MAX if not ttl else max(3, min(PENDING_MAX, int(ttl)))
-    if action == "unlatch" and _strike(dev):
-        return {"sent": action, "ttl": 0, "via": "opener"}
+    via = None
+    _then_strike.pop(dev, None)                   # ein neuer Befehl ersetzt ein wartendes Oeffnen
+    if action == "unlatch":
+        sw, now = _opener_ready(dev), _state(dev)
+        if sw and now in UNLOCKED and _strike(dev, sw):
+            return {"sent": action, "ttl": 0, "via": "opener"}
+        if sw and now in UNLOCK_FIRST:            # abgeschlossen: nur aufschliessen, die Falle zieht der Tueroeffner
+            _then_strike[dev] = time.time() + min(STRIKE_HAND, ttl + STRIKE_MOTOR)
+            action, via, ttl = "unlock", "unlock_opener", min(ttl, STRIKE_HAND)
     _publish(nid, action, ttl)
     st = json.loads((q("SELECT status FROM devices WHERE id=?", (dev,), one=True) or {"status": "{}"})["status"] or "{}")
     asleep = st.get("connected") is False or not r["online"]
@@ -307,7 +345,7 @@ def command(dev, action, ttl=None):
     _last_cmd[dev] = (action, time.time(), asleep)
     print(f"Nuki {dev}: Befehl {action} gesendet (gilt {ttl} s)"
           + (" – schläft, wird beim Aufwachen nachgesendet" if asleep else ""), flush=True)
-    return {"sent": action, "queued": True, "ttl": ttl} if asleep else {"sent": action, "ttl": ttl}
+    return {"sent": action, "ttl": ttl, **({"queued": True} if asleep else {}), **({"via": via} if via else {})}
 
 
 def _publish(nid, action, secs):

@@ -1079,8 +1079,9 @@ wird oder klingelt, ist verworfen – nach Ablauf der Sperre öffnet erst eine n
 
 **Öffnen über die Türfalle:** Hängt an derselben Tür ein elektrischer Türöffner an einem Shelly, kann „Öffnen“ ihn
 auslösen statt des Schlosses (Karte des Schlosses → **⚙ Öffnen über …**). Das gilt überall: Wandtafeln, Türspion, Regeln,
-App und Sprache. Ist die Tür abgeschlossen, der Zustand unklar oder der Shelly nicht erreichbar, öffnet das Schloss
-selbst. Der Impuls dauert so lange wie unter „Taster“ am Shelly eingestellt, sonst 3 s.
+App und Sprache. Ist die Tür abgeschlossen, schließt das Schloss nur auf; die Türfalle löst aus, sobald es
+„aufgeschlossen“ meldet. Dauert das zu lange, löst sie nicht mehr aus: von Hand nach 90 s, aus Regeln und per Sprache
+10 s nach Ablauf des Schlossbefehls. Ist der Zustand unklar oder der Shelly nicht erreichbar, öffnet das Schloss selbst. Der Impuls dauert so lange wie unter „Taster“ am Shelly eingestellt, sonst 3 s.
 
 ## Shelly Wall Display mit ShellyElevate
 
