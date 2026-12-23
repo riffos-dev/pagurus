@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(darkColorScheme(primary = ACCENT, onPrimary = Color.White, background = BG, surface = BG, surfaceContainer = CARD, surfaceContainerLow = CARD,
                 surfaceContainerHigh = CARD, surfaceContainerHighest = Color(0xFF243047), secondaryContainer = Color(0xFF1E3A56), onSecondaryContainer = TXT,
-                onSurface = TXT, onBackground = TXT, onSurfaceVariant = SOFT)) { Root() }
+                onSurface = TXT, onBackground = TXT, onSurfaceVariant = SOFT)) { CompositionLocalProvider(LocalContentColor provides TXT) { Root() } }
         }
         Offline.resume()
     }

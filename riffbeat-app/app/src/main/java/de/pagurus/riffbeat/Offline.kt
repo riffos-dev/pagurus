@@ -166,7 +166,7 @@ object Covers {
         val f = File(cacheDir, name(key, size))
         if (f.exists()) return f
         val c = Api.open(Conn.base(), Api.coverPath(key, size))
-        val t = File.createTempFile("c", null, cacheDir)
+        val t = File.createTempFile("bild", null, cacheDir)
         try {
             Api.check(c)
             c.inputStream.use { i -> t.outputStream().use { i.copyTo(it) } }

@@ -95,7 +95,9 @@ class AutoTest {
 
         c.transportControls.playFromSearch("Album Zeta Trio", null)
         wait("Sprachsuche") { c.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST) == "Zeta Trio" && c.playbackState?.state == PlaybackState.STATE_PLAYING }
-        c.transportControls.pause()
+        // Medientaste (Lenkrad, Kopfhoerer) kommt vom System
+        ins.uiAutomation.executeShellCommand("input keyevent KEYCODE_MEDIA_PAUSE").close()
+        wait("Medientaste") { c.playbackState?.state == PlaybackState.STATE_PAUSED }
     }
 
     @Test fun offlinePlays() {
