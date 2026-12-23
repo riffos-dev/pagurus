@@ -11,14 +11,17 @@ Quellen je Person (beliebig kombinierbar):
     Vorher ein UDP-Paket an 5353 (mDNS) – weckt schlafende iPhones.
 - Bluetooth ueber Shelly Gen2+/Gen3/Gen4 (Script „pagurus-anwesenheit“, wie beim Victron-Empfaenger): Geraete mit
   fester Adresse (Schluesselanhaenger, manche Uhren) oder iBeacon (UUID, optional Major/Minor; z. B. Android-App als
-  Sender). Handys selbst wechseln ihre Bluetooth-Adresse alle paar Minuten und sind so nicht erkennbar.
+  Sender) oder am gesendeten Namen: Schluesselfinder fuer Google „Mein Geraet finden“ wechseln ihre Adresse etwa
+  alle 17 min, der Name (z. B. „FnR 6ATAG72R“) bleibt. Er steckt in der Scan-Antwort, daher sucht das Script aktiv.
+  Handys selbst wechseln ihre Bluetooth-Adresse alle paar Minuten und sind so nicht erkennbar.
 - Gesicht (Erkennung, vision.py): Person an der Kamera erkannt = kommt nach Hause.
 - URL je Person (…/hook/anwesenheit/<schluessel>/home bzw. /away), z. B. aus iOS-Kurzbefehlen, Tasker, OwnTracks
   (HTTP-Modus, Ereignis „transition“ enter/leave).
 - Von Hand in der Oberflaeche (Zuhause / Weg / Automatisch).
 
 Auswertung: Eine Person ist zuhause, wenn eines ihrer WLAN-/Bluetooth-Geraete in den letzten „Weg nach“ Minuten
-gesehen wurde. Meldungen (Hand, URL, Gesicht) gelten, bis sich das gemessene Bild aendert – das Neuere gewinnt.
+gesehen wurde. Ein Gegenstand (item, z. B. Schluesselbund) wird genauso verfolgt, zaehlt aber nicht als Bewohner oder
+Gast und haelt das Haus nicht belegt. Meldungen (Hand, URL, Gesicht) gelten, bis sich das gemessene Bild aendert – das Neuere gewinnt.
 Haus: „jemand zuhause“ (Bewohner, Gaeste oder Gaeste-Modus), „alle weg“, „alle Bewohner zuhause“, „Gaeste da“.
 
 Regeln: Ausloeser „Anwesenheit“ (trig {type: presence, who, state}) feuert, wenn die Bedingung wahr wird; jede
@@ -61,12 +64,13 @@ BUS = None
 core.PUSH_KINDS.setdefault("presence", "Anwesenheit (kommt/geht, Gäste)")
 
 SCRIPT_NAME = "pagurus-anwesenheit"
-SCRIPT_VER = "1.0"
+SCRIPT_VER = "1.1"
 MQTT_BASE = "pagurus-cloud/anwesenheit"
 EVAL_S = 5                  # s zwischen zwei Auswertungen
 PING_S = 20                 # s zwischen zwei Netz-Proben je Handy
 BLE_MIN_MS = 10000          # Script: ein Geraet hoechstens alle 10 s melden
 SCAN_MAX_S = 300
+NEAR_S = 30                 # s: so lange gilt der Empfaenger mit dem staerksten Signal als Standort
 TCP_PORTS = (62078, 8009, 7000, 80, 443, 5555)
 LOG_KEEP_DAYS = 180
 WHO_FIXED = ("anyone", "all", "guest", "house")
@@ -129,6 +133,7 @@ def cfg():
     for p in out["persons"]:
         p.setdefault("devices", [])
         p.setdefault("guest", False)
+        p.setdefault("item", False)
     return out
 
 
@@ -151,6 +156,18 @@ def norm_uuid(u):
     return u if len(u) == 32 else ""
 
 
+def norm_bname(n):
+    """Gesendeter Bluetooth-Name; nur druckbares ASCII (Shelly liefert Rohbytes). "" = kein Name angegeben."""
+    n = str(n or "").strip()
+    if not n:
+        return ""
+    if len(n) > 29 or not re.fullmatch(r"[ -~]+", n):
+        raise ValueError("Bluetooth-Name: höchstens 29 Zeichen, ohne Umlaute und Sonderzeichen")
+    if re.fullmatch(r"[0-9A-Fa-f]{1,2}([:\-][0-9A-Fa-f]{0,2})+", n):
+        raise ValueError(f"Bluetooth-Adresse unvollständig: {n}")
+    return n
+
+
 def dkey(d):
     k = d.get("kind")
     if k == "wlan":
@@ -158,6 +175,8 @@ def dkey(d):
     if k == "ble":
         if d.get("beacon"):
             return f"ibc:{d['beacon']}:{d.get('major', '')}:{d.get('minor', '')}"
+        if d.get("bname"):
+            return "bname:" + d["bname"]
         return "ble:" + (d.get("addr") or "")
     if k == "face":
         return "face:" + (d.get("slug") or "")
@@ -186,9 +205,13 @@ def _clean_dev(d):
                     out[f] = int(v)
         else:
             a = norm_mac(d.get("addr"))
-            if not a:
-                raise ValueError("Bluetooth: Adresse (aa:bb:cc:dd:ee:ff) oder iBeacon-UUID (32 Hex-Zeichen) fehlt")
-            out = {"kind": "ble", "addr": mac_fmt(a), "label": lab or "Bluetooth"}
+            n = "" if a else norm_bname(d.get("bname"))
+            if n:
+                out = {"kind": "ble", "bname": n, "label": lab or "Bluetooth"}
+            elif a:
+                out = {"kind": "ble", "addr": mac_fmt(a), "label": lab or "Bluetooth"}
+            else:
+                raise ValueError("Bluetooth: Adresse (aa:bb:cc:dd:ee:ff), Name oder iBeacon-UUID (32 Hex-Zeichen) fehlt")
         if str(d.get("rssi") or "").strip():
             out["rssi"] = max(-120, min(0, int(float(d["rssi"]))))
         return out
@@ -216,9 +239,15 @@ def _away_s(c, p):
     return max(1.0, min(720.0, m)) * 60
 
 
-def seen(pid, key, src, rssi=None, ip=None):
+def seen(pid, key, src, rssi=None, ip=None, gw=None):
+    now = time.time()
     with _lock:
-        SEEN[(pid, key)] = {"ts": time.time(), "src": src, "rssi": rssi, "ip": ip}
+        s = SEEN.get((pid, key)) or {}
+        if gw and s.get("gw") not in (None, gw) and now - s.get("near_ts", 0) <= NEAR_S and \
+                (s.get("rssi") if s.get("rssi") is not None else -200) >= (rssi if rssi is not None else -200):
+            s["ts"] = now                        # ein anderer Empfaenger hoert es staerker: Standort bleibt
+            return
+        SEEN[(pid, key)] = {"ts": now, "src": src, "rssi": rssi, "ip": ip, "gw": gw, "near_ts": now}
 
 
 def report(pid, state, src):
@@ -240,17 +269,23 @@ def snapshot(c=None, st=None):
     g = st["guest"]
     return {"p": {p["id"]: bool((st["p"].get(p["id"]) or {}).get("home")) for p in c["persons"]},
             "since": {p["id"]: float((st["p"].get(p["id"]) or {}).get("since") or 0) for p in c["persons"]},
-            "members": [p["id"] for p in c["persons"] if not p.get("guest")],
-            "guests": [p["id"] for p in c["persons"] if p.get("guest")],
+            "members": [p["id"] for p in c["persons"] if not p.get("guest") and not p.get("item")],
+            "guests": [p["id"] for p in c["persons"] if p.get("guest") and not p.get("item")],
             "gm": bool(g.get("on")),
             "house": _house_home(c, st)}
+
+
+def _persons_home(c, st):
+    """Jemand zuhause (Bewohner oder Gast, ohne Gegenstaende) oder Gaeste-Modus an."""
+    return any((st["p"].get(p["id"]) or {}).get("home") for p in c["persons"] if not p.get("item")) or \
+        bool(st["guest"].get("on"))
 
 
 def _house_home(c, st):
     hs = st.get("haus") or {}
     if "away" in hs:
         return not hs["away"]
-    return any((st["p"].get(p["id"]) or {}).get("home") for p in c["persons"]) or bool(st["guest"].get("on"))
+    return _persons_home(c, st)
 
 
 def pred(snap, who, state, win_min=None):
@@ -263,15 +298,16 @@ def pred(snap, who, state, win_min=None):
             return False
         win = max(1.0, min(240.0, float(win_min or 10))) * 60
         return not p[who] or time.time() - (snap.get("since") or {}).get(who, 0) <= win
+    anyone = any(p.get(i) for i in snap["members"] + snap["guests"]) or snap["gm"]
     if who == "anyone":
-        v = any(p.values()) or snap["gm"]
+        v = anyone
     elif who == "all":
         m = [p[i] for i in snap["members"] if i in p]
         v = bool(m) and all(m)
     elif who == "guest":
         v = snap["gm"] or any(p.get(i) for i in snap["guests"])
     elif who == "house":
-        v = snap.get("house", any(p.values()) or snap["gm"])
+        v = snap.get("house", anyone)
     elif who in p:
         v = p[who]
     else:
@@ -325,7 +361,8 @@ def describe(who, state, c=None, win_min=None):
     if who == "house":
         return "Haus belegt" if home else "Haus leer (Abwesenheit)"
     p = next((x for x in c["persons"] if x["id"] == who), None)
-    return f"{p['name'] if p else '(gelöschte Person)'} {'zuhause' if home else 'weg'}"
+    here = "da" if p and p.get("item") else "zuhause"
+    return f"{p['name'] if p else '(gelöschte Person)'} {here if home else 'weg'}"
 
 
 def _eval_person(c, p, ps, now):
@@ -383,7 +420,7 @@ def evaluate():
             elif home != ps["home"]:
                 ps.update(home=home, since=now, via=via)
                 changes.append((p["id"], p["name"], "home" if home else "away", via))
-                if home:
+                if home and not p.get("item"):
                     ACT.update(ts=now, via=f"{p['name']} kommt")   # Heimkommen zaehlt wie eine Betaetigung
         hc = _eval_house(c, st, now)
         if hc:
@@ -397,12 +434,15 @@ def evaluate():
 
 def _after_change(c, st, old, new, changes):
     import engine
+    items = {p["id"] for p in c["persons"] if p.get("item")}
     for who, name, state, via in changes:
         _log(who, name, state, via)
         if who == "guest":
             text = "Gäste-Modus " + ("an" if state == "home" else "aus") + (f" ({via})" if via else "")
         elif who == "house":
             text = ("Haus wieder belegt" if state == "home" else "Haus leer – Abwesenheit") + (f" ({via})" if via else "")
+        elif who in items:
+            text = f"{name} ist {'wieder da' if state == 'home' else 'weg'}" + (f" ({via})" if via else "")
         else:
             text = f"{name} {'kommt nach Hause' if state == 'home' else 'ist weg'}" + (f" ({via})" if via else "")
         print("Anwesenheit:", text, flush=True)
@@ -445,12 +485,13 @@ def _publish(c, st, snap):
             ps = st["p"].get(p["id"]) or {}
             BUS.c.publish(f"{MQTT_BASE}/{p['id']}", json.dumps(
                 {"name": p["name"], "home": bool(ps.get("home")), "since": int(ps.get("since") or 0),
-                 "via": ps.get("via") or "", "guest": bool(p.get("guest"))}, ensure_ascii=False).encode(), retain=True)
+                 "via": ps.get("via") or "", "guest": bool(p.get("guest")),
+                 "item": bool(p.get("item"))}, ensure_ascii=False).encode(), retain=True)
         BUS.c.publish(f"{MQTT_BASE}/haus", json.dumps(
             {"anyone_home": pred(snap, "anyone", "home"), "all_home": pred(snap, "all", "home"),
              "guests": pred(snap, "guest", "home"), "guest_mode": snap["gm"],
              "house_away": not snap["house"], "house_why": (st.get("haus") or {}).get("why", ""),
-             "home": [p["name"] for p in c["persons"] if snap["p"].get(p["id"])]}, ensure_ascii=False).encode(),
+             "home": [p["name"] for p in c["persons"] if snap["p"].get(p["id"]) and not p.get("item")]}, ensure_ascii=False).encode(),
             retain=True)
     except Exception as e:
         print("Anwesenheit MQTT:", e, flush=True)
@@ -542,7 +583,7 @@ def _eval_house(c, st, now):
     """Haus-Zustand neu bewerten (unter _lock). Rueckgabe: Aenderung fuer _after_change oder None."""
     h = c["haus"]
     hs = st.setdefault("haus", {})
-    persons_home = any((st["p"].get(p["id"]) or {}).get("home") for p in c["persons"]) or st["guest"].get("on")
+    persons_home = _persons_home(c, st)
     if ACT["ts"] > (hs.get("act") or 0):
         hs.update(act=ACT["ts"], act_via=ACT["via"])
     elif not hs.get("act"):
@@ -914,24 +955,25 @@ def _ping_loop():
 
 # ======================= Quelle: Bluetooth ueber Shelly =======================
 def _watch(c):
-    addrs, uuids = set(), set()
+    addrs, uuids, names = set(), set(), set()
     for p in c["persons"]:
         for d in p["devices"]:
             if d.get("kind") == "ble":
                 if d.get("beacon"):
                     uuids.add(d["beacon"])
+                elif d.get("bname"):
+                    names.add(d["bname"])
                 elif d.get("addr"):
                     addrs.add(d["addr"].lower())
-    return sorted(addrs), sorted(uuids)
+    return sorted(addrs), sorted(uuids), sorted(names)
 
 
 def script_code(c=None):
-    a, u = _watch(c or cfg())
-    return SCRIPT % (SCRIPT_VER, json.dumps({x: 1 for x in a}), json.dumps({x: 1 for x in u}), BLE_MIN_MS)
+    return SCRIPT % (SCRIPT_VER, *(json.dumps({x: 1 for x in w}) for w in _watch(c or cfg())), BLE_MIN_MS)
 
 
 def on_ble(gw, d):
-    """Event „anwesenheit“ vom Shelly-Script: {a|b,M,m, r, s?, n?}."""
+    """Event „anwesenheit“ vom Shelly-Script: {a|b,M,m|n, r, s?}."""
     if not ENABLED or not isinstance(d, dict):
         return
     rssi = d.get("r")
@@ -955,11 +997,13 @@ def on_ble(gw, d):
             if dv.get("beacon"):
                 ok = d.get("b") == dv["beacon"] and dv.get("major") in (None, d.get("M")) and \
                     dv.get("minor") in (None, d.get("m"))
+            elif dv.get("bname"):
+                ok = d.get("n") == dv["bname"]
             else:
                 ok = str(d.get("a") or "").lower() == dv.get("addr")
             lim = dv.get("rssi", c["ble"].get("rssi", -100))
             if ok and (rssi is None or lim is None or rssi >= lim):
-                seen(p["id"], dkey(dv), f"Bluetooth {dv.get('label') or ''} · {gname}", rssi=rssi)
+                seen(p["id"], dkey(dv), f"Bluetooth {dv.get('label') or ''} · {gname}", rssi=rssi, gw=gw)
                 hit = True
     if hit:
         _wake.set()
@@ -1041,15 +1085,18 @@ def ble_scan(secs):
 
 
 SCRIPT = """// pagurus-anwesenheit v%s – Bluetooth-Anwesenheit an die Pagurus Cloud
-// Meldet bekannte Geraete (feste Adresse oder iBeacon-UUID) per Event "anwesenheit"; scan(s) meldet s Sekunden lang
+// Meldet bekannte Geraete (feste Adresse, iBeacon-UUID oder Name) per Event "anwesenheit"; scan(s) meldet s Sekunden lang
 // alles in der Naehe. Von der Pagurus Cloud aufgespielt – Aenderungen werden ueberschrieben.
 let ADDR = %s;
 let UUID = %s;
+let NAME = %s;
 let MIN_MS = %d;
 let HX = "0123456789abcdef";
 let last = {};
 let nlast = 0;
 let scanEnd = 0;
+let known = {};
+let nknown = 0;
 function hex(s, a, b) {
   let h = "";
   for (let i = a; i < b; i++) { let c = s.at(i); h += HX.charAt(c >> 4) + HX.charAt(c & 15); }
@@ -1076,13 +1123,22 @@ function onScan(ev, res) {
   }
   if (ADDR[a]) { send(a, { a: a, r: res.rssi }); return; }
   if (u !== null && UUID[u]) { send(u + ma + ":" + mi, { b: u, M: ma, m: mi, r: res.rssi }); return; }
+  let n = res.local_name;
+  if (typeof n === "string" && NAME[n]) {          // Adresse merken: viele Pakete kommen ohne Namen an
+    if (!known[a]) { if (++nknown > 20) { known = {}; nknown = 1; } known[a] = n; }
+  } else if (known[a]) n = known[a];
+  if (known[a]) { send("n" + n, { n: n, r: res.rssi }); return; }
   if (scanEnd > Shelly.getUptimeMs() && res.rssi > -80) {
-    send("s" + a, { s: 1, a: a, r: res.rssi, n: res.local_name || "", b: u, M: ma, m: mi });
+    send("s" + a, { s: 1, a: a, r: res.rssi, n: n || "", b: u, M: ma, m: mi });
   }
 }
 BLE.Scanner.Subscribe(onScan);
-if (!BLE.Scanner.isRunning()) {
-  BLE.Scanner.Start({ duration_ms: BLE.Scanner.INFINITE_SCAN, active: false });
+// Namen kommen meist erst mit der Scan-Antwort: mit Namen immer aktiv starten, auch ueber einen laufenden (passiven)
+// Scan hinweg. Nie BLE.Scanner.Stop(): danach liefert die Firmware (1.7.6) trotz Start nichts mehr.
+let byName = false;
+for (let k in NAME) byName = true;
+if (byName || !BLE.Scanner.isRunning()) {
+  BLE.Scanner.Start({ duration_ms: BLE.Scanner.INFINITE_SCAN, active: true });
 }
 """
 
@@ -1151,12 +1207,15 @@ def view(request):
             with _lock:
                 s = dict(SEEN.get((p["id"], dkey(d))) or {})
             x = {**d, "key": dkey(d), "seen": s.get("ts"), "src": s.get("src") or "", "rssi": s.get("rssi")}
+            if s.get("gw"):
+                x["near"] = core.dev_name(s["gw"])
             if d.get("kind") == "wlan":
                 x["ip_now"] = s.get("ip") or ip_of(d) or ""
             devs.append(x)
         rep = ps.get("rep")
         manual = bool(rep and (ps.get("sensed") is None or rep.get("ts", 0) >= ps.get("sensed_ts", 0)))
-        e = {"id": p["id"], "name": p["name"], "guest": bool(p.get("guest")), "away_min": p.get("away_min"),
+        e = {"id": p["id"], "name": p["name"], "guest": bool(p.get("guest")),
+             "item": bool(p.get("item")), "away_min": p.get("away_min"),
              "home": bool(ps.get("home")), "since": ps.get("since"), "via": ps.get("via") or "",
              "last_seen": ps.get("last_seen"), "manual": manual, "report": rep if manual else None,
              "devices": devs}
@@ -1209,7 +1268,7 @@ def api_view(request: Request):
 
 @router.post("/api/anwesenheit/person")
 async def api_person(request: Request):
-    """{id?, name, guest, away_min, devices:[{kind, …}], new_token?} – Person anlegen/aendern."""
+    """{id?, name, guest, item, away_min, devices:[{kind, …}], new_token?} – Person anlegen/aendern."""
     _off()
     need(request, "admin")
     d = await request.json()
@@ -1239,7 +1298,8 @@ async def api_person(request: Request):
             c["persons"].append(p)
         if d.get("new_token") or not p.get("token"):
             p["token"] = secrets.token_urlsafe(12)
-        p.update(name=name, guest=bool(d.get("guest")), away_min=am, devices=devs)
+        item = bool(d.get("item"))
+        p.update(name=name, item=item, guest=bool(d.get("guest")) and not item, away_min=am, devices=devs)
         _save(c)
     _sync_gateways(old_watch)
     return {**view(request), "saved": pid}

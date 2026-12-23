@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.123.0 (BETA)
+- Anwesenheit: Bluetooth-Geräte lassen sich am gesendeten Namen erkennen. Damit gehen auch Schlüsselfinder für Google
+  „Mein Gerät finden“, die ihre Adresse regelmäßig wechseln.
+- Neuer Haken „Gegenstand“ (z. B. Schlüsselbund): „da / weg“ mit dem Shelly, der ihn am stärksten hört, auch als Auslöser
+  und Bedingung in Regeln. Gegenstände zählen nicht als Person; „alle weg“ und „Haus leer“ bleiben unberührt.
+- Shelly-Script `pagurus-anwesenheit` 1.1: sucht aktiv, damit die Namen ankommen. Bestehende Empfänger bekommen es, sobald
+  sich die Liste der Bluetooth-Geräte ändert.
+
 ## RiffBeat fürs Handy 1.0.1 (BETA)
 - „by RiffOS“ klein unter dem Namen in der Kopfzeile, bei der Einrichtung und in den Einstellungen.
 - „Einzeltitel A–Z“ (ab Cloud 1.122.0) mit Buchstabenleiste, in Android Auto nach Buchstaben geordnet.
