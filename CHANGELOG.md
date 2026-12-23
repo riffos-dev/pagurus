@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Cloud 1.124.0 (BETA)
+- Türschloss: „Öffnen“ kann die Türfalle an einem Shelly auslösen statt des Nuki, weil dessen WLAN oft langsam ist. Gilt
+  für Wandtafeln, Türspion, Regeln, App und Sprache. Ist abgeschlossen oder der Shelly nicht erreichbar, öffnet das Nuki.
+
 ## Pagurus Cloud 1.123.1 (BETA)
 - Behoben: Die Trennung in vollständige LPs und Einzeltitel griff nicht, wenn Navidrome sich noch verschobene Dateien
   gemerkt hat („Titelliste unvollständig“).

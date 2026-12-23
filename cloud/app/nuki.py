@@ -15,7 +15,7 @@ import json
 import threading
 import time
 
-from core import alert, dev_name, q
+from core import alert, dev_name, q, set_setting, setting
 
 BUS = None
 COMP = "lock:0"
@@ -224,6 +224,63 @@ def _action_event(s):
     return out
 
 
+# ======================= Tuerfalle (elektrischer Tueroeffner) =======================
+UNLOCKED = (3, 5, 6)         # aufgeschlossen / Falle gezogen / Lock 'n' Go: da reicht der Tueroeffner
+STRIKE_S = 3                 # s: Impuls, wenn der Schalter nicht als Taster mit eigener Dauer eingerichtet ist
+
+
+def openers():
+    c = setting("nuki_opener", {})
+    return c if isinstance(c, dict) else {}
+
+
+def set_opener(dev, sw):
+    """„Oeffnen“ dieses Schlosses ueber einen Schalter (Tuerfalle am Shelly) ausfuehren; leer = Schloss selbst."""
+    c = openers()
+    if sw:
+        r = q("SELECT comp FROM devices WHERE id=?", (sw,), one=True)
+        import devsched
+        if not r or not (r["comp"] or "").startswith("switch:") or sw.startswith(devsched.SKIP):
+            raise ValueError("Kein Schaltausgang")
+        c[dev] = sw
+    else:
+        c.pop(dev, None)
+    set_setting("nuki_opener", c)
+    return {"opener": sw or ""}
+
+
+def st_unlocked(dev):
+    r = q("SELECT status FROM devices WHERE id=?", (dev,), one=True)
+    return json.loads((r and r["status"]) or "{}").get("state") in UNLOCKED
+
+
+def _strike(dev):
+    """Tueroeffner ausloesen, wenn einer zugeordnet und die Tuer nur zugezogen ist. Ist sie abgeschlossen (oder der
+    Zustand unklar), kann nur das Schloss selbst oeffnen -> False."""
+    sw = openers().get(dev)
+    if not sw:
+        return False
+    if not st_unlocked(dev):
+        return False
+    s = q("SELECT online, comp, push FROM devices WHERE id=?", (sw,), one=True)
+    if not s or not s["online"]:
+        print(f"Nuki {dev}: Türöffner {sw} nicht erreichbar – Schloss öffnet selbst", flush=True)
+        return False
+    try:
+        import anwesenheit
+        anwesenheit.mark_cmd(sw)
+    except Exception:
+        pass
+    try:                                          # toggle_after: das Geraet schaltet selbst ab, auch ohne Cloud
+        BUS.rpc(sw, "Switch.Set", {"id": int(s["comp"].split(":")[1]), "on": True,
+                                   "toggle_after": float(s["push"] or STRIKE_S)})
+    except Exception as e:
+        print(f"Nuki {dev}: Türöffner {sw}: {e} – Schloss öffnet selbst", flush=True)
+        return False
+    print(f"Nuki {dev}: Öffnen über Türöffner {sw}", flush=True)
+    return True
+
+
 def command(dev, action, ttl=None):
     """Schlossbefehl senden (QoS 2, ohne retain). ttl: so viele Sekunden gilt der Befehl – kommt das Schloss
     (schlaeft, WLAN weg) nicht in dieser Zeit dran, wird er verworfen und nicht nachgeholt. Der Broker bekommt
@@ -238,6 +295,8 @@ def command(dev, action, ttl=None):
     if not BUS or not BUS.connected:
         raise RuntimeError("Broker nicht verbunden")
     ttl = PENDING_MAX if not ttl else max(3, min(PENDING_MAX, int(ttl)))
+    if action == "unlatch" and _strike(dev):
+        return {"sent": action, "ttl": 0, "via": "opener"}
     _publish(nid, action, ttl)
     st = json.loads((q("SELECT status FROM devices WHERE id=?", (dev,), one=True) or {"status": "{}"})["status"] or "{}")
     asleep = st.get("connected") is False or not r["online"]
