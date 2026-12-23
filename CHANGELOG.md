@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.123.0 (BETA)
+- Anwesenheit: Bluetooth-Geräte lassen sich am gesendeten Namen erkennen. Damit gehen auch Schlüsselfinder für Google
+  „Mein Gerät finden“, die ihre Adresse regelmäßig wechseln.
+- Neuer Haken „Gegenstand“ (z. B. Schlüsselbund): „da / weg“ mit dem Shelly, der ihn am stärksten hört, auch als Auslöser
+  und Bedingung in Regeln. Gegenstände zählen nicht als Person; „alle weg“ und „Haus leer“ bleiben unberührt.
+- Shelly-Script `pagurus-anwesenheit` 1.1: sucht aktiv, damit die Namen ankommen. Bestehende Empfänger bekommen es, sobald
+  sich die Liste der Bluetooth-Geräte ändert.
+
 ## Pagurus Cloud 1.122.0 (BETA)
 - Musik: „Alben A–Z“ und „Neue Alben“ zeigen nur noch vollständige LPs (ab 4 Titeln, bis zu 3 fehlende Titel sind
   erlaubt). Alle übrigen Titel stehen in der Bibliothek unter „Einzeltitel A–Z“. Suche, Künstler, „Oft gehört“ und
