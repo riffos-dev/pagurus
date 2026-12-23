@@ -6,11 +6,19 @@
 - Das Handy spielt auch selbst: Navidrome und Radio, mit Sperrbildschirm-Steuerung und Android Auto (Bibliothek, Listen,
   Radio, Suche, Sprachbefehl).
 - Alben und Wiedergabelisten aufs Handy laden, laufen ohne Netz.
-- Unterwegs verschlüsselt über die https-Adresse der Cloud, ohne VPN. Netzwechsel und Funklöcher unterbrechen den Titel nicht.
+- Unterwegs verschlüsselt über die https-Adresse der Cloud, ohne VPN. Titel werden weit vorausgeladen; nach einem Funkloch lädt die App von selbst weiter.
 
 ## Pagurus Cloud 1.121.0 (BETA)
 - Multimedia: Schnittstelle für RiffBeat auf dem Handy (`/api/musik/app/…`): Ziele bedienen, Listen, Cover und der Ton
   selbst (Original oder MP3 128/192/320, mit Spulen). Navidrome muss dafür nicht von außen erreichbar sein.
+
+## RiffBeat 1.1.6 (BETA)
+- Format und Bitrate des laufenden Titels auf der Startseite und der Bühne, bei FLAC mit Bittiefe und Abtastrate. Bei
+  Radio, soweit der Sender die Bitrate mitschickt.
+
+## RiffBeat 1.1.5 (BETA)
+- Bühne: Links/Rechts halten spult (wird schneller, je länger man hält, die Zeit steht groß dabei), beim Loslassen
+  geht es an der Stelle weiter. Kurz drücken wechselt wie bisher den Titel.
 
 ## RiffBeat 1.1.4, TV-Apps 1.4.2 (BETA)
 - Anmeldung und andere Eingabefelder: Die Pfeiltasten springen jetzt über die Felder, die Tastatur öffnet erst mit OK.

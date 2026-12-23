@@ -67,7 +67,7 @@ object Beat {
     private var edges = IntArray(BANDS + 1)
     private var ref = 20f
 
-    fun format(sampleRate: Int, ch: Int, encoding: Int) {
+    fun pcmFormat(sampleRate: Int, ch: Int, encoding: Int) {
         rate = sampleRate.coerceAtLeast(8000)
         channels = ch.coerceAtLeast(1)
         pcm16 = encoding == androidx.media3.common.C.ENCODING_PCM_16BIT
@@ -183,7 +183,7 @@ object Beat {
     fun renderers(ctx: Context) = object : DefaultRenderersFactory(ctx) {
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
             val tee = TeeAudioProcessor(object : TeeAudioProcessor.AudioBufferSink {
-                override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) = format(sampleRateHz, channelCount, encoding)
+                override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) = pcmFormat(sampleRateHz, channelCount, encoding)
                 override fun handleBuffer(buffer: ByteBuffer) = feed(buffer)
             })
             val sink = DefaultAudioSink.Builder(context)
@@ -204,6 +204,70 @@ object Beat {
                 override fun reset() { super.reset(); running(false); clear() }
             }
         }
+    }
+
+    /** Format und Bitrate des laufenden Titels, z. B. „FLAC · 24 Bit / 96 kHz · 2845 kbit/s“ */
+    var format by mutableStateOf("")
+
+    fun formatListener() = object : Player.Listener {
+        private val main = android.os.Handler(android.os.Looper.getMainLooper())
+        private val sizes = java.util.Collections.synchronizedMap(HashMap<String, Long>())     // Adresse -> Dateigroesse (0 = unbekannt)
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) update(player)
+        }
+
+        private fun update(player: Player) {
+            val g = player.currentTracks.groups.firstOrNull { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO && it.isSelected }
+            val i = g?.let { t -> (0 until t.length).firstOrNull { t.isTrackSelected(it) } }
+            if (g == null || i == null) { format = ""; return }
+            val f = g.getTrackFormat(i)
+            val mime = f.sampleMimeType ?: ""
+            val name = when {
+                "flac" in mime -> "FLAC"
+                "mpeg" in mime -> "MP3"
+                "mp4a" in mime -> "AAC"
+                "alac" in mime -> "ALAC"
+                "opus" in mime -> "Opus"
+                "vorbis" in mime -> "Ogg Vorbis"
+                "raw" in mime -> "WAV"
+                else -> mime.substringAfter('/').uppercase()
+            }
+            val bits = if (name in setOf("FLAC", "ALAC", "WAV")) when (f.pcmEncoding) {
+                androidx.media3.common.C.ENCODING_PCM_16BIT -> 16
+                androidx.media3.common.C.ENCODING_PCM_24BIT -> 24
+                androidx.media3.common.C.ENCODING_PCM_32BIT -> 32
+                else -> 0
+            } else 0
+            val khz = if (f.sampleRate > 0) (if (f.sampleRate % 1000 == 0) "${f.sampleRate / 1000}" else "${f.sampleRate / 100 / 10.0}".replace('.', ',')) + " kHz" else ""
+            // FLAC nennt keine Bitrate: aus Dateigroesse und Laufzeit
+            var rate = if (f.bitrate > 0) f.bitrate / 1000 else 0
+            val url = player.currentMediaItem?.localConfiguration?.uri?.toString() ?: ""
+            val dur = player.duration
+            if (rate == 0 && dur > 0 && url.startsWith("http")) {
+                val size = sizes[url]
+                if (size == null) {
+                    sizes[url] = 0
+                    Thread {
+                        val n = sizeOf(url)
+                        sizes[url] = n
+                        if (n > 0) main.post { if (player.currentMediaItem?.localConfiguration?.uri?.toString() == url) update(player) }
+                    }.start()
+                } else if (size > 0) rate = (size * 8 / dur).toInt()
+            }
+            format = listOf(name, listOf(if (bits > 0) "$bits Bit" else "", khz).filter { it.isNotEmpty() }.joinToString(" / "),
+                if (rate > 0) "$rate kbit/s" else "").filter { it.isNotEmpty() }.joinToString("  ·  ")
+        }
+
+        /** Dateigroesse ueber ein Byte Range-Abruf (Content-Range: bytes 0-0/<Groesse>) */
+        private fun sizeOf(url: String): Long = runCatching {
+            val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 5000; c.readTimeout = 8000
+            c.setRequestProperty("Range", "bytes=0-0")
+            try {
+                if (c.responseCode == 206) c.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: 0L else 0L
+            } finally { c.disconnect() }
+        }.getOrDefault(0L)
     }
 
     /** Songtitel, den der Sender im Stream mitschickt (ICY bei MP3/AAC, ID3 bei HLS). */

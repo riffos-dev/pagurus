@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 23. Dezember 2026 · 358 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
+Stand: 23. Dezember 2026 · 361 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -3139,3 +3139,18 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   in Einbinden & Aufräumen, Shelly, Andere Marken sowie Firmware & Sicherung.
 - Musik: Künstler mit einem Album zeigen „1 Album“ statt „1 Alben“.
 - Funktionen, Geräte, Regeln und Einstellungen sind unverändert, gespeicherte Adressen (z. B. #en, #vl) gelten weiter.
+
+#### RiffBeat 1.1.4, TV-Apps 1.4.2 (BETA)
+
+- Anmeldung und andere Eingabefelder: Die Pfeiltasten springen jetzt über die Felder, die Tastatur öffnet erst mit OK.
+  Hoch/Runter, „Weiter“ und Zurück verlassen die Eingabe. Vorher hing man in den Feldern fest.
+
+#### RiffBeat 1.1.5 (BETA)
+
+- Bühne: Links/Rechts halten spult (wird schneller, je länger man hält, die Zeit steht groß dabei), beim Loslassen
+  geht es an der Stelle weiter. Kurz drücken wechselt wie bisher den Titel.
+
+#### RiffBeat 1.1.6 (BETA)
+
+- Format und Bitrate des laufenden Titels auf der Startseite und der Bühne, bei FLAC mit Bittiefe und Abtastrate. Bei
+  Radio, soweit der Sender die Bitrate mitschickt.

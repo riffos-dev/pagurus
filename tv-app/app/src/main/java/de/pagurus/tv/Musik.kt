@@ -78,6 +78,7 @@ class MusikService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player.addListener(Beat.songListener())
+        player.addListener(Beat.formatListener())
         session = MediaSession.Builder(this, object : androidx.media3.common.ForwardingPlayer(player) {
             // Play nach dem Ende (auch Medientaste der Fernbedienung): ganze Liste von vorn statt nur den letzten Titel
             override fun seekToDefaultPosition() { if (playbackState == Player.STATE_ENDED) seekTo(0, 0L) else super.seekToDefaultPosition() }
@@ -190,6 +191,16 @@ object Musik {
     fun next() { ctl?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } }
     fun prev() { ctl?.let { if (it.currentPosition > 5000 || !it.hasPreviousMediaItem()) it.seekTo(0) else it.seekToPreviousMediaItem() } }
     fun stop() { ctl?.let { it.stop(); it.clearMediaItems() } }
+    /** Spulen mit gehaltener Taste: Zielzeit, -1 = nicht aktiv. Gesprungen wird erst beim Loslassen. */
+    var scrub by mutableStateOf(-1L)
+    fun scrubStep(dir: Int, repeat: Int) {
+        val c = ctl ?: return
+        if (radio || c.duration <= 0) return
+        val from = if (scrub >= 0) scrub else c.currentPosition
+        val step = if (repeat < 20) 1_000L else if (repeat < 60) 3_000L else 8_000L      // rund 20 Schritte je Sekunde
+        scrub = (from + dir * step).coerceIn(0, maxOf(0, c.duration - 3000))
+    }
+    fun scrubEnd() { if (scrub >= 0) { ctl?.seekTo(scrub); scrub = -1 } }
     fun seekBy(ms: Long) { ctl?.let { if (!radio && it.duration > 0) it.seekTo((it.currentPosition + ms).coerceIn(0, it.duration - 1000)) } }
 }
 
@@ -397,10 +408,14 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester, openStage: () -
                 }
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    Text(fmt(pos), fontSize = 14.sp, color = SOFT); Spacer(Modifier.weight(1f)); Text(fmt(dur), fontSize = 14.sp, color = SOFT)
+                    Text(fmt(pos), fontSize = 14.sp, color = SOFT); Spacer(Modifier.weight(1f))
+                    Text(Beat.format, fontSize = 14.sp, color = SOFT, maxLines = 1); Spacer(Modifier.weight(1f)); Text(fmt(dur), fontSize = 14.sp, color = SOFT)
                 }
             } else if (Musik.radio && Musik.playing) {
-                Text("● Live", fontSize = 14.sp, color = RED)
+                Row {
+                    Text("● Live", fontSize = 14.sp, color = RED)
+                    if (Beat.format.isNotEmpty()) Text("   " + Beat.format, fontSize = 14.sp, color = SOFT, maxLines = 1)
+                }
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
