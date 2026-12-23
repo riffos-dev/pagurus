@@ -1,5 +1,8 @@
 # Änderungen
 
+## RiffBeat fürs Handy 1.0.1 (BETA)
+- „by RiffOS“ klein unter dem Namen in der Kopfzeile, bei der Einrichtung und in den Einstellungen.
+
 ## RiffBeat fürs Handy 1.0.0 (BETA)
 - Neue Android-App: Musik-Fernbedienung für alle Ziele (Receiver, Google Cast, Netzwerkplayer, Tablets) mit Lautstärke,
   Spulen, Warteschlange, Eingängen und HEOS-Favoriten.

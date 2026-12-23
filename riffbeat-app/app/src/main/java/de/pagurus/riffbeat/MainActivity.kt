@@ -145,7 +145,10 @@ private fun Root() {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.GraphicEq, null, tint = ACCENT)
                 Spacer(Modifier.width(8.dp))
-                Text("RiffBeat", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Column {
+                    Text("RiffBeat", fontSize = 20.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+                    ByRiffOS()
+                }
                 Spacer(Modifier.weight(1f))
                 TargetChip { pick = true }
                 IconButton({ setup = true }) { BadgedBox({ if (Updater.available != null) Badge() }) { Icon(Icons.Rounded.Settings, "Einstellungen", tint = SOFT) } }
@@ -170,6 +173,9 @@ private fun Root() {
 }
 
 // ======================= Bausteine =======================
+@Composable
+private fun ByRiffOS() = Text("by RiffOS", fontSize = 11.sp, lineHeight = 13.sp, color = SOFT)
+
 @Composable
 fun Cover(key: String, size: Dp, icon: ImageVector, radius: Int = 8, px: Int = 160, modifier: Modifier = Modifier.size(size)) {
     val bmp by produceState(if (key.isEmpty()) null else Covers.cached(key, px), key) { value = if (key.isEmpty()) null else Covers.bitmap(key, px) }
@@ -534,7 +540,10 @@ private fun SettingsScreen(first: Boolean, done: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             if (!first || Prefs.ready) IconButton(done) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück") }
             else { Icon(Icons.Rounded.GraphicEq, null, tint = ACCENT); Spacer(Modifier.width(10.dp)) }
-            Text(if (first) "RiffBeat verbinden" else "Einstellungen", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Column {
+                Text(if (first) "RiffBeat verbinden" else "Einstellungen", fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
+                if (first) ByRiffOS()
+            }
         }
         Head("Zu Hause", "Adresse der Cloud im WLAN")
         Field(home, "Adresse zu Hause", "192.168.x.x:8080") { home = it }
@@ -557,7 +566,7 @@ private fun SettingsScreen(first: Boolean, done: () -> Unit) {
             Switch(wifi, { wifi = it; Prefs.loadWifiOnly = it; Offline.resume() })
         }
         Head("Android Auto", "RiffBeat kommt nicht aus dem Play Store, deshalb einmal freischalten: Android-Auto-Einstellungen öffnen, ganz unten 10-mal auf „Version“ tippen, dann oben rechts ⋮ → Entwicklereinstellungen → „Unbekannte Quellen“ einschalten.")
-        Head("Version ${BuildConfig.VERSION_NAME} (Beta)")
+        Head("RiffBeat by RiffOS", "Version ${BuildConfig.VERSION_NAME} (Beta)")
         Updater.status?.let { Text(it, color = SOFT, fontSize = 14.sp) }
         val rel = Updater.available
         OutlinedButton({ scope.launch { if (rel != null) Updater.install(ctx, rel) else Updater.check(true) } }, Modifier.padding(top = 4.dp, bottom = 24.dp)) {
