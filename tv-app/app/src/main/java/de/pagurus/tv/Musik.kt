@@ -117,11 +117,13 @@ object Musik {
     var upcoming by mutableStateOf<List<Pair<String, String>>>(emptyList())
     /** woraus gestartet wurde („track:<Album>:“, „song:<ID>“, „radio:<Nr>“), fuer die Markierung in der Liste */
     var source by mutableStateOf("")
+    /** sehr lange Liste (Einzeltitel): Nummer des ersten Titels der Warteschlange */
+    var base = 0
     /** Radio: laufender Song; leer, wenn der Sender nur seinen Namen schickt */
     fun song(): String = Beat.song.takeIf { !it.equals(title.trim(), ignoreCase = true) } ?: ""
     /** Zeile der Liste, die gerade laeuft */
     fun isCurrent(k: String, id: String) = count > 0 && !ended && source.isNotEmpty() &&
-        "$k:$id" == (if (source.startsWith("track:")) source + index else source)
+        "$k:$id" == (if (source.startsWith("track:")) source + (base + index) else source)
     private var connecting = false
 
     private val main = Executor { Handler(Looper.getMainLooper()).post(it) }
@@ -338,13 +340,15 @@ fun MusikScreen(prefs: Prefs, m: TvModel, first: FocusRequester, openStage: () -
 
     // Buchstabenleiste fuer die alphabetischen Listen: Buchstabe -> erster Eintrag
     val letters = remember(items, cur) {
-        if (cur.k == "artists" || (cur.k == "albums" && cur.id == "alphabeticalByName")) letterIndex(items) else emptyList()
+        if (cur.k == "artists" || (cur.k == "album" && cur.id.startsWith("singles")) || (cur.k == "albums" && cur.id == "alphabeticalByName")) letterIndex(items) else emptyList()
     }
 
     fun open(l: Lvl) { stack = stack + l }
     fun playSel(k: String, id: String) = scope.launch {
         try {
-            Musik.play(m.api().musikTracks(k, id))
+            val r = m.api().musikTracks(k, id)
+            Musik.play(r)
+            Musik.base = r.optInt("base", 0)
             Musik.source = when (k) { "track" -> "track:" + id.substringBeforeLast(':') + ":"; "song", "radio" -> "$k:$id"; else -> "" }
         } catch (e: Exception) {
             Musik.error = "Fehler: " + (e.message ?: e.javaClass.simpleName)

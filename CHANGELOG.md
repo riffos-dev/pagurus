@@ -3,6 +3,14 @@
 ## RiffBeat fürs Handy 1.0.1 (BETA)
 - „by RiffOS“ klein unter dem Namen in der Kopfzeile, bei der Einrichtung und in den Einstellungen.
 
+## Pagurus Cloud 1.122.0 (BETA)
+- Musik: „Alben A–Z“ und „Neue Alben“ zeigen nur noch vollständige LPs (ab 4 Titeln, bis zu 3 fehlende Titel sind
+  erlaubt). Alle übrigen Titel stehen in der Bibliothek unter „Einzeltitel A–Z“. Suche, Künstler, „Oft gehört“ und
+  „Zuletzt gehört“ zeigen weiterhin alles. Gilt für RiffBeat (Fernseher und Handy) und die 7"-Fernbedienung.
+
+## RiffBeat 1.1.8 (BETA)
+- „Einzeltitel A–Z“ (ab Cloud 1.122.0) mit Buchstabenleiste.
+
 ## RiffBeat 1.1.7 (BETA)
 - „by RiffOS“ unter dem Namen: Startseite, Einstellungen/Anmeldung und Kachel auf dem Fernseher.
 

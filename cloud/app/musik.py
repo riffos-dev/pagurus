@@ -26,10 +26,12 @@ import io
 import json
 import os
 import random
+import re
 import secrets
 import socket
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -133,8 +135,116 @@ def _song(s):
             "x": (s.get("suffix") or "").lower()}
 
 
+# ---------- vollstaendige LPs und Einzeltitel ----------
+# Aus Wiedergabelisten geladene Titel bringen je ein Album mit nur einem oder wenigen Titeln mit. Unter „Alben“ stehen
+# darum nur vollstaendige LPs, der Rest als Titelliste unter „Einzeltitel“. Navidrome kennt die Gesamttitelzahl nicht,
+# also zaehlen die Titelnummern je CD.
+LP_MIN = 4                      # weniger Titel: Single
+LP_GAPS = 3                     # so viele Titel duerfen fehlen (und hoechstens ein Fuenftel)
+_lib = {"sig": None, "at": 0, "lps": [], "singles": {}, "v": 0}      # singles: Fassung -> Titel (die letzten drei)
+_lib_lock = threading.Lock()
+
+
+def is_lp(name, songs):
+    """songs: Subsonic-Titel eines Albums."""
+    if len(songs) < LP_MIN:
+        return False
+    nr = {(int(s.get("discNumber") or 1), int(s.get("track") or 0)) for s in songs}
+    if all(t == 0 for _, t in nr):                      # ganz ohne Titelnummern: nur benannte Sammlungen
+        return bool(name) and "unknown album" not in name.lower()
+    if any(t == 0 for _, t in nr):
+        return False
+    discs = {d for d, _ in nr}
+    if max(discs) != len(discs):                        # eine CD fehlt ganz
+        return False
+    want = sum(max(t for d2, t in nr if d2 == d) for d in discs)
+    gaps = want - len(nr)
+    return gaps <= LP_GAPS and gaps * 5 <= want
+
+
+def _lib_build(sig):
+    albums, songs, off = [], {}, 0
+    while True:
+        r = nd("getAlbumList2", type="alphabeticalByName", size=500, offset=off).get("albumList2", {}).get("album") or []
+        albums += r
+        off += 500
+        if len(r) < 500:
+            break
+    off = 0
+    while True:
+        r = (nd("search3", query="", artistCount=0, albumCount=0, songCount=500, songOffset=off).get("searchResult3")
+             or {}).get("song") or []
+        for s in r:
+            songs.setdefault(s.get("albumId") or "", []).append(s)
+        off += 500
+        if len(r) < 500:
+            break
+    have, want = sum(len(x) for x in songs.values()), sum(int(a.get("songCount") or 0) for a in albums)
+    if have < want * 0.98:                              # lieber nicht trennen als Titel verlieren
+        raise NdError(f"Titelliste unvollständig ({have} von {want})")
+    lps = [a for a in albums if is_lp(a.get("name") or "", songs.get(a["id"]) or [])]
+    ids = {a["id"] for a in lps}
+    single = [_song(s) for aid, l in songs.items() if aid not in ids for s in l]
+    single.sort(key=lambda s: (_sort_key(s["t"]), s["a"].lower()))
+    v = _lib["v"] + 1
+    keep = {k: x for k, x in _lib["singles"].items() if k > v - 3}
+    keep[v] = single
+    _lib.update(sig=sig, at=time.time(), lps=lps, singles=keep, v=v)
+    print(f"Musik: {len(lps)} vollständige Alben, {len(single)} Einzeltitel", flush=True)
+
+
+_ARTIKEL = re.compile(r"^(the|el|la|los|las|le|les|os|as|o|a)\s+")       # wie Navidrome und die Buchstabenleiste der App
+
+
+def _sort_key(t):
+    t = "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if not unicodedata.combining(c))
+    t = _ARTIKEL.sub("", re.sub(r"^[^\w]+|^_+", "", t))
+    return (not t[:1].isalpha(), t)
+
+
+def lib():
+    """Aufteilung der Bibliothek; baut sie neu, wenn Navidrome etwas Neues eingelesen hat."""
+    st = nd("getScanStatus", ttl=60).get("scanStatus") or {}
+    sig = (st.get("count"), st.get("lastScan"))
+    if _lib["v"] and (st.get("scanning") or sig == _lib["sig"]) and time.time() - _lib["at"] < 6 * 3600:
+        return _lib
+    if _lib["v"]:                                       # alten Stand sofort zeigen, neuen im Hintergrund holen
+        if _lib_lock.acquire(blocking=False):
+            def run():
+                try:
+                    _lib_build(sig)
+                except Exception as e:
+                    print("Musik: Alben ordnen", e, flush=True)
+                finally:
+                    _lib_lock.release()
+            threading.Thread(target=run, daemon=True).start()
+        return _lib
+    with _lib_lock:
+        if not _lib["v"]:
+            _lib_build(sig)
+    return _lib
+
+
+def singles(aid=""):
+    """Einzeltitel zur ID „singles“ bzw. „singles@<Fassung>“ (Nummern bleiben gueltig, auch wenn neu eingelesen wurde)."""
+    li = lib()
+    v = aid.partition("@")[2]
+    return li["singles"].get(int(v) if v.isdigit() else 0) or li["singles"][li["v"]]
+
+
+def window(songs, i):
+    """Sehr lange Listen erst ab dem gewaehlten Titel: (titel, start, versatz)."""
+    i = max(0, min(int(i or 0), max(0, len(songs) - 1)))
+    if len(songs) <= MAX_QUEUE:
+        return songs, i, 0
+    return songs[i:i + MAX_QUEUE], 0, i
+
+
 def album_songs(aid):
-    """Titel eines Albums – oder einer Wiedergabeliste (ID „pl:<id>“, die Anzeige behandelt sie wie ein Album)."""
+    """Titel eines Albums – oder einer Wiedergabeliste (ID „pl:<id>“) bzw. der Einzeltitel („singles“); die Anzeige
+    behandelt beide wie ein Album."""
+    if aid.split("@")[0] == "singles":
+        return singles(aid), {"name": "Einzeltitel", "artist": ""}
     if aid.startswith("pl:"):
         pl = nd("getPlaylist", ttl=30, id=aid[3:]).get("playlist") or {}
         al = {"name": pl.get("name") or "Wiedergabeliste", "artist": "", "coverArt": pl.get("coverArt") or ""}
@@ -733,7 +843,10 @@ def act(pnl, a, v=None, extra=None, tid=None):
         return play_radio(tid, lst[i])
     if a == "album":
         songs, _ = album_songs(str(v))
-        return play_queue(tid, songs, int(extra.get("i") or 0), bool(extra.get("shuffle")))
+        if extra.get("shuffle"):
+            return play_queue(tid, random.sample(songs, min(len(songs), MAX_QUEUE)), 0, False)
+        songs, i, _ = window(songs, extra.get("i"))
+        return play_queue(tid, songs, i, False)
     if a == "artist":
         return play_queue(tid, artist_songs(str(v)), 0, True)
     if a == "random":
@@ -805,7 +918,8 @@ def listing(pnl, kind, id_="", text="", off=0, tid=None, page=PAGE):
                  _it("playlists", "Wiedergabelisten", k="albums"),
                  _it("newest", "Neue Alben", k="albums"), _it("frequent", "Oft gehört", k="albums"),
                  _it("recent", "Zuletzt gehört", k="albums"), _it("artists", "Künstler A–Z", k="artists"),
-                 _it("alphabeticalByName", "Alben A–Z", k="albums"), _it("search", "Suchen …", k="search")]
+                 _it("alphabeticalByName", "Alben A–Z", k="albums"),
+                 _it("singles", "Einzeltitel A–Z", k="album"), _it("search", "Suchen …", k="search")]
     elif kind == "artists":
         idx = nd("getArtists", ttl=600).get("artists", {}).get("index") or []
         for g in idx:
@@ -822,11 +936,24 @@ def listing(pnl, kind, id_="", text="", off=0, tid=None, page=PAGE):
         title = "Wiedergabelisten"
     elif kind == "albums":
         typ = id_ if id_ in ("newest", "frequent", "recent", "alphabeticalByName", "random", "starred") else "newest"
-        r = nd("getAlbumList2", ttl=60, type=typ, size=page, offset=off).get("albumList2", {}).get("album") or []
+        lps = None
+        if typ in ("newest", "alphabeticalByName"):         # nur vollstaendige LPs
+            try:
+                lps = lib()["lps"]
+            except Exception as e:                          # Aufteilung nicht moeglich: alles zeigen wie bisher
+                print("Musik: Alben ordnen", e, flush=True)
+        if lps is not None:
+            if typ == "newest":
+                lps = sorted(lps, key=lambda a: a.get("created") or "", reverse=True)
+            r = lps[off:off + page]
+        else:
+            r = nd("getAlbumList2", ttl=60, type=typ, size=page, offset=off).get("albumList2", {}).get("album") or []
         items = [_it(a["id"], a.get("name") or "", " · ".join(x for x in (a.get("artist") or "", str(a.get("year") or "")) if x),
                      "n" + (a.get("coverArt") or a["id"]), "album") for a in r]
         title = {"newest": "Neue Alben", "frequent": "Oft gehört", "recent": "Zuletzt gehört",
                  "alphabeticalByName": "Alben A–Z"}.get(typ, "Alben")
+        if lps is not None:
+            return {"title": title, "items": items, "total": len(lps), "off": off}
         more = len(r) == page
         return {"title": title, "items": items, "total": off + len(items) + (1 if more else 0), "off": off}
     elif kind == "artist":
@@ -835,6 +962,16 @@ def listing(pnl, kind, id_="", text="", off=0, tid=None, page=PAGE):
         items = [_it("shuffle:" + id_, "Alle Titel gemischt", k="artist")]
         items += [_it(a["id"], a.get("name") or "", " · ".join(x for x in (str(a.get("year") or ""), f"{a.get('songCount') or 0} Titel") if x),
                       "n" + (a.get("coverArt") or a["id"]), "album") for a in ar.get("album") or []]
+    elif kind == "album" and id_.split("@")[0] == "singles":
+        songs = singles(id_)
+        aid = id_ if "@" in id_ else f"singles@{_lib['v']}"
+        n = len(songs) + 1
+        items = [_it("shuffle:" + aid, "Alle gemischt", f"{len(songs)} Titel", k="shuffle")] if off == 0 else []
+        a = max(0, off - 1)
+        items += [_it(f"{aid}:{i}", s["t"], " · ".join(x for x in (s["a"], s["al"], _fmt_d(s["d"])) if x),
+                      "n" + s["c"] if s["c"] else "", "track")
+                  for i, s in enumerate(songs[a:off + page - 1], a)]
+        return {"title": "Einzeltitel", "items": items, "total": n, "off": off}
     elif kind == "album":
         songs, al = album_songs(id_)
         title = al.get("name") or "Album"
@@ -904,8 +1041,9 @@ def _tv_track(s):
 
 def tv_tracks(pnl, k, id_=""):
     """Titel zum Abspielen: k = album (auch pl:<id>, Titel „<album>:<i>“ ab i) | shuffle | artist | random | song |
-    radio (Sender-Nr.). Liefert {items:[{t,a,al,d,u,img}], i, shuffle}."""
-    start, shuffle = 0, False
+    radio (Sender-Nr.). Liefert {items:[{t,a,al,d,u,img}], i, shuffle, base}; base = Nummer des ersten Titels in der
+    ganzen Liste (nur bei sehr langen Listen nicht 0)."""
+    start, shuffle, base = 0, False, 0
     if k == "track":
         id_, _, n = str(id_).rpartition(":")
         start, k = int(n or 0), "album"
@@ -930,11 +1068,12 @@ def tv_tracks(pnl, k, id_=""):
                            "img": x.get("i") or "", "radio": True}], "i": 0, "shuffle": False}
     else:
         raise ValueError("Unbekannte Auswahl")
-    items = [_tv_track(s) for s in songs if s.get("id")]
     if shuffle:
-        random.shuffle(items)
-        start = 0
-    return {"items": items, "i": min(start, max(0, len(items) - 1)), "shuffle": shuffle}
+        songs, start = random.sample(songs, min(len(songs), MAX_QUEUE)), 0
+    else:
+        songs, start, base = window(songs, start)
+    items = [_tv_track(s) for s in songs if s.get("id")]
+    return {"items": items, "i": min(start, max(0, len(items) - 1)), "shuffle": shuffle, "base": base}
 
 
 # ======================= RiffBeat fuers Handy =======================
