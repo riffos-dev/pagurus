@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Cloud 1.125.0 (BETA)
+- Türschloss mit Türfalle: Ist abgeschlossen, schließt das Nuki bei „Öffnen“ nur noch auf, danach löst die Türfalle aus.
+  Kommt die Bestätigung zu spät (von Hand 90 s, in Regeln kurz nach „Schlossbefehl gilt“), bleibt die Tür zu.
+
 ## Pagurus Cloud 1.124.0 (BETA)
 - Türschloss: „Öffnen“ kann die Türfalle an einem Shelly auslösen statt des Nuki, weil dessen WLAN oft langsam ist. Gilt
   für Wandtafeln, Türspion, Regeln, App und Sprache. Ist abgeschlossen oder der Shelly nicht erreichbar, öffnet das Nuki.
