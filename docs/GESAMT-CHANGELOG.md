@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 23. Dezember 2026 · 363 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
+Stand: 23. Dezember 2026 · 364 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -15,7 +15,7 @@ Stand: 23. Dezember 2026 · 363 Einträge · 33 Tage (20. November 2026 bis 23. 
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
-| RiffBeat (Fernseher) | 1.1.6 | 23. Dezember 2026 |
+| RiffBeat (Fernseher) | 1.1.7 | 23. Dezember 2026 |
 | RiffBeat (Handy) | 1.0.0 | 23. Dezember 2026 |
 | Türspion-App | 1.3.1 | 16. Dezember 2026 |
 | Pagurus Werkzeug | 1.0.12 | 15. Dezember 2026 |
@@ -3170,3 +3170,7 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Radio, Suche, Sprachbefehl).
 - Alben und Wiedergabelisten aufs Handy laden, laufen ohne Netz.
 - Unterwegs verschlüsselt über die https-Adresse der Cloud, ohne VPN. Titel werden weit vorausgeladen; nach einem Funkloch lädt die App von selbst weiter.
+
+#### RiffBeat 1.1.7 (BETA)
+
+- „by RiffOS“ unter dem Namen: Startseite, Einstellungen/Anmeldung und Kachel auf dem Fernseher.
