@@ -180,7 +180,9 @@ def _lib_build(sig):
         if len(r) < 500:
             break
     have, want = sum(len(x) for x in songs.values()), sum(int(a.get("songCount") or 0) for a in albums)
-    if have < want * 0.98:                              # lieber nicht trennen als Titel verlieren
+    # lieber nicht trennen als Titel verlieren; etwas Luft, weil songCount auch fehlende Dateien mitzaehlt, die Navidrome
+    # sich nach dem Verschieben noch merkt (bei Daniel 6733 von 6923)
+    if have < want * 0.9:
         raise NdError(f"Titelliste unvollständig ({have} von {want})")
     lps = [a for a in albums if is_lp(a.get("name") or "", songs.get(a["id"]) or [])]
     ids = {a["id"] for a in lps}
