@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 23. Dezember 2026 · 366 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
+Stand: 23. Dezember 2026 · 367 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -16,7 +16,7 @@ Stand: 23. Dezember 2026 · 366 Einträge · 33 Tage (20. November 2026 bis 23. 
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
 | RiffBeat (Fernseher) | 1.1.8 | 23. Dezember 2026 |
-| RiffBeat (Handy) | 1.0.0 | 23. Dezember 2026 |
+| RiffBeat (Handy) | 1.0.1 | 23. Dezember 2026 |
 | Türspion-App | 1.3.1 | 16. Dezember 2026 |
 | Pagurus Werkzeug | 1.0.12 | 15. Dezember 2026 |
 | Scanner | 1.1.0 | 26. November 2026 |
@@ -3184,3 +3184,8 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Musik: „Alben A–Z“ und „Neue Alben“ zeigen nur noch vollständige LPs (ab 4 Titeln, bis zu 3 fehlende Titel sind
   erlaubt). Alle übrigen Titel stehen in der Bibliothek unter „Einzeltitel A–Z“. Suche, Künstler, „Oft gehört“ und
   „Zuletzt gehört“ zeigen weiterhin alles. Gilt für RiffBeat (Fernseher und Handy) und die 7"-Fernbedienung.
+
+#### RiffBeat fürs Handy 1.0.1 (BETA)
+
+- „by RiffOS“ klein unter dem Namen in der Kopfzeile, bei der Einrichtung und in den Einstellungen.
+- „Einzeltitel A–Z“ (ab Cloud 1.122.0) mit Buchstabenleiste, in Android Auto nach Buchstaben geordnet.
