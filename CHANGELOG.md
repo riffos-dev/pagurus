@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Cloud 1.123.1 (BETA)
+- Behoben: Die Trennung in vollständige LPs und Einzeltitel griff nicht, wenn Navidrome sich noch verschobene Dateien
+  gemerkt hat („Titelliste unvollständig“).
+
 ## Pagurus Cloud 1.123.0 (BETA)
 - Anwesenheit: Bluetooth-Geräte lassen sich am gesendeten Namen erkennen. Damit gehen auch Schlüsselfinder für Google
   „Mein Gerät finden“, die ihre Adresse regelmäßig wechseln.
