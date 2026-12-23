@@ -62,6 +62,9 @@ class AutoTest {
         return r
     }
 
+    /** Alben ueber die Kuenstler: „Neue Alben“ zeigt nur vollstaendige LPs, die Testalben haben drei Titel. */
+    private fun albums() = kids("letters|artists").flatMap { kids(it.mediaId!!) }.flatMap { kids(it.mediaId!!) }.filter { it.mediaId!!.startsWith("f|album|") }
+
     private fun wait(what: String, sec: Int = 90, ok: () -> Boolean) {
         val end = System.currentTimeMillis() + sec * 1000
         while (System.currentTimeMillis() < end) { if (ok()) return; Thread.sleep(250) }
@@ -70,8 +73,10 @@ class AutoTest {
 
     @Test fun browseAndPlay() {
         assertEquals(4, kids(b.root).size)
-        val album = kids("f|albums|newest").first()
-        assertTrue(kids("letters|artists").isNotEmpty())
+        val album = albums().first()
+        val single = kids(kids("letters|singles").first().mediaId!!)
+        assertTrue(single.isNotEmpty() && single.all { it.isPlayable })
+        assertTrue(kids("lib").any { it.mediaId == "letters|singles" })
         assertTrue(kids("f|radio|").isNotEmpty())
         // Cover muss ein anderer Prozess (Android Auto) ueber content:// lesen koennen
         ctx.contentResolver.openInputStream(album.description.iconUri!!)!!.use { assertTrue(it.readBytes().size > 500) }
@@ -109,7 +114,7 @@ class AutoTest {
         Prefs.gateUser = arg.getString("gate")!!.substringBefore(':'); Prefs.gatePass = arg.getString("gate")!!.substringAfter(':')
         Conn.reset()
         try {
-            val al = kids("f|albums|newest").last()
+            val al = albums().last()
             val c = MediaController(ctx, b.sessionToken)
             c.transportControls.playFromMediaId("p|track|" + al.mediaId!!.removePrefix("f|album|") + ":2", null)
             wait("spielt unterwegs") { c.playbackState?.state == PlaybackState.STATE_PLAYING && c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) == "Stück 3" }
@@ -118,7 +123,7 @@ class AutoTest {
     }
 
     @Test fun offlinePlays() {
-        val al = kids("f|albums|newest").first()
+        val al = albums().first()
         val key = al.mediaId!!.removePrefix("f|album|")
         runBlocking {
             Offline.add(key, "Test", "", "")

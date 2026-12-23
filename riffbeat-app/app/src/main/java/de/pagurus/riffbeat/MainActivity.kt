@@ -383,7 +383,7 @@ private fun ListScreen(l: Lvl, back: Boolean, onBack: () -> Unit, open: (Lvl) ->
         try {
             val out = ArrayList<JSONObject>()
             while (true) {
-                val r = Api.list(l.k, l.id, l.q, out.size)
+                val r = Api.list(l.k, l.id, l.q, out.size, n = if (l.id == "singles") 500 else 200)
                 out += r.items()
                 items = out.toList()
                 if (r.items().isEmpty() || out.size >= r.optInt("total") || out.size >= 10_000) break
@@ -412,7 +412,7 @@ private fun ListScreen(l: Lvl, back: Boolean, onBack: () -> Unit, open: (Lvl) ->
         if (back || l.k == "offline") Row(Modifier.fillMaxWidth().padding(start = if (back) 4.dp else 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (back) IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück") }
             Text(if (l.k == "offline") "Auf dem Handy" else l.title, Modifier.weight(1f).padding(vertical = 8.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (l.k == "album") LoadButton(l)
+            if (l.k == "album" && !l.id.startsWith("singles")) LoadButton(l)      // tausende Einzeltitel laedt man nicht aufs Handy
         }
         if (l.k == "lib" || l.k == "search") OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), singleLine = true, shape = RoundedCornerShape(28.dp),
             placeholder = { Text("Künstler, Album oder Titel suchen") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
@@ -425,8 +425,8 @@ private fun ListScreen(l: Lvl, back: Boolean, onBack: () -> Unit, open: (Lvl) ->
         if (loading && items.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
         err?.let { Column(Modifier.padding(16.dp)) { Text(it, color = RED); TextButton({ retry++ }) { Text("Nochmal versuchen") } } }
         if (!loading && err == null && items.isEmpty() && l.k != "offline") Text("Nichts gefunden", color = SOFT, modifier = Modifier.padding(16.dp))
-        val az = l.k == "artists" || l.id == "alphabeticalByName"
-        val letters = remember(items) { if (az && items.size > 30) items.withIndex().groupBy { letterOf(it.value.optString("t")) }.map { (c, v) -> c to v.first().index }.sortedBy { it.first } else emptyList() }
+        val az = l.k == "artists" || l.id == "alphabeticalByName" || l.id == "singles"
+        val letters = remember(items) { if (az && items.size > 30) items.withIndex().filter { it.value.optString("k") != "shuffle" }.groupBy { letterOf(it.value.optString("t")) }.map { (c, v) -> c to v.first().index }.sortedBy { it.first } else emptyList() }
         Row(Modifier.weight(1f)) {
             LazyColumn(Modifier.weight(1f).fillMaxHeight(), list, contentPadding = PaddingValues(bottom = 12.dp)) {
                 itemsIndexed(items.filter { it.optString("k") != "search" }) { _, o ->
