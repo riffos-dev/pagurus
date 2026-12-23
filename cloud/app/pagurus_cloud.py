@@ -1411,12 +1411,31 @@ async def lock_action(dev: str, request: Request):
         raise HTTPException(400, "Kein Türschloss")
     a = (await request.json()).get("action")
     try:
-        res = nuki.command(dev, a)
+        res = await asyncio.to_thread(nuki.command, dev, a)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except RuntimeError as e:
         raise HTTPException(502, str(e))
     return res
+
+
+@app.get("/api/locks/openers")
+def lock_openers():
+    """Zuordnung Schloss -> Tueroeffner (Tuerfalle)."""
+    return nuki.openers()
+
+
+@app.post("/api/locks/{dev}/opener")
+async def lock_opener(dev: str, request: Request):
+    """„Oeffnen“ ueber einen Tueroeffner am Schaltausgang: {"dev": "<schalter>"} oder leer = Schloss selbst."""
+    need(request, "admin")
+    r = get_dev(dev)
+    if r["comp"] != "lock:0":
+        raise HTTPException(400, "Kein Türschloss")
+    try:
+        return nuki.set_opener(dev, str((await request.json()).get("dev") or ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.get("/api/climate-zones")

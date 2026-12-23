@@ -1077,6 +1077,11 @@ Regel unter „Schlossbefehl gilt“ einstellbar). Danach wird der Befehl verwor
 mehr zu (MQTT-Ablaufzeit). Regeln mit **Sperre** (z. B. „Gesicht erkannt → öffnen“): Was während der Sperre erkannt
 wird oder klingelt, ist verworfen – nach Ablauf der Sperre öffnet erst eine neue Erkennung, nichts wird nachgeholt.
 
+**Öffnen über die Türfalle:** Hängt an derselben Tür ein elektrischer Türöffner an einem Shelly, kann „Öffnen“ ihn
+auslösen statt des Schlosses (Karte des Schlosses → **⚙ Öffnen über …**). Das gilt überall: Wandtafeln, Türspion, Regeln,
+App und Sprache. Ist die Tür abgeschlossen, der Zustand unklar oder der Shelly nicht erreichbar, öffnet das Schloss
+selbst. Der Impuls dauert so lange wie unter „Taster“ am Shelly eingestellt, sonst 3 s.
+
 ## Shelly Wall Display mit ShellyElevate
 
 [ShellyElevate](https://github.com/RapierXbox/ShellyElevate) ersetzt die Shelly-App auf dem Wall Display (Android).
