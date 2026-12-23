@@ -1,5 +1,9 @@
 # Änderungen
 
+## RiffBeat 1.1.6 (BETA)
+- Format und Bitrate des laufenden Titels auf der Startseite und der Bühne, bei FLAC mit Bittiefe und Abtastrate. Bei
+  Radio, soweit der Sender die Bitrate mitschickt.
+
 ## RiffBeat 1.1.5 (BETA)
 - Bühne: Links/Rechts halten spult (wird schneller, je länger man hält, die Zeit steht groß dabei), beim Loslassen
   geht es an der Stelle weiter. Kurz drücken wechselt wie bisher den Titel.

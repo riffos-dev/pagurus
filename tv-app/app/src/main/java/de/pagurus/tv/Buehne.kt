@@ -391,6 +391,11 @@ private fun Stage(cover: Bitmap?, pal: Pal, mo: Motion, lastKey: Long) {
                 Spacer(Modifier.height(4.dp))
                 Text(Musik.album, fontSize = 17.sp, color = Color(0xB3FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (Beat.format.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(Beat.format, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.background(lerp(pal.a, Color.Black, 0.35f).copy(alpha = 0.55f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 5.dp))
+            }
             if (!Musik.radio && dur > 0) {
                 Spacer(Modifier.height(24.dp))
                 Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF))) {
