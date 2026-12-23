@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -356,6 +357,7 @@ private fun kindIcon(k: String) = when (k) {
 @Composable
 private fun ListScreen(l: Lvl, back: Boolean, onBack: () -> Unit, open: (Lvl) -> Unit) {
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
     var items by remember { mutableStateOf(Cache.items[l] ?: emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
@@ -408,7 +410,7 @@ private fun ListScreen(l: Lvl, back: Boolean, onBack: () -> Unit, open: (Lvl) ->
         }
         if (l.k == "lib" || l.k == "search") OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), singleLine = true, shape = RoundedCornerShape(28.dp),
             placeholder = { Text("Künstler, Album oder Titel suchen") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { if (query.trim().length >= 2) open(Lvl("search", q = query.trim(), title = "Suche „${query.trim()}“")) }))
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); if (query.trim().length >= 2) open(Lvl("search", q = query.trim(), title = "Suche „${query.trim()}“")) }))
         if (l.k == "offline") {
             Offline.error?.let { Text("⚠ $it", color = RED, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
             if (items.isEmpty()) Text("Öffne ein Album oder eine Wiedergabeliste und tippe oben auf den Pfeil nach unten. Danach läuft die Musik auch ohne Netz, auch im Auto.", color = SOFT, modifier = Modifier.padding(16.dp))

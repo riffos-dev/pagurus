@@ -100,6 +100,23 @@ class AutoTest {
         wait("Medientaste") { c.playbackState?.state == PlaybackState.STATE_PAUSED }
     }
 
+    /** Unterwegs: Heimadresse tot, Cloud nur hinter dem Vorschalt-Login (-e away … -e gate Name:Passwort). */
+    @Test fun awayPlays() {
+        val away = arg.getString("away")
+        assumeTrue(away != null)
+        val home = Prefs.home
+        Prefs.home = "http://10.0.2.2:1"; Prefs.away = away!!; Prefs.qAway = "128"
+        Prefs.gateUser = arg.getString("gate")!!.substringBefore(':'); Prefs.gatePass = arg.getString("gate")!!.substringAfter(':')
+        Conn.reset()
+        try {
+            val al = kids("f|albums|newest").last()
+            val c = MediaController(ctx, b.sessionToken)
+            c.transportControls.playFromMediaId("p|track|" + al.mediaId!!.removePrefix("f|album|") + ":2", null)
+            wait("spielt unterwegs") { c.playbackState?.state == PlaybackState.STATE_PLAYING && c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) == "Stück 3" }
+            c.transportControls.stop()
+        } finally { Prefs.home = home; Prefs.away = ""; Prefs.gateUser = ""; Prefs.gatePass = ""; Conn.reset() }
+    }
+
     @Test fun offlinePlays() {
         val al = kids("f|albums|newest").first()
         val key = al.mediaId!!.removePrefix("f|album|")
