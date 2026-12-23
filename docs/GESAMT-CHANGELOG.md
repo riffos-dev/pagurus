@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 23. Dezember 2026 · 367 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
+Stand: 23. Dezember 2026 · 368 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 23. Dezember 2026 · 367 Einträge · 33 Tage (20. November 2026 bis 23. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.122.0 | 23. Dezember 2026 |
+| Pagurus Cloud | 1.123.0 | 23. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -3189,3 +3189,12 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 
 - „by RiffOS“ klein unter dem Namen in der Kopfzeile, bei der Einrichtung und in den Einstellungen.
 - „Einzeltitel A–Z“ (ab Cloud 1.122.0) mit Buchstabenleiste, in Android Auto nach Buchstaben geordnet.
+
+#### Pagurus Cloud 1.123.0 (BETA)
+
+- Anwesenheit: Bluetooth-Geräte lassen sich am gesendeten Namen erkennen. Damit gehen auch Schlüsselfinder für Google
+  „Mein Gerät finden“, die ihre Adresse regelmäßig wechseln.
+- Neuer Haken „Gegenstand“ (z. B. Schlüsselbund): „da / weg“ mit dem Shelly, der ihn am stärksten hört, auch als Auslöser
+  und Bedingung in Regeln. Gegenstände zählen nicht als Person; „alle weg“ und „Haus leer“ bleiben unberührt.
+- Shelly-Script `pagurus-anwesenheit` 1.1: sucht aktiv, damit die Namen ankommen. Bestehende Empfänger bekommen es, sobald
+  sich die Liste der Bluetooth-Geräte ändert.
