@@ -73,6 +73,7 @@ import radio
 import zigbee
 import notify
 import nuki
+import nukihub
 import plugins
 import portal
 import roomctl
@@ -1417,6 +1418,19 @@ async def lock_action(dev: str, request: Request):
     except RuntimeError as e:
         raise HTTPException(502, str(e))
     return res
+
+
+@app.post("/api/locks/{dev}/ble")
+async def lock_ble(dev: str, request: Request):
+    """Nuki: Befehle per Bluetooth ueber einen ESP32 mit Nuki Hub. {"root": "nukihub"} oder leer = aus."""
+    need(request, "admin")
+    r = get_dev(dev)
+    if r["comp"] != "lock:0":
+        raise HTTPException(400, "Kein Türschloss")
+    try:
+        return nukihub.save(dev, (await request.json()).get("root"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.get("/api/climate-zones")

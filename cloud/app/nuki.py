@@ -15,6 +15,7 @@ import json
 import threading
 import time
 
+import nukihub
 from core import alert, dev_name, q
 
 BUS = None
@@ -38,7 +39,7 @@ STATE_EVENT = {1: "locked", 3: "unlocked", 5: "unlatched", 6: "lockngo", 254: "m
 DOOR_EVENT = {2: "door_closed", 3: "door_open", 240: "door_tampered"}
 
 _topics = {}                 # dev -> gesehene Topics (zum Loeschen der retained Nachrichten)
-_pending = {}                # dev -> {nid, action, ts, ttl, resend}: Befehl, der beim naechsten Verbinden nachgesendet wird
+_pending = {}                # dev -> {nid, action, ts, ttl, resend, ble}: Befehl, der beim naechsten Verbinden nachgesendet wird
 PENDING_MAX = 300            # so lange (s) wartet ein Befehl von Hand (App, Wandtafel …) auf das Aufwachen des Schlosses
 AUTO_TTL = 15                # so lange (s) gilt ein Befehl aus Regel/Zeitplan (z. B. Gesicht erkannt), danach verworfen
 OPENING = ("unlock", "unlatch", "lockngo_unlatch")
@@ -174,7 +175,7 @@ def on_msg(topic, payload, retained):
         lc = _last_cmd.pop(dev, None)
         if lc:
             d = round(time.time() - lc[1], 1)
-            st.update({"cmd_delay_s": d, "cmd_slept": lc[2]})
+            st.update({"cmd_delay_s": d, "cmd_slept": lc[2], "cmd_via": "WLAN"})
             print(f"Nuki {dev}: Befehl {lc[0]} nach {d} s bestätigt (Antwort {v})", flush=True)
     bus.set_status(dev, COMP, st, merge=True, live=live)
     if not live:
@@ -238,6 +239,14 @@ def command(dev, action, ttl=None):
     if not BUS or not BUS.connected:
         raise RuntimeError("Broker nicht verbunden")
     ttl = PENDING_MAX if not ttl else max(3, min(PENDING_MAX, int(ttl)))
+    root = nukihub.route(dev)
+    if root:                                      # ESP32 mit Nuki Hub: per Bluetooth, WLAN nur als Rueckfall
+        ts = time.time()
+        _pending[dev] = {"nid": nid, "action": action, "ts": ts, "ttl": ttl, "resend": False, "ble": True}
+        _last_cmd[dev] = (action, ts, False)
+        print(f"Nuki {dev}: Befehl {action} per Bluetooth über {root} gesendet (gilt {ttl} s)", flush=True)
+        nukihub.send(dev, root, action, ts, ttl)
+        return {"sent": action, "ttl": ttl, "via": "ble"}
     _publish(nid, action, ttl)
     st = json.loads((q("SELECT status FROM devices WHERE id=?", (dev,), one=True) or {"status": "{}"})["status"] or "{}")
     asleep = st.get("connected") is False or not r["online"]
@@ -252,6 +261,10 @@ def command(dev, action, ttl=None):
 
 
 def _publish(nid, action, secs):
+    publish(f"nuki/{nid}/lockAction", str(CMD[action]), secs)
+
+
+def publish(topic, payload, secs):
     """Befehl an den Broker: QoS 2, mit Ablaufzeit (Message Expiry, MQTT 5), damit ein schlafendes Schloss ihn
     nach dem Aufwachen nicht mehr ausfuehrt, wenn er zu alt ist."""
     props = None
@@ -260,7 +273,43 @@ def _publish(nid, action, secs):
         from paho.mqtt.properties import Properties
         props = Properties(PacketTypes.PUBLISH)
         props.MessageExpiryInterval = max(1, int(secs))
-    BUS.c.publish(f"nuki/{nid}/lockAction", str(CMD[action]), qos=2, retain=False, properties=props)
+    BUS.c.publish(topic, payload, qos=2, retain=False, properties=props)
+
+
+def ble_pending(dev):
+    """Zeitstempel des offenen Bluetooth-Befehls oder None."""
+    p = _pending.get(dev)
+    return p["ts"] if p and p.get("ble") else None
+
+
+def ble_done(dev):
+    """Der ESP32 meldet: Schloss hat den Befehl per Bluetooth angenommen."""
+    lc = _last_cmd.get(dev)
+    p = _pending.get(dev)
+    if p and not p.get("ble"):
+        return                                    # laeuft schon ueber WLAN, dessen Bestaetigung zaehlt
+    _pending.pop(dev, None)
+    if not lc:
+        return
+    _last_cmd.pop(dev, None)
+    import bus
+    d = round(time.time() - lc[1], 1)
+    print(f"Nuki {dev}: Befehl {lc[0]} nach {d} s per Bluetooth bestätigt", flush=True)
+    bus.set_status(dev, COMP, {"cmd_resp": 0, "cmd_ts": time.time(), "cmd_delay_s": d, "cmd_slept": False,
+                               "cmd_via": "Bluetooth"}, merge=True, live=False)
+
+
+def ble_failed(dev, why, ts=None):
+    """Bluetooth hat nicht geklappt: denselben Befehl fuer die restliche Zeit ueber das WLAN des Schlosses senden."""
+    p = _pending.get(dev)
+    if not p or not p.get("ble") or (ts is not None and p["ts"] != ts):
+        return
+    left = p["ttl"] - (time.time() - p["ts"])
+    if left < 1:
+        return drop_pending(dev, why)
+    p["ble"] = False
+    print(f"Nuki {dev}: {why} – Befehl {p['action']} geht über WLAN (gilt noch {int(left)} s)", flush=True)
+    _publish(p["nid"], p["action"], left)
 
 
 def drop_pending(dev, why):
@@ -276,7 +325,7 @@ def _flush_later(dev):
     wenn nach RESEND_WAIT noch keine Bestaetigung kam. Sonst kommt er doppelt an (Antwort 69 „beschaeftigt“,
     beim Oeffnen schlimmstenfalls zweimal)."""
     p = _pending.get(dev)
-    if not p or p["resend"]:                    # nichts offen oder Nachsenden schon geplant
+    if not p or p["resend"] or p.get("ble"):                    # nichts offen oder Nachsenden schon geplant
         return
     if time.time() - p["ts"] + RESEND_WAIT > p["ttl"]:
         _pending.pop(dev, None)                 # Nachsenden kaeme zu spaet; der Broker verwirft ihn nach ttl selbst

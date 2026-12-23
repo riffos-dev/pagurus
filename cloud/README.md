@@ -1077,6 +1077,20 @@ Regel unter „Schlossbefehl gilt“ einstellbar). Danach wird der Befehl verwor
 mehr zu (MQTT-Ablaufzeit). Regeln mit **Sperre** (z. B. „Gesicht erkannt → öffnen“): Was während der Sperre erkannt
 wird oder klingelt, ist verworfen – nach Ablauf der Sperre öffnet erst eine neue Erkennung, nichts wird nachgeholt.
 
+### Befehle per Bluetooth (ESP32 mit Nuki Hub)
+
+Reagiert das Schloss über sein WLAN zu langsam, kann ein ESP32 in Türnähe die Befehle per Bluetooth schicken. Zustand,
+Tür und Batterie kommen weiter vom Schloss selbst, MQTT in der Nuki-App bleibt also an.
+
+1. [Nuki Hub](https://github.com/technyon/nuki_hub) auf den ESP32 flashen und mit dem WLAN verbinden. Broker = IP des
+   Cloud-Servers, Port 1883, Zugang wie beim Schloss. Der MQTT-Pfad (Standard `nukihub`) darf keinen `/` enthalten.
+2. Nuki Hub **als App** koppeln, nicht als Bridge. In der Nuki-App „Bluetooth-Kopplung“ erlauben und die Taste am
+   Schloss drücken, bis der Ring leuchtet.
+3. In der Karte des Schlosses erscheint „ESP32 mit Nuki Hub gefunden“ → **für dieses Schloss benutzen**.
+
+Nimmt der ESP32 den Befehl nicht binnen 3 s an, meldet er einen Fehler oder fehlt nach 20 s die Bestätigung, geht
+derselbe Befehl über das WLAN des Schlosses, solange er noch gilt.
+
 ## Shelly Wall Display mit ShellyElevate
 
 [ShellyElevate](https://github.com/RapierXbox/ShellyElevate) ersetzt die Shelly-App auf dem Wall Display (Android).

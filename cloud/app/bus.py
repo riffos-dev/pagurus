@@ -21,6 +21,7 @@ import fritz
 import history
 import matter
 import nuki
+import nukihub
 import presence
 import roomctl
 import engine
@@ -212,6 +213,7 @@ class Bus:
                          (f"{SRC}/rpc", 0), ("shellies/+/sensor/+", 0), ("shellies/announce", 0),
                          ("nuki/+/+", 0), ("shellyelevatev2/#", 0), (f"{SRC}/matter/bridge", 0), (f"{SRC}/matter/cmd", 0),
                          (f"{OLD_SRC}/rpc", 0), (f"{OLD_SRC}/matter/bridge", 0), (f"{OLD_SRC}/matter/cmd", 0)]
+                        + nukihub.subscriptions()             # ESP32 mit Nuki Hub (Schlossbefehle per Bluetooth)
                         + zigbee.subscriptions()              # Add-on Zigbee (Zigbee2MQTT), nur mit ZIGBEE=1
                         + rtl433.subscriptions())             # Funkfuehler: RF Bridge (Direktempfang), rtl_433, OMG
 
@@ -239,6 +241,9 @@ class Bus:
             return
         if topic.startswith((f"{SRC}/matter/", f"{OLD_SRC}/matter/")):
             matter.on_msg(topic, payload)
+            return
+        if nukihub.matches(topic):
+            nukihub.on_msg(topic, payload, retained)
             return
         if topic.startswith("nuki/"):
             nuki.on_msg(topic, payload, retained)

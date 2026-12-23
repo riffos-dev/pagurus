@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Cloud 1.124.0 (BETA)
+- Nuki: Schlossbefehle können per Bluetooth über einen ESP32 mit Nuki Hub gehen, wenn das WLAN des Schlosses zu langsam
+  reagiert. Antwortet der ESP32 nicht, geht der Befehl wie bisher über WLAN. Einschalten in der Karte des Schlosses.
+
 ## Pagurus Cloud 1.123.1 (BETA)
 - Behoben: Die Trennung in vollständige LPs und Einzeltitel griff nicht, wenn Navidrome sich noch verschobene Dateien
   gemerkt hat („Titelliste unvollständig“).
