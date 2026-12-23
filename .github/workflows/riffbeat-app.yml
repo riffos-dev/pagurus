@@ -1,0 +1,75 @@
+# Baut RiffBeat fuers Handy (riffbeat-app/) als signierte APK.
+# Ausloeser: Push auf main mit Aenderungen unter riffbeat-app/, oder von Hand (Actions -> RiffBeat-App -> "Run workflow").
+# Neue Version (APP_VERSION in riffbeat-app/version.properties) -> GitHub-Release "riffbeat-app-<Version>" mit der APK
+# und Sicherung nach Google Drive ("Pagurus Sicherung/Releases/RiffBeat-App/<Version>").
+name: RiffBeat-App
+
+on:
+  push:
+    branches: [main]
+    paths: ["riffbeat-app/**", ".github/workflows/riffbeat-app.yml"]
+  pull_request:
+    paths: ["riffbeat-app/**", ".github/workflows/riffbeat-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: riffbeat-app-${{ github.event_name == 'pull_request' && github.ref || github.sha }}   # main: je Commit, Folge-Merge bricht Release nicht ab
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: riffbeat-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Version
+        id: ver
+        run: echo "v=$(grep -oP '^APP_VERSION=\K.*' version.properties)" >> "$GITHUB_OUTPUT"
+
+      - name: APK bauen
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/riffbeat-${{ steps.ver.outputs.v }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riffbeat-apk
+          path: riffbeat-app/dist/*.apk
+
+      - name: Release + Drive-Backup
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: riffbeat-app-${{ steps.ver.outputs.v }}
+          RCLONE_CONFIG_GDRIVE_TYPE: drive
+          RCLONE_CONFIG_GDRIVE_SCOPE: drive
+          RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+          RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID: ${{ vars.DRIVE_RELEASES_FOLDER_ID || '12n-EPauga2K_tUo_VfY2fNgTySiXREld' }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk --clobber; exit 0
+          fi
+          gh release create "$TAG" dist/*.apk --prerelease --target "$GITHUB_SHA" --latest=false \
+            --title "RiffBeat fürs Handy ${{ steps.ver.outputs.v }} (Beta)" \
+            --notes "Musik-Fernbedienung und Player fürs Handy, mit Android Auto. Braucht Cloud 1.121.0 oder neuer. Einrichtung: riffbeat-app/README.md"
+          if [ -n "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then
+            command -v rclone >/dev/null || curl -fsSL https://rclone.org/install.sh | sudo bash
+            (cd .. && git archive --format=zip -9 --prefix="riffbeat-app/" -o "riffbeat-app/dist/riffbeat-quellcode-${TAG}.zip" HEAD riffbeat-app)
+            rclone copy dist "gdrive:RiffBeat-App/${{ steps.ver.outputs.v }}" -v || echo "Drive-Backup fehlgeschlagen"
+          else
+            echo "Secret RCLONE_DRIVE_TOKEN fehlt – kein Drive-Backup"
+          fi

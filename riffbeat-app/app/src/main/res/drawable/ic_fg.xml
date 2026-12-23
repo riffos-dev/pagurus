@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Klangbalken im Lichtring, wie die Buehne am Fernseher -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#2F9BE0" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M54,27 A27,27 0 0 1 81,54" />
+    <path android:strokeColor="#B04BD8" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M77.4,67.5 A27,27 0 0 1 40.5,77.4" />
+    <path android:strokeColor="#26C6B0" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M30.6,67.5 A27,27 0 0 1 40.5,30.6" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4.6" android:strokeLineCap="round" android:pathData="M42,50 V58 M50,43 V65 M58,47 V61 M66,51 V57" />
+</vector>

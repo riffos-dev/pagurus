@@ -1,5 +1,17 @@
 # Änderungen
 
+## RiffBeat fürs Handy 1.0.0 (BETA)
+- Neue Android-App: Musik-Fernbedienung für alle Ziele (Receiver, Google Cast, Netzwerkplayer, Tablets) mit Lautstärke,
+  Spulen, Warteschlange, Eingängen und HEOS-Favoriten.
+- Das Handy spielt auch selbst: Navidrome und Radio, mit Sperrbildschirm-Steuerung und Android Auto (Bibliothek, Listen,
+  Radio, Suche, Sprachbefehl).
+- Alben und Wiedergabelisten aufs Handy laden, laufen ohne Netz.
+- Unterwegs verschlüsselt über die https-Adresse der Cloud, ohne VPN. Titel werden weit vorausgeladen; nach einem Funkloch lädt die App von selbst weiter.
+
+## Pagurus Cloud 1.121.0 (BETA)
+- Multimedia: Schnittstelle für RiffBeat auf dem Handy (`/api/musik/app/…`): Ziele bedienen, Listen, Cover und der Ton
+  selbst (Original oder MP3 128/192/320, mit Spulen). Navidrome muss dafür nicht von außen erreichbar sein.
+
 ## RiffBeat 1.1.6 (BETA)
 - Format und Bitrate des laufenden Titels auf der Startseite und der Bühne, bei FLAC mit Bittiefe und Abtastrate. Bei
   Radio, soweit der Sender die Bitrate mitschickt.
