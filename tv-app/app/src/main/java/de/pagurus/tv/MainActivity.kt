@@ -121,6 +121,10 @@ class Prefs(ctx: Context) {
     var notify: Boolean
         get() = p.getBoolean("notify", true)
         set(v) = p.edit().putBoolean("notify", v).apply()
+    /** Beim Klingeln den Knopf „Tuer oeffnen“ anbieten */
+    var doorOpen: Boolean
+        get() = p.getBoolean("doorOpen", true)
+        set(v) = p.edit().putBoolean("doorOpen", v).apply()
     /** Geraete-ID der Klingel (Shelly-Eingang), "" = keine */
     var bellDev: String
         get() = p.getString("bellDev", "")!!
@@ -563,6 +567,7 @@ fun AlertSettings(prefs: Prefs, onBell: (() -> Unit)?) {
     var cu by remember(camIdx) { mutableStateOf(prefs.cam(camIdx).user) }
     var cp by remember(camIdx) { mutableStateOf(prefs.cam(camIdx).pass) }
     var notify by remember { mutableStateOf(prefs.notify) }
+    var door by remember { mutableStateOf(prefs.doorOpen) }
     var msg by remember { mutableStateOf<String?>(null) }
     val overlayOk = android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(ctx)
     val save = { prefs.setCam(camIdx, Cam(name.trim().ifEmpty { "Kamera ${camIdx + 1}" }, host.trim(), cu.trim(), cp)) }
@@ -597,6 +602,8 @@ fun AlertSettings(prefs: Prefs, onBell: (() -> Unit)?) {
             }) { Text("Meldungen einblenden: " + if (notify) "an" else "aus") }
             if (onBell != null) OutlinedButton(onClick = onBell) { Text("Klingel einrichten …") }
         }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = { door = !door; prefs.doorOpen = door }) { Text("Tür öffnen beim Klingeln: " + if (door) "an" else "aus") }
         Spacer(Modifier.height(10.dp))
         Text(
             if (overlayOk) "Einblenden über anderen Apps: erlaubt"

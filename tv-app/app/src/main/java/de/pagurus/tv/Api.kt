@@ -182,6 +182,11 @@ class Api(base: String, private val token: String?) {
         return (0 until arr.length()).map { arr.getJSONObject(it) } to r.optLong("seq", after)
     }
 
+    // ---------- Tuerschloss ----------
+    /** „Oeffnen“ wie am Tablet: die Cloud nimmt den Tueroeffner und schliesst vorher auf, falls abgeschlossen ist. */
+    suspend fun unlatch(id: String): JSONObject =
+        JSONObject(call("/api/locks/${enc(id)}/action", "POST", JSONObject().put("action", "unlatch")))
+
     // ---------- Meldungen ----------
     /** Long-Polling: Meldungen mit id > after; liefert (Meldungen, hoechste id). */
     suspend fun alertsWait(after: Long, timeout: Int = 25): Pair<List<Alert>, Long> {

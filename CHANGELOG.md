@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus TV 1.6.0 (BETA)
+- Tür am Fernseher öffnen: Klingelt es, steht unter dem Kamerabild der Knopf „Tür öffnen“, auch über Netflix oder TV.
+  Zweimal OK öffnet, einmal OK allein löst nichts aus, Zurück schließt die Einblendung.
+- Geöffnet wird wie am Tablet: über den zugeordneten Türöffner; ist abgeschlossen, schließt vorher das Schloss auf.
+- Abschaltbar unter ⚙ → „Tür öffnen beim Klingeln“. „Klingel testen“ zeigt den Knopf, öffnet aber nichts.
+
 ## Pagurus Cloud 1.126.1 (BETA)
 - Behoben: Lief am Denon-/Marantz-Receiver noch eine Titelliste, holte die Cloud ihn am Titelende vom Fernseher zurück auf
   HEOS. Wird der Receiver auf einen anderen Eingang gestellt oder ausgeschaltet, endet die Wiedergabe jetzt.

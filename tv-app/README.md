@@ -79,6 +79,9 @@ Aktualisiert alle 5 s.
 - **Klingel**: ⚙ → *Klingel einrichten …* → Shelly mit dem Klingeltaster und Eingang wählen → *Speichern* legt
   in der Cloud die Regel „TV-Klingel“ an (Ereignis `single_push`, Meldung „Es klingelt …“) und zusätzlich
   „TV-Klingel (URL)“ als Webhook. Beim Klingeln erscheint auf allen Fernsehern das Kamerabild (60 s).
+- **Tür öffnen** (ab 1.6.0): Kennt die Cloud ein Schloss (Nuki), steht unter dem Kamerabild *Tür öffnen*. Zweimal OK
+  innerhalb von 5 s öffnet (`/api/locks/<id>/action` `unlatch`, also über den zugeordneten Türöffner), Zurück schließt.
+  Braucht die Rolle *user*; ⚙ → *Tür öffnen beim Klingeln* schaltet den Knopf ab. *Klingel testen* öffnet nichts.
 - Einblenden über anderen Apps braucht die Freigabe:
   `adb shell appops set de.pagurus.tv SYSTEM_ALERT_WINDOW allow`. Ohne sie erscheinen Meldungen nur in der App.
 - Einstellungen per adb: `adb shell am start -n de.pagurus.tv/.MainActivity --es cam1_host 192.168.0.11
