@@ -11,10 +11,8 @@
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <ArduinoJson.h>
-#ifndef MUSIK_CYD
 #include <SD.h>
 #include <SPI.h>
-#endif
 #include <esp_heap_caps.h>
 #include "../tuer/tjpgd.h"
 
@@ -225,8 +223,12 @@ static uint16_t* thumbBuf = nullptr;            // M_LIST_MAX Bilder M_THUMB×M_
 static String thumbKey[M_LIST_MAX];
 static uint32_t thumbList = 0;                  // Listen-Nr., zu der die Bilder gehoeren
 static bool sdOk = false;
-#ifndef MUSIK_CYD
+#ifdef MUSIK_CYD
+static SPIClass sdSpi(VSPI);                   // Panel haengt am HSPI, der Touch laeuft per Software
+#define SD_FILES 1                             // ohne PSRAM: je offene Datei rund 4 KB
+#else
 static SPIClass sdSpi(FSPI);
+#define SD_FILES 4
 #endif
 
 struct Dec { const uint8_t* src; size_t len, pos; uint16_t* out; int ow, oh; };
@@ -275,7 +277,6 @@ static String sdPath(const String& key, int px) {
 // Cover holen (SD oder Cloud). Laenge oder 0 (err gesetzt).
 static size_t fetchCover(const String& key, int px, String& err, bool& fromSd) {
   fromSd = false;
-#ifndef MUSIK_CYD
   String path = sdPath(key, px);
   if (sdOk && tc.sdCache) {
     File f = SD.open(path, FILE_READ);
@@ -285,7 +286,6 @@ static size_t fetchCover(const String& key, int px, String& err, bool& fromSd) {
       f.close();
     }
   }
-#endif
   String url = tuerDoorUrl() + "/musik/cover.jpg?k=" + urlEnc(key) + "&s=" + px;
   WiFiClient cl; HTTPClient http;
   http.setConnectTimeout(3000); http.setTimeout(12000); http.useHTTP10(true);
@@ -309,12 +309,10 @@ static size_t fetchCover(const String& key, int px, String& err, bool& fromSd) {
   }
   http.end();
   if (got < 4 || jpg[0] != 0xFF || jpg[1] != 0xD8 || (len > 0 && (int)got != len)) { err = "kein JPEG"; return 0; }
-#ifndef MUSIK_CYD
   if (sdOk && tc.sdCache) {
     File f = SD.open(path, FILE_WRITE);
     if (f) { f.write(jpg, got); f.close(); }
   }
-#endif
   return got;
 }
 
@@ -394,17 +392,15 @@ static void workLoop(void*) {
   }
 }
 
-#ifndef MUSIK_CYD
 static void sdBegin() {
   sdSpi.begin(G_PIN_SD_SCK, G_PIN_SD_MISO, G_PIN_SD_MOSI, G_PIN_SD_CS);
-  sdOk = SD.begin(G_PIN_SD_CS, sdSpi, 20000000, "/sd", 4);
+  sdOk = SD.begin(G_PIN_SD_CS, sdSpi, 20000000, "/sd", SD_FILES);
   if (sdOk) {
     gs.sdOk = true; gs.sdMb = SD.cardSize() / (1024 * 1024);
     if (!SD.exists("/musik")) SD.mkdir("/musik");
   }
   Serial.printf("[musik] SD: %s\n", sdOk ? "ok" : "keine Karte");
 }
-#endif
 
 void tuerNetBegin() {
   dMtx = xSemaphoreCreateRecursiveMutex();
@@ -419,9 +415,7 @@ void tuerNetBegin() {
   pool = (uint8_t*)heap_caps_malloc(POOL_SZ, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   if (!pool) pool = (uint8_t*)heap_caps_malloc(POOL_SZ, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!jpg || !pool || !cbuf[0] || !cbuf[1]) Serial.println("[musik] kein Speicher fuer Cover");
-#ifndef MUSIK_CYD
   sdBegin();
-#endif
   xTaskCreatePinnedToCore(pollTask, "musik-poll", M_STACK_POLL, nullptr, 2, nullptr, 0);
   xTaskCreatePinnedToCore(workLoop, "musik-work", M_STACK_WORK, nullptr, 2, &workTask, 0);
 }

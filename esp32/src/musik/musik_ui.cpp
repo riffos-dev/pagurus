@@ -690,7 +690,7 @@ static void buildTop() {
   lv_obj_set_style_text_align(lClock, LV_TEXT_ALIGN_RIGHT, 0);
   lv_obj_add_flag(lClock, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(lClock, onClock, LV_EVENT_CLICKED, nullptr);
-  static const char* names[5] = {I_PLAY "  Jetzt", I_STAR "  Favoriten", I_RADIO "  Radio", I_CD "  Bibliothek", I_LIST "  Liste"};
+  static const char* names[5] = {I_MUSIC "  Jetzt", I_STAR "  Favoriten", I_RADIO "  Radio", I_CD "  Bibliothek", I_LIST "  Liste"};
   for (int i = 0; i < 5; i++) nav[i] = button(scr, names[i], 16 + i * 155, NAV_Y + 6, 147, 58, onNav, i ? CARD : BLUE, &m_b20, (void*)(intptr_t)i);
 }
 

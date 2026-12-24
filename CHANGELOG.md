@@ -1,5 +1,18 @@
 # Änderungen
 
+## Pagurus Cloud 1.126.0 (BETA)
+- Radio: Unter dem Sender steht jetzt der laufende Titel mit Interpret. Er kommt aus dem Stream selbst, auf allen Zielen
+  (Google Cast, Denon, Netzwerkplayer, Tablets).
+- Radio: „Weiter“ und „Zurück“ schalten zum nächsten bzw. vorigen Sender der Liste, am Ende geht es von vorn los.
+- Behoben: Nach einem Senderwechsel auf einem Cast-Gerät vergaß die Cloud den Sender und zeigte „Cast“ statt „Radio“. Auch
+  nach einem Neustart der Cloud wird der laufende Sender wieder erkannt.
+- Durchsichtige Senderlogos bekommen einen sauberen schwarzen Hintergrund.
+
+## RiffOS Musik-Fernbedienung (BETA)
+- Kleines CYD: Cover und Senderlogos werden auf einer microSD-Karte (FAT32, bis 32 GB) gespeichert, wenn eine steckt.
+- Der Reiter „Jetzt“ hat eine Note als Symbol statt eines zweiten Play-Zeichens (beide Displays).
+- Kommt mit dem nächsten RiffOS-Release in die Updates.
+
 ## Pagurus Cloud 1.125.1 (BETA)
 - Musik: Lautstärke in 2er-Schritten statt 5 bzw. 7 (Google Cast und Tablets). Der Google-TV-Streamer kennt selbst nur
   15 Stufen; dazwischen senkt die Cloud die Lautstärke des laufenden Streams ab. Spielt dort eine andere App, bleibt es
