@@ -14,13 +14,13 @@ class AuthException : IOException("Anmeldung erforderlich")
 class Api(base: String, private val token: String?) {
     private val base = base.trim().trimEnd('/').let { if (it.startsWith("http")) it else "http://$it" }
 
-    private suspend fun call(path: String, method: String = "GET", body: JSONObject? = null): String =
+    private suspend fun call(path: String, method: String = "GET", body: JSONObject? = null, readMs: Int = 10000): String =
         withContext(Dispatchers.IO) {
             val c = URL(base + path).openConnection() as HttpURLConnection
             try {
                 c.requestMethod = method
                 c.connectTimeout = 5000
-                c.readTimeout = 10000
+                c.readTimeout = readMs
                 c.setRequestProperty("Accept", "application/json")
                 if (!token.isNullOrEmpty()) c.setRequestProperty("Authorization", "Bearer $token")
                 if (body != null) {
@@ -96,6 +96,20 @@ class Api(base: String, private val token: String?) {
     suspend fun autoApply(dev: String): String =
         JSONObject(call("/api/rolloauto/${enc(dev)}/apply", "POST", JSONObject())).optString("result")
     suspend fun autoAll(on: Boolean) { call("/api/rolloauto-all", "POST", JSONObject().put("on", on)) }
+
+    // ---------- Klimaanlagen (wie Bereich „Klima“ der Cloud) ----------
+    /** Zustand, Raumregelung, Verbrauch, Verlauf und Zeitplan je Anlage; null = Cloud zu alt. */
+    suspend fun climates(): JSONArray? = callOrNull("/api/climates")?.let { JSONArray(it) }
+    /** Ebenen: gemeinsamer Wunsch mehrerer Anlagen */
+    suspend fun climateZones(): List<JSONObject> {
+        val a = callOrNull("/api/climate-zones")?.let { JSONObject(it).optJSONArray("zones") } ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }
+    }
+    /** on, mode, target_C, fan, swing_v … Die Cloud antwortet erst, wenn das Klimageraet bestaetigt hat. */
+    suspend fun climateSet(id: String, p: JSONObject) { call("/api/devices/${enc(id)}/climate", "POST", p, 40000) }
+    suspend fun climateZone(name: String, wish: Double) { call("/api/climate-zones/${enc(name)}", "POST", JSONObject().put("wish", wish)) }
+    /** Zeitpunkt speichern (Rolle admin) */
+    suspend fun climateSched(id: String, s: JSONObject) { call("/api/climates/${enc(id)}/sched", "POST", s) }
 
     // ---------- Musik auf dem Fernseher (Cloud ab 1.118.0) ----------
     private fun q(v: String) = java.net.URLEncoder.encode(v, "UTF-8")
@@ -267,7 +281,7 @@ class Device(val j: JSONObject) {
 
     val temperature: Double?
         get() = when {
-            isClimate -> num(status, "current_C") ?: num(status, "ext_temperature_C")
+            isClimate -> num(status, "ext_temperature_C") ?: num(status, "current_C")   // Raumfuehler vor Geraetefuehler
             chipTemp -> null
             else -> num(status.optJSONObject("temperature"), "tC")
         }

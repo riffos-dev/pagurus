@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -42,6 +44,18 @@ class TvModel(private val prefs: Prefs, private val scope: CoroutineScope) {
     var busy by mutableStateOf(setOf<String>())
     private var metaAt = 0L
     private var coversAt = 0L
+    /** /api/climates je Geraete-ID: rc (Raumregelung), Verbrauch, Verlauf, Zeitplan */
+    var climates by mutableStateOf<Map<String, JSONObject>>(emptyMap())
+    /** /api/climate-zones: Ebenen mit gemeinsamem Wunsch */
+    var zones by mutableStateOf<List<JSONObject>>(emptyList())
+    /** eingestellte Solltemperatur je Anlage bzw. „zone:<Ebene>“, bis die Cloud sie bestaetigt */
+    var pendTarget by mutableStateOf(mapOf<String, Double>())
+    /** uebrige Einstellungen je Anlage (output, mode, fan …), bis die Cloud sie bestaetigt */
+    private var pendClimate by mutableStateOf(mapOf<String, Map<String, Any>>())
+    private var climatesAt = 0L
+    private val climateLoad = Mutex()
+    private val climateSend = Mutex()
+    private val climateSeq = mutableMapOf<String, Int>()
 
     fun api() = Api(prefs.url, prefs.token)
 
@@ -82,6 +96,8 @@ class TvModel(private val prefs: Prefs, private val scope: CoroutineScope) {
                 coversAt = now
                 runCatching { loadCovers(api) }
             }
+            // im Reiter „Klima“ und im Detailfenster haeufiger (ClimatePoll)
+            if (now - climatesAt > 60_000 && devices?.any { it.isClimate } == true) loadClimates(api)
         } catch (e: AuthException) {
             authLost = true
             error = "Anmeldung abgelaufen"
@@ -103,6 +119,16 @@ class TvModel(private val prefs: Prefs, private val scope: CoroutineScope) {
         covers = c.keys().asSequence().associateWith { c.getJSONObject(it) }
         // Automatik gibt es, sobald die Cloud das Feld „auto“ liefert (auch null)
         hasAuto = c.keys().asSequence().any { c.getJSONObject(it).has("auto") }
+    }
+
+    /** Ein Abruf nach dem anderen – ein aelterer ueberschreibt so nie einen neueren Stand. */
+    suspend fun loadClimates(api: Api = api()) = climateLoad.withLock {
+        climatesAt = System.currentTimeMillis()
+        runCatching {
+            api.climates()?.let { a -> climates = (0 until a.length()).map { a.getJSONObject(it) }.associateBy { it.optString("dev") } }
+        }
+        runCatching { zones = api.climateZones() }
+        Unit
     }
 
     fun refreshSoon(ms: Long = 700) = scope.launch { delay(ms); load() }
@@ -182,6 +208,79 @@ class TvModel(private val prefs: Prefs, private val scope: CoroutineScope) {
         }.joinToString(" · ")
     }
 
+    // ---------- Klima ----------
+    private fun targetKey(id: String): String {
+        val rc = climates[id]?.optJSONObject("rc")
+        return if (rc == null || rc.isNull("zone")) id else "zone:" + rc.optString("zone")
+    }
+
+    /** Klimaanlage so, wie sie angezeigt wird: Wunsch der Raumregelung statt Geraete-Soll, dazu noch unbestaetigte Eingaben. */
+    fun effective(d: Device): Device {
+        if (!d.isClimate) return d
+        val rc = climates[d.id]?.optJSONObject("rc")
+        val target = pendTarget[targetKey(d.id)] ?: rc?.let { d.num(it, "wish") }
+        val set = pendClimate[d.id].orEmpty()
+        if (target == null && set.isEmpty()) return d
+        val s = JSONObject()
+        d.status.keys().forEach { s.put(it, d.status.get(it)) }
+        set.forEach { (k, v) -> s.put(k, v) }
+        if (target != null) s.put("target_C", target)
+        val j = JSONObject()
+        d.j.keys().forEach { j.put(it, d.j.get(it)) }
+        return Device(j.put("status", s))
+    }
+
+    /** Eine Einstellung: on, mode, fan, swing_v, eco … */
+    fun climateSet(d: Device, key: String, value: Any) {
+        if (key != "display_toggle") pendClimate = pendClimate + (d.id to pendClimate[d.id].orEmpty() + ((if (key == "on") "output" else key) to value))
+        climateSend(d.id, { it.climateSet(d.id, JSONObject().put(key, value)) }) { pendClimate = pendClimate - d.id }
+    }
+
+    /** −/+ wird sofort angezeigt; mehrere Tastendruecke gehen als ein Befehl raus. */
+    fun climateStep(d: Device, dir: Int) {
+        val v = climateStep(effective(d).status, dir)
+        sendTarget(targetKey(d.id), v) { it.climateSet(d.id, JSONObject().put("target_C", v)) }
+    }
+
+    fun zoneStep(name: String, dir: Int) {
+        val key = "zone:$name"
+        val cur = pendTarget[key] ?: zones.firstOrNull { it.optString("name") == name }?.optDouble("wish")?.takeIf { !it.isNaN() } ?: 20.0
+        val v = ((cur + dir * 0.5) * 2).roundToInt() / 2.0
+        sendTarget(key, v.coerceIn(16.0, 26.0)) { it.climateZone(name, v.coerceIn(16.0, 26.0)) }
+    }
+
+    private fun sendTarget(key: String, v: Double, f: suspend (Api) -> Unit) {
+        pendTarget = pendTarget + (key to v)
+        climateSend("target:$key", f, wait = 700, latestOnly = true) { pendTarget = pendTarget - key }
+    }
+
+    /** Befehle nacheinander senden. Die vorlaeufige Anzeige faellt erst weg, wenn der letzte Befehl durch und neu geladen ist. */
+    private fun climateSend(key: String, f: suspend (Api) -> Unit, wait: Long = 0, latestOnly: Boolean = false, done: () -> Unit) {
+        val n = (climateSeq[key] ?: 0) + 1
+        climateSeq[key] = n
+        busy = busy + key
+        scope.launch {
+            delay(wait)
+            climateSend.withLock {
+                if (latestOnly && climateSeq[key] != n) return@launch
+                try { f(api()) } catch (e: AuthException) { authLost = true } catch (e: Exception) {
+                    say("Fehler: " + (e.message ?: e.javaClass.simpleName))
+                }
+            }
+            if (climateSeq[key] != n) return@launch
+            load()
+            loadClimates()
+            if (climateSeq[key] == n) { done(); busy = busy - key }
+        }
+    }
+
+    fun climateSched(d: Device, s: JSONObject, on: Boolean) = act("sched:${d.id}", "Zeitpunkt " + if (on) "aktiv" else "aus") { a ->
+        a.climateSched(d.id, JSONObject().put("id", s.optInt("id")).put("enabled", on).put("days", s.optInt("days"))
+            .put("time", s.optString("time")).put("action", s.optJSONObject("action") ?: JSONObject()))
+        loadClimates(a)
+        null
+    }
+
     fun autoOn(d: Device, on: Boolean) = act("auto:${d.id}", "Automatik ${d.name}: " + if (on) "an" else "aus") { it.autoOn(d.id, on); null }
     fun autoPause(d: Device, on: Boolean) =
         act("auto:${d.id}", if (on) "Automatik ${d.name}: heute pausiert" else "Automatik ${d.name}: Pause beendet") { it.autoPause(d.id, on); null }
@@ -215,14 +314,14 @@ fun Device.isActive(on: Boolean): Boolean = when {
     isCover -> coverState in setOf("open", "opening") || (coverPos ?: 0) > 0 && coverState != "closed"
     isLock -> status.optInt("state") in setOf(3, 5, 6)
     isSmoke -> status.optBoolean("alarm")
-    isClimate -> online && status.optBoolean("output", status.optString("mode").let { it.isNotEmpty() && it != "off" })
+    isClimate -> online && linkOk && status.optBoolean("output", status.optString("mode").let { it.isNotEmpty() && it != "off" })
     contactOpen -> true
     else -> hasOutput && on && online
 }
 
 fun activeColor(d: Device): Color = when {
     d.isCover -> BLUE
-    d.isClimate -> BLUE
+    d.isClimate -> if (d.status.optString("mode") == "heat") HEAT else BLUE
     d.isLock || d.isSmoke -> RED
     d.contactOpen -> YELLOW
     d.isPush -> BLUE
@@ -271,7 +370,6 @@ fun sceneIcon(n: String): ImageVector = when {
 
 private val CVS = mapOf("open" to "offen", "closed" to "zu", "opening" to "öffnet …", "closing" to "schließt …",
     "stopped" to "angehalten", "calibrating" to "kalibriert …")
-private val CLM = mapOf("cool" to "Kühlen", "heat" to "Heizen", "dry" to "Entfeuchten", "fan" to "Lüften", "auto" to "Automatik", "off" to "Aus")
 
 fun fmt(v: Double?, dec: Int, unit: String): String =
     if (v == null) "–" else String.format(Locale.GERMANY, "%.${dec}f", v) + if (unit.isEmpty()) "" else " $unit"
@@ -281,10 +379,7 @@ fun tileState(d: Device, on: Boolean): String {
     val s = d.status
     return when {
         d.isCover -> if (!d.online) "offline" else (CVS[d.coverState] ?: d.coverState.ifEmpty { "–" }) + (d.coverPos?.let { " · $it %" } ?: "")
-        d.isClimate -> if (!d.online) "offline" else if (s.has("link") && !s.optBoolean("link", true)) "keine Verbindung" else {
-            val m = s.optString("mode")
-            (CLM[m] ?: m.ifEmpty { "–" }) + (d.num(s, "target_C")?.takeIf { m != "off" }?.let { " · " + t1(it) + " °C" } ?: "")
-        }
+        d.isClimate -> climateState(d)
         d.isLock -> s.optString("state_txt").ifEmpty { if (d.online) "–" else "schläft" }
         d.isSmoke -> if (s.optBoolean("alarm")) "ALARM" else if (d.online) "ok" else "schläft"
         d.isFan -> if (!d.online) "offline" else if (s.optBoolean("output")) "Stufe " + s.optInt("speed") else "Aus"
@@ -300,7 +395,7 @@ fun tileState(d: Device, on: Boolean): String {
 /** Messwerte einer Kachel (zweite Zeile). */
 fun sensorText(d: Device): String = buildList {
     if (!d.isClimate) d.temperature?.let { add(t1(it) + " °C") }
-    else d.num(d.status, "current_C")?.let { add("Raum " + t1(it) + " °C") }
+    else d.temperature?.let { add("Raum " + t1(it) + " °C") }
     d.humidity?.let { add("${it.roundToInt()} %") }
     if (d.status.has("contact") && !d.status.isNull("contact")) add(if (d.status.optBoolean("contact")) "offen" else "zu")
     if (d.status.has("motion") && !d.status.isNull("motion")) add(if (d.status.optBoolean("motion")) "Bewegung" else "ruhig")
@@ -312,7 +407,7 @@ fun tileSub(d: Device, on: Boolean): String = buildList {
     if (d.hasOutput || d.isCover || d.isClimate) {
         d.power?.takeIf { it >= 0.5 }?.let { add(fmt(it, 0, "W")) }
         if (!d.isClimate) d.temperature?.let { add(t1(it) + " °C") }
-        if (d.isClimate) d.num(d.status, "current_C")?.let { add("Raum " + t1(it) + " °C") }
+        if (d.isClimate) d.temperature?.let { add("Raum " + t1(it) + " °C") }
     } else if (tileState(d, on) != sensorText(d)) {
         sensorText(d).takeIf { it.isNotEmpty() }?.let { add(it) }
     }

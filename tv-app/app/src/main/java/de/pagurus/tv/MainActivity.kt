@@ -88,7 +88,7 @@ class Prefs(ctx: Context) {
     var selection: Set<String>?
         get() = if (p.contains("sel")) p.getStringSet("sel", emptySet())!!.toSet() else null
         set(v) = if (v == null) p.edit().remove("sel").apply() else p.edit().putStringSet("sel", v).apply()
-    /** zuletzt gewaehlter Reiter: fav, rooms, covers, overview, temps */
+    /** zuletzt gewaehlter Reiter: fav, rooms, covers, climate, overview, temps */
     var tabKey: String
         get() = p.getString("tabKey", "fav")!!
         set(v) = p.edit().putString("tabKey", v).apply()
@@ -267,9 +267,11 @@ fun MainScreen(
     val roomDevs = list?.let { l -> if (BuildConfig.CONTROL) flat(l).filter { (it.isCover || lightCandidate(it)) && picked(prefs, it) }
         else l.filter { !it.hiddenInList } }
     val covers = list?.let { l -> flat(l).filter { it.isCover && (!BuildConfig.CONTROL || picked(prefs, it)) } }.orEmpty()
+    val climates = list?.filter { it.isClimate && !it.hiddenInList }.orEmpty()
     val tabs = buildList {
         add("fav" to "Favoriten"); add("rooms" to "Räume")
         if (covers.isNotEmpty()) add("covers" to "Rollos")
+        if (climates.isNotEmpty()) add("climate" to "Klima")
         if (!BuildConfig.CONTROL) { add("overview" to "Übersicht"); add("temps" to "Temperaturen") }
     }
     var tab by remember { mutableStateOf(startTab ?: prefs.tabKey) }
@@ -298,12 +300,13 @@ fun MainScreen(
                 Text(if (BuildConfig.CONTROL) "Licht & Rollos" else "Pagurus", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TXT, maxLines = 1)
                 Text("RiffOS", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
             }
-            Spacer(Modifier.width(24.dp))
+            val tight = tabs.size > 5          // sechs Reiter: sonst bleibt rechts kein Platz fuer Uhr und Knoepfe
+            Spacer(Modifier.width(if (tight) 14.dp else 24.dp))
             TabRow(selectedTabIndex = idx.coerceAtLeast(0), modifier = Modifier.focusRestorer { tabFr }) {
                 tabs.forEachIndexed { i, (k, label) ->
                     Tab(selected = i == idx, onFocus = { tab = k; prefs.tabKey = k },
                         modifier = if (i == idx) Modifier.focusRequester(tabFr) else Modifier) {
-                        Text(label, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                        Text(label, fontSize = 16.sp, modifier = Modifier.padding(horizontal = if (tight) 8.dp else 12.dp, vertical = 6.dp))
                     }
                 }
             }
@@ -313,7 +316,7 @@ fun MainScreen(
                 Spacer(Modifier.width(12.dp))
             }
             Updater.available?.let { u ->
-                Btn("Update ${u.version}", icon = Icons.Rounded.SystemUpdate, primary = true, onClick = onSettings)
+                Btn(if (tight) "" else "Update ${u.version}", icon = Icons.Rounded.SystemUpdate, primary = true, onClick = onSettings)
                 Spacer(Modifier.width(10.dp))
             }
             Text(SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date(now)), fontSize = 26.sp, color = TXT)
@@ -333,6 +336,7 @@ fun MainScreen(
                     Empty("Keine Lichter oder Rollos ausgewählt", "⚙ → Geräte auswählen")
                     else RoomsScreen(m, roomDevs, canSw, first, openDetail, onRooms, showScenes = canSw, expand = !BuildConfig.CONTROL)
                 "covers" -> CoversScreen(m, covers, canSw, first, openDetail)
+                "climate" -> ClimateScreen(m, climates, canSw, first, openDetail)
                 "overview" -> Overview(list)
                 else -> TempGrid(list.filter { it.temperature != null && !it.hiddenInList }, m.layout.rooms)
             }
@@ -391,7 +395,6 @@ fun TempGrid(list: List<Device>, roomOrder: List<String> = emptyList()) {
 }
 
 // ---------- Texte ----------
-private val CLM = mapOf("cool" to "Kühlen", "heat" to "Heizen", "dry" to "Entfeuchten", "fan" to "Lüften", "auto" to "Automatik", "off" to "Aus")
 private val CVS = mapOf("open" to "offen", "closed" to "geschlossen", "opening" to "öffnet …", "closing" to "schließt …",
     "stopped" to "angehalten", "calibrating" to "kalibriert …")
 
@@ -421,12 +424,7 @@ fun stateOf(d: Device): Pair<String, Color> {
             (CVS[s.optString("state")] ?: s.optString("state", "–")) + (pos?.let { " · ${it.roundToInt()} %" } ?: "") to BLUE
         }
         d.isClimate -> {
-            if (s.has("link") && !s.optBoolean("link", true)) "keine Verbindung" to RED
-            else {
-                val m = s.optString("mode")
-                val tgt = d.num(s, "target_C")
-                (CLM[m] ?: m.ifEmpty { "–" }) + (tgt?.let { " · " + t1(it) + " °C" } ?: "") to if (m == "off" || m.isEmpty()) DIM else BLUE
-            }
+            climateState(d) to if (!d.linkOk) RED else if (d.isActive(true)) activeColor(d) else DIM
         }
         d.isLock -> s.optString("state_txt", "–") to when (s.optInt("state")) { 1 -> GREEN; 3, 5, 6 -> YELLOW; 254 -> RED; else -> TXT }
         d.isFan -> (if (s.has("output")) (if (s.optBoolean("output")) "Stufe " + s.optInt("speed") else "AUS") else "Ventilator") to
@@ -451,7 +449,8 @@ fun valuesOf(d: Device): String {
     }
     if (!d.isClimate) d.temperature?.let { out += t1(it) + " °C" }
     if (d.isClimate) {
-        d.num(s, "current_C")?.let { out += "Raum " + t1(it) + " °C" }
+        d.temperature?.let { out += "Raum " + t1(it) + " °C" }
+        if (d.num(s, "ext_temperature_C") != null) d.num(s, "current_C")?.let { out += "am Gerät " + t1(it) + " °C" }
         d.num(s, "outdoor_C")?.let { out += "außen " + t1(it) + " °C" }
     }
     d.humidity?.let { out += "${it.roundToInt()} %rF" }
