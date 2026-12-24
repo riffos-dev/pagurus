@@ -11,6 +11,18 @@ Zwei Apps aus einem Code (Gradle-Flavors):
 | Pagurus | `de.pagurus.tv` | `tv-<Version>` | Anzeige: Zustände, Leistung, Temperaturen, Kameras, Klingel |
 | Pagurus Licht & Rollos | `de.pagurus.tv.schalten` | `tv-schalten-<Version>` | Licht und Rollos schalten |
 
+## Klima (ab 1.5.0)
+
+![Klima](../docs/img/tv-app-klima.png)
+
+- Reiter **Klima** in beiden Apps, sobald die Cloud eine Klimaanlage kennt: je Anlage Ein/Aus, Solltemperatur, Betriebsart;
+  *Mehr* (oder OK auf der Kachel in *Favoriten*/*Räume*) öffnet Lüfter, Zusatzfunktionen, 24-h-Verlauf und Zeitplan.
+- **Ebenen** (Raumregelung der Cloud) mit gemeinsamem Wunsch stehen oben. −/+ sammelt mehrere Tastendrücke zu einem Befehl.
+- Zeitpunkte lassen sich an- und ausschalten (Rolle *admin*); anlegen, Raumregelung und Fenster-Pause: in der Cloud.
+- Anzeige-App: Bedienen nur mit ⚙ → *Schalten mit OK*.
+
+![Klima-Details](../docs/img/tv-app-klima-details.png)
+
 ## Neu in 1.3.0 – wie die Handy-App
 
 ![Favoriten](../docs/img/tv-app-favoriten.png)
@@ -103,7 +115,7 @@ Neue Versionen lassen sich über die alte installieren (fester Signierschlüssel
 
 - Erster Start: Adresse der Cloud (Standard `http://192.168.4.102:8080`), Benutzer, Passwort → *Anmelden*.
   Die App holt sich über `/api/login` ein Token und benutzt danach nur noch `Authorization: Bearer …`.
-- Oben: Reiter *Favoriten* / *Räume* / *Rollos* / *Übersicht* / *Temperaturen*, Uhr, 📷, ⚙ für die Einstellungen.
+- Oben: Reiter *Favoriten* / *Räume* / *Rollos* / *Klima* / *Übersicht* / *Temperaturen*, Uhr, 📷, ⚙ für die Einstellungen.
 - *Bildschirm anlassen*: TV geht nicht in den Bildschirmschoner (Standard an).
 - *Schalten mit OK*: Geräte lassen sich mit OK umschalten, Rollos und Automatik bedienen (Standard aus, braucht
   Rolle *user*). Ohne den Haken öffnet OK nur das Detailfenster. Gesperrte Geräte (🔒) bleiben unberührt.

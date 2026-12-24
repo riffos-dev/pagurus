@@ -1,5 +1,13 @@
 # Änderungen
 
+## TV-Apps 1.5.0 (BETA)
+- Beide TV-Apps (Anzeige und Licht & Rollos): neuer Reiter „Klima“ wie in der Cloud. Je Anlage Ein/Aus, Solltemperatur
+  mit −/+, Betriebsart, Raum- und Außentemperatur, Leistung und Verbrauch heute. „Mehr“ öffnet Lüfter, Swing, Eco, Turbo,
+  Leise und Nacht (nur was die Anlage kann), den Verlauf der letzten 24 Stunden und den Zeitplan mit Schalter je Zeitpunkt.
+- Ebenen mit gemeinsamem Wunsch stehen oben im Reiter. Bei Raumregelung gilt −/+ wie in der Cloud für den Raum.
+- In der Anzeige-App braucht das Bedienen „Schalten mit OK“ (⚙), sonst ist der Reiter reine Anzeige.
+- Behoben: Ausgeschaltete Klimaanlagen zeigten auf der Kachel weiter „Kühlen“ oder „Heizen“ statt „Aus“.
+
 ## Pagurus Cloud 1.125.0 (BETA)
 - Türschloss mit Türfalle: Ist abgeschlossen, schließt das Nuki bei „Öffnen“ nur noch auf, danach löst die Türfalle aus.
   Kommt die Bestätigung zu spät (von Hand 90 s, in Regeln kurz nach „Schlossbefehl gilt“), bleibt die Tür zu.

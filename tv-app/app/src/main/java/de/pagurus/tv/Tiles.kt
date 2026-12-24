@@ -78,9 +78,10 @@ fun tileAction(d: Device, canSwitch: Boolean, single: Boolean = false): Boolean 
 
 @Composable
 fun DeviceTile(
-    d: Device, m: TvModel, canSwitch: Boolean, openDetail: (Device) -> Unit, modifier: Modifier = Modifier,
-    title: String = d.name, showRoom: Boolean = false, single: Boolean = false,
+    dev: Device, m: TvModel, canSwitch: Boolean, openDetail: (Device) -> Unit, modifier: Modifier = Modifier,
+    title: String = dev.name, showRoom: Boolean = false, single: Boolean = false,
 ) {
+    val d = m.effective(dev)
     val on = m.isOn(d)
     val group = d.channels.isNotEmpty() && !single
     val state = if (group) {
@@ -145,7 +146,7 @@ fun DeviceDialog(id: String, m: TvModel, canSwitch: Boolean, onClose: () -> Unit
 
 @Composable
 fun DeviceDetail(id: String, m: TvModel, canSwitch: Boolean, onClose: () -> Unit) {
-    val d = m.device(id) ?: run { LaunchedEffect(Unit) { onClose() }; return }
+    val d = m.device(id)?.let { m.effective(it) } ?: run { LaunchedEffect(Unit) { onClose() }; return }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     var firstUsed = false
@@ -182,6 +183,10 @@ fun DeviceDetail(id: String, m: TvModel, canSwitch: Boolean, onClose: () -> Unit
 
             when {
                 d.isCover -> CoverControls(d, m, can, Modifier.firstFocus(can), controls = canSwitch)
+                d.isClimate -> {     // „gesperrt“ betrifft nur Ein/Aus
+                    val ok = canSwitch && d.online && d.linkOk
+                    ClimateControls(d, m, ok, Modifier.firstFocus(ok))
+                }
                 d.channels.isNotEmpty() -> {
                     (listOf(d to d.chLabel) + d.channels.map { it to chName(it, d) }).forEach { (c, label) ->
                         val con = m.isOn(c)
@@ -216,7 +221,7 @@ fun DeviceDetail(id: String, m: TvModel, canSwitch: Boolean, onClose: () -> Unit
                 Text("Schalten ist in dieser App aus – ⚙ → „Schalten mit OK“", fontSize = 14.sp, color = WARN)
             } else if (d.locked) {
                 Spacer(Modifier.height(10.dp))
-                Text("🔒 In der Cloud gesperrt – nur Anzeige", fontSize = 14.sp, color = DIM)
+                Text(if (d.isClimate) "🔒 Ein/Aus ist in der Cloud gesperrt" else "🔒 In der Cloud gesperrt – nur Anzeige", fontSize = 14.sp, color = DIM)
             }
             // Rueckmeldung der letzten Aktion
             m.note?.takeIf { System.currentTimeMillis() - m.noteAt < 8000 }?.let {
