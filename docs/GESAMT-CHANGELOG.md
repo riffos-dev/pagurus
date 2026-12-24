@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 24. Dezember 2026 · 372 Einträge · 34 Tage (20. November 2026 bis 24. Dezember 2026)
+Stand: 24. Dezember 2026 · 373 Einträge · 34 Tage (20. November 2026 bis 24. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -3224,3 +3224,11 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Ebenen mit gemeinsamem Wunsch stehen oben im Reiter. Bei Raumregelung gilt −/+ wie in der Cloud für den Raum.
 - In der Anzeige-App braucht das Bedienen „Schalten mit OK“ (⚙), sonst ist der Reiter reine Anzeige.
 - Behoben: Ausgeschaltete Klimaanlagen zeigten auf der Kachel weiter „Kühlen“ oder „Heizen“ statt „Aus“.
+
+#### RiffOS Musik-Fernbedienung fürs kleine CYD (BETA)
+
+- Neu `pagurus-musik-2432s028`: die Musik-Fernbedienung auf dem Sunton ESP32-2432S028R (2,8", 320×240, ESP32 ohne PSRAM).
+  Gleiche Cloud-Anbindung wie das 7"-Display: Ziel wählen, Cover, Titel, Suchlauf, Lautstärke, Favoriten, Radio,
+  Bibliothek, Suche und Warteschlange. Listen kommen in Seiten zu 60 Einträgen und ohne Bilder.
+- Panel (ILI9341/ST7789) und Touch (XPT2046/CST820) werden erkannt, der Touch lässt sich am Gerät einstellen.
+- Kommt mit dem nächsten RiffOS-Release in die Updates; bis dahin wird sie per USB aufgespielt.
