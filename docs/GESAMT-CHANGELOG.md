@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 24. Dezember 2026 · 373 Einträge · 34 Tage (20. November 2026 bis 24. Dezember 2026)
+Stand: 24. Dezember 2026 · 374 Einträge · 34 Tage (20. November 2026 bis 24. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 24. Dezember 2026 · 373 Einträge · 34 Tage (20. November 2026 bis 24. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.125.0 | 23. Dezember 2026 |
+| Pagurus Cloud | 1.125.1 | 24. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -3232,3 +3232,9 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Bibliothek, Suche und Warteschlange. Listen kommen in Seiten zu 60 Einträgen und ohne Bilder.
 - Panel (ILI9341/ST7789) und Touch (XPT2046/CST820) werden erkannt, der Touch lässt sich am Gerät einstellen.
 - Kommt mit dem nächsten RiffOS-Release in die Updates; bis dahin wird sie per USB aufgespielt.
+
+#### Pagurus Cloud 1.125.1 (BETA)
+
+- Musik: Lautstärke in 2er-Schritten statt 5 bzw. 7 (Google Cast und Tablets). Der Google-TV-Streamer kennt selbst nur
+  15 Stufen; dazwischen senkt die Cloud die Lautstärke des laufenden Streams ab. Spielt dort eine andere App, bleibt es
+  bei den Stufen des Geräts.
