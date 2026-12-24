@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 23. Dezember 2026 · 371 Einträge · 33 Tage (20. November 2026 bis 23. Dezember 2026)
+Stand: 24. Dezember 2026 · 372 Einträge · 34 Tage (20. November 2026 bis 24. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -3213,3 +3213,14 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 
 - Türschloss mit Türfalle: Ist abgeschlossen, schließt das Nuki bei „Öffnen“ nur noch auf, danach löst die Türfalle aus.
   Kommt die Bestätigung zu spät (von Hand 90 s, in Regeln kurz nach „Schlossbefehl gilt“), bleibt die Tür zu.
+
+### 24. Dezember 2026
+
+#### TV-Apps 1.5.0 (BETA)
+
+- Beide TV-Apps (Anzeige und Licht & Rollos): neuer Reiter „Klima“ wie in der Cloud. Je Anlage Ein/Aus, Solltemperatur
+  mit −/+, Betriebsart, Raum- und Außentemperatur, Leistung und Verbrauch heute. „Mehr“ öffnet Lüfter, Swing, Eco, Turbo,
+  Leise und Nacht (nur was die Anlage kann), den Verlauf der letzten 24 Stunden und den Zeitplan mit Schalter je Zeitpunkt.
+- Ebenen mit gemeinsamem Wunsch stehen oben im Reiter. Bei Raumregelung gilt −/+ wie in der Cloud für den Raum.
+- In der Anzeige-App braucht das Bedienen „Schalten mit OK“ (⚙), sonst ist der Reiter reine Anzeige.
+- Behoben: Ausgeschaltete Klimaanlagen zeigten auf der Kachel weiter „Kühlen“ oder „Heizen“ statt „Aus“.
