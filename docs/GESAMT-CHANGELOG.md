@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 24. Dezember 2026 · 376 Einträge · 34 Tage (20. November 2026 bis 24. Dezember 2026)
+Stand: 24. Dezember 2026 · 377 Einträge · 34 Tage (20. November 2026 bis 24. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 24. Dezember 2026 · 376 Einträge · 34 Tage (20. November 2026 bis 24. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.126.0 | 24. Dezember 2026 |
+| Pagurus Cloud | 1.126.1 | 24. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.3.1 | 11. Dezember 2026 |
@@ -3253,3 +3253,8 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Behoben: Nach einem Senderwechsel auf einem Cast-Gerät vergaß die Cloud den Sender und zeigte „Cast“ statt „Radio“. Auch
   nach einem Neustart der Cloud wird der laufende Sender wieder erkannt.
 - Durchsichtige Senderlogos bekommen einen sauberen schwarzen Hintergrund.
+
+#### Pagurus Cloud 1.126.1 (BETA)
+
+- Behoben: Lief am Denon-/Marantz-Receiver noch eine Titelliste, holte die Cloud ihn am Titelende vom Fernseher zurück auf
+  HEOS. Wird der Receiver auf einen anderen Eingang gestellt oder ausgeschaltet, endet die Wiedergabe jetzt.
