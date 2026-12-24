@@ -13,6 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -144,6 +146,35 @@ fun CameraScreen(prefs: Prefs, bell: Boolean, onClose: () -> Unit) {
             cams.forEach { btn(it.index, it.value.name) }
             if (cams.size > 1) { btn(-1, "Abwechselnd"); btn(-2, "Beide") }
             OutlinedButton(onClick = onClose) { Text("Schließen") }
+        }
+        if (bell) DoorButtons(prefs, Modifier.align(Alignment.BottomEnd).padding(20.dp))
+    }
+}
+
+/** „Tuer oeffnen“ in der App selbst (falls die Einblendung ueber anderen Apps nicht erlaubt ist). */
+@Composable
+private fun DoorButtons(prefs: Prefs, modifier: Modifier) {
+    var locks by remember { mutableStateOf<List<Device>>(emptyList()) }
+    var armed by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        locks = Door.locks(prefs)
+        delay(150)
+        if (locks.isNotEmpty()) runCatching { first.requestFocus() }
+    }
+    LaunchedEffect(armed) { if (armed != null) { delay(Door.ARM_MS); armed = null } }
+    Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        msg?.let { Text(it, fontSize = 18.sp, color = TXT, modifier = Modifier.background(Color(0xAA000000), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) }
+        locks.forEachIndexed { i, l ->
+            Button(modifier = if (i == 0) Modifier.focusRequester(first) else Modifier, onClick = {
+                if (busy) return@Button
+                if (armed != l.id) { armed = l.id; return@Button }
+                armed = null; busy = true; msg = "Öffnen wird gesendet …"
+                scope.launch { msg = Door.open(prefs, l); busy = false }
+            }) { Text(if (armed == l.id) Door.CONFIRM else Door.label(l, locks.size)) }
         }
     }
 }

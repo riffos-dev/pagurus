@@ -12,11 +12,14 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -56,6 +59,11 @@ class AlertService : Service() {
     private var camText: TextView? = null
     private var camJob: Job? = null
     private var camUntil = 0L
+    private var camPanel: LinearLayout? = null
+    private var doorText: TextView? = null
+    private var doorJob: Job? = null         // Schloss suchen, Rueckmeldung nach dem Oeffnen
+    private var doorBusy = false
+    private var bellTest = false             // „Klingel testen“: der Knopf oeffnet nichts
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -75,7 +83,7 @@ class AlertService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_TEST_BELL) { scope.launch { showBell(null) }; return START_STICKY }
+        if (intent?.action == ACTION_TEST_BELL) { scope.launch { showBell(null, test = true) }; return START_STICKY }
         if (intent?.action == ACTION_TEST_TOAST) { showToast("Pagurus", "Test-Meldung"); return START_STICKY }
         if (prefs.token == null || !prefs.notify) { stopSelf(); return START_NOT_STICKY }
         if (loop?.isActive != true) loop = scope.launch { launch { pollCams() }; poll() }
@@ -201,7 +209,7 @@ class AlertService : Service() {
 
     // ---------- Klingel mit Kamerabild ----------
     /** cams = Kameras in Reihenfolge (Cloud-Klingel); null = alle bekannten, direkt eingetragene Kamera 1 zuerst. */
-    suspend fun showBell(cams: List<Cam>?) {
+    suspend fun showBell(cams: List<Cam>?, test: Boolean = false) {
         val list = cams ?: run {
             val all = Camera.all(prefs)
             val first = prefs.cam(0).takeIf { it.ok }
@@ -210,6 +218,7 @@ class AlertService : Service() {
         if (!canOverlay()) { AlertBus.emit(fake("Klingel", "$BELL_MARK!")); return }
         lastBell = System.currentTimeMillis()
         camUntil = lastBell + 60_000
+        bellTest = test && (camView == null || bellTest)     // echtes Klingeln waehrend des Tests zaehlt
         if (camView == null) {
             val w = (resources.displayMetrics.widthPixels * 0.55).toInt()
             val img = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(Color.BLACK) }
@@ -224,9 +233,10 @@ class AlertService : Service() {
                 if (list.isNotEmpty()) addView(img, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (w - dp(32)) * 9 / 16)
                     .apply { topMargin = dp(10) })
             }
-            val root = FrameLayout(this).apply { addView(panel) }
+            val root = BellRoot(this).apply { addView(panel) }
             wm.addView(root, lp(w, WindowManager.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
-            camView = root; camImage = img; camText = sub
+            camView = root; camImage = img; camText = sub; camPanel = panel
+            addDoor(root)
         }
         if (camJob?.isActive == true) return
         camJob = scope.launch {
@@ -247,8 +257,120 @@ class AlertService : Service() {
                 }
                 delay(1000)
             }
-            runCatching { camView?.let { wm.removeView(it) } }
-            camView = null; camImage = null; camText = null
+            closeBell()
+        }
+    }
+
+    private fun closeBell() {
+        val job = camJob
+        runCatching { camView?.let { wm.removeView(it) } }
+        camView = null; camImage = null; camText = null; camPanel = null; doorText = null
+        camJob = null
+        doorBusy = false
+        doorJob?.cancel(); doorJob = null
+        job?.cancel()
+    }
+
+    // ---------- Tuer oeffnen ----------
+    /** Nimmt die Fernbedienung an, sobald es einen Knopf gibt. Zurueck schliesst die Einblendung. */
+    private inner class BellRoot(ctx: Context) : FrameLayout(ctx) {
+        var readyAt = Long.MAX_VALUE
+        override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+            val ok = e.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == KeyEvent.KEYCODE_ENTER ||
+                e.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+            // Tastendruck galt noch dem Film oder Menue darunter
+            if (ok && SystemClock.uptimeMillis() < readyAt) return true
+            if (e.keyCode == KeyEvent.KEYCODE_BACK) {
+                if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) closeBell()
+                return true
+            }
+            return super.dispatchKeyEvent(e)
+        }
+    }
+
+    /** Knoepfe unter dem Kamerabild; ohne Schloss in der Cloud bleibt die Einblendung wie bisher ohne Bedienung. */
+    private fun addDoor(root: BellRoot) {
+        doorJob = scope.launch {
+            val locks = Door.locks(prefs)
+            val panel = camPanel
+            if (locks.isEmpty() || panel == null || camView !== root) return@launch
+            val state = tv("", 18f, 0xFFECEFF1.toInt()).apply { visibility = View.GONE }
+            val row = LinearLayout(this@AlertService).apply { orientation = LinearLayout.HORIZONTAL }
+            locks.forEach { l -> row.addView(doorButton(l, locks.size), btnLp()) }
+            row.addView(button("Schließen") { closeBell() }, btnLp())
+            panel.addView(state)
+            panel.addView(row)
+            doorText = state
+            val p = root.layoutParams as WindowManager.LayoutParams
+            p.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+            root.readyAt = SystemClock.uptimeMillis() + 800
+            wm.updateViewLayout(root, p)
+            row.getChildAt(0).requestFocus()
+        }
+    }
+
+    private fun btnLp() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        .apply { topMargin = dp(12); rightMargin = dp(12) }
+
+    private fun button(text: String, onClick: (TextView) -> Unit) = tv(text, 20f, 0xFFECEFF1.toInt(), true).apply {
+        setPadding(dp(22), dp(12), dp(22), dp(12))
+        isFocusable = true
+        isClickable = true
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), bg(0xFF2F9BE0.toInt()))
+            addState(intArrayOf(), bg(0xFF283642.toInt()))
+        }
+        setOnClickListener { onClick(this) }
+    }
+
+    private fun doorButton(l: Device, count: Int): TextView {
+        val label = Door.label(l, count)
+        var armedAt = 0L
+        return button(label) { b ->
+            if (doorBusy) return@button
+            val now = SystemClock.uptimeMillis()
+            if (now - armedAt > Door.ARM_MS) {
+                armedAt = now
+                b.text = Door.CONFIRM
+                camUntil = maxOf(camUntil, System.currentTimeMillis() + Door.ARM_MS + 1000)
+                b.postDelayed({ if (armedAt == now) { armedAt = 0L; b.text = label } }, Door.ARM_MS)
+                return@button
+            }
+            armedAt = 0L
+            b.text = label
+            openDoor(l)
+        }
+    }
+
+    private fun openDoor(l: Device) {
+        if (bellTest) { say("Test: Die Tür bleibt zu."); return }
+        doorBusy = true
+        say("Öffnen wird gesendet …")
+        doorJob?.cancel()
+        doorJob = scope.launch {
+            val txt = Door.open(prefs, l)
+            doorBusy = false
+            say(txt)
+            if (txt.startsWith("Fehler")) return@launch
+            camUntil = maxOf(camUntil, System.currentTimeMillis() + 20_000)
+            // Tuersensor des Schlosses (3 = offen): zeigt, ob wirklich jemand hereingekommen ist
+            while (true) {
+                delay(1500)
+                val d = runCatching { Api(prefs.url, prefs.token).devices().firstOrNull { it.id == l.id } }.getOrNull() ?: continue
+                if (d.status.optInt("door") == 3) {
+                    say("Tür ist offen")
+                    camUntil = minOf(camUntil, System.currentTimeMillis() + 8_000)
+                    return@launch
+                }
+            }
+        }
+    }
+
+    private fun say(text: String) {
+        doorText?.apply {
+            this.text = text
+            setTextColor(if (text.startsWith("Fehler")) 0xFFF85149.toInt() else 0xFF4CC38A.toInt())
+            visibility = View.VISIBLE
         }
     }
 
