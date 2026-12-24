@@ -114,8 +114,13 @@ inline void updPrep() {}
 #elif defined(DEV_TUER) && defined(DEV_MUSIK)
 // Musik-Fernbedienung 7" Sunton ESP32-8048S070 (wie Tuerspion gebaut, DEV_TUER + DEV_MUSIK) – Serial = UART0
 #define DEV_PREFIX  "pagurus-musik"
+#ifdef MUSIK_CYD                         // kleines CYD: Sunton ESP32-2432S028R (ESP32, 320x240, XPT2046)
+#define DEV_MODEL   "PAGURUS-MUSIK-2432S028"
+#define DEV_VARIANT "pagurus-musik-2432s028"
+#else
 #define DEV_MODEL   "PAGURUS-MUSIK-8048S070"
 #define DEV_VARIANT "pagurus-musik-8048s070"
+#endif
 #define DEV_APP     "MusicRemote"
 #define DEF_BEEP    false
 #define TUER_COMP   "musik:0"

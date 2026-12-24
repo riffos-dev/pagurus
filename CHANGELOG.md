@@ -1,5 +1,12 @@
 # Änderungen
 
+## RiffOS Musik-Fernbedienung fürs kleine CYD (BETA)
+- Neu `pagurus-musik-2432s028`: die Musik-Fernbedienung auf dem Sunton ESP32-2432S028R (2,8", 320×240, ESP32 ohne PSRAM).
+  Gleiche Cloud-Anbindung wie das 7"-Display: Ziel wählen, Cover, Titel, Suchlauf, Lautstärke, Favoriten, Radio,
+  Bibliothek, Suche und Warteschlange. Listen kommen in Seiten zu 60 Einträgen und ohne Bilder.
+- Panel (ILI9341/ST7789) und Touch (XPT2046/CST820) werden erkannt, der Touch lässt sich am Gerät einstellen.
+- Kommt mit dem nächsten RiffOS-Release in die Updates; bis dahin wird sie per USB aufgespielt.
+
 ## TV-Apps 1.5.0 (BETA)
 - Beide TV-Apps (Anzeige und Licht & Rollos): neuer Reiter „Klima“ wie in der Cloud. Je Anlage Ein/Aus, Solltemperatur
   mit −/+, Betriebsart, Raum- und Außentemperatur, Leistung und Verbrauch heute. „Mehr“ öffnet Lüfter, Swing, Eco, Turbo,

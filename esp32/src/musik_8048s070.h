@@ -7,11 +7,22 @@
 //   light:0   Beleuchtung des Displays: output, brightness (Cloud kann an/aus/dimmen)
 //   musik:0   Status: Bildschirm, Cloud/Tafel, Ziel, was laeuft
 //   Ereignis  motion:0 motion / no_motion (Bewegungsmelder an IO17/IO18, MQTT-Topic oder Musik.Motion)
+// MUSIK_CYD: dieselbe Fernbedienung auf dem kleinen CYD (ESP32-2432S028R, 320x240) – Anzeige in src/musik/cyd_*.cpp.
 // Daten kommen von der Pagurus Cloud ueber eine Wandtafel (musik.py), siehe src/musik/musik_net.cpp.
 #pragma once
 #include "musik/musik.h"
 #include <esp_wifi.h>
 #include <esp_heap_caps.h>
+
+#ifdef MUSIK_CYD                 // freie Pins fuer den Bewegungsmelder
+#define M_PIR_A 22
+#define M_PIR_B 35
+#define M_PIR_C 35
+#else
+#define M_PIR_A 17
+#define M_PIR_B 18
+#define M_PIR_C 18
+#endif
 
 #define AC_METHODS "Musik.GetStatus", "Musik.GetConfig", "Musik.SetConfig", "Musik.Wake", "Musik.Motion", \
                    "Musik.Refresh", "Light.GetStatus", "Light.Set", "Light.Toggle",
@@ -56,6 +67,11 @@ void tuerLoadCfg() {
   gc.tMirX = p.getBool("tMirX", false);
   gc.tMirY = p.getBool("tMirY", false);
   gc.pclkMhz = p.getInt("pclk", 14);
+#ifdef MUSIK_CYD
+  tc.panel = p.getInt("panel", d.panel); tc.invert = p.getBool("inv", d.invert); tc.rgb = p.getBool("rgb", d.rgb);
+  tc.blPin = p.getInt("blPin", d.blPin);
+  tc.tx0 = p.getInt("tx0", d.tx0); tc.tx1 = p.getInt("tx1", d.tx1); tc.ty0 = p.getInt("ty0", d.ty0); tc.ty1 = p.getInt("ty1", d.ty1);
+#endif
   p.end();
 }
 
@@ -68,6 +84,10 @@ void tuerSaveCfg() {
   p.putInt("pirPin", tc.pirPin); p.putBool("pirInv", tc.pirInv); p.putString("mTopic", tc.motionTopic);
   p.putBool("rot180", gc.rot180); p.putBool("tSwap", gc.tSwap); p.putBool("tMirX", gc.tMirX); p.putBool("tMirY", gc.tMirY);
   p.putInt("pclk", gc.pclkMhz);
+#ifdef MUSIK_CYD
+  p.putInt("panel", tc.panel); p.putBool("inv", tc.invert); p.putBool("rgb", tc.rgb); p.putInt("blPin", tc.blPin);
+  p.putInt("tx0", tc.tx0); p.putInt("tx1", tc.tx1); p.putInt("ty0", tc.ty0); p.putInt("ty1", tc.ty1);
+#endif
   p.end();
 }
 
@@ -196,6 +216,10 @@ void tuerConfig(JsonObject o) {
   o["pir_pin"] = tc.pirPin; o["pir_inv"] = tc.pirInv; o["motion_topic"] = tc.motionTopic;
   o["rot180"] = gc.rot180; o["touch_swap"] = gc.tSwap; o["touch_mx"] = gc.tMirX; o["touch_my"] = gc.tMirY;
   o["pclk_mhz"] = gc.pclkMhz;
+#ifdef MUSIK_CYD
+  o["panel"] = tc.panel; o["invert"] = tc.invert; o["rgb"] = tc.rgb; o["bl_pin"] = tc.blPin;
+  JsonArray tr = o["touch_raw"].to<JsonArray>(); tr.add(tc.tx0); tr.add(tc.tx1); tr.add(tc.ty0); tr.add(tc.ty1);
+#endif
 }
 
 extern uint32_t rebootAt, mqNext;
@@ -227,12 +251,18 @@ String tuerSetConfig(JsonVariantConst c, bool& restart) {
   if (c["night_from"].is<const char*>()) { String v = c["night_from"].as<const char*>(); if (hhmmMin(v) < 0) err = "night_from HH:MM"; else tc.nightFrom = v; }
   if (c["night_to"].is<const char*>()) { String v = c["night_to"].as<const char*>(); if (hhmmMin(v) < 0) err = "night_to HH:MM"; else tc.nightTo = v; }
   num("on_s", tc.onSec, 10, 86400, err); num("dim_s", tc.dimSec, 0, 86400, err);
-  if (c["pir_pin"].is<int>()) { int v = c["pir_pin"]; if (v != -1 && v != 17 && v != 18) err = "pir_pin -1, 17 oder 18"; else tc.pirPin = v; }
+  if (c["pir_pin"].is<int>()) { int v = c["pir_pin"]; if (v != -1 && v != M_PIR_A && v != M_PIR_B && v != M_PIR_C) err = "pir_pin nicht frei"; else tc.pirPin = v; }
   if (flag("pir_inv", tc.pirInv)) tst.pirPinActive = -2;
   topic |= str("motion_topic", tc.motionTopic, 128);
   restart |= flag("rot180", gc.rot180);
   flag("touch_swap", gc.tSwap); flag("touch_mx", gc.tMirX); flag("touch_my", gc.tMirY);
   restart |= num("pclk_mhz", gc.pclkMhz, 8, 20, err);
+#ifdef MUSIK_CYD
+  restart |= num("panel", tc.panel, 0, 2, err); restart |= flag("invert", tc.invert); restart |= flag("rgb", tc.rgb);
+  if (c["bl_pin"].is<int>()) { int v = c["bl_pin"]; if (v && v != 21 && v != 27) err = "bl_pin 0, 21 oder 27"; else if (v != tc.blPin) { tc.blPin = v; restart = true; } }
+  JsonVariantConst tr = c["touch_raw"];
+  if (tr.size() == 4) { tc.tx0 = tr[0]; tc.tx1 = tr[1]; tc.ty0 = tr[2]; tc.ty1 = tr[3]; }
+#endif
   if (err.length()) { tuerLoadCfg(); restart = false; return err; }
   tuerSaveCfg();
   if (net) tuerNetRefresh();
@@ -294,7 +324,12 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
 
 // Bildschirmfoto /screen.bmp (24 bit) – zum Pruefen aus der Ferne
 void tuerHandleShot() {
+#ifdef MUSIK_CYD
+  const int band = 24;
+  uint16_t* fb = (uint16_t*)malloc(G_W * band * 2);
+#else
   uint16_t* fb = gastScreenCopy();
+#endif
   if (!fb) { server.send(503, "text/plain", "kein Bild"); return; }
   const uint32_t row = G_W * 3, size = 54 + row * G_H;
   uint8_t h[54] = {'B', 'M'};
@@ -305,8 +340,14 @@ void tuerHandleShot() {
   server.sendContent((const char*)h, 54);
   uint8_t* line = (uint8_t*)malloc(row);
   for (int y = 0; y < G_H && line; y++) {
+#ifdef MUSIK_CYD
+    if (y % band == 0) cydShotBand(fb, y, band);
+    const uint16_t* src = fb + (y % band) * G_W;
+#else
+    const uint16_t* src = fb + y * G_W;
+#endif
     for (int x = 0; x < G_W; x++) {
-      uint16_t c = fb[y * G_W + x];
+      uint16_t c = src[x];
       uint8_t r = (c >> 11) & 0x1F, g = (c >> 5) & 0x3F, b = c & 0x1F;
       line[x * 3] = (b << 3) | (b >> 2); line[x * 3 + 1] = (g << 2) | (g >> 4); line[x * 3 + 2] = (r << 3) | (r >> 2);
     }

@@ -60,7 +60,11 @@
 #define LV_USE_USER_DATA 1
 #define LV_ENABLE_GC 0
 
+#ifdef MUSIK_CYD                        /* ESP32: IRAM ist mit WLAN schon knapp */
+#define LV_ATTRIBUTE_FAST_MEM
+#else
 #define LV_ATTRIBUTE_FAST_MEM IRAM_ATTR
+#endif
 #define LV_ATTRIBUTE_LARGE_CONST
 #define LV_EXPORT_CONST_INT(int_value) struct _silence_gcc_warning
 

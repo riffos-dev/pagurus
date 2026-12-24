@@ -8,9 +8,15 @@
 #include "../gast/gast.h"
 #include <vector>
 
+#ifdef MUSIK_CYD                 // kleines CYD 320x240, ESP32 ohne PSRAM: kleines Cover, Listen seitenweise ohne Bilder
+#define M_COVER 100
+#define M_THUMB 0
+#define M_LIST_MAX 60
+#else
 #define M_COVER 280              // grosses Cover (quadratisch)
 #define M_THUMB 56               // Cover in Listen
 #define M_LIST_MAX 120           // so viele Listeneintraege haelt die Anzeige (2 Seiten der Cloud)
+#endif
 
 // ---------------- Einstellungen (NVS "musik") ----------------
 struct TuerCfg {
@@ -24,6 +30,12 @@ struct TuerCfg {
   int pirPin = -1; bool pirInv = false;
   String motionTopic;
   bool sdCache = true;                              // Cover auf der SD-Karte zwischenspeichern
+#ifdef MUSIK_CYD
+  int panel = 0;                                    // 0 = erkennen, 1 = ILI9341, 2 = ST7789
+  bool invert = false, rgb = false;                 // Farben umkehren / Rot und Blau tauschen
+  int blPin = 0;                                    // Beleuchtung: 0 = selbst waehlen, 21 oder 27
+  int tx0 = 200, tx1 = 3700, ty0 = 240, ty1 = 3800; // Touch-Rohwerte an den Bildraendern (5x auf die Uhr -> Touch)
+#endif
 };
 extern TuerCfg tc;
 
@@ -72,6 +84,12 @@ void musikThumbsWanted(int first, int count);        // diese Listenzeilen sind 
 // Anzeige (musik_ui.cpp, laeuft im LVGL-Task bzw. unter gastUiLock())
 void musikUiCover(uint16_t* px, int w, int h, const String& key);   // grosses Cover (mit gastUiLock aufrufen)
 void musikUiThumb(int row, uint16_t* px, const String& key);        // Cover einer Listenzeile (mit gastUiLock)
+
+#ifdef MUSIK_CYD
+void cydShotBand(uint16_t* out, int y, int h);      // Bildschirmfoto streifenweise (G_W x h Punkte)
+bool cydTouchRaw(int& x, int& y);                   // Rohwerte der letzten Beruehrung, true = gerade gedrueckt
+void tuerSaveCfg();
+#endif
 
 // Kern (musik_8048s070.h)
 void tuerWakeUi();
