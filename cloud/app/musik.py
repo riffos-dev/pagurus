@@ -1430,6 +1430,15 @@ def _watch_denon(tid, p):
     fp = _fp(m)
     age = time.time() - p.get("ts", p["t0"])        # seit dem Start dieses Streams (ohne Suchlauf-Versatz)
     played_all = time.time() - p["t0"] - p["paused"]
+    av, online, _ = _dev_status(tid)
+    if age > 20 and online and (not av.get("output") or av.get("input") not in (None, "NET")):
+        # Receiver aus oder auf einem anderen Eingang (z. B. TV): Schluss machen. Sonst holt der naechste play_stream den
+        # Receiver am Titelende vom Fernseher weg – auch HEOS selbst, wenn es danach das vorherige Radio fortsetzt.
+        p["mode"] = None
+        if st == "play" and not d.get("net_as"):     # BT/USB laufen selbst ueber HEOS -> nicht anhalten
+            _stop(tid)
+        bump()
+        return
     if st == "play":
         if p["fp"] is None and age > 1.5:
             p["fp"] = fp                        # das spielt jetzt – unser Titel bzw. Sender

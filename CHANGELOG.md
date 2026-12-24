@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Cloud 1.126.1 (BETA)
+- Behoben: Lief am Denon-/Marantz-Receiver noch eine Titelliste, holte die Cloud ihn am Titelende vom Fernseher zurück auf
+  HEOS. Wird der Receiver auf einen anderen Eingang gestellt oder ausgeschaltet, endet die Wiedergabe jetzt.
+
 ## Pagurus Cloud 1.126.0 (BETA)
 - Radio: Unter dem Sender steht jetzt der laufende Titel mit Interpret. Er kommt aus dem Stream selbst, auf allen Zielen
   (Google Cast, Denon, Netzwerkplayer, Tablets).
