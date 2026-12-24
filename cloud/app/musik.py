@@ -599,6 +599,64 @@ def _pause(tid, on):
     bump()
 
 
+# ======================= Feine Lautstaerke am Google-TV-Streamer =======================
+# Der Streamer kennt nur wenige Stufen (meist 15, also rund 7 %). Dazwischen senkt die Cloud die Lautstaerke des
+# eigenen Cast-Streams ab: Stufe aufgerundet, Rest als Daempfung nach der ueblichen Android-Kennlinie.
+FINE_STEP = 2
+_fine = {}                     # ip -> (Prozent, Stufe), zuletzt so eingestellt
+
+
+def _curve_db(pct):
+    """Daempfung in dB der Android-Standardkennlinie fuer Medien (Prozent der Stufen)."""
+    pts = ((0, -64.0), (1, -58.0), (20, -40.0), (60, -17.0), (100, 0.0))
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if pct <= x1:
+            return y0 + (y1 - y0) * (pct - x0) / (x1 - x0)
+    return 0.0
+
+
+def _fine_split(pct, mx):
+    """Prozent -> (Stufe, Stream-Lautstaerke in %)."""
+    pct = max(0, min(100, int(pct)))
+    lvl = -(-pct * mx // 100)
+    return lvl, 100 if not lvl else max(1, round(100 * 10 ** ((_curve_db(pct) - _curve_db(lvl * 100 / mx)) / 20)))
+
+
+def _fine_ok(c):
+    return bool(c.get("ours")) and c.get("vctl") == "fixed"
+
+
+def _atv_vol(ip):
+    """(angezeigte Prozent, Stufen, stumm) oder None."""
+    v = atv.volume_info(ip) or {}
+    if not v.get("max"):
+        return None
+    lvl, mx = int(v.get("level") or 0), int(v["max"])
+    f = _fine.get(ip)
+    if f and (f[1] == lvl or atv.busy(ip)):
+        return f[0], mx, bool(v.get("muted"))
+    return round(lvl * 100 / mx), mx, bool(v.get("muted"))
+
+
+def _set_fine(ip, pct):
+    cur = _atv_vol(ip)
+    if not cur or not _fine_ok(cast.status(ip)):
+        _fine.pop(ip, None)
+        return atv.set_volume(ip, pct)
+    mx = cur[1]
+    pct = max(0, min(100, int(pct)))
+    lvl, stream = _fine_split(pct, mx)
+    have = int((atv.volume_info(ip) or {}).get("level") or 0)
+    _fine[ip] = (pct, lvl)
+    if lvl == have and not atv.busy(ip):
+        cast.volume(ip, stream)
+    elif lvl > have:                       # erst den Stream senken, dann die Stufe hoch: kein lauter Sprung
+        cast.volume(ip, stream)
+        atv.set_volume(ip, lvl * 100 / mx)
+    else:
+        atv.set_volume(ip, lvl * 100 / mx, lambda: cast.volume(ip, stream))
+
+
 # ======================= Zustand fuer die Anzeige =======================
 def now(tid):
     """Was auf dem Ziel laeuft: {power, vol, vmax, mute, input, inputs, state, src, t, a, al, cover, d, pos, i, n}"""
@@ -642,12 +700,13 @@ def now(tid):
             o["err"] = str(e)[:120]
         c = cast.status(ip)
         o.update(online=c.get("ok", False), power=True, vol=c.get("vol"), vmax=100, mute=bool(c.get("mute")),
-                 input="", inputs=[], step=5)
+                 input="", inputs=[], step=2)
         if _atv(ip):
-            v = atv.volume_info(ip) or {}
-            if v.get("max"):
-                o.update(vol=round(int(v.get("level") or 0) * 100 / int(v["max"])), mute=bool(v.get("muted")),
-                         step=max(1, round(100 / int(v["max"]))))
+            v = _atv_vol(ip)
+            if v:
+                fine = _fine_ok(c)
+                o.update(vol=v[0] if fine else round(int((atv.volume_info(ip) or {}).get("level") or 0) * 100 / v[1]),
+                         mute=v[2], step=FINE_STEP if fine else max(1, round(100 / v[1])))
         o["state"] = {"PLAYING": "play", "BUFFERING": "play", "PAUSED": "pause"}.get(c.get("state"), "stop") \
             if c.get("ours") else "stop"
         if p["mode"] == "queue" and p["queue"]:
@@ -676,7 +735,7 @@ def now(tid):
     elif tid.startswith("tafel-"):
         r = TAB.get(tid) or {}
         o.update(online=time.time() - r.get("at", 0) < 90, power=True, vol=r.get("vol"), vmax=_tab_max(tid), mute=False,
-                 input="", inputs=[], step=5, bt=r.get("bt") or "")
+                 input="", inputs=[], step=2, bt=r.get("bt") or "")
         s0 = r.get("state") or "aus"
         o["state"] = {"laeuft": "play", "verbindet": "play", "pause": "pause", "fehler": "stop", "ende": "stop"}.get(s0, "stop")
         if r.get("err") and s0 == "fehler":
@@ -773,7 +832,9 @@ def act(pnl, a, v=None, extra=None, tid=None):
             ip = cast_ip(tid)
             if _atv(ip) and a in ("vol", "step", "mute"):
                 if a == "vol":
-                    atv.set_volume(ip, int(v))
+                    _set_fine(ip, int(v))
+                elif a == "step" and _fine_ok(cast.status(ip)) and _atv_vol(ip):
+                    _set_fine(ip, _atv_vol(ip)[0] + (FINE_STEP if int(v) > 0 else -FINE_STEP))
                 elif a == "step":
                     atv.key(ip, "VOLUME_UP" if int(v) > 0 else "VOLUME_DOWN")
                 else:
@@ -784,7 +845,7 @@ def act(pnl, a, v=None, extra=None, tid=None):
                 cast.volume(ip, int(v))
             elif a == "step":
                 cur = cast.status(ip).get("vol")
-                cast.volume(ip, max(0, min(100, int(cur if cur is not None else 30) + (5 if int(v) > 0 else -5))))
+                cast.volume(ip, max(0, min(100, int(cur if cur is not None else 30) + (2 if int(v) > 0 else -2))))
             elif a == "mute":
                 cast.volume(ip, muted=bool(int(v)) if str(v).isdigit() else bool(v))
             elif a == "power" and not v:
@@ -796,7 +857,7 @@ def act(pnl, a, v=None, extra=None, tid=None):
             if a == "vol":
                 r["vol"] = max(0, min(top, int(v)))
             elif a == "step":
-                r["vol"] = max(0, min(top, int(r.get("vol") or 50) + (5 if int(v) > 0 else -5)))
+                r["vol"] = max(0, min(top, int(r["vol"] if r.get("vol") is not None else 50) + (2 if int(v) > 0 else -2)))
             else:
                 return bump()
             _tab_cmd(tid, {"a": "vol", "v": r["vol"]})

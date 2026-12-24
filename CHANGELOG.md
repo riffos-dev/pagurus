@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.125.1 (BETA)
+- Musik: Lautstärke in 2er-Schritten statt 5 bzw. 7 (Google Cast und Tablets). Der Google-TV-Streamer kennt selbst nur
+  15 Stufen; dazwischen senkt die Cloud die Lautstärke des laufenden Streams ab. Spielt dort eine andere App, bleibt es
+  bei den Stufen des Geräts.
+
 ## RiffOS Musik-Fernbedienung fürs kleine CYD (BETA)
 - Neu `pagurus-musik-2432s028`: die Musik-Fernbedienung auf dem Sunton ESP32-2432S028R (2,8", 320×240, ESP32 ohne PSRAM).
   Gleiche Cloud-Anbindung wie das 7"-Display: Ziel wählen, Cover, Titel, Suchlauf, Lautstärke, Favoriten, Radio,

@@ -126,12 +126,15 @@ def key(ip, k):
     _key(connect(ip), k)
 
 
+_after = {}
 _want = {}                   # ip -> gewuenschte Lautstaerke (Prozent), arbeitet ein Hintergrund-Thread ab
 
 
-def set_volume(ip, pct):
-    """Prozent merken und im Hintergrund einstellen (kehrt sofort zurueck, nur der letzte Wunsch zaehlt)."""
+def set_volume(ip, pct, after=None):
+    """Prozent merken und im Hintergrund einstellen (kehrt sofort zurueck, nur der letzte Wunsch zaehlt).
+    after() laeuft, wenn der Stand erreicht ist."""
     connect(ip)
+    _after[ip] = after
     first = ip not in _want
     _want[ip] = max(0, min(100, int(pct)))
     if first:
@@ -145,6 +148,9 @@ def _vol_worker(ip):
             _set_volume(ip, pct)
             if _want.get(ip) == pct:
                 _want.pop(ip, None)
+                fn = _after.pop(ip, None)
+                if fn:
+                    fn()
     except Exception as e:
         _want.pop(ip, None)
         print("ATV Lautstaerke:", ip, e, flush=True)
@@ -166,6 +172,10 @@ def _set_volume(ip, pct):
         t = time.time()
         while time.time() - t < 0.6 and int((r.volume_info or {}).get("level") or 0) == cur:
             time.sleep(0.03)
+
+
+def busy(ip):
+    return ip in _want
 
 
 def status(ip):
