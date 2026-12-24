@@ -95,7 +95,7 @@ function render(){const g=S['musik:0']||{},s=g.screen||{},m=g.motion||{},c=g.clo
  $('ui').style.display=u.available_updates&&u.available_updates.stable?'':'none'}
 async function load(){try{S=await rpc('Shelly.GetStatus');render()}catch(e){}}
 async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'RiffOS Musik';
- if(i.variant.includes('2432')){$('b_pp').innerHTML='<option value="-1">keiner</option><option value="22">IO22</option><option value="35">IO35 (nur Eingang)</option>';for(const x of ['c_sd','b_pc'])$(x).parentNode.style.display=x=='c_sd'?'none':'';$('b_pc').style.display='none';$('b_pc').previousElementSibling.style.display='none'}
+ if(i.variant.includes('2432')){$('b_pp').innerHTML='<option value="-1">keiner</option><option value="22">IO22</option><option value="35">IO35 (nur Eingang)</option>';$('b_pc').style.display='none';$('b_pc').previousElementSibling.style.display='none'}
  $('u_fl').textContent=`Firmware-Datei hochladen (${i.variant}.bin)`;const g=C['musik:0'];
  $('c_u').value=g.cloud||'';$('c_k').value=g.key||'-';$('c_sd').checked=g.sd_cache;
  $('b_mo').value=g.mode;$('b_br').value=g.bright;$('b_di').value=g.dim;$('b_nb').value=g.night_bright;$('b_nf').value=g.night_from;$('b_nt').value=g.night_to;$('b_on').value=g.on_s;$('b_ds').value=g.dim_s;

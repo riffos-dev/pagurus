@@ -19,4 +19,8 @@
 #define C_CT_SDA   33            // Variante mit kapazitivem Touch CST820 (2432S028C/2432S024C)
 #define C_CT_SCL   32
 #define C_CT_RST   25
+#define G_PIN_SD_CS   5          // SD-Karte (VSPI)
+#define G_PIN_SD_SCK  18
+#define G_PIN_SD_MISO 19
+#define G_PIN_SD_MOSI 23
 #define G_PIR_DEF  -1            // frei: 22, 35 (35 nur Eingang)

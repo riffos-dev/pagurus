@@ -578,7 +578,8 @@ static void renderInfo() {
              "\nMQTT " + (gs.mqUp ? "verbunden" : "getrennt") + "   Ziele " + String((int)d.targets.size()) +
              "   Navidrome " + (d.nd ? "ja" : "nein") +
              "\nCloud: " + (d.ok ? "verbunden" + (d.panel.length() ? " · „" + d.panel + "“" : String("")) : (d.err.length() ? d.err : String("–"))) +
-             "\nCover: " + (d.coverErr.length() ? d.coverErr : String(d.coverMs) + " ms") +
+             "\nCover: " + (d.coverErr.length() ? d.coverErr : String(d.coverMs) + " ms" + (d.coverSd ? " (SD)" : "")) +
+             "   SD-Karte: " + (gs.sdOk ? String(gs.sdMb) + " MB" : String("keine")) +
              "\nSpeicher frei: " + String(ESP.getFreeHeap() / 1024) + " KB, kleinster Stand " + String(ESP.getMinFreeHeap() / 1024) + " KB";
   tuerDataUnlock();
   setText(lInfo, s);
@@ -625,7 +626,7 @@ static void buildTop() {
   lv_obj_add_event_cb(ck, onClock, LV_EVENT_CLICKED, nullptr);
   lClock = label(ck, &c_b16, FG, 0, 7, 54);
   lv_obj_set_style_text_align(lClock, LV_TEXT_ALIGN_RIGHT, 0);
-  static const char* names[5] = {I_PLAY, I_STAR, I_RADIO, I_CD, I_LIST};
+  static const char* names[5] = {I_MUSIC, I_STAR, I_RADIO, I_CD, I_LIST};
   for (int i = 0; i < 5; i++)
     nav[i] = button(scr, names[i], 2 + i * 64, NAV_Y + 1, 60, 38, onNav, i ? CARD : BLUE, &c_b16, (void*)(intptr_t)i);
 }

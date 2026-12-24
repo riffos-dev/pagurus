@@ -19,6 +19,7 @@ Ziele
 
 Navidrome (Subsonic-API, Token-Anmeldung): Einstellung musik {nd_url, nd_user, nd_pass}. Titel werden als MP3
 (320 kbit/s, Navidrome wandelt FLAC um) gestreamt, das koennen HEOS und die Tablets sicher.
+Radio: Senderlogo als Cover, der laufende Titel kommt aus dem Stream (icy.py).
 Cover: /wd/<tok>/musik/cover.jpg – von der Cloud verkleinert (Baseline-JPEG fuer den Dekoder im ESP32).
 """
 import hashlib
@@ -39,6 +40,7 @@ import urllib.request
 import atv
 import cast
 import dlna
+import icy
 from core import q, set_setting, setting
 
 ENABLED = os.environ.get("MUSIK", "1").strip().lower() not in ("0", "false", "no", "off", "aus")
@@ -530,10 +532,53 @@ def play_queue(tid, songs, start=0, shuffle=False):
 def play_radio(tid, sender):
     with _lock:
         p = _pl(tid)
-        p.update(mode="radio", queue=[], i=0, radio=sender, t0=time.time(), seen_play=False, fp=None, err="",
+        p.update(mode="radio", queue=[], i=0, radio=sender, t0=time.time(), ts=time.time(), seen_play=False, fp=None, err="",
                  paused_at=0, paused=0.0)
         _play_url(tid, sender["u"], sender.get("n") or "Radio", False, {"t": sender.get("n") or "Radio", "img": sender.get("i") or ""})
     bump()
+
+
+def _station(tid, lst=None):
+    """Sender, der auf dem Ziel laeuft – auch wenn die Cloud ihn nicht (mehr) als eigenen fuehrt (Neustart, am Tablet
+    gestartet): an der Adresse erkannt. None = kein bekannter Sender."""
+    import radio
+    p = _pl(tid)
+    if p["mode"] == "radio" and p["radio"]:
+        return p["radio"]
+    if p["mode"]:
+        return None
+    if tid.startswith("cast-"):
+        c = cast.status(cast_ip(tid))
+        u = c.get("url") if c.get("ours") else ""
+    elif tid.startswith("tafel-"):
+        r = TAB.get(tid) or {}
+        u = r.get("url") if r.get("state") in ("laeuft", "verbindet", "pause") else ""
+    else:
+        u = ""
+    return next((x for x in (lst or []) + radio.common() if x["u"] == u), None) if u else None
+
+
+def _radio_step(tid, n, pnl):
+    """Weiter/Zurueck beim Radio: naechster bzw. voriger Sender der Liste, am Ende wieder von vorn."""
+    import radio
+    lists = [radio_list(pnl)]
+    if tid.startswith("tafel-"):
+        try:
+            lists.append(radio.sender(radio._panel(int(tid[6:]))[1]))
+        except (LookupError, ValueError):
+            pass
+    s = _station(tid, [x for y in lists for x in y])
+    if not s:
+        return False
+    for lst in lists:                       # die Liste nehmen, in der der Sender steht
+        i = next((k for k, x in enumerate(lst) if x["u"] == s["u"]), None)
+        if i is not None:
+            play_radio(tid, lst[(i + n) % len(lst)])
+            return True
+    if not lists[0]:
+        return False
+    play_radio(tid, lists[0][0 if n > 0 else -1])
+    return True
 
 
 def _step(tid, n):
@@ -718,7 +763,11 @@ def now(tid):
         elif c.get("app") and not c.get("ours"):
             o.update(src=c["app"], t=c["app"], state="input")
         elif c.get("ours") and c.get("title"):
-            o.update(src="Cast", t=c["title"], a=c.get("artist") or "", cover=_img_key(c.get("image") or ""))
+            s = _station(tid)                # z. B. nach einem Neustart der Cloud: unser Sender laeuft noch
+            if s:
+                o.update(src="Radio", t=s.get("n") or "Radio", cover=_img_key(s.get("i") or ""))
+            else:
+                o.update(src="Cast", t=c["title"], a=c.get("artist") or "", cover=_img_key(c.get("image") or ""))
     elif tid.startswith("upnp-"):
         c = _up_status(upnp_ip(tid))
         o.update(online=c.get("ok", False), power=True, vol=c.get("vol"), vmax=100, mute=bool(c.get("mute")),
@@ -756,6 +805,9 @@ def now(tid):
         o["pos"] = max(0, int(ref - p["t0"] - p["paused"]))
         if o["d"]:
             o["pos"] = min(o["pos"], o["d"])
+    if o["src"] == "Radio" and o["state"] == "play":          # laufender Titel aus dem Stream
+        u = (_station(tid) or {}).get("u") or (TAB.get(tid) or {}).get("url")
+        o["a"] = icy.title(u) or o["a"]
     if p["err"]:
         o["err"] = p["err"]
     return o
@@ -883,7 +935,8 @@ def act(pnl, a, v=None, extra=None, tid=None):
         _stop(tid)
         return bump()
     if a in ("next", "prev"):
-        if _step(tid, 1 if a == "next" else -1):
+        n = 1 if a == "next" else -1
+        if _step(tid, n) or _radio_step(tid, n, pnl):
             return
         if isd:
             dn.set_av(tid, {"heos": a})
@@ -1284,6 +1337,11 @@ def cover(key, size):
         raw = r.read(4 * 1024 * 1024)
     from PIL import Image
     im = Image.open(io.BytesIO(raw))
+    if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:      # Senderlogos: durchsichtig -> schwarz
+        im = im.convert("RGBA")
+        bg = Image.new("RGBA", im.size, (0, 0, 0, 255))
+        bg.alpha_composite(im)
+        im = bg
     im = im.convert("RGB")
     w, h = im.size
     s = min(w, h)                                       # quadratisch zuschneiden (Senderlogos mittig)
