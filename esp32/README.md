@@ -453,7 +453,7 @@ Bildschirmfoto. Schriften neu erzeugen: `musik_assets/make_fonts.py`.
 
 Dieselbe Fernbedienung für das Sunton ESP32-2432S028R (ESP32, 4 MB Flash, kein PSRAM, 320×240): gleiche Cloud-Anbindung,
 gleiche Einstellungen, eigene Oberfläche (`src/musik/cyd_ui.cpp`, `cyd_hw.cpp`). Unterschiede: Cover 100 px, Listen ohne
-Bilder und in Seiten zu 60 Einträgen, keine SD-Karte. Panel (ILI9341/ST7789) und Touch (XPT2046, CST820) werden erkannt.
+Bilder und in Seiten zu 60 Einträgen. Panel (ILI9341/ST7789) und Touch (XPT2046, CST820) werden erkannt.
 Stimmen Farben nicht: `Musik.SetConfig` mit `invert` bzw. `rgb`; `panel` 0 = erkennen, 1 = ILI9341, 2 = ST7789; `bl_pin` 0/21/27.
 Touch einstellen: 5× auf die Uhr tippen → „Touch“ → zwei Kreuze antippen.
 microSD-Karte (FAT32, bis 32 GB; vor dem Einschalten einstecken): Cover und Senderlogos werden darauf gespeichert.
