@@ -7,6 +7,9 @@
 #include <vector>
 #include <time.h>
 
+#ifdef MUSIK_CYD
+#include "../musik/cyd_board.h"      // kleines CYD 320x240 (Musik-Fernbedienung)
+#else
 // ---------------- Board: Sunton ESP32-8048S070 (C = kapazitiver Touch GT911) ----------------
 #define G_W 800
 #define G_H 480
@@ -23,6 +26,7 @@
 #define G_PIN_SD_SCK 12
 #define G_PIN_SD_MISO 13
 #define G_PIR_DEF    17           // Stecker P4/P5: IO18, IO17, 3,3 V, GND
+#endif
 
 // ---------------- Einstellungen (NVS "gast") ----------------
 struct GastCfg {

@@ -37,6 +37,10 @@ FONTS = [   # Name, Gewicht, Groesse, Zeichen, Symbole
     ("m_b28", 700, 28, TEXT, True),          # Titel
     ("m_i40", 700, 40, "0x20", True),        # Bedien-Symbole
     ("m_i64", 700, 64, "0x20", True),        # grosse Symbole (Play/Pause, kein Cover)
+    ("c_r14", 400, 14, TEXT, True),          # kleines Display (CYD 320x240): Listen, Hinweise
+    ("c_b16", 700, 16, TEXT, True),          # Knoepfe, Listen-Titel
+    ("c_b19", 700, 19, TEXT, True),          # Titel
+    ("c_i28", 700, 28, "0x20", True),        # Bedien-Symbole
 ]
 
 

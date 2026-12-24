@@ -449,6 +449,15 @@ Aufspielen wie beim Türspion (`pagurus-musik-8048s070-factory.bin` ab `0x0`, 46
 `pagurus-musik-xxxxxx` → `http://192.168.33.1`. 5× auf die Uhr tippen → Geräteinfo. `http://<IP>/screen.bmp` =
 Bildschirmfoto. Schriften neu erzeugen: `musik_assets/make_fonts.py`.
 
+### Kleines CYD 2,8" (`pagurus-musik-2432s028`, BETA)
+
+Dieselbe Fernbedienung für das Sunton ESP32-2432S028R (ESP32, 4 MB Flash, kein PSRAM, 320×240): gleiche Cloud-Anbindung,
+gleiche Einstellungen, eigene Oberfläche (`src/musik/cyd_ui.cpp`, `cyd_hw.cpp`). Unterschiede: Cover 100 px, Listen ohne
+Bilder und in Seiten zu 60 Einträgen, keine SD-Karte. Panel (ILI9341/ST7789) und Touch (XPT2046, CST820) werden erkannt.
+Stimmen Farben nicht: `Musik.SetConfig` mit `invert` bzw. `rgb`; `panel` 0 = erkennen, 1 = ILI9341, 2 = ST7789; `bl_pin` 0/21/27.
+Touch einstellen: 5× auf die Uhr tippen → „Touch“ → zwei Kreuze antippen.
+Aufspielen: `pagurus-musik-2432s028-factory.bin` ab `0x0` (Chip `esp32`, bei Bedarf BOOT halten).
+
 ## Sprechstelle Haustür (`pagurus-sprech-a1s`)
 
 Ai-Thinker **ESP32 Audio Kit** (Modul ESP32-A1S, Codec **ES8388**, zwei Mikrofone, 2 × 3-W-Verstärker NS4150).

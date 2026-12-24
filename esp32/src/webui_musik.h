@@ -48,7 +48,7 @@ label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}input,select
 <div class="g2"><div><label>Eingang</label><select id="b_pp"><option value="-1">keiner</option><option value="17">IO17 (Stecker P4/P5)</option><option value="18">IO18 (Stecker P4/P5)</option></select></div>
 <div><label>Signal</label><select id="b_pi"><option value="0">HIGH = Bewegung (PIR, z. B. AM312, HC-SR501)</option><option value="1">LOW = Bewegung</option></select></div></div>
 <label>oder/zusätzlich MQTT-Topic eines anderen Melders</label><input id="b_mt" placeholder="z. B. shellypresence-…/status/presencezone:200">
-<div class="l" style="margin-top:6px">PIR an P4/P5: 3,3 V, GND, Ausgang an IO17 oder IO18 (HC-SR501 braucht 5 V vom Stecker P1). Erkannt werden true/false, on/off, 1/0 und JSON mit motion, value oder presence. Die Cloud bekommt das Ereignis <code>motion:0</code> motion/no_motion.</div>
+<div class="l" style="margin-top:6px">PIR am 7"-Display an P4/P5: 3,3 V, GND, Ausgang an IO17 oder IO18 (HC-SR501 braucht 5 V vom Stecker P1). Erkannt werden true/false, on/off, 1/0 und JSON mit motion, value oder presence. Die Cloud bekommt das Ereignis <code>motion:0</code> motion/no_motion.</div>
 <div id="pirst" class="l" style="margin-top:6px"></div></div>
 <div class="card"><h2>Technik</h2>
 <div class="ck"><input type="checkbox" id="b_r1"><span>Bild um 180° drehen (Neustart)</span></div>
@@ -95,6 +95,7 @@ function render(){const g=S['musik:0']||{},s=g.screen||{},m=g.motion||{},c=g.clo
  $('ui').style.display=u.available_updates&&u.available_updates.stable?'':'none'}
 async function load(){try{S=await rpc('Shelly.GetStatus');render()}catch(e){}}
 async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'RiffOS Musik';
+ if(i.variant.includes('2432')){$('b_pp').innerHTML='<option value="-1">keiner</option><option value="22">IO22</option><option value="35">IO35 (nur Eingang)</option>';for(const x of ['c_sd','b_pc'])$(x).parentNode.style.display=x=='c_sd'?'none':'';$('b_pc').style.display='none';$('b_pc').previousElementSibling.style.display='none'}
  $('u_fl').textContent=`Firmware-Datei hochladen (${i.variant}.bin)`;const g=C['musik:0'];
  $('c_u').value=g.cloud||'';$('c_k').value=g.key||'-';$('c_sd').checked=g.sd_cache;
  $('b_mo').value=g.mode;$('b_br').value=g.bright;$('b_di').value=g.dim;$('b_nb').value=g.night_bright;$('b_nf').value=g.night_from;$('b_nt').value=g.night_to;$('b_on').value=g.on_s;$('b_ds').value=g.dim_s;

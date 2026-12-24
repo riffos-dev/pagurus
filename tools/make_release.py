@@ -76,6 +76,7 @@ ESP32 = {"tclac": ("pagurus-tclac-esp32", "esp32", "0x1000"),
          "gast_8048s070": ("pagurus-gast-8048s070", "esp32s3", "0x0", "16MB"),
          "tuer_8048s070": ("pagurus-tuer-8048s070", "esp32s3", "0x0", "16MB"),
          "musik_8048s070": ("pagurus-musik-8048s070", "esp32s3", "0x0", "16MB"),
+         "musik_2432s028": ("pagurus-musik-2432s028", "esp32", "0x1000"),
          "sprech_a1s": ("pagurus-sprech-a1s", "esp32", "0x1000"),
          "sat_s3": ("pagurus-sat-s3", "esp32s3", "0x0"),
          "ir_d1mini": ("pagurus-ir-d1mini", "esp8266", None)}   # ESP8266: firmware.bin ab 0x0 ist schon komplett

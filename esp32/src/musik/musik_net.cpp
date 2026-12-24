@@ -11,8 +11,10 @@
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <ArduinoJson.h>
+#ifndef MUSIK_CYD
 #include <SD.h>
 #include <SPI.h>
+#endif
 #include <esp_heap_caps.h>
 #include "../tuer/tjpgd.h"
 
@@ -131,6 +133,9 @@ void musikAct(const String& a, const String& v, int i, bool shuffle, bool numeri
 void musikList(const String& k, const String& id, const String& q, int off) {
   tuerDataLock();
   lK = k; lId = id; lQ = q; lOff = off; listGo = true; lNo = ++td.listNo;
+#ifdef MUSIK_CYD
+  td.items.clear(); td.items.shrink_to_fit();        // Speicher fuer die neue Seite frei machen
+#endif
   tuerDataUnlock();
   kick();
 }
@@ -182,7 +187,11 @@ static void doList(const String& k, const String& id, const String& q, int off, 
   tuerDataLock();
   if (no == td.listNo) {                       // inzwischen keine neuere Liste verlangt
     td.listErr = err;
+#ifdef MUSIK_CYD
+    td.listAppend = false;                     // kein Platz zum Anhaengen: jede Seite ersetzt die vorige
+#else
     td.listAppend = off > 0;
+#endif
     if (!td.listAppend) td.items.clear();
     if (ok) {
       td.listTitle = d["title"] | ""; td.listMsg = d["msg"] | ""; td.listTotal = d["total"] | 0; td.listOff = d["off"] | 0;
@@ -198,8 +207,17 @@ static void doList(const String& k, const String& id, const String& q, int off, 
 }
 
 // ======================= Cover =======================
+#ifdef MUSIK_CYD
+#define M_STACK_POLL 7168
+#define M_STACK_WORK 8192
+#define JPG_MAX (20 * 1024)
+#define POOL_SZ (11 * 1024)
+#else
+#define M_STACK_POLL 8192
+#define M_STACK_WORK 10240
 #define JPG_MAX (160 * 1024)
 #define POOL_SZ (16 * 1024)
+#endif
 static uint8_t* jpg = nullptr;
 static uint8_t* pool = nullptr;
 static uint16_t* cbuf[2] = {nullptr, nullptr}; static int cBack = 0;
@@ -207,7 +225,9 @@ static uint16_t* thumbBuf = nullptr;            // M_LIST_MAX Bilder M_THUMB×M_
 static String thumbKey[M_LIST_MAX];
 static uint32_t thumbList = 0;                  // Listen-Nr., zu der die Bilder gehoeren
 static bool sdOk = false;
+#ifndef MUSIK_CYD
 static SPIClass sdSpi(FSPI);
+#endif
 
 struct Dec { const uint8_t* src; size_t len, pos; uint16_t* out; int ow, oh; };
 static size_t decIn(JDEC* jd, uint8_t* buf, size_t n) {
@@ -255,6 +275,7 @@ static String sdPath(const String& key, int px) {
 // Cover holen (SD oder Cloud). Laenge oder 0 (err gesetzt).
 static size_t fetchCover(const String& key, int px, String& err, bool& fromSd) {
   fromSd = false;
+#ifndef MUSIK_CYD
   String path = sdPath(key, px);
   if (sdOk && tc.sdCache) {
     File f = SD.open(path, FILE_READ);
@@ -264,6 +285,7 @@ static size_t fetchCover(const String& key, int px, String& err, bool& fromSd) {
       f.close();
     }
   }
+#endif
   String url = tuerDoorUrl() + "/musik/cover.jpg?k=" + urlEnc(key) + "&s=" + px;
   WiFiClient cl; HTTPClient http;
   http.setConnectTimeout(3000); http.setTimeout(12000); http.useHTTP10(true);
@@ -287,10 +309,12 @@ static size_t fetchCover(const String& key, int px, String& err, bool& fromSd) {
   }
   http.end();
   if (got < 4 || jpg[0] != 0xFF || jpg[1] != 0xD8 || (len > 0 && (int)got != len)) { err = "kein JPEG"; return 0; }
+#ifndef MUSIK_CYD
   if (sdOk && tc.sdCache) {
     File f = SD.open(path, FILE_WRITE);
     if (f) { f.write(jpg, got); f.close(); }
   }
+#endif
   return got;
 }
 
@@ -308,6 +332,9 @@ static bool workCover() {
   uint32_t t0 = millis();
   String err; bool sd = false; int w = 0, h = 0;
   size_t n = fetchCover(want, M_COVER, err, sd);
+#ifdef MUSIK_CYD                                // nur ein Bildpuffer: altes Bild wegnehmen, bevor er ueberschrieben wird
+  if (n) { gastUiLock(); musikUiCover(nullptr, 0, 0, ""); gastUiUnlock(); }
+#endif
   bool ok = n && decode(n, cbuf[cBack], M_COVER, M_COVER, w, h, err);
   gastUiLock();
   bool still; tuerDataLock(); still = td.now.cover == want; tuerDataUnlock();
@@ -367,6 +394,7 @@ static void workLoop(void*) {
   }
 }
 
+#ifndef MUSIK_CYD
 static void sdBegin() {
   sdSpi.begin(G_PIN_SD_SCK, G_PIN_SD_MISO, G_PIN_SD_MOSI, G_PIN_SD_CS);
   sdOk = SD.begin(G_PIN_SD_CS, sdSpi, 20000000, "/sd", 4);
@@ -376,16 +404,24 @@ static void sdBegin() {
   }
   Serial.printf("[musik] SD: %s\n", sdOk ? "ok" : "keine Karte");
 }
+#endif
 
 void tuerNetBegin() {
   dMtx = xSemaphoreCreateRecursiveMutex();
+#ifdef MUSIK_CYD
+  jpg = (uint8_t*)malloc(JPG_MAX);
+  cbuf[0] = cbuf[1] = (uint16_t*)heap_caps_calloc(M_COVER * M_COVER, 2, MALLOC_CAP_8BIT);
+#else
   jpg = (uint8_t*)heap_caps_malloc(JPG_MAX, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   for (int i = 0; i < 2; i++) cbuf[i] = (uint16_t*)heap_caps_calloc(M_COVER * M_COVER, 2, MALLOC_CAP_SPIRAM);
   thumbBuf = (uint16_t*)heap_caps_calloc(M_LIST_MAX * M_THUMB * M_THUMB, 2, MALLOC_CAP_SPIRAM);
+#endif
   pool = (uint8_t*)heap_caps_malloc(POOL_SZ, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   if (!pool) pool = (uint8_t*)heap_caps_malloc(POOL_SZ, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!jpg || !pool || !cbuf[0] || !cbuf[1]) Serial.println("[musik] kein Speicher fuer Cover");
+#ifndef MUSIK_CYD
   sdBegin();
-  xTaskCreatePinnedToCore(pollTask, "musik-poll", 8192, nullptr, 2, nullptr, 0);
-  xTaskCreatePinnedToCore(workLoop, "musik-work", 10240, nullptr, 2, &workTask, 0);
+#endif
+  xTaskCreatePinnedToCore(pollTask, "musik-poll", M_STACK_POLL, nullptr, 2, nullptr, 0);
+  xTaskCreatePinnedToCore(workLoop, "musik-work", M_STACK_WORK, nullptr, 2, &workTask, 0);
 }
