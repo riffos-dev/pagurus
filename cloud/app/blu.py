@@ -171,6 +171,8 @@ def status(gw, key, st, live=True, names=None):
             new["battery"] = st["battery"]
         if st.get("rssi") is not None and fresh:
             new["rssi"] = st["rssi"]
+        if fresh:
+            _alive(dev, ts)
         if not new:
             return
     else:
@@ -214,6 +216,14 @@ def _ts(st):
     """Zeitpunkt des letzten Empfangs laut Gateway (Unix-Zeit) oder None."""
     v = st.get("last_updated_ts", st.get("last_update_ts"))
     return float(v) if isinstance(v, (int, float)) and v > 0 else None
+
+
+def _alive(dev, ts):
+    """Lebenszeichen eines BLU-Geraets: Gateways melden einen Messwert nur, wenn er sich aendert. Steht die Temperatur,
+    kaeme also stundenlang nichts und der Wert gaelte als zu alt (Raumregelung ohne Raumwert). Solange das Geraet
+    gehoert wird, gilt sein letzter Wert weiter."""
+    now = time.time()
+    q("UPDATE sensors SET ts=? WHERE dev=? AND ts<?", (min(ts or now, now), dev, min(ts or now, now)))
 
 
 def _via(dev):

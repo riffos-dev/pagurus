@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.126.2 (BETA)
+- Behoben: Die Raumregelung der Klimaanlagen verlor ihre Bluetooth-Raumfühler („Fühler-Wert zu alt“), wenn die Temperatur
+  länger als 30 Minuten gleich blieb, und regelte dann ohne Raumtemperatur. Solange der Fühler gehört wird, gilt sein
+  Wert jetzt weiter.
+- Behoben: Wer kurz nach einem Regelschritt eine neue Temperatur einstellte, bekam sie nach gut einer Minute
+  überschrieben („übernimmt 17 °C von der Fernbedienung“), bei gemeinsamer Ebene für alle Anlagen.
+
 ## Pagurus TV 1.6.0 (BETA)
 - Tür am Fernseher öffnen: Klingelt es, steht unter dem Kamerabild der Knopf „Tür öffnen“, auch über Netflix oder TV.
   Zweimal OK öffnet, einmal OK allein löst nichts aus, Zurück schließt die Einblendung.
