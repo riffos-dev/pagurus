@@ -36,6 +36,7 @@ RESEND = 1800               # denselben Wert erst nach 30 min erneut senden
 _lock = threading.RLock()
 _seen = {}                  # dev -> (zuletzt gesehene Solltemperatur am Geraet, Zeitpunkt)
 _pending = {}               # dev -> von der Fernbedienung? beim naechsten Durchlauf bestaetigen
+_force = set()              # nach neuem Wunsch: MIN_GAP/RESEND einmal uebergehen
 _wake = threading.Event()
 
 
@@ -125,9 +126,10 @@ def set_wish(dev, w, src="cloud", sent=False):
             else:
                 q("UPDATE climate_zone SET wish=? WHERE name=?", (w, z))
         for d in devs:
+            _pending.pop(d, None)                        # der neue Wunsch geht vor
             q("UPDATE climate_rc SET wish=? WHERE dev=?", (w, d))
-            if not (sent and d == dev):                  # Anlagen gleich nachziehen (MIN_GAP aufheben)
-                q("UPDATE climate_rc SET last_set=0 WHERE dev=?", (d,))
+            if not (sent and d == dev):                  # Anlagen gleich nachziehen. last_set bleibt stehen: sonst haelt
+                _force.add(d)                            # step() die Antwort auf den letzten Befehl fuer die Fernbedienung
     if z and src != "wd":
         _wd_push(zone_get(z), w)
     _wake.set()
@@ -383,14 +385,16 @@ def step():
                 tgt = r["wish"]
             else:
                 tgt = _target(r, st, room)
+            force = dev in _force
+            _force.discard(dev)
             if tgt is None or cur is None or abs(tgt - cur) < 0.01:
                 if raw["last_tgt"] is None and cur is not None:
                     q("UPDATE climate_rc SET last_tgt=? WHERE dev=?", (cur, dev))
                 continue
             same = raw["last_tgt"] is not None and abs(tgt - raw["last_tgt"]) < 0.01
-            if same and now - (raw["last_set"] or 0) < RESEND:
+            if same and not force and now - (raw["last_set"] or 0) < RESEND:
                 continue                                   # schon gesendet; Anlage begrenzt (Midea heizt ab 17 °C)
-            if not same and now - (raw["last_set"] or 0) < MIN_GAP and abs(tgt - cur) < 2:
+            if not same and not force and now - (raw["last_set"] or 0) < MIN_GAP and abs(tgt - cur) < 2:
                 continue
             try:
                 BUS.rpc(dev, "Climate.Set", {"id": 0, "target_C": tgt}, timeout=15)
