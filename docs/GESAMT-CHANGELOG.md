@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 24. Dezember 2026 · 378 Einträge · 34 Tage (20. November 2026 bis 24. Dezember 2026)
+Stand: 25. Dezember 2026 · 379 Einträge · 35 Tage (20. November 2026 bis 25. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 24. Dezember 2026 · 378 Einträge · 34 Tage (20. November 2026 bis 24. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.126.1 | 24. Dezember 2026 |
+| Pagurus Cloud | 1.126.2 | 25. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.6.0 | 24. Dezember 2026 |
@@ -3265,3 +3265,13 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Zweimal OK öffnet, einmal OK allein löst nichts aus, Zurück schließt die Einblendung.
 - Geöffnet wird wie am Tablet: über den zugeordneten Türöffner; ist abgeschlossen, schließt vorher das Schloss auf.
 - Abschaltbar unter ⚙ → „Tür öffnen beim Klingeln“. „Klingel testen“ zeigt den Knopf, öffnet aber nichts.
+
+### 25. Dezember 2026
+
+#### Pagurus Cloud 1.126.2 (BETA)
+
+- Behoben: Die Raumregelung der Klimaanlagen verlor ihre Bluetooth-Raumfühler („Fühler-Wert zu alt“), wenn die Temperatur
+  länger als 30 Minuten gleich blieb, und regelte dann ohne Raumtemperatur. Solange der Fühler gehört wird, gilt sein
+  Wert jetzt weiter.
+- Behoben: Wer kurz nach einem Regelschritt eine neue Temperatur einstellte, bekam sie nach gut einer Minute
+  überschrieben („übernimmt 17 °C von der Fernbedienung“), bei gemeinsamer Ebene für alle Anlagen.
