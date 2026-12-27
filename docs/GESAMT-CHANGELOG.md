@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 27. Dezember 2026 · 391 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
+Stand: 27. Dezember 2026 · 393 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 27. Dezember 2026 · 391 Einträge · 36 Tage (20. November 2026 bis 27. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.129.0 | 27. Dezember 2026 |
+| Pagurus Cloud | 1.130.0 | 27. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3355,3 +3355,27 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 
 - **Fehler behoben:** Die App konnte rund 30 Sekunden nach dem Öffnen abstürzen, wenn der Klingel-Dienst schon im
   Hintergrund lief (beobachtet auf einem TCL nach dem Update). Den Fehler hatte schon die Anzeige-App 1.6.0.
+
+#### Pagurus Cloud 1.130.0 (BETA)
+
+- Neues Plugin **RiffCloud**: Zugang der Haupt-App RiffCloud für Handy und Google TV mit **PIN**. Installieren unter
+  Einstellungen → Plugins.
+- Jedes Gerät wird einmal gekoppelt, mit einem Einmal-Code (Einstellungen → RiffCloud, 10 min gültig) oder mit Benutzer und
+  Passwort. Danach genügt die PIN. Die Cloud prüft sie: nach 5 falschen PINs 5 min Pause, nach 10 30 min, nach 15 ist das
+  Gerät gesperrt. Eine PIN allein, ohne gekoppeltes Gerät, öffnet nichts.
+- Liste der gekoppelten Geräte: umbenennen, neue PIN, sperren, entfernen.
+- Meldungen, Widget und Schnellkacheln am Handy laufen auch bei gesperrter App. Sie dürfen melden, schalten und Szenen
+  starten, aber keine Tür öffnen und nichts einstellen.
+- Die Cloud-Oberfläche lässt sich in der App mit dem Steuerkreuz der Fernbedienung bedienen.
+
+#### RiffCloud 2.0.0 (BETA)
+
+- Die Handy-App „Pagurus“ heißt jetzt **RiffCloud** und läuft auch auf Google TV. Kommt als Update, Favoriten, Widget und
+  Kacheln bleiben.
+- **PIN:** Handy oder Fernseher einmal mit der Cloud koppeln, danach öffnet die PIN die App. Das Passwort der Cloud wird nicht
+  mehr gespeichert. Automatische Sperre einstellbar. Braucht Cloud 1.130.0 mit dem Plugin RiffCloud, ohne läuft die
+  Handy-App wie bisher.
+- **Fernseher:** die ganze Cloud im Vollbild, bedient mit dem Steuerkreuz.
+- **Unterwegs:** zusätzlich zum Portal eine eigene https-Adresse, auch mit Vorschalt-Login.
+- **Fehler behoben:** Rückfragen der Cloud-Seite (Löschen, Umbenennen …) wurden in der App verschluckt. Hochladen und
+  Herunterladen gehen jetzt auch.
