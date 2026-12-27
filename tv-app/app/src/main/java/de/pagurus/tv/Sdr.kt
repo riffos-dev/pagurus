@@ -69,6 +69,11 @@ import kotlin.math.roundToInt
  */
 
 private val MODE_NAMES = linkedMapOf("am" to "AM", "amn" to "AM schmal", "sam" to "AM synchron", "lsb" to "LSB", "usb" to "USB", "cw" to "CW", "nbfm" to "FM")
+/** Sonderfall unter den Empfaengern: der WebSDR der Universitaet Twente als Originalseite im Fernseher (TwenteView) */
+private const val TWENTE = "twente"
+private const val TWENTE_URL = "http://websdr.ewi.utwente.nl:8901/"
+private const val TWENTE_SPAN = 29160.0
+private val TWENTE_MODES = mapOf("am" to "AM", "amn" to "AMN", "sam" to "AMSYNC", "lsb" to "LSB", "usb" to "USB", "cw" to "CW", "nbfm" to "FM")
 private val STEPS = listOf(0.01, 0.1, 0.5, 1.0, 5.0, 9.0, 10.0, 100.0)
 private val SDR_BG = Color(0xFF070B14)
 private const val WF_W = 1024
@@ -168,6 +173,10 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     var bands by mutableStateOf<List<JSONArray>>(emptyList())
     var stations by mutableStateOf<List<Station>>(emptyList())
     var paused by mutableStateOf(false)
+    /** App ist sichtbar und nicht angehalten */
+    var running by mutableStateOf(false)
+    val twente get() = host == TWENTE
+    private var lastRow = 0L
     var problem by mutableStateOf<String?>(null)
     private var n = 0
     private var url = ""
@@ -200,8 +209,8 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
         set(from + dir * s)
     }
     fun pickStep(s: Double) { step = s; save() }
-    fun receiver(h: String) { host = h; if (h.isEmpty()) nextRx = false; save(); again++ }
-    fun otherReceiver() { host = ""; nextRx = true; save(); again++ }
+    fun receiver(h: String) { if (h != host) { wf.reset(); rssi = null; state = "start"; err = ""; rxName = ""; rxInfo = "" }; host = h; if (h.isEmpty()) nextRx = false; save(); again++ }
+    fun otherReceiver() { if (twente) receiver(""); host = ""; nextRx = true; save(); again++ }
     private fun save() = sp.edit().putFloat("f", f.toFloat()).putString("m", mode).putFloat("step", step.toFloat()).putInt("z", zoom).putString("h", host).apply()
 
     fun start(ctx: Context) {
@@ -215,13 +224,13 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
                     override fun onPlaybackStateChanged(s: Int) { if (s == Player.STATE_ENDED) scope.launch { delay(500); url = ""; again++ } }
                 })
             }
-        paused = false
+        paused = false; running = true
         url = ""; n = 0; cf = f
         again++
     }
     /** App verlassen oder Pause: Ton aus und Platz am Empfaenger freigeben */
     fun stop() {
-        player?.release(); player = null
+        player?.release(); player = null; running = false
         url = ""; state = "aus"; rssi = null
         @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
         kotlinx.coroutines.GlobalScope.launch { runCatching { m.api().sdrStop(id) } }
@@ -231,6 +240,12 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     suspend fun sender() {
         snapshotFlow { Req(f, mode, host, zoom, cf, again) }.conflate().collect { r ->
             if (player == null) return@collect
+            if (r.h == TWENTE) {                                   // laeuft ohne die Cloud: dort alles freigeben
+                fullSpan = TWENTE_SPAN
+                if (url.isNotEmpty()) { url = ""; player?.stop(); runCatching { m.api().sdrStop(id) } }
+                problem = null
+                return@collect
+            }
             try {
                 val b = JSONObject().put("id", id).put("f", r.f).put("m", r.m).put("h", r.h).put("z", r.z).put("cf", r.cf)
                 if (nextRx) { b.put("next", true); nextRx = false }
@@ -256,6 +271,7 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
             if (player == null || url.isEmpty()) { delay(300); continue }
             try {
                 val o = m.api().sdrLive(id, n)
+                if (twente) continue
                 val st = o.optString("state")
                 if (st == "aus") { url = ""; again++; delay(1000); continue }           // Cloud neu gestartet
                 if (o.optInt("n") < n) n = 0 else n = o.optInt("n")
@@ -267,6 +283,9 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
                 rxInfo = rx?.let { listOf(it.optString("loc"), it.optInt("km").let { k -> if (k < 90000) "$k km" else "" }, it.optString("ant")).filter { s -> s.isNotEmpty() }.joinToString(" · ") } ?: ""
                 fullSpan = o.optDouble("span", span) * (1 shl o.optInt("z", zoom))
                 val a = o.optJSONArray("rows")
+                val now = System.currentTimeMillis()
+                if (a != null && a.length() > 0) lastRow = now
+                else if (wf.span > 0 && now - lastRow > 4000) wf.reset()                // steht: kein altes Bild zeigen
                 if (a != null) for (i in 0 until a.length()) {
                     val r = a.getJSONObject(i)
                     wf.add(r.optDouble("lo"), fullSpan / (1 shl r.optInt("z")), Base64.decode(r.optString("d"), Base64.DEFAULT))
@@ -292,7 +311,8 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     }
     suspend fun stations(lo: Double, hi: Double): List<Station> =
         list(m.api().sdrStations(lo, hi).optJSONArray("list")).map { Station(it.optDouble("f"), it.optString("n"), it.optString("l"), it.optString("c"), it.optInt("k")) }
-    suspend fun receivers(): List<JSONObject> = list(m.api().sdrReceivers(f).optJSONArray("list"))
+    suspend fun receivers(land: String = "", kont: String = ""): List<JSONObject> = list(m.api().sdrReceivers(f, land, kont).optJSONArray("list"))
+    suspend fun places(): List<JSONObject> = list(m.api().sdrPlaces(f)?.optJSONArray("list"))
 
     fun isFav() = favs.any { it.optDouble("f") == f && it.optString("m") == mode }
     fun toggleFav() = scope.launch {
@@ -378,7 +398,10 @@ fun SdrScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
     Column(Modifier.fillMaxSize().background(SDR_BG).padding(horizontal = 36.dp, vertical = 18.dp)) {
         Head(s, onSettings)
         Spacer(Modifier.height(8.dp))
-        Scope(s, Modifier.weight(1f).fillMaxWidth(), first)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Scope(s, Modifier.fillMaxSize(), first)
+            if (s.twente && s.running) TwenteView(s, Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(10.dp)))
+        }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             Btn("Frequenz") { typed = ""; pane = Pane.FREQ }
@@ -505,6 +528,7 @@ private fun Scope(s: SdrModel, modifier: Modifier, fr: FocusRequester) {
             else false
         }.focusable()) {
         // Zwei Ebenen: Der Wasserfall laeuft 12-mal je Sekunde, Schrift und Skala nur bei Aenderungen
+        if (s.twente) return@Box                                    // darueber liegt die Seite von Twente
         Canvas(Modifier.fillMaxSize().graphicsLayer { }) {
             val top = s.wf.top                                     // liest den Zustand: neue Zeile -> neu zeichnen
             val w = size.width
@@ -564,12 +588,86 @@ private fun Scope(s: SdrModel, modifier: Modifier, fr: FocusRequester) {
             drawLine(LAMP, Offset(x(s.f), labelH), Offset(x(s.f), size.height), 2.5f)
         }
         if (s.wf.span <= 0) Text(
-            when { s.paused -> "Angehalten"; s.state == "fehler" || s.problem != null -> "Kein Empfang"; s.hasWf == false -> "Dieser Empfänger hat gerade keinen Wasserfall frei – der Ton läuft"; else -> "Verbinde …" },
+            when { s.paused -> "Angehalten"; s.state == "fehler" || s.problem != null -> "Kein Empfang"; s.hasWf == false -> "Dieser Empfänger hat gerade keinen Wasserfall frei – der Ton läuft"; s.state == "hoert" -> "Wasserfall wird verbunden – der Ton läuft"; else -> "Verbinde …" },
             color = DIM, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center).padding(top = 60.dp))
         if (focus) Text("◀ ▶ Frequenz   ·   OK nächster Sender   ·   ▼ Tasten", color = TXT, fontSize = 12.sp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color(0xAA070B14), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
     }
 }
+
+// ======================= WebSDR Twente =======================
+/** Die Originalseite im Fernseher. Sie bleibt, wie sie ist; die App stellt nur Frequenz, Betriebsart und Zoom ein,
+ *  schiebt den Wasserfall ins Bild und liest das S-Meter. */
+@android.annotation.SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun TwenteView(s: SdrModel, modifier: Modifier) {
+    var web by remember { mutableStateOf<android.webkit.WebView?>(null) }
+    var ready by remember { mutableStateOf(false) }
+    androidx.compose.ui.viewinterop.AndroidView(modifier = modifier, factory = { c ->
+        android.webkit.WebView(c).apply {
+            isFocusable = false; isFocusableInTouchMode = false
+            descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
+            setBackgroundColor(0xFF070B14.toInt())
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            webViewClient = object : android.webkit.WebViewClient() {
+                // nur Twente selbst laden, das spart Speicher
+                override fun shouldInterceptRequest(v: android.webkit.WebView, q: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? =
+                    if (q.url.host?.endsWith("utwente.nl") != false) null
+                    else android.webkit.WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                override fun shouldOverrideUrlLoading(v: android.webkit.WebView, q: android.webkit.WebResourceRequest) = q.url.host?.endsWith("utwente.nl") != true
+                override fun onReceivedError(v: android.webkit.WebView, q: android.webkit.WebResourceRequest, e: android.webkit.WebResourceError) {
+                    if (q.isForMainFrame) { s.state = "fehler"; s.err = "Twente nicht erreichbar"; v.postDelayed({ v.loadUrl(TWENTE_URL) }, 15_000) }
+                }
+                override fun onRenderProcessGone(v: android.webkit.WebView, d: android.webkit.RenderProcessGoneDetail): Boolean {
+                    web = null
+                    s.receiver("")                                  // zu wenig Speicher: zurueck zur Automatik
+                    return true
+                }
+            }
+            loadUrl(TWENTE_URL)
+            web = this
+        }
+    }, onRelease = { web = null; it.stopLoading(); it.loadUrl("about:blank"); it.destroy() })
+
+    LaunchedEffect(web) {
+        ready = false
+        while (web != null) {
+            web?.evaluateJavascript(TWENTE_POLL) { v ->
+                // "bereit|dBm|Ton"
+                val a = v.trim('"').split("|")
+                if (a.size == 3 && a[0] == "1") {
+                    ready = true
+                    s.rxName = "WebSDR Twente"; s.rxInfo = "Enschede · Mini-Whip auf 20 m Höhe"
+                    s.rssi = a[1].toDoubleOrNull()
+                    if (s.f > TWENTE_SPAN) { s.state = "fehler"; s.err = "Twente empfängt nur bis 29160 kHz" }
+                    else { s.state = "hoert"; s.err = "" }
+                } else if (s.state != "fehler") { s.state = "verbinde"; s.rxName = "WebSDR Twente" }
+            }
+            delay(500)
+        }
+    }
+    LaunchedEffect(web, ready) {
+        if (!ready) return@LaunchedEffect
+        snapshotFlow { listOf(s.f, TWENTE_MODES[s.mode] ?: "AM", s.zoom.coerceAtMost(10), s.cf) }.conflate().collect { (f, m, z, cf) ->
+            web?.evaluateJavascript("(function(){try{if(window.rsM!='$m'){set_mode('$m');rsM='$m'};setfreqb($f);" +
+                "var v='$z/$cf';if(window.rsV!=v){rsV=v;wfset_freq(0,$z,$cf)}}catch(e){}})()", null)
+            delay(130)
+        }
+    }
+}
+
+/** Seite einrichten (einmal), Wasserfall im Bild halten, S-Meter lesen */
+private const val TWENTE_POLL = "(function(){try{" +
+    "if(typeof setfreqb!='function'||!window.waterfallapplet||!waterfallapplet[0]||!waterfallapplet[0].setzoom)return '0||';" +
+    "var g=function(i){return document.getElementById(i)};" +
+    "if(!window.rsI){rsI=1;document.documentElement.style.zoom=innerWidth/1040;document.documentElement.style.overflow='hidden';" +
+    "['wf-size-200','wf-speed-med'].forEach(function(i){if(g(i))g(i).click()})}" +
+    "var b=g('audiostartbutton');if(b&&getComputedStyle(b).display!='none'){var k=b.querySelector('input');if(k)k.click()}" +
+    "var w=g('waterfalls');if(w&&Math.abs(w.getBoundingClientRect().top)>3)w.scrollIntoView();" +
+    "return '1|'+parseFloat(g('numericalsmeter').textContent)+'|'+(b?1:0)}catch(e){return '0||'}})()"
 
 // ======================= Fenster =======================
 private class Entry(val t: String, val sub: String = "", val on: Boolean = false)
@@ -638,21 +736,78 @@ private fun StationsDialog(s: SdrModel, onClose: () -> Unit) {
     }
 }
 
+/** Wo im Empfaengerfenster: Start, Kontinente, Laender eines Kontinents, Empfaenger dort */
+private sealed interface Ort {
+    data object Start : Ort
+    data object Welt : Ort
+    data class Kontinent(val k: JSONObject) : Ort
+    data class Liste(val name: String, val land: String, val kont: String, val back: Ort) : Ort
+}
+
+private fun rxEntry(o: JSONObject, s: SdrModel) = Entry(o.optString("n"),
+    "${o.optString("land").let { if (it.isEmpty()) "" else "$it · " }}${o.optInt("km")} km · Rauschabstand ${o.optInt("snr")} dB · ${o.optInt("users")}/${o.optInt("max")} belegt",
+    o.optString("u") == s.host)
+
 @Composable
 private fun ReceiverDialog(s: SdrModel, onClose: () -> Unit) {
+    var ort by remember { mutableStateOf<Ort>(Ort.Start) }
     var list by remember { mutableStateOf<List<JSONObject>?>(null) }
+    var places by remember { mutableStateOf<List<JSONObject>?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { try { list = s.receivers() } catch (e: Exception) { err = e.message } }
-    Panel("Empfänger", onClose, 620) {
-        if (s.rxInfo.isNotEmpty()) Text("Gerade: " + s.rxInfo, color = DIM, fontSize = 13.sp, maxLines = 2)
-        Spacer(Modifier.height(6.dp))
-        val l = list
-        if (l == null) Text(err ?: "Lade …", color = if (err != null) RED else DIM, fontSize = 16.sp)
-        else Entries(listOf(Entry("Automatisch", "bester freier Empfänger in der Nähe, bei Ausfall der nächste", s.host.isEmpty()),
-            Entry("Anderen automatisch wählen", "den jetzigen eine halbe Stunde auslassen")) +
-            l.map { Entry(it.optString("n"), "${it.optInt("km")} km · Rauschabstand ${it.optInt("snr")} dB · ${it.optInt("users")}/${it.optInt("max")} belegt", it.optString("u") == s.host) }) {
-            when (it) { 0 -> s.receiver(""); 1 -> s.otherReceiver(); else -> s.receiver(l[it - 2].optString("u")) }
-            onClose()
+    LaunchedEffect(ort) {
+        err = null
+        try {
+            when (val o = ort) {
+                Ort.Start -> { list = null; list = s.receivers() }
+                Ort.Welt -> if (places == null) places = s.places()
+                is Ort.Liste -> { list = null; list = s.receivers(o.land, o.kont) }
+                else -> {}
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { err = e.message }
+    }
+    val back = { when (val o = ort) { Ort.Start -> onClose(); Ort.Welt -> ort = Ort.Start; is Ort.Kontinent -> ort = Ort.Welt; is Ort.Liste -> ort = o.back } }
+    val wait: @Composable () -> Unit = { Text(err ?: "Lade …", color = if (err != null) RED else DIM, fontSize = 16.sp) }
+    val title = when (val o = ort) { Ort.Start -> "Empfänger"; Ort.Welt -> "Kontinent wählen"; is Ort.Kontinent -> o.k.optString("n"); is Ort.Liste -> o.name }
+    Panel(title, back, 620) {
+        androidx.compose.runtime.key(ort) {
+            when (val o = ort) {
+                Ort.Start -> {
+                    if (s.rxInfo.isNotEmpty()) Text("Gerade: " + s.rxInfo, color = DIM, fontSize = 13.sp, maxLines = 2)
+                    Spacer(Modifier.height(6.dp))
+                    val l = list
+                    if (l == null) wait()
+                    else Entries(listOf(Entry("Automatisch", "bester freier Empfänger in der Nähe, bei Ausfall der nächste", s.host.isEmpty()),
+                        Entry("Nach Land oder Kontinent …", "Empfänger weltweit, z. B. USA, Japan oder Australien"),
+                        Entry("WebSDR Twente", "Universität Twente, Enschede · Originalseite, bis 29160 kHz, Ton direkt am Fernseher", s.twente),
+                        Entry("Anderen automatisch wählen", "den jetzigen eine halbe Stunde auslassen")) + l.map { rxEntry(it, s) }) {
+                        when (it) {
+                            0 -> s.receiver(""); 1 -> { ort = Ort.Welt; return@Entries }
+                            2 -> s.receiver(TWENTE); 3 -> s.otherReceiver(); else -> s.receiver(l[it - 4].optString("u"))
+                        }
+                        onClose()
+                    }
+                }
+                Ort.Welt -> {
+                    val p = places
+                    if (p == null) wait()
+                    else if (p.isEmpty()) Text("Kein freier Empfänger für ${khz(s.f)} kHz, oder die Cloud ist älter als 1.129.0.", color = DIM, fontSize = 16.sp)
+                    else Entries(p.map { Entry(it.optString("n"), "${it.optInt("count")} frei für ${khz(s.f)} kHz · ${it.optJSONArray("lands")?.length() ?: 0} Länder") }) { ort = Ort.Kontinent(p[it]) }
+                }
+                is Ort.Kontinent -> {
+                    val ls = o.k.optJSONArray("lands").let { a -> (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) } }
+                    Entries(listOf(Entry("Alle in ${o.k.optString("n")}", "${o.k.optInt("count")} frei, beste zuerst")) +
+                        ls.map { Entry(it.optString("n"), "${it.optInt("count")} frei") }) {
+                        ort = if (it == 0) Ort.Liste(o.k.optString("n"), "", o.k.optString("id"), o)
+                        else Ort.Liste(ls[it - 1].optString("n"), ls[it - 1].optString("id"), "", o)
+                    }
+                }
+                is Ort.Liste -> {
+                    val l = list
+                    if (l == null) wait()
+                    else if (l.isEmpty()) Text("Gerade ist hier kein Empfänger frei.", color = DIM, fontSize = 16.sp)
+                    else Entries(l.map { rxEntry(it, s) }) { s.receiver(l[it].optString("u")); onClose() }
+                }
+            }
         }
     }
 }
