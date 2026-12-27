@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.127.0 (BETA)
+- Eigener Update-Server: Die Cloud holt ihre Updates und die Firmware der Geräte zuerst vom eigenen Server. Antwortet er
+  nicht oder ist sein Stand älter als ein Tag, nimmt sie wie bisher GitHub.
+- Neu in der .env: UPDATE_BASE (Adresse des Update-Servers, „github“ = nur GitHub) und UPDATE_GIT (eigener Spiegel des
+  Repos für das Cloud-Update). Anleitung zum Selbstaufsetzen: server/update-server/README.md.
+
+## RiffBeat fürs Handy 1.0.2 (BETA)
+- Updates kommen zuerst vom eigenen Update-Server, GitHub bleibt als Reserve.
+
 ## Pagurus Cloud 1.126.2 (BETA)
 - Behoben: Die Raumregelung der Klimaanlagen verlor ihre Bluetooth-Raumfühler („Fühler-Wert zu alt“), wenn die Temperatur
   länger als 30 Minuten gleich blieb, und regelte dann ohne Raumtemperatur. Solange der Fühler gehört wird, gilt sein
