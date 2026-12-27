@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 27. Dezember 2026 · 390 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
+Stand: 27. Dezember 2026 · 391 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -14,7 +14,7 @@ Stand: 27. Dezember 2026 · 390 Einträge · 36 Tage (20. November 2026 bis 27. 
 | Pagurus Cloud | 1.129.0 | 27. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
-| RiffControl (Fernseher) | 2.0.0 | 27. Dezember 2026 |
+| RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
 | RiffBeat (Fernseher) | 1.1.8 | 23. Dezember 2026 |
 | RiffBeat (Handy) | 1.0.2 | 27. Dezember 2026 |
 | Türspion-App | 1.3.1 | 16. Dezember 2026 |
@@ -3350,3 +3350,8 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   auswählen* fest. Eine eigene Auswahl aus „Licht & Rollos“ wird beim ersten Start übernommen (dafür dort Version 1.6.0).
 - Schalten mit OK ist jetzt von Haus aus an. Eine eigene Einstellung bleibt.
 - ⚙ → *Alte App „Licht & Rollos“ entfernen* räumt die alte App weg.
+
+#### RiffControl 2.0.1 (BETA)
+
+- **Fehler behoben:** Die App konnte rund 30 Sekunden nach dem Öffnen abstürzen, wenn der Klingel-Dienst schon im
+  Hintergrund lief (beobachtet auf einem TCL nach dem Update). Den Fehler hatte schon die Anzeige-App 1.6.0.
