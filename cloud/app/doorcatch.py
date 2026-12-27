@@ -128,6 +128,7 @@ def missed(down_from, now=None):
 
 def run(down_from, why="Neustart"):
     """Verpasste Tuer-Zeitplaene pruefen und nachholen. Liefert Liste der Meldungen."""
+    import doorguard
     import engine
     import nuki
     now = now_local()
@@ -158,10 +159,16 @@ def run(down_from, why="Neustart"):
             if before != state:
                 msgs.append(f"{name}: verpasst ({why}), nicht nachgeholt – Schloss wurde zwischendurch bedient")
                 continue
+        sent = True
         try:
-            nuki.command(dev, act, None if act == "lock" else engine.auto_ttl())
+            if act == "lock":
+                sent = doorguard.lock(dev, nuki.PENDING_MAX, name)
+            else:
+                nuki.command(dev, act, engine.auto_ttl())
         except Exception as e:
             msgs.append(f"{name}: verpasst ({why}), Nachholen fehlgeschlagen: {e}")
+            continue
+        if not sent:                               # Tuer offen: doorguard schliesst ab, sobald sie zu ist, und meldet das
             continue
         txt = "abgeschlossen" if act == "lock" else "aufgeschlossen"
         msgs.append(f"{name}: verpasst ({why}), {late} min später nachgeholt – {dev_name(dev)} wird {txt}")

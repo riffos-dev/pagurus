@@ -71,6 +71,7 @@ SETTINGS = {
     "shellyws": "Verbindungswege",
     "history": "Verlauf",
     "push_kinds": "Benachrichtigungen",
+    "nuki_door": "Türkontakt des Schlosses", "nuki_lock_wait": None,
     "adopt": None, "local_rules_pushed": None, "anwesenheit_state": None, "rtl433_found": None,
     "fw_mirror_seen": None, "dnsfilter_state": None, "dhcp_foreign_known": None,
 }

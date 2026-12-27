@@ -364,7 +364,10 @@ def do_switch(target, mode, ttl=None, stagger=None, why=""):
             if r and (r["comp"] or "").startswith("lock:"):     # Nuki: oeffnen/auf-/abschliessen
                 import nuki
                 act = {"on": "unlock", "off": "lock"}.get(mode, mode)
-                if act in nuki.CMD:
+                if act == "lock" and ttl:                   # Automatik: nicht bei offener Tuer abschliessen
+                    import doorguard
+                    doorguard.lock(dev, ttl, why)
+                elif act in nuki.CMD:
                     nuki.command(dev, act, ttl)
                 continue
             if mode in ("unlatch", "unlock", "lock", "lockngo"):
@@ -955,6 +958,7 @@ def ver_tuple(v):
 # ======================= Hintergrund =======================
 def loop():
     import doorcatch
+    import doorguard
     last_backup_day = None
     doorcatch.on_start(BUS)          # verpasste Tuer-Zeitplaene (Update/Neustart) nachholen, vor dem ersten Durchlauf
     while True:
@@ -963,6 +967,7 @@ def loop():
             if time.time() - prev > doorcatch.GAP:      # Automatik stand (Rechner pausiert o. ae.)
                 doorcatch.run(prev, "Pause der Cloud")
             _schedules()
+            doorguard.tick()                            # Abschliessen, das auf die offene Tuer wartet
             _reminders()
             fridge.checks()
             now = now_local()

@@ -15,6 +15,7 @@ import json
 import threading
 import time
 
+import doorguard
 from core import alert, dev_name, q, set_setting, setting
 
 BUS = None
@@ -171,6 +172,9 @@ def on_msg(topic, payload, retained):
     if live and key == "doorsensorState" and v == 3 and old.get("door") != 3 and \
             (_pending.get(dev) or {}).get("action") in OPENING:
         drop_pending(dev, "Tür wurde schon geöffnet")
+    if live and key == "doorsensorState" and v == 3 and \
+            (_pending.get(dev) or {}).get("action") in ("lock", "full_lock"):
+        drop_pending(dev, "Tür ist offen")        # nicht nachsenden: der Riegel faehrt sonst bei offener Tuer aus
     if key == "commandResponse" and live:
         _pending.pop(dev, None)
         lc = _last_cmd.pop(dev, None)
@@ -192,6 +196,8 @@ def on_msg(topic, payload, retained):
             engine.on_event(dev, COMP, ev)
         if v == 254:
             alert(dev, "lock", f"{name}: Motor blockiert")
+        if v == 1:                                # eigener Thread: die Pruefung fragt evtl. einen Shelly ab
+            threading.Thread(target=doorguard.on_lock_state, args=(dev,), daemon=True).start()
     elif key == "doorsensorState" and old.get("door") != v:
         ev = DOOR_EVENT.get(v)
         if ev:
@@ -328,6 +334,7 @@ def command(dev, action, ttl=None):
     ttl = PENDING_MAX if not ttl else max(3, min(PENDING_MAX, int(ttl)))
     via = None
     _then_strike.pop(dev, None)                   # ein neuer Befehl ersetzt ein wartendes Oeffnen
+    doorguard.cancel(dev)                         # … und ein Abschliessen, das auf die offene Tuer wartet
     if action == "unlatch":
         sw, now = _opener_ready(dev), _state(dev)
         if sw and now in UNLOCKED and _strike(dev, sw):
@@ -420,3 +427,4 @@ def forget(dev):
 def start(bus_obj):
     global BUS
     BUS = bus_obj
+    doorguard.start(bus_obj)
