@@ -1,5 +1,9 @@
 # Änderungen
 
+## RiffSDR 1.1.2 (BETA)
+
+- **Fehler behoben:** Mit WebSDR Twente stürzte die App beim Start ab, solange das S-Meter der Seite noch leer war.
+
 ## RiffSDR 1.1.1 (BETA)
 
 - **WebSDR Twente:** Der Wasserfall füllt jetzt den ganzen Rahmen, die Skala sitzt am unteren Rand. Die Bedienfelder der Seite
