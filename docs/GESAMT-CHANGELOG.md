@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 27. Dezember 2026 · 386 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
+Stand: 27. Dezember 2026 · 387 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -3327,3 +3327,8 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - **Empfänger weltweit:** *Empfänger* → *Nach Land oder Kontinent* zeigt, wo für die eingestellte Frequenz gerade etwas frei
   ist, danach die Empfänger dort, beste zuerst (braucht Cloud 1.129.0).
 - Bleibt der Wasserfall eines anderen Empfängers stehen, zeigt die App das an, statt das alte Bild stehen zu lassen.
+
+#### RiffSDR 1.1.1 (BETA)
+
+- **WebSDR Twente:** Der Wasserfall füllt jetzt den ganzen Rahmen, die Skala sitzt am unteren Rand. Die Bedienfelder der Seite
+  sind nicht mehr angeschnitten zu sehen.
