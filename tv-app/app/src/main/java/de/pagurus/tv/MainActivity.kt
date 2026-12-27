@@ -82,13 +82,17 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("keepOn", true)
         set(v) = p.edit().putBoolean("keepOn", v).apply()
     var allowSwitch: Boolean
-        get() = p.getBoolean("allowSwitch", false)
+        get() = p.getBoolean("allowSwitch", true)
         set(v) = p.edit().putBoolean("allowSwitch", v).apply()
-    /** Auswahl der Schalt-App: null = noch nicht gewaehlt (automatisch) */
+    /** Auswahl fuer „Licht“ und „Rollos“: null = noch nicht gewaehlt (automatisch) */
     var selection: Set<String>?
         get() = if (p.contains("sel")) p.getStringSet("sel", emptySet())!!.toSet() else null
         set(v) = if (v == null) p.edit().remove("sel").apply() else p.edit().putStringSet("sel", v).apply()
-    /** zuletzt gewaehlter Reiter: fav, rooms, covers, climate, overview, temps */
+    /** Einstellungen der frueheren App „Licht & Rollos“ sind uebernommen (Handover.kt) */
+    var handover: Boolean
+        get() = p.getBoolean("handover", false)
+        set(v) = p.edit().putBoolean("handover", v).apply()
+    /** zuletzt gewaehlter Reiter: fav, rooms, light, covers, climate, overview, temps */
     var tabKey: String
         get() = p.getString("tabKey", "fav")!!
         set(v) = p.edit().putString("tabKey", v).apply()
@@ -150,10 +154,12 @@ class MainActivity : ComponentActivity() {
         val prefs = Prefs(this)
         prefs.applyExtras(intent)
         applyKeepOn(prefs.keepOn)
-        if (!PLAYER_APP) AlertService.start(this)
+        if (HOME_APP) { Handover.pull(this, prefs); AlertService.start(this) }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = BG, surface = BG, onSurface = TXT, primary = ACCENT)) {
-                Box(Modifier.fillMaxSize().background(BG)) { App(prefs, { applyKeepOn(it) }) }
+                Box(Modifier.fillMaxSize().background(BG)) {
+                    if (BuildConfig.CONTROL) MovedScreen(prefs) else App(prefs, { applyKeepOn(it) })
+                }
             }
         }
     }
@@ -161,7 +167,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         Prefs(this).applyExtras(intent)
-        if (!PLAYER_APP) AlertService.start(this)
+        if (HOME_APP) AlertService.start(this)
     }
 
     /** RiffBeat-Buehne: Tasten zuerst an RiffKeys (ohne Buehne reicht der Handler alles durch) */
@@ -176,11 +182,13 @@ class MainActivity : ComponentActivity() {
 
 /** Eigenstaendige Player (RiffBeat, RiffSDR): ohne Geraete, Kameras und Meldungen */
 val PLAYER_APP = BuildConfig.MUSIK || BuildConfig.SDR
+/** RiffControl (de.pagurus.tv): Haus anzeigen und schalten, Kameras, Meldungen, Klingel */
+val HOME_APP = !PLAYER_APP && !BuildConfig.CONTROL
 
 enum class Scr { MAIN, SETTINGS, PICKER, BELL, CAMERA, FAVS, ROOMS }
 
-/** Darf die App schalten? Licht & Rollos immer, die Anzeige-App nur mit „Schalten mit OK“. */
-fun canSwitch(prefs: Prefs) = BuildConfig.CONTROL || prefs.allowSwitch
+/** Darf die App schalten? (⚙ → „Schalten mit OK“, Standard an) */
+fun canSwitch(prefs: Prefs) = prefs.allowSwitch
 
 @Composable
 fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, startTab: String? = null, poll: Boolean = true) {
@@ -199,7 +207,7 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, start
         while (true) {
             m.load()
             if (m.authLost) { settingsMsg = "Anmeldung abgelaufen"; scr = Scr.SETTINGS; return@LaunchedEffect }
-            delay(if (m.devices?.any { it.moving } == true) 1500 else if (BuildConfig.SDR) 60_000 else if (BuildConfig.CONTROL) 3000 else 5000)
+            delay(if (m.devices?.any { it.moving } == true) 1500 else if (BuildConfig.SDR) 60_000 else if (BuildConfig.MUSIK) 5000 else 3000)
         }
     }
     // Neue Version? (hoechstens alle 6 Stunden nachsehen)
@@ -214,7 +222,7 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, start
     LaunchedEffect(Unit) {
         AlertBus.flow.collect { a ->
             banner = a
-            if (a.isBell && !BuildConfig.CONTROL && !PLAYER_APP) { camBell = true; scr = Scr.CAMERA }
+            if (a.isBell && HOME_APP) { camBell = true; scr = Scr.CAMERA }
         }
     }
     LaunchedEffect(banner) { if (banner != null) { delay(15_000); banner = null } }
@@ -225,8 +233,8 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, start
             Scr.SETTINGS -> {
                 BackHandler(enabled = prefs.token != null) { scr = Scr.MAIN }
                 SettingsScreen(prefs, settingsMsg ?: m.error.takeIf { prefs.token == null }, onKeepOn,
-                    onPick = if (BuildConfig.CONTROL) ({ scr = Scr.PICKER }) else null,
-                    onBell = if (!BuildConfig.CONTROL && !PLAYER_APP) ({ scr = Scr.BELL }) else null,
+                    onPick = if (HOME_APP) ({ scr = Scr.PICKER }) else null,
+                    onBell = if (HOME_APP) ({ scr = Scr.BELL }) else null,
                     onFavs = { scr = Scr.FAVS }, onRooms = { scr = Scr.ROOMS },
                 ) { settingsMsg = null; m.error = null; scr = Scr.MAIN }
             }
@@ -254,7 +262,7 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, start
             Column(Modifier.align(Alignment.TopEnd).padding(top = 90.dp, end = 48.dp).width(480.dp)
                 .background(CARD.copy(alpha = 0.97f), RoundedCornerShape(16.dp)).border(2.dp, if (a.isBell) YELLOW else GREEN, RoundedCornerShape(16.dp))
                 .padding(horizontal = 20.dp, vertical = 14.dp)) {
-                Text(if (a.isBell) "🔔 Klingel" else a.name.ifEmpty { "Pagurus" }, color = if (a.isBell) YELLOW else GREEN, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(if (a.isBell) "🔔 Klingel" else a.name.ifEmpty { "RiffControl" }, color = if (a.isBell) YELLOW else GREEN, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(a.text, color = TXT, fontSize = 20.sp)
             }
         }
@@ -270,16 +278,17 @@ fun MainScreen(
 ) {
     val canSw = canSwitch(prefs)
     val list = m.devices
-    // Licht & Rollos zeigt in „Räume“ nur die ausgewaehlten Lichter, Rollos und Taster
-    val roomDevs = list?.let { l -> if (BuildConfig.CONTROL) flat(l).filter { (it.isCover || lightCandidate(it)) && picked(prefs, it) }
-        else l.filter { !it.hiddenInList } }
-    val covers = list?.let { l -> flat(l).filter { it.isCover && (!BuildConfig.CONTROL || picked(prefs, it)) } }.orEmpty()
+    // „Räume“ zeigt alles, „Licht“ und „Rollos“ nur die Auswahl (⚙ → Licht & Rollos auswählen)
+    val roomDevs = list?.filter { !it.hiddenInList }
+    val lights = list?.let { l -> flat(l).filter { !it.isCover && lightCandidate(it) && picked(prefs, it) } }.orEmpty()
+    val covers = list?.let { l -> flat(l).filter { it.isCover && picked(prefs, it) } }.orEmpty()
     val climates = list?.filter { it.isClimate && !it.hiddenInList }.orEmpty()
     val tabs = buildList {
         add("fav" to "Favoriten"); add("rooms" to "Räume")
+        if (lights.isNotEmpty() || m.scenes.isNotEmpty()) add("light" to "Licht")
         if (covers.isNotEmpty()) add("covers" to "Rollos")
         if (climates.isNotEmpty()) add("climate" to "Klima")
-        if (!BuildConfig.CONTROL) { add("overview" to "Übersicht"); add("temps" to "Temperaturen") }
+        add("overview" to "Übersicht"); add("temps" to "Temperatur")
     }
     var tab by remember { mutableStateOf(startTab ?: prefs.tabKey) }
     val cur = if (tabs.any { it.first == tab }) tab else "fav"
@@ -304,21 +313,22 @@ fun MainScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text(if (BuildConfig.CONTROL) "Licht & Rollos" else "Pagurus", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TXT, maxLines = 1)
-                Text("RiffOS", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
+                RiffControlLogo(if (tabs.size > 5) 20 else 24)
+                Text("by RiffOS", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
             }
-            val tight = tabs.size > 5          // sechs Reiter: sonst bleibt rechts kein Platz fuer Uhr und Knoepfe
+            val tight = tabs.size > 5          // ab sechs Reitern: sonst bleibt rechts kein Platz fuer Uhr und Knoepfe
+            val full = tabs.size > 6
             Spacer(Modifier.width(if (tight) 14.dp else 24.dp))
             TabRow(selectedTabIndex = idx.coerceAtLeast(0), modifier = Modifier.focusRestorer { tabFr }) {
                 tabs.forEachIndexed { i, (k, label) ->
                     Tab(selected = i == idx, onFocus = { tab = k; prefs.tabKey = k },
                         modifier = if (i == idx) Modifier.focusRequester(tabFr) else Modifier) {
-                        Text(label, fontSize = 16.sp, modifier = Modifier.padding(horizontal = if (tight) 8.dp else 12.dp, vertical = 6.dp))
+                        Text(label, fontSize = if (full) 14.sp else 16.sp, modifier = Modifier.padding(horizontal = if (full) 6.dp else if (tight) 8.dp else 12.dp, vertical = 6.dp))
                     }
                 }
             }
             Spacer(Modifier.weight(1f))
-            m.error?.let {
+            if (!tight) m.error?.let {
                 Text("⚠ $it", color = RED, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
                 Spacer(Modifier.width(12.dp))
             }
@@ -326,11 +336,13 @@ fun MainScreen(
                 Btn(if (tight) "" else "Update ${u.version}", icon = Icons.Rounded.SystemUpdate, primary = true, onClick = onSettings)
                 Spacer(Modifier.width(10.dp))
             }
-            Text(SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date(now)), fontSize = 26.sp, color = TXT)
-            Spacer(Modifier.width(14.dp))
-            if (!BuildConfig.CONTROL) { Btn("", icon = Icons.Rounded.Videocam, onClick = onCamera); Spacer(Modifier.width(8.dp)) }
+            Text(SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date(now)), fontSize = if (full) 22.sp else 26.sp, color = TXT)
+            Spacer(Modifier.width(if (full) 10.dp else 14.dp))
+            Btn("", icon = Icons.Rounded.Videocam, onClick = onCamera); Spacer(Modifier.width(8.dp))
             Btn("", icon = Icons.Rounded.Settings, onClick = onSettings)
         }
+        // viele Reiter: die Stoerung steht unter der Kopfzeile, oben ist kein Platz
+        if (tabs.size > 5) m.error?.let { Text("⚠ $it", color = RED, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Spacer(Modifier.height(14.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (cur == "musik") {
@@ -339,9 +351,8 @@ fun MainScreen(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(m.error ?: "Lade Geräte …", color = DIM, fontSize = 22.sp) }
             } else when (cur) {
                 "fav" -> FavoritesScreen(m, canSw, first, openDetail, onFavs)
-                "rooms" -> if (roomDevs.isEmpty() && BuildConfig.CONTROL)
-                    Empty("Keine Lichter oder Rollos ausgewählt", "⚙ → Geräte auswählen")
-                    else RoomsScreen(m, roomDevs, canSw, first, openDetail, onRooms, showScenes = canSw, expand = !BuildConfig.CONTROL)
+                "rooms" -> RoomsScreen(m, roomDevs, canSw, first, openDetail, onRooms, showScenes = canSw)
+                "light" -> RoomsScreen(m, lights, canSw, first, openDetail, onRooms, showScenes = canSw, expand = false)
                 "covers" -> CoversScreen(m, covers, canSw, first, openDetail)
                 "climate" -> ClimateScreen(m, climates, canSw, first, openDetail)
                 "overview" -> Overview(list)
@@ -490,11 +501,13 @@ fun SettingsScreen(
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     val loggedIn = prefs.token != null
+    @Composable fun KeepOnBtn() = Btn("Bildschirm anlassen: " + if (keepOn) "an" else "aus") { keepOn = !keepOn; prefs.keepOn = keepOn; onKeepOn(keepOn) }
 
     Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 22.dp), horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally)) {
         Column(Modifier.width(520.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
-            Text(if (BuildConfig.SDR) "RiffSDR" else if (BuildConfig.MUSIK) "RiffBeat" else if (BuildConfig.CONTROL) "Licht & Rollos" else "Pagurus Cloud verbinden", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
-            Text(if (PLAYER_APP) "by RiffOS" else "RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
+            if (HOME_APP) RiffControlLogo(28)
+            else Text(if (BuildConfig.SDR) "RiffSDR" else "RiffBeat", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
+            Text("by RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
             Spacer(Modifier.height(16.dp))
             if (loggedIn) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -506,9 +519,19 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (onPick != null) Btn("Geräte auswählen …", icon = Icons.Rounded.Checklist, onClick = onPick)
-                    Btn("Bildschirm anlassen: " + if (keepOn) "an" else "aus") { keepOn = !keepOn; prefs.keepOn = keepOn; onKeepOn(keepOn) }
-                    if (!BuildConfig.CONTROL && !PLAYER_APP) Btn("Schalten mit OK: " + if (allowSw) "an" else "aus") { allowSw = !allowSw; prefs.allowSwitch = allowSw }
+                    if (onPick != null) Btn("Licht & Rollos auswählen …", icon = Icons.Rounded.Checklist, onClick = onPick)
+                    if (!HOME_APP) KeepOnBtn()
+                }
+                if (HOME_APP) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Btn("Schalten mit OK: " + if (allowSw) "an" else "aus") { allowSw = !allowSw; prefs.allowSwitch = allowSw }
+                        KeepOnBtn()
+                    }
+                    if (prefs.handover && Handover.oldInstalled(ctx)) {
+                        Spacer(Modifier.height(10.dp))
+                        Btn("Alte App „Licht & Rollos“ entfernen", icon = Icons.Rounded.Delete) { Handover.removeOld(ctx) }
+                    }
                 }
                 Spacer(Modifier.height(22.dp))
             }
@@ -538,11 +561,11 @@ fun SettingsScreen(
             Spacer(Modifier.height(22.dp))
             UpdateBox(prefs)
         }
-        if (!BuildConfig.CONTROL && !PLAYER_APP) AlertSettings(prefs, onBell)
+        if (HOME_APP) AlertSettings(prefs, onBell)
     }
 }
 
-/** Version + Aktualisieren (pagurus.dakonet.de/release/tv/, ersatzweise GitHub-Release tv-… bzw. tv-schalten-…). */
+/** Version + Aktualisieren (pagurus.dakonet.de/release/tv/, ersatzweise GitHub-Release tv-…). */
 @Composable
 fun UpdateBox(prefs: Prefs) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -560,7 +583,7 @@ fun UpdateBox(prefs: Prefs) {
 }
 
 
-/** Rechte Spalte der Anzeige-App: Kamera, Einblendungen, Klingel. */
+/** Rechte Spalte von RiffControl: Kamera, Einblendungen, Klingel. */
 @Composable
 fun AlertSettings(prefs: Prefs, onBell: (() -> Unit)?) {
     val ctx = androidx.compose.ui.platform.LocalContext.current

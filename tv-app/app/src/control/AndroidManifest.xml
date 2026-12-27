@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Letzte Version von „Licht & Rollos“: reicht die Geraeteauswahl an RiffControl weiter (Handover.kt) -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <package android:name="de.pagurus.tv" />
+    </queries>
+
+    <application>
+        <provider
+            android:name=".HandoverProvider"
+            android:authorities="de.pagurus.tv.schalten.handover"
+            android:exported="true" />
+    </application>
+</manifest>

@@ -1,5 +1,19 @@
 # Änderungen
 
+## RiffControl 2.0.0 (BETA)
+
+- **RiffControl** ersetzt die beiden TV-Apps „Pagurus“ (Anzeige) und „Pagurus Licht & Rollos“. Neuer Name, neues Symbol,
+  alles in einer App: Favoriten, Räume, Licht, Rollos, Klima, Übersicht, Temperatur, Kameras, Meldungen und Klingel.
+- Kommt als Update der Anzeige-App: Anmeldung, Kameras, Klingel und Freigaben bleiben erhalten.
+- Neuer Reiter „Licht“ mit Szenen und Lichtern je Raum. Was dort und unter „Rollos“ steht, legt ⚙ → *Licht & Rollos
+  auswählen* fest. Eine eigene Auswahl aus „Licht & Rollos“ wird beim ersten Start übernommen (dafür dort Version 1.6.0).
+- Schalten mit OK ist jetzt von Haus aus an. Eine eigene Einstellung bleibt.
+- ⚙ → *Alte App „Licht & Rollos“ entfernen* räumt die alte App weg.
+
+## Pagurus Licht & Rollos 1.6.0 (BETA)
+
+- Letzte Version: gibt die Geräteauswahl an RiffControl weiter und öffnet oder installiert RiffControl.
+
 ## RiffSDR 1.1.2 (BETA)
 
 - **Fehler behoben:** Mit WebSDR Twente stürzte die App beim Start ab, solange das S-Meter der Seite noch leer war.

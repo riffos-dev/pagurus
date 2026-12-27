@@ -145,7 +145,7 @@ fun RoomsScreen(
                         if (temps.isNotEmpty()) Text(temps.joinToString(" / ") { t1(it) + " °C" }, fontSize = 16.sp, color = BLUE)
                         val ok = { d: Device -> d.online && !d.locked }
                         val lightsOn = flat(devs).filter { !it.isCover && !it.isPush && it.hasOutput && !it.meterOnly && m.isOn(it) && ok(it) &&
-                            (defaultPick(it) || BuildConfig.CONTROL) }
+                            (defaultPick(it) || !expand) }
                         val covers = devs.filter { it.isCover && ok(it) }
                         if (canSwitch && lightsOn.size > 1) { Spacer(Modifier.width(10.dp)); Btn("Licht aus", icon = Icons.Rounded.LightbulbCircle) {
                             m.act("room:$r", "${roomName(r)}: Licht aus") { a -> lightsOn.forEach { a.setOn(it.id, false) }; null } } }

@@ -148,7 +148,7 @@ PRODUKTE = [  # (Name, Regex auf einen Teil der Überschrift)
     ("Pagurus Cloud", r"^(?:pagurus|hermit) cloud (\d+\.\d+(?:\.\d+)?)"),
     ("Pagurus Portal", r"^pagurus portal (\d+\.\d+(?:\.\d+)?)"),
     ("Pagurus App (Android)", r"^pagurus app (\d+\.\d+(?:\.\d+)?)"),
-    ("TV-Apps", r"^pagurus tv (\d+\.\d+(?:\.\d+)?)"),
+    ("RiffControl (Fernseher)", r"^(?:riffcontrol|pagurus tv) (\d+\.\d+(?:\.\d+)?)"),
     ("RiffBeat (Fernseher)", r"^riffbeat (\d+\.\d+(?:\.\d+)?)"),
     ("RiffBeat (Handy)", r"^riffbeat fürs handy (\d+\.\d+(?:\.\d+)?)"),
     ("Türspion-App", r"^türspion-app (\d+\.\d+(?:\.\d+)?)"),
