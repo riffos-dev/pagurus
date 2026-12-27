@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
         val prefs = Prefs(this)
         prefs.applyExtras(intent)
         applyKeepOn(prefs.keepOn)
-        if (!BuildConfig.MUSIK) AlertService.start(this)
+        if (!PLAYER_APP) AlertService.start(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = BG, surface = BG, onSurface = TXT, primary = ACCENT)) {
                 Box(Modifier.fillMaxSize().background(BG)) { App(prefs, { applyKeepOn(it) }) }
@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         Prefs(this).applyExtras(intent)
-        if (!BuildConfig.MUSIK) AlertService.start(this)
+        if (!PLAYER_APP) AlertService.start(this)
     }
 
     /** RiffBeat-Buehne: Tasten zuerst an RiffKeys (ohne Buehne reicht der Handler alles durch) */
@@ -173,6 +173,9 @@ class MainActivity : ComponentActivity() {
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 }
+
+/** Eigenstaendige Player (RiffBeat, RiffSDR): ohne Geraete, Kameras und Meldungen */
+val PLAYER_APP = BuildConfig.MUSIK || BuildConfig.SDR
 
 enum class Scr { MAIN, SETTINGS, PICKER, BELL, CAMERA, FAVS, ROOMS }
 
@@ -196,7 +199,7 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, start
         while (true) {
             m.load()
             if (m.authLost) { settingsMsg = "Anmeldung abgelaufen"; scr = Scr.SETTINGS; return@LaunchedEffect }
-            delay(if (m.devices?.any { it.moving } == true) 1500 else if (BuildConfig.CONTROL) 3000 else 5000)
+            delay(if (m.devices?.any { it.moving } == true) 1500 else if (BuildConfig.SDR) 60_000 else if (BuildConfig.CONTROL) 3000 else 5000)
         }
     }
     // Neue Version? (hoechstens alle 6 Stunden nachsehen)
@@ -211,7 +214,7 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, start
     LaunchedEffect(Unit) {
         AlertBus.flow.collect { a ->
             banner = a
-            if (a.isBell && !BuildConfig.CONTROL) { camBell = true; scr = Scr.CAMERA }
+            if (a.isBell && !BuildConfig.CONTROL && !PLAYER_APP) { camBell = true; scr = Scr.CAMERA }
         }
     }
     LaunchedEffect(banner) { if (banner != null) { delay(15_000); banner = null } }
@@ -223,7 +226,7 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, start
                 BackHandler(enabled = prefs.token != null) { scr = Scr.MAIN }
                 SettingsScreen(prefs, settingsMsg ?: m.error.takeIf { prefs.token == null }, onKeepOn,
                     onPick = if (BuildConfig.CONTROL) ({ scr = Scr.PICKER }) else null,
-                    onBell = if (!BuildConfig.CONTROL) ({ scr = Scr.BELL }) else null,
+                    onBell = if (!BuildConfig.CONTROL && !PLAYER_APP) ({ scr = Scr.BELL }) else null,
                     onFavs = { scr = Scr.FAVS }, onRooms = { scr = Scr.ROOMS },
                 ) { settingsMsg = null; m.error = null; scr = Scr.MAIN }
             }
@@ -232,7 +235,7 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, start
             Scr.CAMERA -> { BackHandler { scr = Scr.MAIN; camBell = false }; CameraScreen(prefs, camBell) { scr = Scr.MAIN; camBell = false } }
             Scr.FAVS -> FavEditScreen(m, back)
             Scr.ROOMS -> RoomSortScreen(m, back)
-            Scr.MAIN -> if (BuildConfig.MUSIK) RiffBeatScreen(prefs, m) { scr = Scr.SETTINGS } else MainScreen(prefs, m, startTab,
+            Scr.MAIN -> if (BuildConfig.SDR) SdrScreen(prefs, m) { scr = Scr.SETTINGS } else if (BuildConfig.MUSIK) RiffBeatScreen(prefs, m) { scr = Scr.SETTINGS } else MainScreen(prefs, m, startTab,
                 onSettings = { scr = Scr.SETTINGS }, onCamera = { scr = Scr.CAMERA },
                 onFavs = { scr = Scr.FAVS }, onRooms = { scr = Scr.ROOMS }, openDetail = { detail = it.id })
         }
@@ -490,13 +493,13 @@ fun SettingsScreen(
 
     Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 22.dp), horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally)) {
         Column(Modifier.width(520.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
-            Text(if (BuildConfig.MUSIK) "RiffBeat" else if (BuildConfig.CONTROL) "Licht & Rollos" else "Pagurus Cloud verbinden", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
-            Text(if (BuildConfig.MUSIK) "by RiffOS" else "RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
+            Text(if (BuildConfig.SDR) "RiffSDR" else if (BuildConfig.MUSIK) "RiffBeat" else if (BuildConfig.CONTROL) "Licht & Rollos" else "Pagurus Cloud verbinden", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
+            Text(if (PLAYER_APP) "by RiffOS" else "RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
             Spacer(Modifier.height(16.dp))
             if (loggedIn) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Btn("Zurück", Modifier.focusRequester(first), primary = true, icon = Icons.Rounded.ArrowBack, onClick = onDone)
-                    if (!BuildConfig.MUSIK) {
+                    if (!PLAYER_APP) {
                         Btn("Favoriten …", icon = Icons.Rounded.Star, onClick = onFavs)
                         Btn("Räume sortieren …", icon = Icons.Rounded.SwapVert, onClick = onRooms)
                     }
@@ -505,7 +508,7 @@ fun SettingsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (onPick != null) Btn("Geräte auswählen …", icon = Icons.Rounded.Checklist, onClick = onPick)
                     Btn("Bildschirm anlassen: " + if (keepOn) "an" else "aus") { keepOn = !keepOn; prefs.keepOn = keepOn; onKeepOn(keepOn) }
-                    if (!BuildConfig.CONTROL && !BuildConfig.MUSIK) Btn("Schalten mit OK: " + if (allowSw) "an" else "aus") { allowSw = !allowSw; prefs.allowSwitch = allowSw }
+                    if (!BuildConfig.CONTROL && !PLAYER_APP) Btn("Schalten mit OK: " + if (allowSw) "an" else "aus") { allowSw = !allowSw; prefs.allowSwitch = allowSw }
                 }
                 Spacer(Modifier.height(22.dp))
             }
@@ -535,7 +538,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(22.dp))
             UpdateBox(prefs)
         }
-        if (!BuildConfig.CONTROL && !BuildConfig.MUSIK) AlertSettings(prefs, onBell)
+        if (!BuildConfig.CONTROL && !PLAYER_APP) AlertSettings(prefs, onBell)
     }
 }
 

@@ -1,5 +1,21 @@
 # Änderungen
 
+## RiffSDR 1.0.0 (BETA)
+- Neue App für Google TV: Kurz-, Mittel- und Langwelle, Amateurfunk und CB (0–30 MHz) live hören. Empfangen wird über
+  öffentliche KiwiSDR-Empfänger, die Verbindung hält die Pagurus Cloud.
+- Große Frequenz, Stationsname laut Sendeplan, S-Meter, Spektrum und Wasserfall mit Namen über den Trägern.
+- Bedienung per Fernbedienung: ◀ ▶ stimmt ab (halten = schneller), OK springt zum nächsten Sender, Zifferntasten geben die
+  Frequenz direkt ein, Programm +/− wechselt den Sender. Dazu Betriebsart, Schrittweite, Zoom, Favoriten, Bänder,
+  die Liste „Sender“ und die Wahl des Empfängers.
+- Braucht das Plugin „RiffSDR“ in der Cloud ab 1.127.0.
+
+## Pagurus Cloud 1.127.0 (BETA)
+- Neues Plugin „RiffSDR“ (Einstellungen → Plugins) für die gleichnamige App am Fernseher. Es sucht einen guten freien
+  Empfänger in der Nähe und wechselt bei Ausfall von selbst zum nächsten.
+- Der Ton kommt als MP3 (64 kbit/s), dazu Wasserfall, S-Meter und Stationsnamen aus dem EiBi-Sendeplan. Favoriten liegen in
+  der Cloud und gelten für alle Fernseher. Gleichzeitig laufen bis zu vier Empfänger.
+- Wird die App verlassen, ist der Platz am Empfänger gleich wieder frei.
+
 ## Pagurus Cloud 1.126.2 (BETA)
 - Behoben: Die Raumregelung der Klimaanlagen verlor ihre Bluetooth-Raumfühler („Fühler-Wert zu alt“), wenn die Temperatur
   länger als 30 Minuten gleich blieb, und regelte dann ohne Raumtemperatur. Solange der Fühler gehört wird, gilt sein

@@ -67,6 +67,16 @@ class Api(base: String, private val token: String?) {
     suspend fun cover(id: String, action: String) { call(sw(id), "POST", JSONObject().put("cover", action)) }
     suspend fun coverPos(id: String, pos: Int) { call(sw(id), "POST", JSONObject().put("pos", pos)) }
 
+    // ---------- RiffSDR (Cloud-Plugin riffsdr.py) ----------
+    fun full(path: String) = base + path
+    suspend fun sdrInfo() = JSONObject(call("/api/riffsdr"))
+    suspend fun sdrTune(b: JSONObject) = JSONObject(call("/api/riffsdr/tune", "POST", b, 30000))
+    suspend fun sdrLive(id: String, n: Int) = JSONObject(call("/api/riffsdr/live/$id?n=$n"))
+    suspend fun sdrStations(lo: Double, hi: Double) = JSONObject(call("/api/riffsdr/stations?lo=$lo&hi=$hi", readMs = 30000))
+    suspend fun sdrReceivers(f: Double) = JSONObject(call("/api/riffsdr/receivers?f=$f", readMs = 30000))
+    suspend fun sdrFav(b: JSONObject) = JSONObject(call("/api/riffsdr/fav", "POST", b))
+    suspend fun sdrStop(id: String) { call("/api/riffsdr/stop", "POST", JSONObject().put("id", id)) }
+
     /** Wie call(), aber null, wenn die Cloud den Endpunkt nicht kennt (aeltere Version). */
     private suspend fun callOrNull(path: String, method: String = "GET", body: JSONObject? = null): String? =
         try { call(path, method, body) } catch (e: AuthException) { throw e } catch (e: IOException) {

@@ -4,12 +4,28 @@
 > aber einzelne Funktionen sind noch nicht auf jeder Hardware getestet und können sich noch ändern.
 > Vor Updates eine Sicherung machen; Fehler bitte als Issue melden.
 
-Zwei Apps aus einem Code (Gradle-Flavors):
+Apps aus einem Code (Gradle-Flavors):
 
 | App | Paket | Release-Tag | Zweck |
 |---|---|---|---|
 | Pagurus | `de.pagurus.tv` | `tv-<Version>` | Anzeige: Zustände, Leistung, Temperaturen, Kameras, Klingel |
 | Pagurus Licht & Rollos | `de.pagurus.tv.schalten` | `tv-schalten-<Version>` | Licht und Rollos schalten |
+| RiffBeat | `de.pagurus.tv.riffbeat` | `tv-riffbeat-<Version>` | Musik-Player (Navidrome über die Cloud) |
+| RiffSDR | `de.pagurus.tv.riffsdr` | `tv-riffsdr-<Version>` | Kurzwelle 0–30 MHz über öffentliche KiwiSDR-Empfänger |
+
+## RiffSDR (ab 1.0.0)
+
+![RiffSDR](../docs/img/tv-riffsdr.png)
+
+(Bild aus dem Emulator, Signal simuliert.)
+
+- Braucht das Plugin **RiffSDR** in der Cloud (ab 1.127.0, Einstellungen → Plugins). Anmeldung wie bei den anderen Apps.
+- Wasserfall gewählt: ◀ ▶ stimmt in der eingestellten Schrittweite ab (halten = schneller), **OK** nächster Sender laut
+  Sendeplan, ▼ zu den Tasten. Überall: Zifferntasten = Frequenz in kHz, Programm +/− = nächster/voriger Sender,
+  Play/Pause hält an.
+- **Empfänger:** *Automatisch* nimmt einen freien mit gutem Rauschabstand in der Nähe und wechselt bei Ausfall. Beim
+  Anhalten oder Verlassen der App wird der Platz freigegeben, Ton im Hintergrund gibt es deshalb nicht.
+- Stationsnamen kommen aus dem EiBi-Sendeplan, nicht aus dem Signal.
 
 ## Klima (ab 1.5.0)
 
