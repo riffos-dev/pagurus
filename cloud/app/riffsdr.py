@@ -657,6 +657,8 @@ class Rx:
         while not self.closed and not self.kick.is_set() and self.snd is snd:
             n = self.wn
             self._wf_run(r, ts, snd)
+            if self.wn == n and self.snd is snd:
+                self.wf_ok = False                              # kein Platz frei oder weg: Automatik wechselt
             wait = 1 if self.wn > n + 50 else min(wait * 2, 30)
             if self.kick.wait(wait):
                 break
@@ -665,9 +667,9 @@ class Rx:
         ws = None
         try:
             ws = self.wfs = self._open(r, ts, "W/F")
-            ka = 0.0
+            ka, n = 0.0, self.wn
             while not self.closed and not self.kick.is_set() and self.snd is snd:
-                b = ws.recv(timeout=12)
+                b = ws.recv(timeout=12 if self.wn > n else 5)
                 if isinstance(b, str):
                     b = b.encode()
                 if b[:3] == b"MSG":
@@ -699,8 +701,6 @@ class Rx:
                 ws.close()
             except Exception:
                 pass
-            if self.snd is snd and not self.wf_ok:
-                self.wf_ok = False
 
 
 def FMAX_SPAN(r):
