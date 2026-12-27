@@ -180,8 +180,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Eigenstaendige Player (RiffBeat, RiffSDR): ohne Geraete, Kameras und Meldungen */
-val PLAYER_APP = BuildConfig.MUSIK || BuildConfig.SDR
+/** Eigenstaendige Player (RiffBeat, RiffSDR, RiffStream): ohne Geraete, Kameras und Meldungen */
+val PLAYER_APP = BuildConfig.MUSIK || BuildConfig.SDR || BuildConfig.STREAM
 /** RiffControl (de.pagurus.tv): Haus anzeigen und schalten, Kameras, Meldungen, Klingel */
 val HOME_APP = !PLAYER_APP && !BuildConfig.CONTROL
 
@@ -207,7 +207,7 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, start
         while (true) {
             m.load()
             if (m.authLost) { settingsMsg = "Anmeldung abgelaufen"; scr = Scr.SETTINGS; return@LaunchedEffect }
-            delay(if (m.devices?.any { it.moving } == true) 1500 else if (BuildConfig.SDR) 60_000 else if (BuildConfig.MUSIK) 5000 else 3000)
+            delay(if (m.devices?.any { it.moving } == true) 1500 else if (BuildConfig.SDR || BuildConfig.STREAM) 60_000 else if (BuildConfig.MUSIK) 5000 else 3000)
         }
     }
     // Neue Version? (hoechstens alle 6 Stunden nachsehen)
@@ -243,7 +243,7 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit, model: TvModel? = null, start
             Scr.CAMERA -> { BackHandler { scr = Scr.MAIN; camBell = false }; CameraScreen(prefs, camBell) { scr = Scr.MAIN; camBell = false } }
             Scr.FAVS -> FavEditScreen(m, back)
             Scr.ROOMS -> RoomSortScreen(m, back)
-            Scr.MAIN -> if (BuildConfig.SDR) SdrScreen(prefs, m) { scr = Scr.SETTINGS } else if (BuildConfig.MUSIK) RiffBeatScreen(prefs, m) { scr = Scr.SETTINGS } else MainScreen(prefs, m, startTab,
+            Scr.MAIN -> if (BuildConfig.STREAM) StreamScreen(prefs, m) { scr = Scr.SETTINGS } else if (BuildConfig.SDR) SdrScreen(prefs, m) { scr = Scr.SETTINGS } else if (BuildConfig.MUSIK) RiffBeatScreen(prefs, m) { scr = Scr.SETTINGS } else MainScreen(prefs, m, startTab,
                 onSettings = { scr = Scr.SETTINGS }, onCamera = { scr = Scr.CAMERA },
                 onFavs = { scr = Scr.FAVS }, onRooms = { scr = Scr.ROOMS }, openDetail = { detail = it.id })
         }
@@ -506,7 +506,7 @@ fun SettingsScreen(
     Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 22.dp), horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally)) {
         Column(Modifier.width(520.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
             if (HOME_APP) RiffControlLogo(28)
-            else Text(if (BuildConfig.SDR) "RiffSDR" else "RiffBeat", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
+            else Text(if (BuildConfig.STREAM) "RiffStream" else if (BuildConfig.SDR) "RiffSDR" else "RiffBeat", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
             Text("by RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
             Spacer(Modifier.height(16.dp))
             if (loggedIn) {
