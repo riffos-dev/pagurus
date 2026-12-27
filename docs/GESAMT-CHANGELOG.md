@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 25. Dezember 2026 · 379 Einträge · 35 Tage (20. November 2026 bis 25. Dezember 2026)
+Stand: 27. Dezember 2026 · 381 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,12 +11,12 @@ Stand: 25. Dezember 2026 · 379 Einträge · 35 Tage (20. November 2026 bis 25. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.126.2 | 25. Dezember 2026 |
+| Pagurus Cloud | 1.127.0 | 27. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.6.0 | 24. Dezember 2026 |
 | RiffBeat (Fernseher) | 1.1.8 | 23. Dezember 2026 |
-| RiffBeat (Handy) | 1.0.1 | 23. Dezember 2026 |
+| RiffBeat (Handy) | 1.0.2 | 27. Dezember 2026 |
 | Türspion-App | 1.3.1 | 16. Dezember 2026 |
 | Pagurus Werkzeug | 1.0.12 | 15. Dezember 2026 |
 | Scanner | 1.1.0 | 26. November 2026 |
@@ -3275,3 +3275,16 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Wert jetzt weiter.
 - Behoben: Wer kurz nach einem Regelschritt eine neue Temperatur einstellte, bekam sie nach gut einer Minute
   überschrieben („übernimmt 17 °C von der Fernbedienung“), bei gemeinsamer Ebene für alle Anlagen.
+
+### 27. Dezember 2026
+
+#### RiffBeat fürs Handy 1.0.2 (BETA)
+
+- Updates kommen zuerst vom eigenen Update-Server, GitHub bleibt als Reserve.
+
+#### Pagurus Cloud 1.127.0 (BETA)
+
+- Eigener Update-Server: Die Cloud holt ihre Updates und die Firmware der Geräte zuerst vom eigenen Server. Antwortet er
+  nicht oder ist sein Stand älter als ein Tag, nimmt sie wie bisher GitHub.
+- Neu in der .env: UPDATE_BASE (Adresse des Update-Servers, „github“ = nur GitHub) und UPDATE_GIT (eigener Spiegel des
+  Repos für das Cloud-Update). Anleitung zum Selbstaufsetzen: server/update-server/README.md.
