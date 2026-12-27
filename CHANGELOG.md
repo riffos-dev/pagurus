@@ -1,5 +1,17 @@
 # Änderungen
 
+## Pagurus Cloud 1.130.0 (BETA)
+
+- Neues Plugin **RiffCloud**: Zugang der Haupt-App RiffCloud für Handy und Google TV mit **PIN**. Installieren unter
+  Einstellungen → Plugins.
+- Jedes Gerät wird einmal gekoppelt, mit einem Einmal-Code (Einstellungen → RiffCloud, 10 min gültig) oder mit Benutzer und
+  Passwort. Danach genügt die PIN. Die Cloud prüft sie: nach 5 falschen PINs 5 min Pause, nach 10 30 min, nach 15 ist das
+  Gerät gesperrt. Eine PIN allein, ohne gekoppeltes Gerät, öffnet nichts.
+- Liste der gekoppelten Geräte: umbenennen, neue PIN, sperren, entfernen.
+- Meldungen, Widget und Schnellkacheln am Handy laufen auch bei gesperrter App. Sie dürfen melden, schalten und Szenen
+  starten, aber keine Tür öffnen und nichts einstellen.
+- Die Cloud-Oberfläche lässt sich in der App mit dem Steuerkreuz der Fernbedienung bedienen.
+
 ## RiffControl 2.0.1 (BETA)
 
 - **Fehler behoben:** Die App konnte rund 30 Sekunden nach dem Öffnen abstürzen, wenn der Klingel-Dienst schon im

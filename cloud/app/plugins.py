@@ -110,6 +110,11 @@ CATALOG = [
      "desc": "Kurz-, Mittel- und Langwelle, Amateurfunk und CB über öffentliche KiwiSDR-Empfänger (0–30 MHz) hören – "
              "mit Wasserfall, S-Meter und Stationsnamen in der Google-TV-App RiffSDR.",
      "note": "Braucht Internet (je Fernseher rund 0,2 Mbit/s) und die TV-App RiffSDR mit Anmeldung an dieser Cloud."},
+    {"id": "riffcloud", "name": "RiffCloud (App mit PIN)", "group": "Netz", "kind": "modul", "flag": "RIFFCLOUD",
+     "default": "0", "size": "–", "ram": "≈ 1 MB", "platforms": ["docker", "native", "windows"],
+     "desc": "Zugang für die Haupt-App RiffCloud auf Handy und Google TV: Gerät einmal koppeln, danach reicht die PIN. "
+             "Die Cloud prüft die PIN, sperrt nach Fehlversuchen und zeigt alle gekoppelten Geräte.",
+     "note": "Einrichten unter Einstellungen → RiffCloud."},
     {"id": "fritz", "name": "FRITZ!DECT", "group": "Geräte und Hersteller", "kind": "modul", "flag": "FRITZ",
      "default": "1", "size": "–", "ram": "≈ 2 MB", "platforms": ["docker", "native", "windows"],
      "desc": "Steckdosen, Heizkörperregler und Fühler über die FRITZ!Box."},

@@ -217,6 +217,7 @@ musik|MUSIK|0|docker,native|Musik-Fernbedienung (Navidrome, Radio, HEOS auf Rece
 meshcore|MESHCORE|0|docker,native|MeshCore-Proxy (Zustände und Befehle übers Funknetz)|klein
 tvgruss|TVGRUSS|0|docker,native|TV-Begrüßung (Begrüßungsbild für Fernseher, Wetter, Termine)|klein
 riffsdr|RIFFSDR|0|docker,native|RiffSDR (Kurzwelle am Fernseher über öffentliche Empfänger)|≈ 5 MB
+riffcloud|RIFFCLOUD|0|docker,native|RiffCloud (Haupt-App für Handy und TV, Zugang mit PIN)|klein
 fritz|FRITZ|0|docker,native|FRITZ!DECT über die FRITZ!Box|klein
 victron|VICTRON|0|docker,native|Victron per Bluetooth|klein
 dhcp|DHCP|0|docker,native|DHCP + DNS für die Geräte (braucht Netzwerkkarte im Gerätenetz)|≈ 60 MB
@@ -645,7 +646,7 @@ native_host_report() {   # data/plugins.host: was läuft wirklich (für die Plug
     done
     printf '},"env":{'
     n=0
-    for k in VISION TUYA RTL433 MATTER VOICE DHCP DNSFILTER DRUCKER WIZ DENON MUSIK MESHCORE TVGRUSS RIFFSDR FRITZ VICTRON HISTORY ANWESENHEIT WHISPER_MODEL; do
+    for k in VISION TUYA RTL433 MATTER VOICE DHCP DNSFILTER DRUCKER WIZ DENON MUSIK MESHCORE TVGRUSS RIFFSDR RIFFCLOUD FRITZ VICTRON HISTORY ANWESENHEIT WHISPER_MODEL; do
       v="$(env_get "$k" | sed 's/\\/\\\\/g; s/"/\\"/g')"; [ -n "$v" ] || continue
       [ $n -gt 0 ] && printf ','; printf '"%s":"%s"' "$k" "$v"; n=$((n + 1))
     done
