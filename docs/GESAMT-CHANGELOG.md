@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 27. Dezember 2026 · 388 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
+Stand: 27. Dezember 2026 · 390 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -14,7 +14,7 @@ Stand: 27. Dezember 2026 · 388 Einträge · 36 Tage (20. November 2026 bis 27. 
 | Pagurus Cloud | 1.129.0 | 27. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
-| TV-Apps | 1.6.0 | 24. Dezember 2026 |
+| RiffControl (Fernseher) | 2.0.0 | 27. Dezember 2026 |
 | RiffBeat (Fernseher) | 1.1.8 | 23. Dezember 2026 |
 | RiffBeat (Handy) | 1.0.2 | 27. Dezember 2026 |
 | Türspion-App | 1.3.1 | 16. Dezember 2026 |
@@ -3336,3 +3336,17 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 #### RiffSDR 1.1.2 (BETA)
 
 - **Fehler behoben:** Mit WebSDR Twente stürzte die App beim Start ab, solange das S-Meter der Seite noch leer war.
+
+#### Pagurus Licht & Rollos 1.6.0 (BETA)
+
+- Letzte Version: gibt die Geräteauswahl an RiffControl weiter und öffnet oder installiert RiffControl.
+
+#### RiffControl 2.0.0 (BETA)
+
+- **RiffControl** ersetzt die beiden TV-Apps „Pagurus“ (Anzeige) und „Pagurus Licht & Rollos“. Neuer Name, neues Symbol,
+  alles in einer App: Favoriten, Räume, Licht, Rollos, Klima, Übersicht, Temperatur, Kameras, Meldungen und Klingel.
+- Kommt als Update der Anzeige-App: Anmeldung, Kameras, Klingel und Freigaben bleiben erhalten.
+- Neuer Reiter „Licht“ mit Szenen und Lichtern je Raum. Was dort und unter „Rollos“ steht, legt ⚙ → *Licht & Rollos
+  auswählen* fest. Eine eigene Auswahl aus „Licht & Rollos“ wird beim ersten Start übernommen (dafür dort Version 1.6.0).
+- Schalten mit OK ist jetzt von Haus aus an. Eine eigene Einstellung bleibt.
+- ⚙ → *Alte App „Licht & Rollos“ entfernen* räumt die alte App weg.
