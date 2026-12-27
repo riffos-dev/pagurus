@@ -429,6 +429,7 @@ class Rx:
         self.rssi = None
         self.state, self.err = "start", ""
         self.rx = None                                  # Eintrag aus dem Verzeichnis
+        self.no_wf = 0                                  # Automatik: so oft wegen fehlendem Wasserfall gewechselt
         self.wf_ok = None                               # None = noch offen, False = Empfaenger ohne freien Wasserfall
         self.listeners = 0
         self.want = time.time()
@@ -643,6 +644,9 @@ class Rx:
                 if wf is None:
                     wf = threading.Thread(target=self._waterfall, args=(r, ts, ws), daemon=True)
                     wf.start()
+                if self.wf_ok is False and not self.h and self.no_wf < 3:
+                    self.no_wf += 1                             # lieber einen mit Bild, aber nicht endlos suchen
+                    raise Refused("hat keinen Wasserfall frei")
             if time.time() - ka > 1:
                 ka = time.time()
                 ws.send("SET keepalive")
@@ -680,7 +684,7 @@ class Rx:
                         d = bytes(0 if v < 0 else 255 if v > 255 else v for v in s)
                         d = d[4:5] * 4 + d[4:]                  # Der Decoder braucht ein paar Werte bis zum echten Pegel
                     if len(d) >= WF_BINS:
-                        self.wf_ok = True
+                        self.wf_ok, self.no_wf = True, 0
                         full = FMAX_SPAN(r)
                         lo = x / (WF_BINS << WF_MAXZOOM) * full + r["off"]
                         self.wn += 1
