@@ -641,7 +641,7 @@ private fun TwenteView(s: SdrModel, modifier: Modifier) {
                 if (a.size == 3 && a[0] == "1") {
                     ready = true
                     s.rxName = "WebSDR Twente"; s.rxInfo = "Enschede · Mini-Whip auf 20 m Höhe"
-                    s.rssi = a[1].toDoubleOrNull()
+                    s.rssi = a[1].toDoubleOrNull()?.takeIf { it.isFinite() }     // solange das Feld leer ist: "NaN"
                     if (s.f > TWENTE_SPAN) { s.state = "fehler"; s.err = "Twente empfängt nur bis 29160 kHz" }
                     else { s.state = "hoert"; s.err = "" }
                 } else if (s.state != "fehler") { s.state = "verbinde"; s.rxName = "WebSDR Twente" }
