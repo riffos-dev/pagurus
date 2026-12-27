@@ -14,6 +14,8 @@ val ctrlVersion: String = props.getProperty("CTRL_VERSION")
 val ctrlCode: Int = props.getProperty("CTRL_CODE").toInt()
 val rbVersion: String = props.getProperty("RB_VERSION")
 val rbCode: Int = props.getProperty("RB_CODE").toInt()
+val sdrVersion: String = props.getProperty("SDR_VERSION")
+val sdrCode: Int = props.getProperty("SDR_CODE").toInt()
 
 android {
     namespace = "de.pagurus.tv"
@@ -23,6 +25,7 @@ android {
         applicationId = "de.pagurus.tv"
         minSdk = 23
         targetSdk = 35
+        buildConfigField("boolean", "SDR", "false")
     }
 
     // Zwei Apps aus einem Code: "status" (Anzeige) und "control" (Licht & Rollos schalten)
@@ -52,6 +55,16 @@ android {
             versionName = rbVersion
             buildConfigField("boolean", "CONTROL", "false")
             buildConfigField("boolean", "MUSIK", "true")
+        }
+        // RiffSDR: Kurzwelle ueber oeffentliche Empfaenger (Cloud-Plugin RIFFSDR)
+        create("riffsdr") {
+            dimension = "app"
+            applicationId = "de.pagurus.tv.riffsdr"
+            versionCode = sdrCode
+            versionName = sdrVersion
+            buildConfigField("boolean", "CONTROL", "false")
+            buildConfigField("boolean", "MUSIK", "false")
+            buildConfigField("boolean", "SDR", "true")
         }
     }
 

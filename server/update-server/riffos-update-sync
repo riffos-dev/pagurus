@@ -44,6 +44,7 @@ APPS = {
     "tv/tv": ("tv-", "tv-app/version.properties", "TV_CODE"),
     "tv/schalten": ("tv-schalten-", "tv-app/version.properties", "CTRL_CODE"),
     "tv/riffbeat": ("tv-riffbeat-", "tv-app/version.properties", "RB_CODE"),
+    "tv/riffsdr": ("tv-riffsdr-", "tv-app/version.properties", "SDR_CODE"),
     "riffbeat": ("riffbeat-app-", "riffbeat-app/version.properties", "APP_CODE"),
 }
 
