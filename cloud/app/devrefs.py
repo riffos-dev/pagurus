@@ -24,7 +24,7 @@ from core import q, setting, set_setting, dev_name
 
 # Tabellen, die nie angefasst werden (eigene Logik oder Protokolle ohne Bedeutung fuer die Steuerung)
 SKIP = {"devices", "settings", "users", "sessions", "sqlite_sequence", "presence_log", "heat_log", "hw_draw",
-        "vision_log", "vision_persons", "vision_samples", "vision_codes", "script_lib", "tafelpost"}
+        "vision_log", "vision_persons", "vision_samples", "vision_codes", "script_lib", "tafelpost", "rc_devices"}
 
 # Tabellen mit Zeile je Geraet, die in der Warnung genannt werden (der Rest sind Messwerte/Protokolle)
 DEV_TABLES = {

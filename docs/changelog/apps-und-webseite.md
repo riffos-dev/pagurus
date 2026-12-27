@@ -82,3 +82,15 @@ Neue Einträge einfach unten anhängen; `tools/gesamt_changelog.py` sortiert nac
 <!-- datum: 2026-12-21 -->
 - Heizungs-Meldungen heißen „Heizung“ statt „Warmwasser“ (Liste und Benachrichtigung)
 - Die App zeigt die Art einer Meldung so, wie die Cloud sie benennt (Feld `kl`, ab Cloud 1.117.1)
+
+## RiffCloud 2.0.0 (BETA)
+<!-- datum: 2026-12-27 -->
+- Die Handy-App „Pagurus“ heißt jetzt **RiffCloud** und läuft auch auf Google TV. Kommt als Update, Favoriten, Widget und
+  Kacheln bleiben.
+- **PIN:** Handy oder Fernseher einmal mit der Cloud koppeln, danach öffnet die PIN die App. Das Passwort der Cloud wird nicht
+  mehr gespeichert. Automatische Sperre einstellbar. Braucht Cloud 1.130.0 mit dem Plugin RiffCloud, ohne läuft die
+  Handy-App wie bisher.
+- **Fernseher:** die ganze Cloud im Vollbild, bedient mit dem Steuerkreuz.
+- **Unterwegs:** zusätzlich zum Portal eine eigene https-Adresse, auch mit Vorschalt-Login.
+- **Fehler behoben:** Rückfragen der Cloud-Seite (Löschen, Umbenennen …) wurden in der App verschluckt. Hochladen und
+  Herunterladen gehen jetzt auch.

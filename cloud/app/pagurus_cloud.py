@@ -66,6 +66,7 @@ import tafelpost
 import denon
 import musik
 import meshcore
+import riffcloud
 import riffsdr
 import tvgruss
 import victron
@@ -145,10 +146,11 @@ def current_user(request: Request):
     auth_h = request.headers.get("authorization", "")
     tok = auth_h[7:].strip() if auth_h.lower().startswith("bearer ") else request.cookies.get("hc", "")
     if tok:
-        s = q("SELECT s.name, u.role FROM sessions s JOIN users u ON u.name=s.name WHERE s.token=?", (tok,), one=True)
-        if s:
+        s = q("SELECT s.name, s.exp, s.rc, s.scope, u.role FROM sessions s JOIN users u ON u.name=s.name WHERE s.token=?",
+              (tok,), one=True)
+        if s and riffcloud.session_ok(s):
             q("UPDATE sessions SET seen=? WHERE token=?", (time.time(), tok))
-            return {"name": s["name"], "role": s["role"]}
+            return {"name": s["name"], "role": s["role"], "scope": s["scope"]}
     return None
 
 
@@ -159,7 +161,7 @@ def need(request, role):
         raise HTTPException(403, "Keine Berechtigung")
 
 
-OPEN_PATHS = ("/api/login", "/api/info/public")
+OPEN_PATHS = ("/api/login", "/api/info/public") + riffcloud.OPEN_PATHS
 
 
 @app.middleware("http")
@@ -174,6 +176,8 @@ async def auth(request: Request, call_next):
             if hacompat.watched(p):
                 hacompat.note(ip, request.method, p, 401)
             return JSONResponse({"detail": "Anmeldung erforderlich"}, status_code=401)
+        if u.get("scope") == "bg" and not riffcloud.bg_ok(request.method, p):   # RiffCloud: Push/Widget ohne PIN
+            return JSONResponse({"detail": "Dafür RiffCloud öffnen und die PIN eingeben"}, status_code=403)
         request.state.user = u
     resp = await call_next(request)
     if hacompat.watched(p):
@@ -242,6 +246,7 @@ def user_delete(name: str, request: Request):
     if name == "admin":
         raise HTTPException(400, "admin kann nicht gelöscht werden")
     q("DELETE FROM users WHERE name=?", (name,))
+    q("DELETE FROM rc_devices WHERE user=?", (name,))
     q("DELETE FROM sessions WHERE name=?", (name,))
     return {"ok": True}
 
@@ -287,6 +292,7 @@ def watchdog():
             q("DELETE FROM power WHERE ts<?", (int(time.time()) - KEEP_POWER_DAYS * 86400,))
             q("DELETE FROM alerts WHERE ts<? AND ack=1", (time.time() - 180 * 86400,))
             q("DELETE FROM sessions WHERE seen<?", (time.time() - 365 * 86400,))
+            riffcloud.cleanup()
             fridge.cleanup()
         except Exception as e:
             print("Watchdog:", e, flush=True)
@@ -300,6 +306,7 @@ def startup():
     anwesenheit.init_db()
     winopen.init_db()
     rolloauto.init_db()
+    riffcloud.init_db()
     core._add_col("schedules", "run", "TEXT DEFAULT 'auto'")   # auto = im Geraet, wenn moeglich (localrules)
     climate.init_db()
     panel.init_db()
@@ -401,6 +408,7 @@ app.include_router(wiz.router)
 app.include_router(denon.router)
 app.include_router(meshcore.router)
 app.include_router(tvgruss.router)
+app.include_router(riffcloud.router)
 app.include_router(riffsdr.router)
 app.include_router(zigbee.router)
 app.include_router(rtl433.router)
@@ -426,6 +434,7 @@ def _static(f, t):
 
 
 for _f, _t in (("manifest.webmanifest", "application/manifest+json"), ("sw.js", "text/javascript"),
+               ("tvnav.js", "text/javascript"),
                ("icon-192.png", "image/png"), ("icon-512.png", "image/png"), ("apple-touch-icon.png", "image/png")):
     app.get("/" + _f, include_in_schema=False)(_static(_f, _t))
 
@@ -2844,7 +2853,7 @@ def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
-            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "musik": musik.ENABLED, "meshcore": meshcore.ENABLED, "tvgruss": tvgruss.ENABLED, "riffsdr": riffsdr.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
+            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "musik": musik.ENABLED, "meshcore": meshcore.ENABLED, "tvgruss": tvgruss.ENABLED, "riffsdr": riffsdr.ENABLED, "riffcloud": riffcloud.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
                        "history": history.ENABLED, "voice": voice.ENABLED,
                        "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED,
                        "rtl433": rtl433.ENABLED},
@@ -2855,4 +2864,4 @@ def info(request: Request):
 
 @app.get("/api/info/public")
 def info_public():
-    return {"version": VERSION, "auth": users_exist()}
+    return {"version": VERSION, "auth": users_exist(), "riffcloud": riffcloud.ENABLED}

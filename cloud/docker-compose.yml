@@ -62,6 +62,7 @@ services:
       MUSIK: ${MUSIK:-1}           # Musik-Fernbedienung (Navidrome, Radio, HEOS; 7"-Display pagurus-musik)
       MESHCORE: ${MESHCORE:-1}     # MeshCore-Proxy (Funknetz ueber Companion-Knoten per TCP)
       TVGRUSS: ${TVGRUSS:-0}       # TV-Begruessung (Begruessungsbild fuer Fernseher, Einstellungen → TV-Begrüßung)
+      RIFFCLOUD: ${RIFFCLOUD:-0}   # RiffCloud: Haupt-App fuer Handy und TV mit PIN (Einstellungen → RiffCloud)
       FRITZ: ${FRITZ:-1}           # FRITZ!DECT ueber die FRITZ!Box
       VICTRON: ${VICTRON:-1}       # Victron per Bluetooth
       NTFY: ${NTFY:-0}             # eigener Push-Server (Dienst ntfy, Profil ntfy)
