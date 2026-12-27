@@ -75,14 +75,25 @@ class AlertService : Service() {
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(NotificationChannel(CH, "RiffControl Meldungen", NotificationManager.IMPORTANCE_MIN))
         }
+        foreground()
+    }
+
+    /**
+     * Nach jedem startForegroundService() noetig. Laeuft der Dienst schon, aber nicht im Vordergrund (TCL), kommt onCreate nicht mehr –
+     * sonst beendet Android die App nach rund 30 s (ForegroundServiceDidNotStartInTimeException).
+     */
+    private fun foreground() {
         val n = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CH) else @Suppress("DEPRECATION") Notification.Builder(this))
             .setContentTitle("RiffControl").setContentText("Meldungen und Klingel")
             .setSmallIcon(R.mipmap.ic_launcher).setOngoing(true).build()
-        if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(1, n)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            else startForeground(1, n)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        foreground()
         if (intent?.action == ACTION_TEST_BELL) { scope.launch { showBell(null, test = true) }; return START_STICKY }
         if (intent?.action == ACTION_TEST_TOAST) { showToast("RiffControl", "Test-Meldung"); return START_STICKY }
         if (prefs.token == null || !prefs.notify) { stopSelf(); return START_NOT_STICKY }
@@ -387,6 +398,8 @@ class AlertService : Service() {
             val p = Prefs(ctx)
             if (action == null && (p.token == null || !p.notify)) return
             val i = Intent(ctx, AlertService::class.java).setAction(action)
+            // Aus der offenen App normal starten: Der TCL verweigert startForeground zeitweise, dann faellt so nur die Meldung weg.
+            if (ctx is android.app.Activity && runCatching { ctx.startService(i) }.isSuccess) return
             runCatching {
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
             }

@@ -1,5 +1,10 @@
 # Änderungen
 
+## RiffControl 2.0.1 (BETA)
+
+- **Fehler behoben:** Die App konnte rund 30 Sekunden nach dem Öffnen abstürzen, wenn der Klingel-Dienst schon im
+  Hintergrund lief (beobachtet auf einem TCL nach dem Update). Den Fehler hatte schon die Anzeige-App 1.6.0.
+
 ## RiffControl 2.0.0 (BETA)
 
 - **RiffControl** ersetzt die beiden TV-Apps „Pagurus“ (Anzeige) und „Pagurus Licht & Rollos“. Neuer Name, neues Symbol,
