@@ -25,6 +25,10 @@ Apps aus einem Code (Gradle-Flavors):
   Play/Pause hält an.
 - **Empfänger:** *Automatisch* nimmt einen freien mit gutem Rauschabstand in der Nähe und wechselt bei Ausfall. Beim
   Anhalten oder Verlassen der App wird der Platz freigegeben, Ton im Hintergrund gibt es deshalb nicht.
+- **Nach Land oder Kontinent** (ab 1.1.0, Cloud ab 1.129.0): freie Empfänger weltweit für die eingestellte Frequenz.
+- **WebSDR Twente** (ab 1.1.0) steht in der Empfängerliste: die Originalseite http://websdr.ewi.utwente.nl:8901/ in einem
+  WebView, bedient über die Funktionen der Seite (`setfreqb`, `set_mode`, `wfset_freq`). Ton und Bild laufen direkt am
+  Fernseher, die Cloud liefert nur Stationsnamen und Bänder. Ändert Twente die Seite, betrifft das `TwenteView` in `Sdr.kt`.
 - Stationsnamen kommen aus dem EiBi-Sendeplan, nicht aus dem Signal.
 
 ## Klima (ab 1.5.0)

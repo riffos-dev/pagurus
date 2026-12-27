@@ -73,7 +73,10 @@ class Api(base: String, private val token: String?) {
     suspend fun sdrTune(b: JSONObject) = JSONObject(call("/api/riffsdr/tune", "POST", b, 30000))
     suspend fun sdrLive(id: String, n: Int) = JSONObject(call("/api/riffsdr/live/$id?n=$n"))
     suspend fun sdrStations(lo: Double, hi: Double) = JSONObject(call("/api/riffsdr/stations?lo=$lo&hi=$hi", readMs = 30000))
-    suspend fun sdrReceivers(f: Double) = JSONObject(call("/api/riffsdr/receivers?f=$f", readMs = 30000))
+    suspend fun sdrReceivers(f: Double, land: String = "", kont: String = "") =
+        JSONObject(call("/api/riffsdr/receivers?f=$f&land=$land&kont=$kont", readMs = 30000))
+    /** Kontinente und Länder mit freien Empfängern; null bei Cloud vor 1.129.0 */
+    suspend fun sdrPlaces(f: Double) = callOrNull("/api/riffsdr/places?f=$f")?.let { JSONObject(it) }
     suspend fun sdrFav(b: JSONObject) = JSONObject(call("/api/riffsdr/fav", "POST", b))
     suspend fun sdrStop(id: String) { call("/api/riffsdr/stop", "POST", JSONObject().put("id", id)) }
 

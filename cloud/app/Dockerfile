@@ -17,7 +17,7 @@ RUN if [ "$RTL433" = "1" ]; then apt-get update && apt-get install -y --no-insta
     && rm -rf /var/lib/apt/lists/*; fi
 # TV-Begruessung (Plugin TVGRUSS): Fernseher per ADB ein-/ausschalten (klein, immer im Image)
 RUN apt-get update && apt-get install -y --no-install-recommends adb && rm -rf /var/lib/apt/lists/*
-COPY *.py version.json ./
+COPY *.py version.json laender.json ./
 COPY static ./static
 ENV DATA_DIR=/data PYTHONUNBUFFERED=1
 EXPOSE 8080

@@ -1,5 +1,19 @@
 # Änderungen
 
+## RiffSDR 1.1.0 (BETA)
+
+- **WebSDR Twente** (Universität Twente, Enschede) als weiterer Empfänger: *Empfänger* → *WebSDR Twente*. Die App zeigt die
+  Originalseite mit ihrem Wasserfall und stellt Frequenz, Betriebsart und Zoom mit der Fernbedienung ein. Bis 29160 kHz.
+- Der Ton kommt bei Twente direkt am Fernseher an, nicht über die Cloud.
+- **Empfänger weltweit:** *Empfänger* → *Nach Land oder Kontinent* zeigt, wo für die eingestellte Frequenz gerade etwas frei
+  ist, danach die Empfänger dort, beste zuerst (braucht Cloud 1.129.0).
+- Bleibt der Wasserfall eines anderen Empfängers stehen, zeigt die App das an, statt das alte Bild stehen zu lassen.
+
+## Pagurus Cloud 1.129.0 (BETA)
+
+- **RiffSDR:** Empfänger nach Kontinent und Land auswählen. Das Land kommt aus den Koordinaten des Empfängers
+  (`laender.json`, Umrisse aus Natural Earth). In der gewohnten Liste steht das Land jetzt dabei.
+
 ## Pagurus Cloud 1.128.1 (BETA)
 - RiffSDR: Bricht die Wasserfall-Verbindung zum Empfänger ab, wird sie neu aufgebaut. Bisher blieb das Bild stehen, während
   der Ton weiterlief.

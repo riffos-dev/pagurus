@@ -26,6 +26,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response, StreamingResponse
@@ -169,8 +170,76 @@ def _dist(a, b):
     return 12742 * math.asin(min(1, math.sqrt(h)))
 
 
+# ---------- Land und Kontinent aus den Koordinaten ----------
+KONT = {"EU": "Europa", "NA": "Nordamerika", "SA": "Südamerika", "AS": "Asien", "AF": "Afrika", "OC": "Ozeanien", "AN": "Antarktis"}
+_geo = {"l": None}
+_ort = {}                # (Breite, Laenge) -> (Land, Name, Kontinent)
+
+
+def _laender():
+    """laender.json (Umrisse aus Natural Earth 1:50 Mio., gemeinfrei) -> [(Kuerzel, Name, Kontinent, [(Rahmen, Punkte)])]"""
+    if _geo["l"] is None:
+        out = []
+        for k, (n, c, rings) in json.loads((Path(__file__).parent / "laender.json").read_text("utf-8")).items():
+            rs = []
+            for g in rings:
+                xs, ys = g[::2], g[1::2]
+                rs.append(((min(xs), min(ys), max(xs), max(ys)), list(zip(xs, ys))))
+            out.append((k, n, c, rs))
+        _geo["l"] = out
+    return _geo["l"]
+
+
+def _in(x, y, pts):
+    ok, (px, py) = False, pts[-1]
+    for qx, qy in pts:
+        if (qy > y) != (py > y) and x < (px - qx) * (y - qy) / (py - qy) + qx:
+            ok = not ok
+        px, py = qx, qy
+    return ok
+
+
+def land(la, lo):
+    """(Kuerzel, Name, Kontinent); auf See das naechste Land bis etwa 300 km, sonst ("", "", "")"""
+    key = (round(la, 2), round(lo, 2))
+    if key in _ort:
+        return _ort[key]
+    hit, best = None, 2.7
+    for k, n, c, rs in _laender():
+        for (x0, y0, x1, y1), pts in rs:
+            if x0 <= lo <= x1 and y0 <= la <= y1 and _in(lo, la, pts):
+                hit = (k, n, c)                                 # nicht abbrechen: Enklaven (San Marino) stehen teils spaeter
+                best = 0
+                if k in ("SM", "VA", "LS"):
+                    break
+        else:
+            continue
+        break
+    if not hit:
+        f = max(0.1, math.cos(math.radians(la)))
+        for k, n, c, rs in _laender():
+            for (x0, y0, x1, y1), pts in rs:
+                if x0 - 9 <= lo <= x1 + 9 and y0 - 3 <= la <= y1 + 3:
+                    d = min(math.hypot((x - lo) * f, y - la) for x, y in pts)
+                    if d < best:
+                        best, hit = d, (k, n, c)
+    if hit:
+        k, n, c = hit
+        if k == "RU" and lo < 60 and lo > 0:
+            c = "EU"
+        elif k in ("FR", "NL", "NO", "PT", "ES") and c == "EU" and la < 26:     # Ueberseegebiete
+            c = "AF" if lo > -30 else "NA" if la > 8 else "SA"
+        elif k == "US" and lo < -154 and la < 30:                               # Hawaii
+            c = "OC"
+        hit = (k, n, c)
+    if len(_ort) > 5000:
+        _ort.clear()
+    _ort[key] = hit or ("", "", "")
+    return _ort[key]
+
+
 def parse_list(txt):
-    """kiwisdr_com.js -> [{u, host, port, n, loc, users, max, api, snr, lo, hi, off, ant, km}]"""
+    """kiwisdr_com.js -> [{u, host, port, n, loc, users, max, api, snr, lo, hi, off, ant, km, pos}]"""
     a, b = txt.find("["), txt.rfind("]")
     data = json.loads(re.sub(r",\s*([\]}])", r"\1", txt[a:b + 1]))
     here, out, seen = home(), [], set()
@@ -195,7 +264,8 @@ def parse_list(txt):
                         "api": int(_num(x.get("ext_api"))), "snr": int(snr[-1]), "off": off,
                         "lo": _num(lo) / 1000 + off, "hi": min(_num(hi, 3e7) / 1000, FMAX) + off,
                         "ant": str(x.get("antenna") or "")[:100],
-                        "km": int(_dist(here, g[:2])) if len(g) >= 2 else 99999})
+                        "km": int(_dist(here, g[:2])) if len(g) >= 2 else 99999,
+                        "pos": g[:2] if len(g) >= 2 else None})
         except (ValueError, TypeError):
             continue
     return out
@@ -822,16 +892,41 @@ async def api_info(request: Request):
     return {"fav": await _do(favs), "bands": BANDS, "modes": list(MODES)}
 
 
+def _wo(r):
+    return land(*r["pos"]) if r["pos"] else ("", "", "")
+
+
 @router.get("/api/riffsdr/receivers")
-async def api_receivers(request: Request, f: float = 6070, q: str = ""):
-    """Empfaenger, die f (kHz) koennen und Fremdprogramme zulassen – beste zuerst."""
+async def api_receivers(request: Request, f: float = 6070, q: str = "", land: str = "", kont: str = ""):
+    """Empfaenger, die f (kHz) koennen und Fremdprogramme zulassen – beste zuerst.
+    Mit land (z. B. JP) oder kont (z. B. AS) zaehlt nur der Rauschabstand, sonst auch die Entfernung."""
     _on(request)
 
     def run():
-        t = q.strip().lower()
+        t, wahl = q.strip().lower(), land or kont
         lst = [r for r in receivers() if usable(r, f) and (not t or t in (r["n"] + " " + r["loc"]).lower())]
-        lst.sort(key=lambda r: r["snr"] - r["km"] / 60, reverse=True)
-        return [{k: r[k] for k in ("u", "n", "loc", "km", "snr", "users", "max", "ant")} for r in lst[:80]]
+        if wahl:
+            lst = [r for r in lst if _wo(r)[0 if land else 2] == wahl]
+        lst.sort(key=lambda r: r["snr"] - (0 if wahl else r["km"] / 60), reverse=True)
+        return [{**{k: r[k] for k in ("u", "n", "loc", "km", "snr", "users", "max", "ant")}, "land": _wo(r)[1]}
+                for r in lst[:120 if wahl else 80]]
+    return {"list": await _do(run)}
+
+
+@router.get("/api/riffsdr/places")
+async def api_places(request: Request, f: float = 6070):
+    """Kontinente und Laender mit Zahl der freien Empfaenger fuer f (kHz)."""
+    _on(request)
+
+    def run():
+        c = collections.Counter(_wo(r) for r in receivers() if usable(r, f))
+        out = []
+        for k, name in KONT.items():
+            ls = [{"id": a, "n": n, "count": z} for (a, n, kk), z in c.items() if kk == k]
+            if ls:
+                ls.sort(key=lambda x: x["n"].translate(str.maketrans("ÄÖÜÅ", "AOUA")))
+                out.append({"id": k, "n": name, "count": sum(x["count"] for x in ls), "lands": ls})
+        return out
     return {"list": await _do(run)}
 
 
