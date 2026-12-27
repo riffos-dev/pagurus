@@ -1,0 +1,17 @@
+[Unit]
+Description=RiffOS Update-Server: Abgleich mit GitHub
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=riffos-update
+ExecStart=/usr/local/bin/riffos-update-sync
+TimeoutStartSec=45min
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/update

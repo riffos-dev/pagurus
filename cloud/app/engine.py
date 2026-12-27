@@ -6,10 +6,10 @@ import math
 import secrets
 import threading
 import time
-import urllib.request
 
 import fridge
 import notify
+import updsrc
 from datetime import datetime, timedelta
 
 from core import (TZ, alert, dev_name, fmt_dur, fmt_eur, fmt_kwh, now_local, price_eur_kwh, q,
@@ -932,15 +932,13 @@ def _auto_backups():
 
 
 # ======================= Firmware =======================
-PAGURUS_UPDATE_URL = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json"
 FW = {"pagurus": None, "checked": 0, "gen2": {}}
 
 
 def fw_check(force=False):
     if force or time.time() - FW["checked"] > 6 * 3600:
         try:
-            with urllib.request.urlopen(PAGURUS_UPDATE_URL + f"?t={int(time.time())}", timeout=15) as r:
-                FW["pagurus"] = json.loads(r.read()).get("version")
+            FW["pagurus"] = json.loads(updsrc.fetch("update.json", 15, json.loads)).get("version")
         except Exception as e:
             print("Firmware-Pruefung:", e, flush=True)
         FW["checked"] = time.time()

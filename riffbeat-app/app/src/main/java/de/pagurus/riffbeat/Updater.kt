@@ -22,9 +22,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-/** Selbst aktualisieren aus den GitHub-Releases riffbeat-app-<Version>; Android fragt vor dem Installieren. */
+/**
+ * Selbst aktualisieren: zuerst vom Update-Server (riffbeat.json), nur wenn der nicht antwortet aus den
+ * GitHub-Releases riffbeat-app-<Version>. Android fragt vor dem Installieren.
+ */
 object Updater {
     private const val API = "https://api.github.com/repos/riffos-dev/pagurus"
+    private const val MIRROR = "https://pagurus.dakonet.de/release/"
     private const val PREFIX = "riffbeat-app-"
     private val TAG = Regex("^refs/tags/$PREFIX(\\d+(?:\\.\\d+)*)$")
 
@@ -50,6 +54,12 @@ object Updater {
         if (manual) status = "Suche …"
         try {
             available = withContext(Dispatchers.IO) {
+                val m = try { JSONObject(get(MIRROR + "riffbeat.json")) } catch (e: Exception) { null }
+                if (m != null) {
+                    val v = m.getString("versionName")
+                    return@withContext if (newer(v, BuildConfig.VERSION_NAME))
+                        Rel(v, MIRROR + m.getString("apk"), m.getString("sha256").lowercase()) else null
+                }
                 val refs = JSONArray(get("$API/git/matching-refs/tags/$PREFIX"))
                 val best = (0 until refs.length()).mapNotNull { TAG.find(refs.getJSONObject(it).optString("ref"))?.groupValues?.get(1) }
                     .maxWithOrNull { a, b -> if (newer(a, b)) 1 else if (newer(b, a)) -1 else 0 }

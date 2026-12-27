@@ -1,0 +1,15 @@
+[Unit]
+Description=RiffOS Update-Server: git-Spiegel (nur lesen, nur das oeffentliche Repo)
+After=network.target
+
+[Service]
+User=riffos-update
+ExecStart=/usr/bin/git daemon --export-all --reuseaddr --base-path=/srv/update/git --strict-paths /srv/update/git/pagurus.git
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

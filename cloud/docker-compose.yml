@@ -37,6 +37,7 @@ services:
       CLOUD_PASSWORD: ${CLOUD_PASSWORD:-}
       PUBLIC_BROKER: ${PUBLIC_BROKER:-}
       WEB_PORT: ${WEB_PORT:-8080}     # Port der Oberflaeche nach aussen (Firmware-Spiegel http://<PUBLIC_BROKER>:<WEB_PORT>/fw/)
+      UPDATE_BASE: ${UPDATE_BASE:-}   # eigener Update-Server (Komma-Liste); leer = pagurus.dakonet.de, "github" = nur GitHub
       PORTAL_URL: ${PORTAL_URL:-}
       PORTAL_TOKEN: ${PORTAL_TOKEN:-}
       DEMO: ${DEMO:-}

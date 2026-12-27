@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 D.Koch – Pagurus OS
-"""Firmware-Spiegel: Pagurus-Geraete laden Updates per HTTP von der Cloud statt per HTTPS von GitHub.
+"""Firmware-Spiegel: Pagurus-Geraete laden Updates per HTTP von der Cloud statt per HTTPS aus dem Internet.
 
 Warum: HTTPS braucht auf dem ESP8266 rund 27 KB freien Speicher (16-KB-Empfangspuffer fuer TLS, Kontext, Stack).
 Geraete mit wenig freiem RAM (Dimmer 2, RF Bridge, D1 mini, Shelly 1 mit vielen Aktionen …) lesen die update.json
@@ -10,8 +10,8 @@ Laden per Watchdog neu. Ueber HTTP im eigenen Netz faellt das weg.
 Ablauf je Geraet (wie der lokale Spiegel im Pagurus Werkzeug):
   Update-Adresse kurz auf http://<cloud>/fw/update.json stellen → Shelly.CheckForUpdate → Shelly.Update →
   warten, bis das Geraet mit der neuen Version zurueck ist → urspruengliche Adresse wieder eintragen.
-Die Cloud laedt update.json und die Dateien von GitHub, prueft jede Datei gegen ihre SHA-256 aus update.json und
-liefert nur gepruefte Dateien aus (Zwischenspeicher data/fw/). Das Geraet prueft die SHA-256 selbst noch einmal.
+Die Cloud laedt update.json und die Dateien vom Update-Server (updsrc.py, Reserve GitHub), prueft jede Datei gegen
+ihre SHA-256 aus update.json und liefert nur gepruefte Dateien aus (Zwischenspeicher data/fw/). Das Geraet prueft die SHA-256 selbst noch einmal.
 
 Adresse der Cloud fuer die Geraete: Einstellung fw_mirror (z. B. http://192.168.4.102:8080, "off" = aus),
 sonst Umgebung FW_MIRROR_URL, sonst http://<PUBLIC_BROKER-Adresse>:<WEB_PORT>, sonst die Adresse, unter der die
@@ -24,12 +24,11 @@ import os
 import re
 import threading
 import time
-import urllib.request
 
+import updsrc
 from core import DATA, alert, dev_name, set_setting, setting
 
 BUS = None                                   # bus.BUS, setzt pagurus_cloud beim Start
-RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
 CACHE = DATA / "fw"
 SHA_KEYS = (("url", "sha256"), ("loader", "loader_sha256"), ("gz", "gz_sha256"))
 _man = {"t": 0.0, "data": None}
@@ -41,11 +40,10 @@ JOBS = {}                                    # dev -> {"running", "msg", "ts", "
 
 # ======================= Spiegel (Dateien) =======================
 def manifest(max_age=60):
-    """update.json von GitHub (hoechstens max_age Sekunden alt)."""
+    """update.json vom Update-Server (hoechstens max_age Sekunden alt)."""
     with _lock:
         if _man["data"] is None or time.time() - _man["t"] > max_age:
-            with urllib.request.urlopen(RAW + f"update.json?t={int(time.time())}", timeout=20) as r:
-                _man["data"] = json.loads(r.read())
+            _man["data"] = json.loads(updsrc.fetch("update.json", check=json.loads))
             _man["t"] = time.time()
         return _man["data"]
 
@@ -59,7 +57,7 @@ def _expected_sha(rel, m):
 
 
 def file_path(name):
-    """bin/<name> aus dem Zwischenspeicher, vorher bei Bedarf von GitHub laden und gegen update.json pruefen."""
+    """bin/<name> aus dem Zwischenspeicher, vorher bei Bedarf vom Update-Server laden und gegen update.json pruefen."""
     if not re.fullmatch(r"[A-Za-z0-9._-]+", name or ""):
         raise FileNotFoundError(name)
     rel = "bin/" + name
@@ -75,11 +73,11 @@ def file_path(name):
     with _dl_lock:
         if p.exists():
             return p
-        with urllib.request.urlopen(RAW + rel + f"?t={int(time.time())}", timeout=60) as r:
-            data = r.read()
-        got = hashlib.sha256(data).hexdigest()
-        if got != sha:                           # GitHub-Cache liefert kurz nach einem Release evtl. noch die alte Datei
-            raise RuntimeError(f"{name}: SHA-256 passt (noch) nicht zur update.json")
+
+        def check(d):                            # GitHub-Cache liefert kurz nach einem Release evtl. noch die alte Datei
+            if hashlib.sha256(d).hexdigest() != sha:
+                raise RuntimeError(f"{name}: SHA-256 passt (noch) nicht zur update.json")
+        data = updsrc.fetch(rel, timeout=60, check=check)
         tmp = p.with_suffix(p.suffix + ".tmp")
         tmp.write_bytes(data)
         tmp.replace(p)
