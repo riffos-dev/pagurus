@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 27. Dezember 2026 · 396 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
+Stand: 27. Dezember 2026 · 397 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 27. Dezember 2026 · 396 Einträge · 36 Tage (20. November 2026 bis 27. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.132.0 | 27. Dezember 2026 |
+| Pagurus Cloud | 1.133.0 | 27. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3392,6 +3392,14 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Anzeige in der Warmwasser-Karte und auf den Tablets (Heizung & Bad, Temperatur). Sie bleibt stehen, bis der Brenner
   wieder mit Flamme läuft, auch wenn die Regelung zwischendurch abschaltet.
 - Zeit einstellbar unter Warmwasser → Geräte („Brennerstörung melden nach“, 0 = aus).
+
+#### Pagurus Cloud 1.133.0 (BETA)
+
+- Haustür (Nuki): Zeitpläne, Regeln und das Nachholen schließen **nicht mehr ab, solange die Tür offen gemeldet ist**.
+  Sie warten bis zu 6 Stunden und schließen ab, sobald die Tür 20 Sekunden zu ist. Dazu kommt eine Meldung.
+- Woher „Tür offen“ kommt, ist einstellbar (Karte des Schlosses → ⚙ Türkontakt …): Türsensor des Schlosses, ein anderer
+  Tür-/Fensterkontakt oder ein Eingang an einem Shelly, z. B. ein Reed-Kontakt.
+- Schließt das Schloss trotzdem bei offener Tür ab, kommt eine Meldung.
 
 #### RiffCloud 2.0.0 (BETA)
 
