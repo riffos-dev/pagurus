@@ -1105,6 +1105,12 @@ App und Sprache. Ist die Tür abgeschlossen, schließt das Schloss nur auf; die 
 „aufgeschlossen“ meldet. Dauert das zu lange, löst sie nicht mehr aus: von Hand nach 90 s, aus Regeln und per Sprache
 10 s nach Ablauf des Schlossbefehls. Ist der Zustand unklar oder der Shelly nicht erreichbar, öffnet das Schloss selbst. Der Impuls dauert so lange wie unter „Taster“ am Shelly eingestellt, sonst 3 s.
 
+**Nicht bei offener Tür abschließen:** Zeitpläne, Regeln und nachgeholte Zeitpläne warten, solange die Tür offen
+gemeldet ist, und schließen ab, wenn sie 20 s zu ist (höchstens 6 Stunden lang). Von Hand wird immer sofort abgeschlossen.
+Unter **⚙ Türkontakt …** lässt sich statt des Nuki-Türsensors ein anderer Kontakt oder ein Shelly-Eingang wählen
+(Eingang auf „Schalter“, vom Relais getrennt). Ist er nicht erreichbar, gilt der Türsensor des Schlosses, und ist auch der
+unbekannt, wird abgeschlossen. Der Nuki-Türsensor kommt über WLAN und kann rund eine Minute nachhängen.
+
 ## Shelly Wall Display mit ShellyElevate
 
 [ShellyElevate](https://github.com/RapierXbox/ShellyElevate) ersetzt die Shelly-App auf dem Wall Display (Android).

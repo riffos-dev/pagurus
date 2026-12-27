@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.133.0 (BETA)
+
+- Haustür (Nuki): Zeitpläne, Regeln und das Nachholen schließen **nicht mehr ab, solange die Tür offen gemeldet ist**.
+  Sie warten bis zu 6 Stunden und schließen ab, sobald die Tür 20 Sekunden zu ist. Dazu kommt eine Meldung.
+- Woher „Tür offen“ kommt, ist einstellbar (Karte des Schlosses → ⚙ Türkontakt …): Türsensor des Schlosses, ein anderer
+  Tür-/Fensterkontakt oder ein Eingang an einem Shelly, z. B. ein Reed-Kontakt.
+- Schließt das Schloss trotzdem bei offener Tür ab, kommt eine Meldung.
+
 ## Pagurus Cloud 1.132.0 (BETA)
 
 - Warmwasser: **Brennerstörung** wird erkannt und gemeldet. Ist der Brenner eingeschaltet, nimmt aber nach der Ölvorwärmung

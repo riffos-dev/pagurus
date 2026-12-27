@@ -22,7 +22,7 @@ import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import Body, FastAPI, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse, FileResponse, JSONResponse, PlainTextResponse
 
 import addon_tuya
@@ -76,6 +76,7 @@ import rtl433
 import radio
 import zigbee
 import notify
+import doorguard
 import nuki
 import plugins
 import portal
@@ -1448,6 +1449,29 @@ async def lock_opener(dev: str, request: Request):
         raise HTTPException(400, "Kein Türschloss")
     try:
         return nuki.set_opener(dev, str((await request.json()).get("dev") or ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/locks/{dev}/door")
+def lock_door(dev: str):
+    """Türkontakt eines Schlosses: Quelle, aktueller Zustand (null = unbekannt) und Auswahl."""
+    r = get_dev(dev)
+    if r["comp"] != "lock:0":
+        raise HTTPException(400, "Kein Türschloss")
+    import rolloauto
+    return {**doorguard.view(dev), "contacts": [c for c in rolloauto.sources()["contacts"] if c["id"] != dev]}
+
+
+@app.post("/api/locks/{dev}/door")
+def lock_door_set(dev: str, request: Request, d: dict = Body(...)):
+    """{"src": "" | "off" | "<gerät>" | "<gerät>|input:0", "open_on": true|false}"""
+    need(request, "admin")
+    r = get_dev(dev)
+    if r["comp"] != "lock:0":
+        raise HTTPException(400, "Kein Türschloss")
+    try:
+        return doorguard.save(dev, d)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
