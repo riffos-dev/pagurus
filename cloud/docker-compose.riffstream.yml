@@ -1,0 +1,19 @@
+# Plugin RiffStream der Pagurus Cloud (Standard aus): Videos aus einem Ordner als Fernsehprogramm (TV-App RiffStream).
+# Einschalten am einfachsten unter Einstellungen → Plugins. Von Hand in der .env:
+#   RIFFSTREAM=1
+#   RIFFSTREAM_DIR=/mnt/videos      (Ordner auf diesem Rechner; leer = data/riffstream/videos neben dieser Datei)
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.riffstream.yml   (mit anderen Add-ons: Dateien mit : anhängen)
+# Dann:  docker compose up -d --build cloud
+# Der Ordner wird nur gelesen. Platten und Freigaben vor dem Start der Cloud einhängen.
+services:
+  cloud:
+    environment:
+      RIFFSTREAM_PATH: /videos
+      RIFFSTREAM_DIR: ${RIFFSTREAM_DIR:-}
+    volumes:
+      - type: bind
+        source: ${RIFFSTREAM_DIR:-./data/riffstream/videos}
+        target: /videos
+        read_only: true
+        bind:
+          create_host_path: true

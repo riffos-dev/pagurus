@@ -22,8 +22,8 @@ import java.net.URL
 
 /**
  * Selbst aktualisieren: fragt zuerst den Update-Server https://pagurus.dakonet.de/release/tv/ (tv.json, riffbeat.json,
- * riffsdr.json, gespiegelt aus den GitHub-Releases), ist der nicht erreichbar, direkt das (oeffentliche)
- * GitHub-Repo riffos-dev/pagurus nach dem neuesten Release tv-<Version> (RiffControl), tv-riffbeat-… bzw. tv-riffsdr-….
+ * riffsdr.json, riffstream.json, gespiegelt aus den GitHub-Releases), ist der nicht erreichbar, direkt das (oeffentliche)
+ * GitHub-Repo riffos-dev/pagurus nach dem neuesten Release tv-<Version> (RiffControl), tv-riffbeat-…, tv-riffsdr-… bzw. tv-riffstream-….
  * Die fruehere App „Licht & Rollos“ laedt hierueber RiffControl nach (TARGET). Laedt die APK, prueft die SHA-256 (vom Update-Server) und uebergibt sie dem
  * Paketinstaller. Der Fernseher fragt einmal „Installieren?“ – mit OK bestaetigen.
  * Beim ersten Mal muss „Unbekannte Apps installieren“ fuer diese App erlaubt sein
@@ -32,8 +32,8 @@ import java.net.URL
 object Updater {
     private const val API = "https://api.github.com/repos/riffos-dev/pagurus"
     private const val MIRROR = "https://pagurus.dakonet.de/release/tv/"
-    private val KEY = if (BuildConfig.SDR) "riffsdr" else if (BuildConfig.MUSIK) "riffbeat" else "tv"
-    private val PREFIX = if (BuildConfig.SDR) "tv-riffsdr-" else if (BuildConfig.MUSIK) "tv-riffbeat-" else "tv-"
+    private val KEY = if (BuildConfig.STREAM) "riffstream" else if (BuildConfig.SDR) "riffsdr" else if (BuildConfig.MUSIK) "riffbeat" else "tv"
+    private val PREFIX = if (BuildConfig.STREAM) "tv-riffstream-" else if (BuildConfig.SDR) "tv-riffsdr-" else if (BuildConfig.MUSIK) "tv-riffbeat-" else "tv-"
     private val TAG = Regex("^refs/tags/" + Regex.escape(PREFIX) + "(\\d+(?:\\.\\d+)*)$")
 
     /** Paket, das aktualisiert wird, und dessen Version; „Licht & Rollos“ holt RiffControl. */

@@ -110,6 +110,14 @@ CATALOG = [
      "desc": "Kurz-, Mittel- und Langwelle, Amateurfunk und CB über öffentliche KiwiSDR-Empfänger (0–30 MHz) hören – "
              "mit Wasserfall, S-Meter und Stationsnamen in der Google-TV-App RiffSDR.",
      "note": "Braucht Internet (je Fernseher rund 0,2 Mbit/s) und die TV-App RiffSDR mit Anmeldung an dieser Cloud."},
+    {"id": "riffstream", "data_hint": "Programm und Laufzeiten – die Videos bleiben", "name": "RiffStream (eigenes Fernsehprogramm)",
+     "group": "Geräte und Hersteller", "kind": "paket", "flag": "RIFFSTREAM", "default": "0", "size": "≈ 400 MB (ffmpeg)",
+     "ram": "≈ 10 MB", "platforms": ["docker", "native"], "data": ["riffstream/state"], "file": "docker-compose.riffstream.yml",
+     "desc": "Videos aus einem Ordner laufen als lineares Fernsehprogramm: jeder Unterordner ist ein Sender, alle Fernseher "
+             "zeigen dasselbe. Bedient mit der Google-TV-App RiffStream.",
+     "note": "Übersicht unter Multimedia → RiffStream. Der Videoordner wird nur gelesen, nie verändert.",
+     "fields": [{"key": "RIFFSTREAM_DIR", "label": "Ordner mit den Videos", "default": "", "placeholder": "/mnt/videos",
+                 "hint": "auf dem Rechner der Cloud; leer = cloud/data/riffstream/videos"}]},
     {"id": "riffcloud", "name": "RiffCloud (App mit PIN)", "group": "Netz", "kind": "modul", "flag": "RIFFCLOUD",
      "default": "0", "size": "–", "ram": "≈ 1 MB", "platforms": ["docker", "native", "windows"],
      "desc": "Zugang für die Haupt-App RiffCloud auf Handy und Google TV: Gerät einmal koppeln, danach reicht die PIN. "
@@ -226,6 +234,9 @@ def _libs_ok(pid):
         if pid == "rtl433":
             import rtl433
             return bool(rtl433.BIN)
+        if pid == "riffstream":
+            import riffstream
+            return bool(riffstream.ffbin("ffprobe"))
     except Exception:
         return False
     return True
@@ -334,6 +345,8 @@ def _check_field(pid, f, v):
         raise HTTPException(400, "Koordinator im Netz: Form tcp://IP:6638")
     if k == "DRUCKER_HOSTNAME" and v and not re.match(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$", v):
         raise HTTPException(400, "Name im Netz: Buchstaben, Ziffern und Bindestrich")
+    if k == "RIFFSTREAM_DIR" and v and (not v.startswith("/") or ".." in v or ":" in v or v.rstrip("/") == ""):
+        raise HTTPException(400, "Ordner mit den Videos: vollständiger Pfad, z. B. /mnt/videos")
     if k == "ZIGBEE_USB" and v and not v.startswith("/dev/"):
         raise HTTPException(400, "USB-Stick: Pfad unter /dev/ angeben")
     return v

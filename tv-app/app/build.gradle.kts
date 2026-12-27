@@ -16,6 +16,8 @@ val rbVersion: String = props.getProperty("RB_VERSION")
 val rbCode: Int = props.getProperty("RB_CODE").toInt()
 val sdrVersion: String = props.getProperty("SDR_VERSION")
 val sdrCode: Int = props.getProperty("SDR_CODE").toInt()
+val rsVersion: String = props.getProperty("RS_VERSION")
+val rsCode: Int = props.getProperty("RS_CODE").toInt()
 
 android {
     namespace = "de.pagurus.tv"
@@ -26,6 +28,7 @@ android {
         minSdk = 23
         targetSdk = 35
         buildConfigField("boolean", "SDR", "false")
+        buildConfigField("boolean", "STREAM", "false")
     }
 
     // Apps aus einem Code: "status" = RiffControl, "control" = letzte Version von "Licht & Rollos" (verweist auf RiffControl)
@@ -65,6 +68,16 @@ android {
             buildConfigField("boolean", "CONTROL", "false")
             buildConfigField("boolean", "MUSIK", "false")
             buildConfigField("boolean", "SDR", "true")
+        }
+        // RiffStream: Videos aus einem Ordner als Fernsehprogramm (Cloud-Plugin RIFFSTREAM)
+        create("riffstream") {
+            dimension = "app"
+            applicationId = "de.pagurus.tv.riffstream"
+            versionCode = rsCode
+            versionName = rsVersion
+            buildConfigField("boolean", "CONTROL", "false")
+            buildConfigField("boolean", "MUSIK", "false")
+            buildConfigField("boolean", "STREAM", "true")
         }
     }
 

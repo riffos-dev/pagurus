@@ -68,6 +68,7 @@ import musik
 import meshcore
 import riffcloud
 import riffsdr
+import riffstream
 import tvgruss
 import victron
 import wiz
@@ -359,6 +360,7 @@ def startup():
     wiz.start(BUS)
     denon.start(BUS)                            # Denon/Marantz-Receiver lokal, DENON=0 schaltet ab
     musik.start()                               # Musik-Fernbedienung (Navidrome/Radio/HEOS), MUSIK=0 schaltet ab
+    riffstream.start()                          # nur mit RIFFSTREAM=1: Videos als Fernsehprogramm
     meshcore.start(BUS)                         # MeshCore-Proxy (Funknetz), MESHCORE=0 schaltet ab
     zigbee.start(BUS)                           # nur mit ZIGBEE=1: Zigbee-Geraete ueber Zigbee2MQTT
     rtl433.start(BUS)                           # Funkfuehler 433/868 MHz (rtl_433), RTL433=0 schaltet ab
@@ -410,6 +412,7 @@ app.include_router(meshcore.router)
 app.include_router(tvgruss.router)
 app.include_router(riffcloud.router)
 app.include_router(riffsdr.router)
+app.include_router(riffstream.router)
 app.include_router(zigbee.router)
 app.include_router(rtl433.router)
 app.include_router(elevate.router)
@@ -2845,7 +2848,7 @@ def used_areas():
                   or _has("SELECT 1 FROM shades LIMIT 1"),
             "vl": history.has_data(),
             "an": anwesenheit.ENABLED,
-            "mm": musik.ENABLED or _has("SELECT 1 FROM panels WHERE cfg LIKE '%\"radio\": true%' LIMIT 1")}
+            "mm": musik.ENABLED or riffstream.ENABLED or _has("SELECT 1 FROM panels WHERE cfg LIKE '%\"radio\": true%' LIMIT 1")}
 
 
 @app.get("/api/info")
@@ -2853,7 +2856,7 @@ def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
-            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "musik": musik.ENABLED, "meshcore": meshcore.ENABLED, "tvgruss": tvgruss.ENABLED, "riffsdr": riffsdr.ENABLED, "riffcloud": riffcloud.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
+            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "musik": musik.ENABLED, "meshcore": meshcore.ENABLED, "tvgruss": tvgruss.ENABLED, "riffsdr": riffsdr.ENABLED, "riffstream": riffstream.ENABLED, "riffcloud": riffcloud.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
                        "history": history.ENABLED, "voice": voice.ENABLED,
                        "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED,
                        "rtl433": rtl433.ENABLED},

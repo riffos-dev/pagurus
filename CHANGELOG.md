@@ -1,5 +1,21 @@
 # Änderungen
 
+## RiffStream 1.0.0 (BETA)
+
+- Neue Google-TV-App **RiffStream**: eigene Videos laufen wie lineares Fernsehen. Einschalten und mitten in der laufenden
+  Sendung landen, umschalten mit ▲ ▼, Programm +/− oder Sendernummer.
+- Einblendung mit Sendung, Zeiten, Fortschritt und „Danach“, Programmübersicht aller Sender mit OK.
+- Anhalten und 30-Sekunden-Sprünge bis zu 5 Stunden zurück, dann „Zurück zu live“.
+- Braucht das Plugin „RiffStream“ in der Cloud ab 1.131.0.
+
+## Pagurus Cloud 1.131.0 (BETA)
+
+- Neues Plugin **RiffStream** (Einstellungen → Plugins): macht aus einem Ordner mit Videos ein Fernsehprogramm. Jeder
+  Unterordner ist ein Sender. Das Programm steht 36 Stunden im Voraus und läuft auf allen Fernsehern gleich.
+- Neue Videos kommen von selbst dazu. Serien laufen in der richtigen Reihenfolge, wiederholt wird erst, wenn alles einmal lief.
+- Kann ein Fernseher Ton oder Bild einer Datei nicht abspielen (DTS, AVI, MPEG-2 …), wandelt die Cloud beim Abspielen um.
+- Übersicht unter Multimedia → RiffStream: Programm, Reihenfolge je Sender, Sender ausblenden, nicht lesbare Dateien.
+
 ## Pagurus Cloud 1.130.0 (BETA)
 
 - Neues Plugin **RiffCloud**: Zugang der Haupt-App RiffCloud für Handy und Google TV mit **PIN**. Installieren unter

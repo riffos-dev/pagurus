@@ -80,6 +80,10 @@ class Api(base: String, private val token: String?) {
     suspend fun sdrFav(b: JSONObject) = JSONObject(call("/api/riffsdr/fav", "POST", b))
     suspend fun sdrStop(id: String) { call("/api/riffsdr/stop", "POST", JSONObject().put("id", id)) }
 
+    // ---------- RiffStream (Cloud-Plugin riffstream.py) ----------
+    /** Sender mit Sendungen: 6 h zurueck (Pause, Zurueckspulen) und 8 h voraus */
+    suspend fun streamProgramme() = JSONObject(call("/api/riffstream?h=8&back=6", readMs = 20000))
+
     /** Wie call(), aber null, wenn die Cloud den Endpunkt nicht kennt (aeltere Version). */
     private suspend fun callOrNull(path: String, method: String = "GET", body: JSONObject? = null): String? =
         try { call(path, method, body) } catch (e: AuthException) { throw e } catch (e: IOException) {

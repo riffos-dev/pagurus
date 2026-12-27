@@ -11,6 +11,10 @@ RUN if [ "$TUYA" = "1" ]; then pip install --no-cache-dir -r requirements-tuya.t
 # Plugin RiffSDR (Kurzwelle fuer die TV-App) – nur mit  RIFFSDR=1  in der .env
 ARG RIFFSDR=0
 RUN if [ "$RIFFSDR" = "1" ]; then pip install --no-cache-dir -r requirements-riffsdr.txt; fi
+# Plugin RiffStream (Videos als Fernsehprogramm) – nur mit  RIFFSTREAM=1  in der .env
+ARG RIFFSTREAM=0
+RUN if [ "$RIFFSTREAM" = "1" ]; then apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*; fi
 # Funkfuehler (Wetterstationen, Thermometer 433/868 MHz): rtl_433 dekodiert die Telegramme – aus mit  RTL433=0
 ARG RTL433=1
 RUN if [ "$RTL433" = "1" ]; then apt-get update && apt-get install -y --no-install-recommends rtl-433 \
