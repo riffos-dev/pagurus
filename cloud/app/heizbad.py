@@ -88,6 +88,12 @@ def _ww_url(c, ep):
     return f"http://{c['ww_ip']}/script/{c.get('ww_sid', 1)}/{ep}"
 
 
+def _burner(ip):
+    """Brennerstoerung erkennt heizung.py (Leistung am Brenner-Relais) – nur fuer dieselbe Warmwasser-Logik."""
+    import heizung
+    return bool(heizung.burner_ip() == ip and heizung.burner_fault())
+
+
 def fetch_ww(c):
     if not c.get("ww_ip"):
         return {"configured": False}
@@ -102,7 +108,7 @@ def fetch_ww(c):
         boost = d["boost_manual"] if isinstance(d.get("boost_manual"), bool) else d.get("boost") == 1
         return {"configured": True, "ok": True, "s": _num(d.get("temp_s")), "k": _num(d.get("temp_k")),
                 "r": _num(d.get("temp_r")), "soll": _num(d.get("soll")), "pump": d.get("pump") == 1,
-                "burn": d.get("burn") == 1, "cons": _num(d.get("cons_today")) or 0.0, "boost": bool(boost), "fault": f}
+                "burn": d.get("burn") == 1, "cons": _num(d.get("cons_today")) or 0.0, "boost": bool(boost), "fault": f, "bf": _burner(c["ww_ip"])}
     except Exception as e:
         return {"configured": True, "ok": False, "err": _err(e)}
 

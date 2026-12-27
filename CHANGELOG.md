@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.132.0 (BETA)
+
+- Warmwasser: **Brennerstörung** wird erkannt und gemeldet. Ist der Brenner eingeschaltet, nimmt aber nach der Ölvorwärmung
+  keine Leistung auf (normal rund 170 W), kommt nach 5 Minuten eine Meldung der Art „Heizung“, und noch eine, sobald er
+  wieder läuft.
+- Anzeige in der Warmwasser-Karte und auf den Tablets (Heizung & Bad, Temperatur). Sie bleibt stehen, bis der Brenner
+  wieder mit Flamme läuft, auch wenn die Regelung zwischendurch abschaltet.
+- Zeit einstellbar unter Warmwasser → Geräte („Brennerstörung melden nach“, 0 = aus).
+
 ## RiffStream 1.0.0 (BETA)
 
 - Neue Google-TV-App **RiffStream**: eigene Videos laufen wie lineares Fernsehen. Einschalten und mitten in der laufenden

@@ -9,6 +9,8 @@ dorthin, wo die Scripts sie ohnehin erwarten:
 - Zirkulation: Switch.GetStatus / Switch.Set, Temperatur vom Add-on
 - Raumheizer: KVS hl_state, hl_cfg, hl_stats lesen, hl_cfg und hl_cmd schreiben (das Script uebernimmt in 5 s)
 Bei Stoerungen gibt es eine Meldung (Art "heating").
+Brennerstoerung: das Relais gibt den Brenner frei, die Leistung bleibt aber unter der Flammen-Schwelle minW der Logik
+(normal: ca. 3 min Oelvorwaermung mit 20-30 W, dann rund 170 W; verriegelt: 0 W) - siehe burner_step.
 Das Warmwasser wird jede Minute aufgezeichnet (Speicher, Kessel, Ruecklauf, Soll, Brenner, Pumpe, Oelzaehler):
 Verlauf 24 h / 7 Tage und Tageswerte (Brennerstarts, Laufzeiten, Oel, Speicher min/max).
 Zapfungen (Duschen, Baden) werden am schnellen Abfall der Speichertemperatur erkannt und gesammelt
@@ -31,16 +33,16 @@ from concurrent.futures import ThreadPoolExecutor
 from fastapi import APIRouter, HTTPException, Request
 
 import gen2
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from core import ALERT_NAMES, KEEP_POWER_DAYS, alert, dev_name, now_local, q, set_setting, setting
+from core import ALERT_NAMES, KEEP_POWER_DAYS, TZ, alert, dev_name, now_local, q, set_setting, setting
 
 router = APIRouter()
 POOL = ThreadPoolExecutor(max_workers=8)
 TYPES = {"hl": "Heizlüfter (Script v11)", "kv": "Konvektor (Logik v1.6)",
          "sp": "Steckdose + Temperaturfühler (Cloud regelt)"}
 DEFAULT = {
-    "ww": {"name": "Warmwasser", "dev": "", "ip": "", "sid": 1, "on": True},
+    "ww": {"name": "Warmwasser", "dev": "", "ip": "", "sid": 1, "on": True, "bf": 5},
     "zirk": {"name": "Zirkulation", "dev": "", "ip": "", "tid": 101, "on": True},
     "rooms": [],
 }
@@ -91,6 +93,8 @@ def cfg_save(d):
         n["on"] = bool(src.get("on", True))
         if k == "ww":
             n["sid"] = max(1, min(10, int(src.get("sid") or 1)))
+            bf = src.get("bf", n["bf"])         # Brennerstoerung melden nach min (0 = aus)
+            n["bf"] = max(0, min(60, int(bf if bf not in (None, "") else 5)))
         else:
             n["tid"] = max(0, min(199, int(src.get("tid") or 101)))
         if n["ip"] and not _ip_ok(n["ip"]):
@@ -192,6 +196,7 @@ def _ww():
     except Exception as e:
         out.update(ok=False, err=str(e))
         return out
+    out["burner_fault"] = burner_fault()
     try:
         j = http_json(ww_url("cfg"))
         out["cfg"], out["ov"] = j.get("cfg"), j.get("ov")
@@ -437,6 +442,73 @@ def log_days(n=14):
     return out
 
 
+# ======================= Brennerstoerung (Leistung) =======================
+MINW = 120                  # Flamme brennt ab (W), falls die Logik keinen Wert (minW) liefert
+_burner = {"low": None, "fault": None, "ok": 0, "ts": 0}
+
+
+def burner_step(b, ts, burn, w, minw, mins):
+    """Ein Messwert je Minute. burn = Relais an, w = Leistung des Brenners.
+    b["fault"] = seit wann gestoert (Beginn der Phase ohne Flamme) oder None. Eine Stoerung bleibt stehen, wenn das
+    Relais abschaltet (der Brenner ist weiter verriegelt), und endet erst nach zwei Messungen mit Flamme."""
+    if not mins:
+        b.update(low=None, fault=None, ok=0, ts=ts)
+        return
+    if w is None:
+        return
+    if ts - b["ts"] > 300:
+        b.update(low=None, ok=0)            # Luecke in der Aufzeichnung: neu zaehlen
+    b["ts"] = ts
+    if not burn:
+        b.update(low=None, ok=0)
+    elif w >= minw:
+        b["low"] = None
+        b["ok"] += 1
+        if b["ok"] >= 2:
+            b["fault"] = None
+    else:
+        b["ok"] = 0
+        if b["low"] is None:
+            b["low"] = ts
+        if b["fault"] is None and ts - b["low"] >= mins * 60:
+            b["fault"] = b["low"]
+
+
+def burner_fault():
+    """Seit wann der Brenner gestoert ist (Zeitstempel) oder None."""
+    return _burner["fault"] if cfg()["ww"]["bf"] else None
+
+
+def burner_ip():
+    w = cfg()["ww"]
+    return ip_of(w) if w["on"] else ""
+
+
+def burner_replay():
+    """Nach einem Neustart den Zustand aus der Aufzeichnung herstellen (ohne neue Meldung)."""
+    mins = cfg()["ww"]["bf"]
+    for r in q("SELECT ts, burn, w FROM heat_log WHERE ts>=? ORDER BY ts", (int(time.time()) - 7 * 86400,)):
+        burner_step(_burner, r["ts"], r["burn"], r["w"], MINW, mins)
+
+
+def _burner_check(w):
+    if not w or not w.get("ok"):
+        return
+    st, c = w.get("st") or {}, w.get("cfg") or {}
+    was = _burner["fault"]
+    burner_step(_burner, int(time.time()), st.get("burn"), _f(st.get("power")), _f(c.get("minW")) or MINW,
+                cfg()["ww"]["bf"])
+    now = _burner["fault"]
+    title = f"Heizung: {w['name']}"
+    if now and not was:
+        p = _f(st.get("power")) or 0
+        alert("ww", "heating", f"{w['name']}: Brennerstörung – Brenner ist eingeschaltet, läuft aber seit "
+              f"{datetime.fromtimestamp(now, TZ):%H:%M} Uhr nicht ({p:.0f} W). Entstörknopf und Öl prüfen.",
+              title=title)
+    elif was and not now and cfg()["ww"]["bf"]:
+        alert("ww", "heating", f"{w['name']}: Brenner läuft wieder", title=title, prio=3)
+
+
 # ======================= Meldungen bei Stoerung =======================
 _last = {}
 
@@ -450,6 +522,10 @@ def _check():
         record(v.get("ww"))
     except Exception as e:
         print("Heizung-Aufzeichnung:", e, flush=True)
+    try:
+        _burner_check(v.get("ww"))
+    except Exception as e:
+        print("Brennerstörung:", e, flush=True)
     found = {}
     w = v.get("ww")
     if w and w.get("ok") and (w.get("st") or {}).get("fault"):
@@ -507,6 +583,10 @@ def start(bus=None):
     BUS = bus
     init_db()
     init_draw_db()
+    try:
+        burner_replay()
+    except Exception as e:
+        print("Brennerstörung:", e, flush=True)
     threading.Thread(target=_loop, daemon=True).start()
     threading.Thread(target=_sp_loop, daemon=True).start()
 
