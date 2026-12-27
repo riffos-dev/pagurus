@@ -1,4 +1,4 @@
-# Pagurus TV – Google-TV-Apps (RiffOS)
+# Google-TV-Apps: RiffControl, RiffBeat, RiffSDR (RiffOS)
 
 > **Beta:** RiffOS (Pagurus OS, Pagurus Cloud, Apps und Werkzeuge) ist in der **Beta-Phase**. Es läuft im Alltag,
 > aber einzelne Funktionen sind noch nicht auf jeder Hardware getestet und können sich noch ändern.
@@ -8,10 +8,24 @@ Apps aus einem Code (Gradle-Flavors):
 
 | App | Paket | Release-Tag | Zweck |
 |---|---|---|---|
-| Pagurus | `de.pagurus.tv` | `tv-<Version>` | Anzeige: Zustände, Leistung, Temperaturen, Kameras, Klingel |
-| Pagurus Licht & Rollos | `de.pagurus.tv.schalten` | `tv-schalten-<Version>` | Licht und Rollos schalten |
+| RiffControl | `de.pagurus.tv` | `tv-<Version>` | Haus anzeigen und schalten: Licht, Rollos, Klima, Kameras, Klingel |
 | RiffBeat | `de.pagurus.tv.riffbeat` | `tv-riffbeat-<Version>` | Musik-Player (Navidrome über die Cloud) |
 | RiffSDR | `de.pagurus.tv.riffsdr` | `tv-riffsdr-<Version>` | Kurzwelle 0–30 MHz über öffentliche KiwiSDR-Empfänger |
+
+## RiffControl (ab 2.0.0)
+
+![RiffControl](../docs/img/tv-riffcontrol.png)
+
+RiffControl ist aus den beiden Apps „Pagurus“ (Anzeige) und „Pagurus Licht & Rollos“ entstanden.
+
+- **Umstieg:** RiffControl ist das Update der Anzeige-App (gleiches Paket). Anmeldung, Kameras, Klingel und Freigaben
+  bleiben. Die Geräteauswahl aus „Licht & Rollos“ wird beim ersten Start übernommen, wenn dort die letzte
+  Version 1.6.0 installiert ist. Danach: ⚙ → *Alte App „Licht & Rollos“ entfernen*.
+- **Reiter:** *Favoriten*, *Räume* (alle Geräte), *Licht* (Szenen und Lichter je Raum, „Licht aus“), *Rollos*, *Klima*,
+  *Übersicht*, *Temperatur*.
+- ⚙ → *Licht & Rollos auswählen …* legt fest, was in *Licht* und *Rollos* erscheint. Ohne eigene Auswahl: alle Rollos,
+  Dimmer, Taster und Schalter mit Licht/Lampe/Leuchte/LED/Spot … im Namen.
+- **Schalten mit OK** ist ab 2.0.0 von Haus aus an. Wer es vorher selbst umgestellt hat, behält seine Einstellung.
 
 ## RiffSDR (ab 1.0.0)
 
@@ -35,11 +49,11 @@ Apps aus einem Code (Gradle-Flavors):
 
 ![Klima](../docs/img/tv-app-klima.png)
 
-- Reiter **Klima** in beiden Apps, sobald die Cloud eine Klimaanlage kennt: je Anlage Ein/Aus, Solltemperatur, Betriebsart;
+- Reiter **Klima**, sobald die Cloud eine Klimaanlage kennt: je Anlage Ein/Aus, Solltemperatur, Betriebsart;
   *Mehr* (oder OK auf der Kachel in *Favoriten*/*Räume*) öffnet Lüfter, Zusatzfunktionen, 24-h-Verlauf und Zeitplan.
 - **Ebenen** (Raumregelung der Cloud) mit gemeinsamem Wunsch stehen oben. −/+ sammelt mehrere Tastendrücke zu einem Befehl.
 - Zeitpunkte lassen sich an- und ausschalten (Rolle *admin*); anlegen, Raumregelung und Fenster-Pause: in der Cloud.
-- Anzeige-App: Bedienen nur mit ⚙ → *Schalten mit OK*.
+- Bedienen nur mit ⚙ → *Schalten mit OK*.
 
 ![Klima-Details](../docs/img/tv-app-klima-details.png)
 
@@ -66,11 +80,11 @@ Apps aus einem Code (Gradle-Flavors):
 - **RiffOS** als Dachmarke in Kopfzeile und Startbanner, Farben wie Cloud und Handy-App.
 - **Selbst aktualisieren:** ⚙ → *Nach Update suchen* / *Jetzt aktualisieren* lädt die neueste APK vom
   Update-Server `https://pagurus.dakonet.de/release/tv/` (ab 1.3.1, mit SHA-256-Prüfung; ist er nicht erreichbar,
-  direkt aus dem GitHub-Release `tv-…` bzw. `tv-schalten-…`) und startet die Installation; der Fernseher fragt
+  direkt aus dem GitHub-Release `tv-…`) und startet die Installation; der Fernseher fragt
   einmal nach. Der Update-Server spiegelt die GitHub-Releases alle 3 Stunden (Workflow im privaten App-Repo).
   Die App sucht auch selbst (höchstens alle 6 h) und zeigt dann oben *Update x.y.z*.
   Einmalig nötig: *Unbekannte Apps installieren* für die App erlauben, oder per adb:
-  `adb shell appops set de.pagurus.tv REQUEST_INSTALL_PACKAGES allow` (bzw. `de.pagurus.tv.schalten`).
+  `adb shell appops set de.pagurus.tv REQUEST_INSTALL_PACKAGES allow`.
 - **Fernbedienung:** Alles ist mit dem Steuerkreuz erreichbar. Beim Start steht der Fokus auf der ersten Kachel,
   Zurück springt erst zu *Favoriten* und beendet dann die App. Knöpfe bleiben während einer Anfrage wählbar,
   damit der Fokus nicht verloren geht.
@@ -78,7 +92,7 @@ Apps aus einem Code (Gradle-Flavors):
 ![Rollos mit Automatik](../docs/img/tv-app-rollos.png)
 ![Detailfenster](../docs/img/tv-app-details.png)
 
-## Pagurus (Anzeige)
+## Anzeige, Kameras, Klingel
 
 Zeigt auf Google TV / Android TV die Geräte aus der Pagurus Cloud: Zustände (an/aus, Rollladen,
 Klima, Schlösser, Lüfter), Leistung und Tagesverbrauch sowie alle Temperaturen und Feuchten.
@@ -107,21 +121,13 @@ Aktualisiert alle 5 s.
 - Einstellungen per adb: `adb shell am start -n de.pagurus.tv/.MainActivity --es cam1_host 192.168.0.11
   --es cam1_name Eingang --es cam1_user … --es cam1_pass …` (ebenso `cam2_…`, `notify 0/1`).
 
-## Pagurus Licht & Rollos
+## Licht und Szenen
 
-![Licht & Rollos](../docs/img/tv-app-schalten.png)
-
-- Reiter *Favoriten*, *Räume* (oben die Szenen, je Raum „Licht aus“ und ▲/▼ für alle Rollos) und *Rollos*.
-- Lichter: OK = an/aus, Dimmer im Detailfenster (OK lang) in Stufen. Rollos: OK öffnet das Detailfenster.
-- Welche Geräte: automatisch Rollos, Dimmer und Schalter mit Licht/Lampe/Leuchte/LED/Spot … im Namen;
-  ⚙ → *Geräte auswählen …* für die eigene Auswahl. Gesperrte Geräte (🔒) lassen sich nicht schalten.
-- **Szenen** (ab 1.1.0): Knöpfe für alle Szenen der Cloud (🎬 Film, 🌙 Abend, ⏻ Aus …). *＋ Szene speichern*
-  speichert den jetzigen Zustand der angezeigten Lichter und Rollos als Film, Abend oder Aus (Rolle *admin*).
-  Ohne Cloud-Szene „Aus“ schaltet ⏻ Aus alle angezeigten Lichter aus.
+- Lichter: OK = an/aus, Dimmer im Detailfenster (OK lang) in Stufen. Gesperrte Geräte (🔒) lassen sich nicht schalten.
+- **Szenen** der Cloud stehen in *Räume* und *Licht* oben und lassen sich als Favorit ablegen. Anlegen: in der Cloud.
 - **☀ Rollos nach Sonne** (nur bei Cloud vor 1.71.0, danach übernimmt die Automatik je Rollo): legt in der Cloud
   je Rollo zwei Zeitpläne an (Name „TV-Sonne …“); nochmal drücken löscht sie.
-- **Statusleiste**: welche Lichter an sind, welche Fenster offen, welche Rollos gerade fahren.
-- Interne Gerätetemperaturen werden in keiner der Apps angezeigt.
+- Interne Gerätetemperaturen werden nicht angezeigt.
 
 ## Installation
 
@@ -129,7 +135,7 @@ APK aus dem GitHub-Release `tv-<Version>`, von `https://pagurus.dakonet.de/relea
 *Pagurus Sicherung/Releases/TV-App*) auf den
 Fernseher bringen, z. B.:
 
-- `adb connect <tv-ip>` und `adb install -r pagurus-tv-<version>.apk` (Entwickleroptionen → USB-/Netzwerk-Debugging)
+- `adb connect <tv-ip>` und `adb install -r riffcontrol-tv-<version>.apk` (Entwickleroptionen → USB-/Netzwerk-Debugging)
 - oder die App *Downloader* mit der Release-Adresse
 
 Neue Versionen lassen sich über die alte installieren (fester Signierschlüssel `signing/pagurus-tv.jks`).
@@ -138,15 +144,15 @@ Neue Versionen lassen sich über die alte installieren (fester Signierschlüssel
 
 - Erster Start: Adresse der Cloud (Standard `http://192.168.4.102:8080`), Benutzer, Passwort → *Anmelden*.
   Die App holt sich über `/api/login` ein Token und benutzt danach nur noch `Authorization: Bearer …`.
-- Oben: Reiter *Favoriten* / *Räume* / *Rollos* / *Klima* / *Übersicht* / *Temperaturen*, Uhr, 📷, ⚙ für die Einstellungen.
+- Oben: Reiter *Favoriten* / *Räume* / *Licht* / *Rollos* / *Klima* / *Übersicht* / *Temperatur*, Uhr, 📷, ⚙ für die Einstellungen.
 - *Bildschirm anlassen*: TV geht nicht in den Bildschirmschoner (Standard an).
-- *Schalten mit OK*: Geräte lassen sich mit OK umschalten, Rollos und Automatik bedienen (Standard aus, braucht
+- *Schalten mit OK*: Geräte lassen sich mit OK umschalten, Rollos und Automatik bedienen (Standard an, braucht
   Rolle *user*). Ohne den Haken öffnet OK nur das Detailfenster. Gesperrte Geräte (🔒) bleiben unberührt.
 
 ## Bauen
 
-Push auf `main` mit Änderungen unter `tv-app/` → Workflow *TV-App* baut beide APKs. Bei neuer
-`TV_VERSION` bzw. `CTRL_VERSION` in `version.properties` (auch `TV_CODE`/`CTRL_CODE` hochzählen!)
+Push auf `main` mit Änderungen unter `tv-app/` → Workflow *TV-App* baut alle APKs. Bei neuer
+`TV_VERSION` (RiffControl), `RB_VERSION` oder `SDR_VERSION` in `version.properties` (auch `…_CODE` hochzählen!)
 entsteht ein Release und eine Sicherung in Google Drive.
 
-Lokal: `cd tv-app && ./gradlew assembleStatusRelease assembleControlRelease` (Android SDK in `local.properties` bzw. `ANDROID_HOME`).
+Lokal: `cd tv-app && ./gradlew assembleStatusRelease` (Android SDK in `local.properties` bzw. `ANDROID_HOME`).

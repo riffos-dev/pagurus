@@ -48,7 +48,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleStatusRelease assembleControlRelease assembleRiffbeatRelease assembleRiffsdrRelease --no-daemon
           mkdir -p dist/tv dist/schalten dist/riffbeat dist/riffsdr
-          cp app/build/outputs/apk/status/release/app-status-release.apk "dist/tv/pagurus-tv-${{ steps.ver.outputs.tv }}.apk"
+          cp app/build/outputs/apk/status/release/app-status-release.apk "dist/tv/riffcontrol-tv-${{ steps.ver.outputs.tv }}.apk"
           cp app/build/outputs/apk/control/release/app-control-release.apk "dist/schalten/pagurus-tv-schalten-${{ steps.ver.outputs.ctrl }}.apk"
           cp app/build/outputs/apk/riffbeat/release/app-riffbeat-release.apk "dist/riffbeat/riffbeat-tv-${{ steps.ver.outputs.rb }}.apk"
           cp app/build/outputs/apk/riffsdr/release/app-riffsdr-release.apk "dist/riffsdr/riffsdr-tv-${{ steps.ver.outputs.sdr }}.apk"
@@ -83,7 +83,7 @@ jobs:
               echo "Secret RCLONE_DRIVE_TOKEN fehlt – kein Drive-Backup"
             fi
           }
-          rel tv "tv-${{ steps.ver.outputs.tv }}" "Pagurus TV ${{ steps.ver.outputs.tv }}" "TV-App/${{ steps.ver.outputs.tv }}"
-          rel schalten "tv-schalten-${{ steps.ver.outputs.ctrl }}" "Pagurus TV Licht & Rollos ${{ steps.ver.outputs.ctrl }}" "TV-App/Schalten/${{ steps.ver.outputs.ctrl }}"
+          rel tv "tv-${{ steps.ver.outputs.tv }}" "RiffControl (Haussteuerung TV) ${{ steps.ver.outputs.tv }}" "TV-App/${{ steps.ver.outputs.tv }}"
+          rel schalten "tv-schalten-${{ steps.ver.outputs.ctrl }}" "Licht & Rollos (jetzt in RiffControl) ${{ steps.ver.outputs.ctrl }}" "TV-App/Schalten/${{ steps.ver.outputs.ctrl }}"
           rel riffbeat "tv-riffbeat-${{ steps.ver.outputs.rb }}" "RiffBeat (Musik-Player TV) ${{ steps.ver.outputs.rb }}" "TV-App/RiffBeat/${{ steps.ver.outputs.rb }}"
           rel riffsdr "tv-riffsdr-${{ steps.ver.outputs.sdr }}" "RiffSDR (Kurzwelle TV) ${{ steps.ver.outputs.sdr }}" "TV-App/RiffSDR/${{ steps.ver.outputs.sdr }}"

@@ -28,7 +28,7 @@ android {
         buildConfigField("boolean", "SDR", "false")
     }
 
-    // Zwei Apps aus einem Code: "status" (Anzeige) und "control" (Licht & Rollos schalten)
+    // Apps aus einem Code: "status" = RiffControl, "control" = letzte Version von "Licht & Rollos" (verweist auf RiffControl)
     flavorDimensions += "app"
     productFlavors {
         create("status") {

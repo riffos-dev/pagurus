@@ -73,10 +73,10 @@ class AlertService : Service() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CH, "Pagurus Meldungen", NotificationManager.IMPORTANCE_MIN))
+            nm.createNotificationChannel(NotificationChannel(CH, "RiffControl Meldungen", NotificationManager.IMPORTANCE_MIN))
         }
         val n = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CH) else @Suppress("DEPRECATION") Notification.Builder(this))
-            .setContentTitle("Pagurus").setContentText("Meldungen und Klingel")
+            .setContentTitle("RiffControl").setContentText("Meldungen und Klingel")
             .setSmallIcon(R.mipmap.ic_launcher).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(1, n)
@@ -84,7 +84,7 @@ class AlertService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_TEST_BELL) { scope.launch { showBell(null, test = true) }; return START_STICKY }
-        if (intent?.action == ACTION_TEST_TOAST) { showToast("Pagurus", "Test-Meldung"); return START_STICKY }
+        if (intent?.action == ACTION_TEST_TOAST) { showToast("RiffControl", "Test-Meldung"); return START_STICKY }
         if (prefs.token == null || !prefs.notify) { stopSelf(); return START_NOT_STICKY }
         if (loop?.isActive != true) loop = scope.launch { launch { pollCams() }; poll() }
         return START_STICKY
@@ -158,7 +158,7 @@ class AlertService : Service() {
         "lock" -> "Schloss"
         "battery" -> "Batterie"
         "heating" -> "Heizung"
-        else -> if (a.name.isNotEmpty() && a.name != "cloud") a.name else "Pagurus"
+        else -> if (a.name.isNotEmpty() && a.name != "cloud") a.name else "RiffControl"
     }
 
     private fun canOverlay() = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
@@ -383,7 +383,7 @@ class AlertService : Service() {
         const val ACTION_TEST_TOAST = "de.pagurus.tv.TEST_TOAST"
 
         fun start(ctx: Context, action: String? = null) {
-            if (BuildConfig.CONTROL) return
+            if (!HOME_APP) return
             val p = Prefs(ctx)
             if (action == null && (p.token == null || !p.notify)) return
             val i = Intent(ctx, AlertService::class.java).setAction(action)

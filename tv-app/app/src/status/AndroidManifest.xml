@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nur Anzeige-App (de.pagurus.tv): Meldungen und Klingel ueber allen Apps einblenden -->
+<!-- Nur RiffControl (de.pagurus.tv): Meldungen und Klingel ueber allen Apps, Uebernahme aus „Licht & Rollos“ -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <queries>
+        <package android:name="de.pagurus.tv.schalten" />
+    </queries>
 
     <application>
         <service

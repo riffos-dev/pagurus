@@ -21,10 +21,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Selbst aktualisieren: fragt zuerst den Update-Server https://pagurus.dakonet.de/release/tv/ (tv.json bzw.
- * schalten.json, gespiegelt aus den GitHub-Releases), ist der nicht erreichbar, direkt das (oeffentliche)
- * GitHub-Repo riffos-dev/pagurus nach dem neuesten Release tv-<Version> (Anzeige) bzw. tv-schalten-<Version>
- * (Licht & Rollos). Laedt die APK, prueft die SHA-256 (vom Update-Server) und uebergibt sie dem
+ * Selbst aktualisieren: fragt zuerst den Update-Server https://pagurus.dakonet.de/release/tv/ (tv.json, riffbeat.json,
+ * riffsdr.json, gespiegelt aus den GitHub-Releases), ist der nicht erreichbar, direkt das (oeffentliche)
+ * GitHub-Repo riffos-dev/pagurus nach dem neuesten Release tv-<Version> (RiffControl), tv-riffbeat-… bzw. tv-riffsdr-….
+ * Die fruehere App „Licht & Rollos“ laedt hierueber RiffControl nach (TARGET). Laedt die APK, prueft die SHA-256 (vom Update-Server) und uebergibt sie dem
  * Paketinstaller. Der Fernseher fragt einmal „Installieren?“ – mit OK bestaetigen.
  * Beim ersten Mal muss „Unbekannte Apps installieren“ fuer diese App erlaubt sein
  * (oder per adb: appops set <paket> REQUEST_INSTALL_PACKAGES allow).
@@ -32,9 +32,13 @@ import java.net.URL
 object Updater {
     private const val API = "https://api.github.com/repos/riffos-dev/pagurus"
     private const val MIRROR = "https://pagurus.dakonet.de/release/tv/"
-    private val KEY = if (BuildConfig.SDR) "riffsdr" else if (BuildConfig.MUSIK) "riffbeat" else if (BuildConfig.CONTROL) "schalten" else "tv"
-    private val PREFIX = if (BuildConfig.SDR) "tv-riffsdr-" else if (BuildConfig.MUSIK) "tv-riffbeat-" else if (BuildConfig.CONTROL) "tv-schalten-" else "tv-"
+    private val KEY = if (BuildConfig.SDR) "riffsdr" else if (BuildConfig.MUSIK) "riffbeat" else "tv"
+    private val PREFIX = if (BuildConfig.SDR) "tv-riffsdr-" else if (BuildConfig.MUSIK) "tv-riffbeat-" else "tv-"
     private val TAG = Regex("^refs/tags/" + Regex.escape(PREFIX) + "(\\d+(?:\\.\\d+)*)$")
+
+    /** Paket, das aktualisiert wird, und dessen Version; „Licht & Rollos“ holt RiffControl. */
+    private val TARGET = if (BuildConfig.CONTROL) Handover.NEW else BuildConfig.APPLICATION_ID
+    private val HAVE = if (BuildConfig.CONTROL) "0" else BuildConfig.VERSION_NAME
 
     class Rel(val version: String, val url: String, val size: Long, val sha256: String = "")
 
@@ -74,13 +78,13 @@ object Updater {
                 val m = try { JSONObject(get(MIRROR + "$KEY.json")) } catch (e: Exception) { null }
                 if (m != null) {
                     val v = m.getString("versionName")
-                    return@withContext if (newer(v, BuildConfig.VERSION_NAME))
+                    return@withContext if (newer(v, HAVE))
                         Rel(v, MIRROR + m.getString("apk"), m.optLong("size"), m.optString("sha256").lowercase()) else null
                 }
                 val refs = JSONArray(get("$API/git/matching-refs/tags/$PREFIX"))
                 val vers = (0 until refs.length()).mapNotNull { TAG.find(refs.getJSONObject(it).optString("ref"))?.groupValues?.get(1) }
                 val best = vers.maxWithOrNull { a, b -> if (newer(a, b)) 1 else if (newer(b, a)) -1 else 0 } ?: return@withContext null
-                if (!newer(best, BuildConfig.VERSION_NAME)) return@withContext null
+                if (!newer(best, HAVE)) return@withContext null
                 val r = JSONObject(get("$API/releases/tags/$PREFIX$best"))
                 val assets = r.optJSONArray("assets") ?: JSONArray()
                 (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") }
@@ -139,7 +143,7 @@ object Updater {
                 status = "Installiere …"
                 val pi = ctx.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-                params.setAppPackageName(ctx.packageName)
+                params.setAppPackageName(TARGET)
                 val id = pi.createSession(params)
                 pi.openSession(id).use { s ->
                     s.openWrite("app.apk", 0, f.length()).use { out -> f.inputStream().use { it.copyTo(out) }; s.fsync(out) }

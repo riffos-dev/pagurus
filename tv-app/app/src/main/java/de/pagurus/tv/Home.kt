@@ -19,7 +19,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Gemeinsamer Zustand beider TV-Apps: Geraete, Szenen, Anordnung (Favoriten + Raum-Reihenfolge aus der Cloud,
+ * Gemeinsamer Zustand der TV-Apps: Geraete, Szenen, Anordnung (Favoriten + Raum-Reihenfolge aus der Cloud,
  * wie Weboberflaeche und Handy-App) und Rollo-Infos (naechster Schritt, Automatik je Rollo).
  */
 class TvModel(private val prefs: Prefs, private val scope: CoroutineScope) {

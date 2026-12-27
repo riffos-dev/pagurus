@@ -25,7 +25,7 @@ const val SUN = "TV-Sonne"
 
 private val LIGHT_NAME = Regex("licht|lampe|leuchte|led|spot|strahler|beleuchtung|light|lamp|deckenl|stehl|nachtl|dimm", RegexOption.IGNORE_CASE)
 
-/** Was die Schalt-App zeigt: Rollos immer, Licht = Dimmer/Lampen oder Name passt – bzw. eigene Auswahl. */
+/** Was „Licht“ und „Rollos“ zeigen: Rollos immer, Licht = Dimmer/Lampen oder Name passt – bzw. eigene Auswahl. */
 fun lightCandidate(d: Device) = d.switchable || d.isLight || d.isPush
 fun defaultPick(d: Device) = d.isCover || d.isPush || d.isLight || (d.switchable && LIGHT_NAME.containsMatchIn(d.name))
 fun picked(prefs: Prefs, d: Device): Boolean = prefs.selection?.contains(d.id) ?: defaultPick(d)
@@ -47,13 +47,13 @@ fun PickerScreen(prefs: Prefs, devices: List<Device>, onDone: () -> Unit) {
     LaunchedEffect(Unit) { delay(100); runCatching { first.requestFocus() } }
     Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 22.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Geräte auswählen", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
+            Text("Licht & Rollos auswählen", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
             Spacer(Modifier.weight(1f))
             Btn("Automatisch") { prefs.selection = null; sel = sorted.filter { defaultPick(it) }.map { it.id }.toSet() }
             Spacer(Modifier.width(12.dp))
             Btn("Fertig", Modifier.focusRequester(first), primary = true) { prefs.selection = sel; onDone() }
         }
-        Text("OK = in „Räume“ anzeigen / ausblenden. Favoriten wählst du unter ⚙ → Favoriten.", color = DIM, fontSize = 14.sp)
+        Text("OK = in „Licht“ bzw. „Rollos“ anzeigen / ausblenden. „Räume“ zeigt immer alles.", color = DIM, fontSize = 14.sp)
         Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
             items(sorted, key = { it.id }) { d ->
