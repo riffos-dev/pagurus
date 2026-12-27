@@ -615,7 +615,7 @@ private fun ColumnScope.Entries(items: List<Entry>, first: Int = items.indexOfFi
 @Composable
 private fun ListDialog(title: String, items: List<Entry>, onClose: () -> Unit, hint: String = "", onPick: (Int) -> Unit) = Panel(title, onClose) {
     if (items.isEmpty()) Text("Noch nichts eingetragen", color = DIM, fontSize = 16.sp)
-    Entries(items, onPick)
+    Entries(items, onPick = onPick)
     if (hint.isNotEmpty()) Text(hint, color = DIM, fontSize = 12.sp)
 }
 
