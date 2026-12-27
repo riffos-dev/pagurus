@@ -1,0 +1,9 @@
+[Unit]
+Description=RiffOS Update-Server: alle 10 Minuten abgleichen
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

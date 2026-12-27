@@ -43,6 +43,7 @@ import dhcp
 import dnsfilter
 import drucker
 import upnp
+import updsrc
 import wireguard
 import energy_view
 import engine
@@ -89,8 +90,7 @@ from core import (DATA, dev_name, KEEP_POWER_DAYS, OFFLINE_AFTER, TZ, alert, ale
                   set_setting, setting, today)
 
 VERSION = json.loads((Path(__file__).parent / "version.json").read_text())["version"]
-UPDATE_URL = os.environ.get("UPDATE_URL",
-                            "https://raw.githubusercontent.com/riffos-dev/pagurus/main/cloud/app/version.json")
+UPDATE_URL = os.environ.get("UPDATE_URL", "")    # leer = Update-Server mit Reserve GitHub (updsrc.py)
 PASSWORD = os.environ.get("CLOUD_PASSWORD", "")
 STATIC = Path(__file__).parent / "static"
 
@@ -2720,15 +2720,18 @@ def backup_delete(bid: int, request: Request):
 
 
 # ======================= Update der Cloud =======================
-# Die App prueft version.json auf GitHub. Installiert wird vom Container "updater": die App legt
+# Die App prueft version.json auf dem Update-Server (updsrc.py, Reserve GitHub). Installiert wird vom Container "updater": die App legt
 # data/update.request ab, der Updater holt den neuen Stand (git pull bzw. Archiv) und baut neu.
 UPD = {"available": None, "last_check": 0, "error": ""}
 
 
 def upd_check():
     try:
-        with urllib.request.urlopen(UPDATE_URL + f"?t={int(time.time())}", timeout=15) as r:
-            v = json.loads(r.read())["version"]
+        if UPDATE_URL:
+            with urllib.request.urlopen(UPDATE_URL + f"?t={int(time.time())}", timeout=15) as r:
+                v = json.loads(r.read())["version"]
+        else:
+            v = json.loads(updsrc.fetch("cloud/app/version.json", 15, json.loads))["version"]
         UPD["available"] = v if engine.ver_tuple(v) > engine.ver_tuple(VERSION) else None
         UPD["error"] = ""
     except Exception as e:

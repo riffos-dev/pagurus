@@ -17,17 +17,37 @@ SRC_TGZ="https://codeload.github.com/riffos-dev/pagurus/tar.gz/refs/heads/main"
 mkdir -p "$DATA"
 [ -f "$CLOUD/docker-compose.yml" ] || { echo "Falscher Pfad $CLOUD – docker compose im Ordner cloud/ starten"; sleep 3600; exit 1; }
 
+# cloud.tar.gz vom Update-Server (UPDATE_BASE wie in app/updsrc.py), mit SHA-256 geprueft
+own_archive() {
+  B="$(env_get UPDATE_BASE)"; [ -n "$B" ] || B="https://pagurus.dakonet.de/riffos/"
+  [ "$B" = github ] && return 1
+  for b in $(echo "$B" | tr ',' ' '); do
+    b="${b%/}"
+    wget -q -T 20 -O /tmp/hos/a.sha256 "$b/cloud.tar.gz.sha256" && wget -q -T 60 -O /tmp/hos/a.tgz "$b/cloud.tar.gz" || continue
+    [ "$(cut -d' ' -f1 /tmp/hos/a.sha256)" = "$(sha256sum /tmp/hos/a.tgz | cut -d' ' -f1)" ] || continue
+    tar xzf /tmp/hos/a.tgz -C /tmp/hos && { echo "-- Archiv von $b"; return 0; }
+  done
+  return 1
+}
+
 do_update() {
   echo "== $(now '+%d.%m.%Y %H:%M:%S') Update startet"
   if [ -d "$REPO/.git" ]; then
     cd "$REPO" || return 1
     git config --global --add safe.directory "$REPO"
-    echo "-- git pull"
-    git pull --ff-only origin main || { echo "git pull fehlgeschlagen (lokale Änderungen im Repo?)"; return 1; }
+    # UPDATE_GIT (.env): eigener Spiegel des Repos, z. B. git://192.168.0.36/pagurus.git; Reserve ist immer origin (GitHub)
+    UGIT="$(env_get UPDATE_GIT)"
+    if [ -n "$UGIT" ]; then
+      echo "-- git pull vom eigenen Update-Server ($UGIT)"
+      timeout 600 git pull --ff-only "$UGIT" main && UGIT=ok || echo "-- eigener Update-Server geht nicht, nehme origin"
+    fi
+    [ "$UGIT" = ok ] || echo "-- git pull"
+    [ "$UGIT" = ok ] || git pull --ff-only origin main || { echo "git pull fehlgeschlagen (lokale Änderungen im Repo?)"; return 1; }
   else
     echo "-- kein git-Klon, lade Archiv"
     rm -rf /tmp/hos && mkdir -p /tmp/hos
-    wget -qO- "$SRC_TGZ" | tar xz -C /tmp/hos || { echo "Download fehlgeschlagen"; return 1; }
+    own_archive || { rm -rf /tmp/hos && mkdir -p /tmp/hos
+      wget -qO- "$SRC_TGZ" | tar xz -C /tmp/hos || { echo "Download fehlgeschlagen"; return 1; }; }
     # .env und data/ liegen nicht im Archiv und bleiben erhalten
     cp -a /tmp/hos/*-main/cloud/. "$CLOUD"/ || return 1
   fi

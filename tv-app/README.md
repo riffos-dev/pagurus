@@ -19,7 +19,7 @@ Apps aus einem Code (Gradle-Flavors):
 
 (Bild aus dem Emulator, Signal simuliert.)
 
-- Braucht das Plugin **RiffSDR** in der Cloud (ab 1.127.0, Einstellungen → Plugins). Anmeldung wie bei den anderen Apps.
+- Braucht das Plugin **RiffSDR** in der Cloud (ab 1.128.0, Einstellungen → Plugins). Anmeldung wie bei den anderen Apps.
 - Wasserfall gewählt: ◀ ▶ stimmt in der eingestellten Schrittweite ab (halten = schneller), **OK** nächster Sender laut
   Sendeplan, ▼ zu den Tasten. Überall: Zifferntasten = Frequenz in kHz, Programm +/− = nächster/voriger Sender,
   Play/Pause hält an.

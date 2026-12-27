@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 D.Koch – Pagurus OS
+"""RiffOS Update-Server: Firmware, Cloud und Apps von GitHub holen, pruefen und als statische Dateien bereitstellen.
+
+Aufbau unter www/ (Link auf den aktuellen Stand, wird in einem Schritt umgeschaltet):
+  riffos/update.json, riffos/update/<variante>.json, riffos/bin/…   Firmware (wie im Repo)
+  riffos/cloud/app/version.json, riffos/cloud.tar.gz(.sha256)       Pagurus Cloud
+  release/app.json, release/tv/<app>.json + APKs                    Apps (gleiche Pfade wie bisher pagurus.dakonet.de)
+  riffos/status.json                                                 letzter erfolgreicher Abgleich
+
+Veroeffentlicht wird nur ein vollstaendig gepruefter Stand (SHA-256 aller Firmware-Dateien und APKs). Geht etwas
+schief, bleibt der bisherige stehen, status.json wird nicht erneuert und das Programm endet mit Fehler.
+Einstellungen: /etc/riffos-update.conf (KEY=WERT), siehe README.md. Nur Python-Standardbibliothek, git und rsync.
+"""
+import fcntl
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import tarfile
+import time
+import urllib.request
+from pathlib import Path
+
+CONF = {
+    "ROOT": "/srv/update",
+    "REPO": "https://github.com/riffos-dev/pagurus.git",
+    "SLUG": "riffos-dev/pagurus",
+    "PUBLIC": "https://pagurus.dakonet.de/riffos/",     # steht in update/<variante>.json als Adresse der Dateien
+    "PRIVATE_REPO": "",                                  # git@github.com:riffos-dev/pagurus-private.git (Deploy-Key)
+    "PRIVATE_KEY": "/etc/riffos-update/deploy_key",
+    "APP_SEED": "https://pagurus.dakonet.de/release/",   # Handy-App, solange PRIVATE_REPO leer ist
+    "PUSH": "",                                          # rsync-Ziel, z. B. riffos-update@37.120.176.69:
+    "PUSH_KEY": "/etc/riffos-update/push_key",
+    "KEEP": "3",
+}
+RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
+# Datei unter release/ -> (Tag-Praefix, Datei mit dem versionCode, Schluessel darin)
+APPS = {
+    "tv/tv": ("tv-", "tv-app/version.properties", "TV_CODE"),
+    "tv/schalten": ("tv-schalten-", "tv-app/version.properties", "CTRL_CODE"),
+    "tv/riffbeat": ("tv-riffbeat-", "tv-app/version.properties", "RB_CODE"),
+    "tv/riffsdr": ("tv-riffsdr-", "tv-app/version.properties", "SDR_CODE"),
+    "riffbeat": ("riffbeat-app-", "riffbeat-app/version.properties", "APP_CODE"),
+}
+
+
+def load_conf(path):
+    c = dict(CONF)
+    if Path(path).exists():
+        for ln in Path(path).read_text().splitlines():
+            ln = ln.strip()
+            if ln and not ln.startswith("#") and "=" in ln:
+                k, v = ln.split("=", 1)
+                c[k.strip()] = v.strip()
+    return c
+
+
+def run(*a, env=None, timeout=1800):
+    r = subprocess.run(a, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
+                       env={**os.environ, "GIT_TERMINAL_PROMPT": "0", **(env or {})})
+    if r.returncode:
+        raise RuntimeError(f"{' '.join(a[:4])} …: {r.stderr.decode(errors='replace').strip()[-400:]}")
+    return r.stdout
+
+
+def http(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "RiffOS-Update-Server"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return r.read()
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def ver(s):
+    return tuple(int(x) for x in s.split("."))
+
+
+def fetch_main(repo, url, env=None):
+    """Branch main in ein eigenes Bare-Repo holen; liefert den Commit. Nur vorwaerts, nie leer."""
+    if not repo.exists():
+        run("git", "init", "-q", "--bare", "-b", "main", str(repo))
+    run("git", "-C", str(repo), "fetch", "-q", "--no-tags", url, "+refs/heads/main:refs/heads/main", env=env)
+    return run("git", "-C", str(repo), "rev-parse", "refs/heads/main").decode().strip()
+
+
+def extract(repo, commit, paths, dest):
+    data = run("git", "-C", str(repo), "archive", "--format=tar", commit, *paths)
+    with tarfile.open(fileobj=io.BytesIO(data)) as t:
+        t.extractall(dest, filter="data")
+
+
+def check_firmware(d):
+    """Jede in update.json und update/*.json genannte Datei muss da sein und zur Pruefsumme passen."""
+    files, seen = 0, {}
+    for j in [d / "update.json", *sorted((d / "update").glob("*.json"))]:
+        for name, f in json.loads(j.read_text())["files"].items():
+            for k, sk in (("url", "sha256"), ("loader", "loader_sha256")):
+                if not f.get(k):
+                    continue
+                rel = f[k].removeprefix(RAW)
+                if not re.fullmatch(r"bin/[A-Za-z0-9._-]+", rel):
+                    raise RuntimeError(f"{j.name}: unerwartete Adresse {f[k]}")
+                if rel not in seen:
+                    seen[rel] = sha((d / rel).read_bytes())
+                    files += 1
+                if seen[rel] != f[sk].lower():
+                    raise RuntimeError(f"{j.name}: Prüfsumme von {rel} passt nicht")
+    return files
+
+
+def build_riffos(c, repo, commit, d):
+    d.mkdir(parents=True)
+    extract(repo, commit, ["update.json", "update", "bin", "cloud/app/version.json", "cloud/install.sh"], d)
+    n = check_firmware(d)
+    for j in (d / "update").glob("*.json"):              # eigene Adresse statt GitHub
+        j.write_text(j.read_text().replace(RAW, c["PUBLIC"]))
+    tgz = run("git", "-C", str(repo), "archive", "--format=tar.gz", "--prefix=pagurus-main/", commit, "cloud")
+    (d / "cloud.tar.gz").write_bytes(tgz)
+    (d / "cloud.tar.gz.sha256").write_text(sha(tgz) + "  cloud.tar.gz\n")
+    return n
+
+
+def tags(c):
+    out = run("git", "ls-remote", "--tags", "--refs", c["REPO"]).decode()
+    t = [ln.split("refs/tags/", 1)[1] for ln in out.splitlines() if "refs/tags/" in ln]
+    if not t:
+        raise RuntimeError("Keine Tags von GitHub erhalten")
+    return t
+
+
+def build_app(c, key, spec, all_tags, old, rel):
+    """Neueste APK einer App; schon geladene kommen aus dem bisherigen Stand (GitHub-API nur bei neuer Version)."""
+    prefix, propfile, code_key = spec
+    vers = [t[len(prefix):] for t in all_tags if re.fullmatch(re.escape(prefix) + r"\d+(\.\d+)*", t)]
+    if not vers:
+        return None
+    best, meta = max(vers, key=ver), rel / f"{key}.json"
+    meta.parent.mkdir(parents=True, exist_ok=True)
+    om = old / f"{key}.json" if old else None
+    if om and om.exists():
+        o = json.loads(om.read_text())
+        apk = om.parent / o["apk"]
+        if o["versionName"] == best and apk.exists() and sha(apk.read_bytes()) == o["sha256"]:
+            shutil.copy2(om, meta)
+            os.link(apk, meta.parent / o["apk"])
+            return best
+    tag = prefix + best
+    r = json.loads(http(f"https://api.github.com/repos/{c['SLUG']}/releases/tags/{tag}"))
+    a = next((x for x in r.get("assets", []) if x["name"].endswith(".apk")), None)
+    if not a:                                            # Release wird evtl. gerade erst gebaut: alten Stand behalten
+        print(f"{tag}: noch keine APK im Release", flush=True)
+        if om and om.exists():
+            o = json.loads(om.read_text())
+            shutil.copy2(om, meta)
+            os.link(om.parent / o["apk"], meta.parent / o["apk"])
+            return o["versionName"]
+        return None
+    data = http(a["browser_download_url"])
+    dig = (a.get("digest") or "").removeprefix("sha256:")
+    if len(data) != a["size"] or (dig and dig != sha(data)):
+        raise RuntimeError(f"{tag}: Download passt nicht zur Angabe von GitHub")
+    code = 0
+    m = re.search(rf"^{code_key}=(\d+)", http(f"https://raw.githubusercontent.com/{c['SLUG']}/{tag}/{propfile}").decode(), re.M)
+    if m:
+        code = int(m.group(1))
+    (meta.parent / a["name"]).write_bytes(data)
+    meta.write_text(json.dumps({"versionName": best, "versionCode": code, "apk": a["name"], "size": len(data),
+                                "sha256": sha(data), "tag": tag}, indent=2, ensure_ascii=False) + "\n")
+    print(f"neu: {tag}", flush=True)
+    return best
+
+
+def build_phone(c, root, old, rel):
+    """Handy-App (app.json + APK) aus pagurus-private; ohne Zugang vom bisherigen Update-Server."""
+    if c["PRIVATE_REPO"]:
+        env = {"GIT_SSH_COMMAND": f"ssh -i {c['PRIVATE_KEY']} -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"}
+        repo = root / "private.git"
+        commit = fetch_main(repo, c["PRIVATE_REPO"], env)
+        show = lambda p: run("git", "-C", str(repo), "show", f"{commit}:release/{p}")
+    elif old and (old / "app.json").exists() and not c["APP_SEED"]:
+        show = lambda p: (old / p).read_bytes()
+    else:
+        show = lambda p: http(c["APP_SEED"].rstrip("/") + "/" + p)
+    meta = show("app.json")
+    m = json.loads(meta)
+    if not re.fullmatch(r"[A-Za-z0-9._-]+\.apk", m["apk"]):
+        raise RuntimeError("app.json: unerwarteter Dateiname")
+    prev = old / m["apk"] if old else None
+    if prev and prev.exists() and sha(prev.read_bytes()) == m["sha256"]:
+        os.link(prev, rel / m["apk"])
+    else:
+        apk = show(m["apk"])
+        if sha(apk) != m["sha256"]:
+            raise RuntimeError("Handy-App: Prüfsumme passt nicht")
+        (rel / m["apk"]).write_bytes(apk)
+    (rel / "app.json").write_bytes(meta)
+    return m["versionName"]
+
+
+def push(c, www):
+    """Stand zum oeffentlichen Server: erst Dateien, dann die Verzeichnisse (.json), zuletzt Altes loeschen."""
+    ssh = f"ssh -i {c['PUSH_KEY']} -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+    base = ["rsync", "-rlt", "--chmod=D755,F644", "--checksum", "--delay-updates", "-e", ssh]
+    src = str(www.resolve()) + "/"
+    run(*base, "--exclude=*.json", "--exclude=*.sha256", src, c["PUSH"])
+    run(*base, src, c["PUSH"])
+    run(*base, "--delete-after", src, c["PUSH"])
+
+
+def main():
+    c = load_conf(os.environ.get("RIFFOS_UPDATE_CONF", "/etc/riffos-update.conf"))
+    root = Path(c["ROOT"])
+    (root / "staende").mkdir(parents=True, exist_ok=True)
+    lock = open(root / ".lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("Abgleich läuft bereits")
+        return
+    www = root / "www"
+    old = www.resolve() if www.exists() else None
+    repo = root / "git" / "pagurus.git"
+    repo.parent.mkdir(exist_ok=True)
+    commit = fetch_main(repo, c["REPO"])
+
+    new = root / "staende" / time.strftime("%Y%m%d-%H%M%S")
+    shutil.rmtree(new, ignore_errors=True)
+    new.mkdir()
+    warn = []
+    try:
+        st = json.loads((old / "riffos/status.json").read_text()) if old else {}
+        if st.get("commit") == commit and st.get("public") == c["PUBLIC"]:
+            shutil.copytree(old / "riffos", new / "riffos", copy_function=os.link)
+            files = st["firmware_files"]
+        else:
+            files = build_riffos(c, repo, commit, new / "riffos")
+        rel, orel = new / "release", (old / "release" if old else None)
+        rel.mkdir()
+        all_tags, apps = tags(c), {}
+        for key, spec in APPS.items():
+            apps[key] = build_app(c, key, spec, all_tags, orel, rel)
+        try:
+            apps["pagurus-app"] = build_phone(c, root, orel, rel)
+        except Exception as e:                           # Handy-App darf Firmware und Cloud nicht aufhalten
+            warn.append(f"Handy-App: {e}")
+            if orel and (orel / "app.json").exists():
+                m = json.loads((orel / "app.json").read_text())
+                shutil.copy2(orel / "app.json", rel / "app.json")
+                os.link(orel / m["apk"], rel / m["apk"])
+                apps["pagurus-app"] = m["versionName"]
+        v = json.loads((new / "riffos/update.json").read_text())["version"]
+        cv = json.loads((new / "riffos/cloud/app/version.json").read_text())["version"]
+        s = {"checked": int(time.time()), "commit": commit, "public": c["PUBLIC"], "firmware": v, "firmware_files": files,
+             "cloud": cv, "apps": apps, "warn": warn}
+        sf = new / "riffos/status.json"
+        sf.unlink(missing_ok=True)                       # Hardlink zum alten Stand loesen
+        sf.write_text(json.dumps(s, indent=2, ensure_ascii=False) + "\n")
+        tmp = root / "www.neu"
+        tmp.unlink(missing_ok=True)
+        tmp.symlink_to(new.relative_to(root))
+        tmp.replace(www)
+    except BaseException:
+        shutil.rmtree(new, ignore_errors=True)
+        raise
+    for p in sorted((root / "staende").iterdir())[:-max(2, int(c["KEEP"]))]:
+        shutil.rmtree(p, ignore_errors=True)
+    print(f"Firmware {v} ({files} Dateien geprüft), Cloud {cv}, Apps {apps}, Commit {commit[:9]}", flush=True)
+    if c["PUSH"]:
+        push(c, www)
+        print("Öffentlicher Server aktualisiert", flush=True)
+    if warn:
+        raise SystemExit("; ".join(warn))
+
+
+if __name__ == "__main__":
+    main()
