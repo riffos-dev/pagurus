@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 27. Dezember 2026 · 381 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
+Stand: 27. Dezember 2026 · 383 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 27. Dezember 2026 · 381 Einträge · 36 Tage (20. November 2026 bis 27. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.127.0 | 27. Dezember 2026 |
+| Pagurus Cloud | 1.128.0 | 27. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.6.0 | 24. Dezember 2026 |
@@ -3288,3 +3288,21 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   nicht oder ist sein Stand älter als ein Tag, nimmt sie wie bisher GitHub.
 - Neu in der .env: UPDATE_BASE (Adresse des Update-Servers, „github“ = nur GitHub) und UPDATE_GIT (eigener Spiegel des
   Repos für das Cloud-Update). Anleitung zum Selbstaufsetzen: server/update-server/README.md.
+
+#### Pagurus Cloud 1.128.0 (BETA)
+
+- Neues Plugin „RiffSDR“ (Einstellungen → Plugins) für die gleichnamige App am Fernseher. Es sucht einen guten freien
+  Empfänger in der Nähe und wechselt bei Ausfall von selbst zum nächsten.
+- Der Ton kommt als MP3 (64 kbit/s), dazu Wasserfall, S-Meter und Stationsnamen aus dem EiBi-Sendeplan. Favoriten liegen in
+  der Cloud und gelten für alle Fernseher. Gleichzeitig laufen bis zu vier Empfänger.
+- Wird die App verlassen, ist der Platz am Empfänger gleich wieder frei.
+
+#### RiffSDR 1.0.0 (BETA)
+
+- Neue App für Google TV: Kurz-, Mittel- und Langwelle, Amateurfunk und CB (0–30 MHz) live hören. Empfangen wird über
+  öffentliche KiwiSDR-Empfänger, die Verbindung hält die Pagurus Cloud.
+- Große Frequenz, Stationsname laut Sendeplan, S-Meter, Spektrum und Wasserfall mit Namen über den Trägern.
+- Bedienung per Fernbedienung: ◀ ▶ stimmt ab (halten = schneller), OK springt zum nächsten Sender, Zifferntasten geben die
+  Frequenz direkt ein, Programm +/− wechselt den Sender. Dazu Betriebsart, Schrittweite, Zoom, Favoriten, Bänder,
+  die Liste „Sender“ und die Wahl des Empfängers.
+- Braucht das Plugin „RiffSDR“ in der Cloud ab 1.128.0.
