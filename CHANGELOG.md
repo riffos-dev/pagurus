@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.128.1 (BETA)
+- RiffSDR: Bricht die Wasserfall-Verbindung zum Empfänger ab, wird sie neu aufgebaut. Bisher blieb das Bild stehen, während
+  der Ton weiterlief.
+- RiffSDR: Meldet sich ein Empfänger, schickt aber keinen Ton, geht es nach 5 statt 12 Sekunden zum nächsten.
+
 ## RiffSDR 1.0.0 (BETA)
 - Neue App für Google TV: Kurz-, Mittel- und Langwelle, Amateurfunk und CB (0–30 MHz) live hören. Empfangen wird über
   öffentliche KiwiSDR-Empfänger, die Verbindung hält die Pagurus Cloud.
