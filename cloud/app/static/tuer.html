@@ -518,7 +518,7 @@ function hRender(){if(!HAUS||PAGE=='tuer')return;if(PAGE=='radio')return rRender
    return {n:r.name,t:r.t??(on[0]||r.temps[0]).t,rh:r.rh??(rh?rh.rh:null),on:on.length>0}});
   const w=BS&&BS.ww||{},top=[];
   if(HS.outdoor!=null)top.push(`<div class="tx"><span>🌤 Außen</span><b style="color:${tcol(HS.outdoor)}">${n1(HS.outdoor,1)} °C</b></div>`);
-  if(D&&D.ww)top.push(w.ok?`<div class="tx"><span>🚿 Warmwasser</span><b style="color:${w.s>=45?'#f0a35e':w.s>=38?'#e0c040':'#7fc8f8'}">${n1(w.s,1)} °C</b><em>${[w.k!=null?'Kessel '+n1(w.k,1)+' °C':'',w.burn?'Brenner an':'',w.boost?'Boost':'',w.fault||''].filter(Boolean).join(' · ')}</em></div>`
+  if(D&&D.ww)top.push(w.ok?`<div class="tx"><span>🚿 Warmwasser</span><b style="color:${w.s>=45?'#f0a35e':w.s>=38?'#e0c040':'#7fc8f8'}">${n1(w.s,1)} °C</b><em>${[w.k!=null?'Kessel '+n1(w.k,1)+' °C':'',w.bf?'Brennerstörung':w.burn?'Brenner an':'',w.boost?'Boost':'',w.fault||''].filter(Boolean).join(' · ')}</em></div>`
    :`<div class="tx off"><span>🚿 Warmwasser</span><b>–</b><em>${esc(w.err||'lade …')}</em></div>`);
   body=(top.length?`<div class="tt tt2">${top.join('')}</div>`:'')+(L.length?`<div class="tt">${L.map(x=>`<div class="${x.on?'':'off'}"><span>${esc(x.n)}</span><b style="color:${tcol(x.t)}">${n1(x.t,1)} °C</b>${x.rh!=null?`<em>${n1(x.rh,0)} % Luftfeuchte</em>`:x.on?'':'<em>offline</em>'}</div>`).join('')}</div>`
    :'<div class="he">Keine Temperaturfühler mit Raum.</div>')}
@@ -564,9 +564,9 @@ function badHtml(){if(!BS)return `<div class="he">${esc(BERR||'Lade …')}</div>
   out.push(`<div class="hzc ${BBUSY?'busy':''}"><h3>HEIZUNG <span style="color:${ok?'var(--m)':'var(--e)'}">${ok?'':'Logik: '+esc(w.err||'keine Verbindung')}</span></h3>
   <div class="hv"><div><div class="l">Speicher</div><span class="fl ${w.pump?'on':''}">Pumpe</span>
     <div class="v">${n1c(w.s)}<small>°C</small></div><div class="s">${w.soll!=null?'Soll '+Math.round(w.soll)+' °C':'&nbsp;'}</div>${bar(w.s,20,70,'#4ea8ff',w.soll)}</div>
-   <div><div class="l">Kessel</div><span class="fl ${w.burn?'burn':''}">Brenner</span>
+   <div><div class="l">Kessel</div><span class="fl ${w.burn&&!w.bf?'burn':''}">Brenner</span>
     <div class="v" style="color:${ok?'#f0a35e':'var(--m)'}">${n1c(w.k)}<small>°C</small></div>
-    <div class="s ${w.fault?'e':''}">${w.fault?'Fühlerstörung':w.r!=null?'Rücklauf '+Math.round(w.r)+' °C':'&nbsp;'}</div>${bar(w.k,20,80,'#f0a35e')}</div></div>
+    <div class="s ${w.fault||w.bf?'e':''}">${w.fault?'Fühlerstörung':w.bf?'Brennerstörung':w.r!=null?'Rücklauf '+Math.round(w.r)+' °C':'&nbsp;'}</div>${bar(w.k,20,80,'#f0a35e')}</div></div>
   <div class="hv"><div class="hl"><span>Öl heute</span><b>${ok?n1(w.cons,1):'--'} L</b></div>
    <div class="hl"><span>Leitung</span><b>${z.t!=null?n1(z.t,1)+' °C':'--'}</b></div></div>
   <div class="hk">${w.configured?B(`Boost<small>${w.boost?'läuft':'aus'}</small>`,"bAct('boost')",w.boost?'boost':''):''}

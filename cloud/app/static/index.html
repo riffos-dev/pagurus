@@ -2455,7 +2455,7 @@ const HZ_F=[
 ['Nacht / Frostschutz',[['fr','Frostschutz ein unter','°C',3,20,1,'Speicher oder Kessel'],['panH','Frostschutz aus bei +','K',1,10,.5]]],
 ['Kessel',[['kMax','Kessel-Obergrenze','°C',70,95,1,'Brenner aus'],['kHy','Hysterese Obergrenze','K',2,15,1],['kOff','Kesselsperre ab Kessel − Speicher','K',5,40,1,'Kessel deutlich wärmer: erst Wärme abgeben'],['kOH','Sperre frei bei −','K',1,10,.5],['pan','Notfall: Speicher unter','°C',30,50,1,'Kesselsperre gilt dann nicht'],['kPan','Notfall heizt bis Kessel','°C',50,85,1]]],
 ['Ladepumpe',[['pEin','Pumpe ein ab Kessel − Speicher','K',3,25,1],['rAus','läuft, solange Rücklauf ≥ Speicher +','K',0,15,.5],['pMin','Mindestlaufzeit','s',0,900,10],['pAus','ohne Rücklauffühler: aus unter Δ','K',1,20,1],['rest','Restwärme laden bis Speicher','°C',40,70,1,'auch nachts'],['sMax','Wärme abführen bis Speicher max.','°C',50,80,1,'wenn Kessel nahe Obergrenze']]],
-['Brenner & Boost',[['sperr','Taktsperre','min',0,60,1,'Pause zwischen zwei Brennerstarts',60],['bMax','Boost höchstens','min',10,240,5,'',60],['drop','Zapf-Erkennung: Abfall je Messung','K',.05,2,.05,'startet automatischen Boost (20-s-Takt)'],['ovMax','max. gelerntes Nachheizen','K',0,15,.5],['minW','Flamme erkannt ab','W',0,500,5,'für die Ölzählung'],['lph','Ölverbrauch Düse','L/h',.5,5,.01]]],
+['Brenner & Boost',[['sperr','Taktsperre','min',0,60,1,'Pause zwischen zwei Brennerstarts',60],['bMax','Boost höchstens','min',10,240,5,'',60],['drop','Zapf-Erkennung: Abfall je Messung','K',.05,2,.05,'startet automatischen Boost (20-s-Takt)'],['ovMax','max. gelerntes Nachheizen','K',0,15,.5],['minW','Flamme erkannt ab','W',0,500,5,'für Ölzählung und Brennerstörung'],['lph','Ölverbrauch Düse','L/h',.5,5,.01]]],
 ['Cloud',[['cl','externe Cloud darf vorgeben','bool',0,1,1,'nur bis Logik V13.1: überschreibt alle 30 s Soll tagsüber, Legionellen und Tagzeiten']]]];
 const hzFault=f=>f.replace('speicher','Speicherfühler').replace('kessel','Kesselfühler').replace(',',' und ');
 const hzStrip=s=>String(s||'').replace(/^[^\p{L}\p{N}]+/u,'').trim();
@@ -2467,16 +2467,17 @@ const hzCard=(col,inner)=>`<div class="card" style="margin:0;border-left:4px sol
 
 function hzWwCard(w){
 if(!w.ok)return hzCard('var(--off)',`<div class="row sp"><span class="dn">${esc(w.name)}</span><span class="tag r">offline</span></div><div class="err-l">${esc(w.ip)}: ${esc(w.err||'')}</div>`);
-const s=w.st,c=w.cfg||{},col=s.fault?'var(--e)':s.burn?'#f0883e':s.pump?'var(--a)':'var(--on)';
-const chip=s.fault?['Störung','r']:s.burn?['Brenner an','y']:s.pump?['Pumpe läuft','b']:['bereit','g'];
+const s=w.st,c=w.cfg||{},bf=w.burner_fault,col=s.fault||bf?'var(--e)':s.burn?'#f0883e':s.pump?'var(--a)':'var(--on)';
+const chip=s.fault?['Störung','r']:bf?['Brennerstörung','r']:s.burn?['Brenner an','y']:s.pump?['Pumpe läuft','b']:['bereit','g'];
 let x=`<div class="row sp"><span class="dn">${esc(w.name)}</span><span class="tag ${chip[1]}">${chip[0]}</span></div>`+hzBig(s.temp_s,'°C Speicher');
 x+=`<div class="kv"><div><div class="v">${typeof s.soll=='number'?num(s.soll,0)+' °C':'–'}</div><div class="l">Soll · ${esc(HZ_MODE[s.mode]||s.mode||'')}</div></div>`+
 `<div><div class="v">${hzT(s.temp_k)} °C</div><div class="l">Kessel${typeof s.temp_r=='number'?' · Rücklauf '+hzT(s.temp_r)+' °C':''}</div></div>`+
-`<div><div class="v">${s.burn?'an'+(s.power>0?' · '+Math.round(s.power)+' W':''):s.lockout_s>0?'Sperre '+Math.ceil(s.lockout_s/60)+' min':'aus'}</div><div class="l">Brenner${s.kessel_sperre?' · Kesselsperre':''}${s.kessel_max?' · Kessel-Max':''}</div></div>`+
+`<div><div class="v"${bf?' style="color:var(--e)"':''}>${s.burn?(bf?'Störung':'an')+(s.power>0||bf?' · '+Math.round(s.power)+' W':''):s.lockout_s>0?'Sperre '+Math.ceil(s.lockout_s/60)+' min':'aus'}</div><div class="l">Brenner${s.kessel_sperre?' · Kesselsperre':''}${s.kessel_max?' · Kessel-Max':''}</div></div>`+
 `<div><div class="v">${s.pump?'läuft':'aus'}</div><div class="l">Ladepumpe</div></div>`+
 `<div><div class="v">${fmt(s.cons_today,2,'L')}</div><div class="l">Öl heute · 7 Tage ${fmt(s.cons_week,1,'L')}</div></div>`+
 `<div><div class="v">${fmt(s.nachheiz,1,'K')}</div><div class="l">gelerntes Nachheizen</div></div></div>`;
 if(s.fault)x+=`<div class="err-l">⚠ ${esc(hzFault(s.fault))} – Brenner gesperrt</div>`;
+if(bf)x+=`<div class="err-l">⚠ Brennerstörung seit ${new Date(bf*1000).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} – eingeschaltet, aber keine Flammen-Leistung. Die Anzeige verschwindet, sobald der Brenner wieder läuft.</div>`;
 if(c.cl===1)x+=`<div class="l" style="color:var(--w)">Cloud-Vorgaben der externen Cloud aktiv – Soll und Tagzeiten können überschrieben werden.</div>`;
 if(w.cfg_err)x+=`<div class="l" style="color:var(--w)">${esc(w.cfg_err)}</div>`;
 x+=`<div class="row">${canSw()?`<button class="bt${s.boost_manual?' r':''}" onclick="hzBoost(${!s.boost_manual})">${s.boost_manual?'Boost beenden':'Jetzt aufheizen'}</button>`:''}${isAdmin()&&w.cfg?'<button class="bt g" onclick="hzWW()">Einstellungen</button>':''}<span class="l">Logik ${esc(s.ver||'≤ 12.9')}</span></div>`;
@@ -2564,7 +2565,7 @@ function hzCfgDlg(c0){if(c0)HZ.cfgEdit=c0;const c=HZ.cfgEdit,T=HZ.types;
 const one=(k,lbl,idl,idk)=>`<h3>${lbl}</h3><div class="f"><label>Anzeigen</label><input type="checkbox" id="hc_${k}_on" ${c[k].on?'checked':''}>
 <label>Name</label><input id="hc_${k}_name" value="${esc(c[k].name)}"><label>Gerät</label>${hzDevSel('hc_'+k+'_dev',c[k].dev)}
 <label>IP</label><input id="hc_${k}_ip" value="${esc(c[k].ip)}" placeholder="falls kein Gerät gewählt"><label>${idl}</label><input id="hc_${k}_${idk}" type="number" value="${c[k][idk]}" style="width:90px"></div>`;
-let h=`<h2>Warmwasser &amp; Heizgeräte – Geräte</h2><div style="max-height:calc(var(--vh,1vh)*62);overflow:auto;padding-right:6px">`+one('ww','Warmwasser','Script-ID','sid')+one('zirk','Zirkulation','Fühler-ID','tid');
+let h=`<h2>Warmwasser &amp; Heizgeräte – Geräte</h2><div style="max-height:calc(var(--vh,1vh)*62);overflow:auto;padding-right:6px">`+one('ww','Warmwasser','Script-ID','sid')+`<div class="f"><label>Brenner&shy;störung melden nach</label><div class="row"><input id="hc_ww_bf" type="number" min="0" max="60" value="${c.ww.bf??5}" style="width:90px"> min</div><label></label><div class="l" style="margin-top:-6px">Brenner eingeschaltet, Leistung aber unter „Flamme erkannt ab“. Die Ölvorwärmung (etwa 3 min) muss hineinpassen. 0 = aus.</div></div>`+one('zirk','Zirkulation','Fühler-ID','tid');
 h+='<h3>Raumheizer</h3>'+(c.rooms.length?'':'<div class="l">Noch keine.</div>');
 c.rooms.forEach((r,i)=>{h+=`<div class="card" style="background:var(--bg);margin:8px 0"><div class="f"><label>Anzeigen</label><div class="row sp"><input type="checkbox" id="hc_r${i}_on" ${r.on?'checked':''}><button class="bt r s" onclick="hzCfgDel(${i})">Entfernen</button></div>
 <label>Name</label><input id="hc_r${i}_name" value="${esc(r.name)}"><label>Typ</label><select id="hc_r${i}_typ" onchange="hzCfgDlg(hzCfgRead())">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${r.typ==k?'selected':''}>${esc(v)}</option>`).join('')}</select>
@@ -2572,7 +2573,7 @@ ${r.typ=='sp'?hzSpCfg(c,r,i):`<label>Gerät</label>${hzDevSel('hc_r'+i+'_dev',r.
 h+=`<button class="bt g s" onclick="hzCfgAdd()">+ Heizer</button><p class="l">Mit gewähltem Gerät folgt die Cloud dessen IP automatisch. Die Script-ID ist die Nummer des Logik-Scripts in der Script-Liste des Warmwasser-Shelly. Typ „Steckdose + Temperaturfühler“: beliebige schaltbare Steckdose (Shelly Plug, RiffOS, FRITZ!DECT, Zigbee …) plus Fühler – die Cloud regelt selbst, kein Script nötig.</p></div>
 <div class="row sp" style="margin-top:14px"><span></span><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="hzCfgSave()">Speichern</button></div></div>`;dlg(h)}
 function hzCfgRead(){const c=HZ.cfgEdit,g=(id)=>$(id);
-['ww','zirk'].forEach(k=>{const idk=k=='ww'?'sid':'tid';c[k]={...c[k],on:g(`hc_${k}_on`).checked,name:g(`hc_${k}_name`).value,dev:g(`hc_${k}_dev`).value,ip:g(`hc_${k}_ip`).value.trim(),[idk]:+g(`hc_${k}_${idk}`).value}});
+['ww','zirk'].forEach(k=>{const idk=k=='ww'?'sid':'tid';c[k]={...c[k],on:g(`hc_${k}_on`).checked,name:g(`hc_${k}_name`).value,dev:g(`hc_${k}_dev`).value,ip:g(`hc_${k}_ip`).value.trim(),[idk]:+g(`hc_${k}_${idk}`).value}});c.ww.bf=+g('hc_ww_bf').value;
 const chk=cl=>[...document.querySelectorAll('.'+cl)].filter(x=>x.checked).map(x=>x.value);
 c.rooms=c.rooms.map((r,i)=>{const n={...r,on:g(`hc_r${i}_on`).checked,name:g(`hc_r${i}_name`).value,typ:g(`hc_r${i}_typ`).value,dev:g(`hc_r${i}_dev`).value};
 if(g(`hc_r${i}_ip`))n.ip=g(`hc_r${i}_ip`).value.trim();if(r.typ=='sp'){n.srcs=chk(`hc_r${i}_src`);n.win=chk(`hc_r${i}_win`)}return n});return c}
