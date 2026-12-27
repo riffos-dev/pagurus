@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 27. Dezember 2026 · 395 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
+Stand: 27. Dezember 2026 · 396 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 27. Dezember 2026 · 395 Einträge · 36 Tage (20. November 2026 bis 27. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.131.0 | 27. Dezember 2026 |
+| Pagurus Cloud | 1.132.0 | 27. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3383,6 +3383,15 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Einblendung mit Sendung, Zeiten, Fortschritt und „Danach“, Programmübersicht aller Sender mit OK.
 - Anhalten und 30-Sekunden-Sprünge bis zu 5 Stunden zurück, dann „Zurück zu live“.
 - Braucht das Plugin „RiffStream“ in der Cloud ab 1.131.0.
+
+#### Pagurus Cloud 1.132.0 (BETA)
+
+- Warmwasser: **Brennerstörung** wird erkannt und gemeldet. Ist der Brenner eingeschaltet, nimmt aber nach der Ölvorwärmung
+  keine Leistung auf (normal rund 170 W), kommt nach 5 Minuten eine Meldung der Art „Heizung“, und noch eine, sobald er
+  wieder läuft.
+- Anzeige in der Warmwasser-Karte und auf den Tablets (Heizung & Bad, Temperatur). Sie bleibt stehen, bis der Brenner
+  wieder mit Flamme läuft, auch wenn die Regelung zwischendurch abschaltet.
+- Zeit einstellbar unter Warmwasser → Geräte („Brennerstörung melden nach“, 0 = aus).
 
 #### RiffCloud 2.0.0 (BETA)
 
