@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 27. Dezember 2026 · 384 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
+Stand: 27. Dezember 2026 · 386 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 27. Dezember 2026 · 384 Einträge · 36 Tage (20. November 2026 bis 27. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.128.1 | 27. Dezember 2026 |
+| Pagurus Cloud | 1.129.0 | 27. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | TV-Apps | 1.6.0 | 24. Dezember 2026 |
@@ -3313,3 +3313,17 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   der Ton weiterlief.
 - RiffSDR: Hat ein Empfänger keinen Wasserfall frei, nimmt die Automatik den nächsten mit Bild.
 - RiffSDR: Meldet sich ein Empfänger, schickt aber keinen Ton, geht es nach 5 statt 12 Sekunden zum nächsten.
+
+#### Pagurus Cloud 1.129.0 (BETA)
+
+- **RiffSDR:** Empfänger nach Kontinent und Land auswählen. Das Land kommt aus den Koordinaten des Empfängers
+  (`laender.json`, Umrisse aus Natural Earth). In der gewohnten Liste steht das Land jetzt dabei.
+
+#### RiffSDR 1.1.0 (BETA)
+
+- **WebSDR Twente** (Universität Twente, Enschede) als weiterer Empfänger: *Empfänger* → *WebSDR Twente*. Die App zeigt die
+  Originalseite mit ihrem Wasserfall und stellt Frequenz, Betriebsart und Zoom mit der Fernbedienung ein. Bis 29160 kHz.
+- Der Ton kommt bei Twente direkt am Fernseher an, nicht über die Cloud.
+- **Empfänger weltweit:** *Empfänger* → *Nach Land oder Kontinent* zeigt, wo für die eingestellte Frequenz gerade etwas frei
+  ist, danach die Empfänger dort, beste zuerst (braucht Cloud 1.129.0).
+- Bleibt der Wasserfall eines anderen Empfängers stehen, zeigt die App das an, statt das alte Bild stehen zu lassen.
