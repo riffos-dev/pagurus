@@ -1,5 +1,10 @@
 # Änderungen
 
+## RiffSDR 1.1.1 (BETA)
+
+- **WebSDR Twente:** Der Wasserfall füllt jetzt den ganzen Rahmen, die Skala sitzt am unteren Rand. Die Bedienfelder der Seite
+  sind nicht mehr angeschnitten zu sehen.
+
 ## RiffSDR 1.1.0 (BETA)
 
 - **WebSDR Twente** (Universität Twente, Enschede) als weiterer Empfänger: *Empfänger* → *WebSDR Twente*. Die App zeigt die

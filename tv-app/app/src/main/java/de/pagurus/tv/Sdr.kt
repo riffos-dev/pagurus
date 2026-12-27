@@ -663,10 +663,10 @@ private fun TwenteView(s: SdrModel, modifier: Modifier) {
 private const val TWENTE_POLL = "(function(){try{" +
     "if(typeof setfreqb!='function'||!window.waterfallapplet||!waterfallapplet[0]||!waterfallapplet[0].setzoom)return '0||';" +
     "var g=function(i){return document.getElementById(i)};" +
-    "if(!window.rsI){rsI=1;document.documentElement.style.zoom=innerWidth/1040;document.documentElement.style.overflow='hidden';" +
-    "['wf-size-200','wf-speed-med'].forEach(function(i){if(g(i))g(i).click()})}" +
+    "if(!window.rsI){rsI=1;document.documentElement.style.zoom=innerWidth/1026;document.body.style.margin='0';document.documentElement.style.overflow='hidden';" +
+    "['wf-size-400','wf-speed-med'].forEach(function(i){if(g(i))g(i).click()})}" +
     "var b=g('audiostartbutton');if(b&&getComputedStyle(b).display!='none'){var k=b.querySelector('input');if(k)k.click()}" +
-    "var w=g('waterfalls');if(w&&Math.abs(w.getBoundingClientRect().top)>3)w.scrollIntoView();" +
+    "var w=g('waterfalls');if(w)w.scrollIntoView({block:'end',inline:'start'});" +
     "return '1|'+parseFloat(g('numericalsmeter').textContent)+'|'+(b?1:0)}catch(e){return '0||'}})()"
 
 // ======================= Fenster =======================
