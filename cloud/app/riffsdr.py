@@ -429,6 +429,7 @@ class Rx:
         self.rssi = None
         self.state, self.err = "start", ""
         self.rx = None                                  # Eintrag aus dem Verzeichnis
+        self.no_wf = 0                                  # Automatik: so oft wegen fehlendem Wasserfall gewechselt
         self.wf_ok = None                               # None = noch offen, False = Empfaenger ohne freien Wasserfall
         self.listeners = 0
         self.want = time.time()
@@ -610,7 +611,7 @@ class Rx:
         dec, rate, ka, wf = Adpcm(), 12000, 0.0, None
         while not self.closed and not self.kick.is_set():
             try:
-                b = ws.recv(timeout=12)
+                b = ws.recv(timeout=12 if self.state == "hoert" else 5)
             except TimeoutError:
                 raise Refused("schickt keinen Ton")
             except ConnectionClosed:
@@ -641,18 +642,34 @@ class Rx:
                 if self.state != "hoert":
                     self.state, self.err = "hoert", ""
                 if wf is None:
-                    wf = threading.Thread(target=self._waterfall, args=(r, ts), daemon=True)
+                    wf = threading.Thread(target=self._waterfall, args=(r, ts, ws), daemon=True)
                     wf.start()
+                if self.wf_ok is False and not self.h and self.no_wf < 3:
+                    self.no_wf += 1                             # lieber einen mit Bild, aber nicht endlos suchen
+                    raise Refused("hat keinen Wasserfall frei")
             if time.time() - ka > 1:
                 ka = time.time()
                 ws.send("SET keepalive")
 
-    def _waterfall(self, r, ts):
+    def _waterfall(self, r, ts, snd):
+        """Wasserfall neben dem Ton. Bricht er ab, wird er neu aufgebaut, solange der Ton vom selben Empfaenger laeuft."""
+        wait = 1
+        while not self.closed and not self.kick.is_set() and self.snd is snd:
+            n = self.wn
+            self._wf_run(r, ts, snd)
+            if self.wn == n and self.snd is snd:
+                self.wf_ok = False                              # kein Platz frei oder weg: Automatik wechselt
+            wait = 1 if self.wn > n + 50 else min(wait * 2, 30)
+            if self.kick.wait(wait):
+                break
+
+    def _wf_run(self, r, ts, snd):
+        ws = None
         try:
             ws = self.wfs = self._open(r, ts, "W/F")
-            ka = 0.0
-            while not self.closed and not self.kick.is_set() and self.rx is r:
-                b = ws.recv(timeout=12)
+            ka, n = 0.0, self.wn
+            while not self.closed and not self.kick.is_set() and self.snd is snd:
+                b = ws.recv(timeout=12 if self.wn > n else 5)
                 if isinstance(b, str):
                     b = b.encode()
                 if b[:3] == b"MSG":
@@ -669,7 +686,7 @@ class Rx:
                         d = bytes(0 if v < 0 else 255 if v > 255 else v for v in s)
                         d = d[4:5] * 4 + d[4:]                  # Der Decoder braucht ein paar Werte bis zum echten Pegel
                     if len(d) >= WF_BINS:
-                        self.wf_ok = True
+                        self.wf_ok, self.no_wf = True, 0
                         full = FMAX_SPAN(r)
                         lo = x / (WF_BINS << WF_MAXZOOM) * full + r["off"]
                         self.wn += 1
@@ -680,8 +697,10 @@ class Rx:
         except Exception:                                       # Ton laeuft weiter, nur ohne Wasserfall
             pass
         finally:
-            if self.rx is r and not self.wf_ok:
-                self.wf_ok = False
+            try:
+                ws.close()
+            except Exception:
+                pass
 
 
 def FMAX_SPAN(r):
