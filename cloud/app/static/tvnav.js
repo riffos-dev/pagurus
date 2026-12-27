@@ -7,9 +7,9 @@
   if (window.tvBack) return;
   var SEL = 'a,button,input,select,textarea,summary,[onclick],[role=button],label.tgl,label.sw';
   var css = document.createElement('style');
-  css.textContent = '.tvf{outline:3px solid #fff!important;outline-offset:2px;box-shadow:0 0 0 7px rgba(47,155,224,.55)!important;border-radius:6px}' +
+  css.textContent = ':focus:not(.tvf){outline:none!important}.tvf{outline:3px solid #fff!important;outline-offset:2px;box-shadow:0 0 0 7px rgba(47,155,224,.55)!important;border-radius:6px}' +
     '.tvf.tve{outline-color:#d29922!important;box-shadow:0 0 0 7px rgba(210,153,34,.55)!important}' +
-    '.tvpick{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center}' +
+    '.tvpick{position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center}' +
     '.tvpick>div{background:#1c242d;color:#f0f3f6;border:1px solid #3a4654;border-radius:12px;padding:10px;min-width:280px;max-width:80vw;max-height:84vh;overflow:auto;font:16px/1.4 system-ui,sans-serif}' +
     '.tvpick b{display:block;font-size:13px;color:#b0bac5;padding:8px 12px 4px}.tvpick a{display:block;padding:10px 14px;border-radius:8px;color:#f0f3f6;cursor:pointer}' +
     '.tvpick a.on:before{content:"✓ "}*{scroll-behavior:auto!important}';
@@ -133,7 +133,7 @@
 
   function fire(e, t) { e.dispatchEvent(new Event(t, { bubbles: true })); }
   function openPick(s) {
-    pickFor = s; pick = document.createElement('div'); pick.className = 'tvpick';
+    var at = root(); pickFor = s; pick = document.createElement('div'); pick.className = 'tvpick';
     var box = document.createElement('div'); pick.appendChild(box);
     var add = function (o) {
       if (o.disabled || o.hidden) return;
@@ -144,7 +144,7 @@
     [].forEach.call(s.children, function (c) {
       if (c.tagName == 'OPTGROUP') { var b = document.createElement('b'); b.textContent = c.label; box.appendChild(b); [].forEach.call(c.children, add); } else if (c.tagName == 'OPTION') add(c);
     });
-    root().appendChild(pick); start();
+    at.appendChild(pick); start();
   }
   function closePick() { var s = pickFor; if (pick) pick.remove(); pick = pickFor = null; if (s && s.isConnected) set(s); else start(); }
   function startEdit() { edit = true; cur.classList.add('tve'); if (isText(cur)) { cur.focus(); try { cur.select(); } catch (e) { } location.href = 'riffcloud://ime'; } }
