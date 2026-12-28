@@ -1,5 +1,10 @@
 # Änderungen
 
+## RiffSDR 1.1.4 (BETA)
+
+- **WebSDR Twente:** Die App stellt den größeren Tonpuffer der Seite ein (0,5 statt 0,125 s). Mit dem kleinen konnte der Ton,
+  vor allem über Bluetooth, zurückspringen und sich wie Echo anhören.
+
 ## RiffSDR 1.1.3 (BETA)
 
 - **WebSDR Twente:** Der Wasserfall hält jetzt die volle Rahmenhöhe. War die Seite beim Start langsam, blieb er bisher klein und
