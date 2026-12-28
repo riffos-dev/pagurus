@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 27. Dezember 2026 · 397 Einträge · 36 Tage (20. November 2026 bis 27. Dezember 2026)
+Stand: 28. Dezember 2026 · 398 Einträge · 37 Tage (20. November 2026 bis 28. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 27. Dezember 2026 · 397 Einträge · 36 Tage (20. November 2026 bis 27. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.133.0 | 27. Dezember 2026 |
+| Pagurus Cloud | 1.134.0 | 28. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3412,3 +3412,15 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - **Unterwegs:** zusätzlich zum Portal eine eigene https-Adresse, auch mit Vorschalt-Login.
 - **Fehler behoben:** Rückfragen der Cloud-Seite (Löschen, Umbenennen …) wurden in der App verschluckt. Hochladen und
   Herunterladen gehen jetzt auch.
+
+### 28. Dezember 2026
+
+#### Pagurus Cloud 1.134.0 (BETA)
+
+- Tablets mit Haussteuerung, Seite Heizung: **Solltemperatur für die Ebene** in einer Karte. Sie gilt für alle Anlagen der
+  Ebene, mit Raumtemperatur, Fühlern und Zeitplan. Ein/Aus je Anlage bleibt daneben.
+- Dort lassen sich jetzt auch die **Heizgeräte der Räume** einstellen (Konvektor, Steckdose + Temperaturfühler): Soll,
+  Ein/Aus und Boost, mit Raumtemperatur und Heizzeit.
+- Die Tasten − und + reagieren sofort, gesendet wird kurz nach dem letzten Druck.
+- Je Heizgerät einstellbar, ob es auf den Tablets erscheint (Heizgeräte → Geräte → „Auf Tablets“). Heizlüfter mit Script
+  (Bad) sind dort ab Werk aus, die Seite Heizung & Bad bleibt unverändert.
