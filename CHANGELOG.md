@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.135.0 (BETA)
+
+- RiffStream: Folgen einer Serie laufen jetzt **hintereinander in der richtigen Reihenfolge** (Staffel, dann Folge), auch wenn
+  die Dateien ohne eigenen Ordner direkt im Sender liegen. Neue Folgen reihen sich ein. Neue Auswahl „Serien abwechselnd“.
+- RiffStream erkennt Staffel und Folge in mehr Schreibweisen (`S01E02`, `1x02`, `Staffel 1 Folge 2`, `Folge 12`, `Teil 2`, `(2/3)`,
+  Staffelordner, Doppelfolgen). Ist eine Folge doppelt da, läuft die mit der höheren Auflösung.
+- RiffStream zeigt saubere Titel: ohne Datum, Sender und „http fhd deu TV Ton“ bei Mediathek-Downloads, ohne „German“,
+  Auflösung und Release-Kürzel.
+
 ## Pagurus Cloud 1.134.0 (BETA)
 
 - Tablets mit Haussteuerung, Seite Heizung: **Solltemperatur für die Ebene** in einer Karte. Sie gilt für alle Anlagen der
