@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 28. Dezember 2026 · 398 Einträge · 37 Tage (20. November 2026 bis 28. Dezember 2026)
+Stand: 28. Dezember 2026 · 399 Einträge · 37 Tage (20. November 2026 bis 28. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 28. Dezember 2026 · 398 Einträge · 37 Tage (20. November 2026 bis 28. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.134.0 | 28. Dezember 2026 |
+| Pagurus Cloud | 1.135.0 | 28. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3424,3 +3424,12 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Die Tasten − und + reagieren sofort, gesendet wird kurz nach dem letzten Druck.
 - Je Heizgerät einstellbar, ob es auf den Tablets erscheint (Heizgeräte → Geräte → „Auf Tablets“). Heizlüfter mit Script
   (Bad) sind dort ab Werk aus, die Seite Heizung & Bad bleibt unverändert.
+
+#### Pagurus Cloud 1.135.0 (BETA)
+
+- RiffStream: Folgen einer Serie laufen jetzt **hintereinander in der richtigen Reihenfolge** (Staffel, dann Folge), auch wenn
+  die Dateien ohne eigenen Ordner direkt im Sender liegen. Neue Folgen reihen sich ein. Neue Auswahl „Serien abwechselnd“.
+- RiffStream erkennt Staffel und Folge in mehr Schreibweisen (`S01E02`, `1x02`, `Staffel 1 Folge 2`, `Folge 12`, `Teil 2`, `(2/3)`,
+  Staffelordner, Doppelfolgen). Ist eine Folge doppelt da, läuft die mit der höheren Auflösung.
+- RiffStream zeigt saubere Titel: ohne Datum, Sender und „http fhd deu TV Ton“ bei Mediathek-Downloads, ohne „German“,
+  Auflösung und Release-Kürzel.
