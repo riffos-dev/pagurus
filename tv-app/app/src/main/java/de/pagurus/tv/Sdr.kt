@@ -659,14 +659,20 @@ private fun TwenteView(s: SdrModel, modifier: Modifier) {
     }
 }
 
-/** Seite einrichten (einmal), Wasserfall im Bild halten, S-Meter lesen */
+/** Seite einrichten (einmal), Wasserfall auf Rahmenhoehe und im Bild halten, S-Meter lesen.
+ *  waterfallheight() wirkt erst, wenn die Seite ihre Wasserfaelle geladen hat (waitingforwaterfalls), darum bei jeder Abfrage pruefen. */
 private const val TWENTE_POLL = "(function(){try{" +
-    "if(typeof setfreqb!='function'||!window.waterfallapplet||!waterfallapplet[0]||!waterfallapplet[0].setzoom)return '0||';" +
-    "var g=function(i){return document.getElementById(i)};" +
-    "if(!window.rsI){rsI=1;document.documentElement.style.zoom=innerWidth/1026;document.body.style.margin='0';document.documentElement.style.overflow='hidden';" +
-    "['wf-size-400','wf-speed-med'].forEach(function(i){if(g(i))g(i).click()})}" +
+    "if(typeof setfreqb!='function'||!window.waterfallapplet||!waterfallapplet[0]||!waterfallapplet[0].setzoom||window.waitingforwaterfalls>0)return '0||';" +
+    "var g=function(i){return document.getElementById(i)},z=innerWidth/1026;" +
+    "if(!window.rsI){rsI=1;document.documentElement.style.zoom=z;document.body.style.margin='0';document.documentElement.style.overflow='hidden';" +
+    "document.documentElement.style.background=document.body.style.background='#000';if(g('wf-speed-med'))g('wf-speed-med').click()}" +
     "var b=g('audiostartbutton');if(b&&getComputedStyle(b).display!='none'){var k=b.querySelector('input');if(k)k.click()}" +
-    "var w=g('waterfalls');if(w)w.scrollIntoView({block:'end',inline:'start'});" +
+    "var w=g('waterfalls'),c=g('wfcdiv0');" +
+    "if(w&&c&&c.offsetHeight>0){var h=Math.ceil(innerHeight/z)-(w.offsetHeight-c.offsetHeight);" +
+    "if(h>50&&Math.abs(h-c.offsetHeight)>2)waterfallheight(h);c.style.background='#000'}" +
+    "if(w)w.scrollIntoView({block:'end',inline:'start'});" +
+    // Sendernamen unter der Skala nachladen, falls die Seite sie nicht geholt hat
+    "window.rsN=(window.rsN||0)+1;if(rsN<60&&rsN%20==10&&window.labelsavailable&&window.labels&&!labels.length&&typeof fetchlabels=='function')fetchlabels(0);" +
     "return '1|'+parseFloat(g('numericalsmeter').textContent)+'|'+(b?1:0)}catch(e){return '0||'}})()"
 
 // ======================= Fenster =======================
