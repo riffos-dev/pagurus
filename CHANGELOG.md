@@ -1,5 +1,15 @@
 # Änderungen
 
+## Pagurus Cloud 1.134.0 (BETA)
+
+- Tablets mit Haussteuerung, Seite Heizung: **Solltemperatur für die Ebene** in einer Karte. Sie gilt für alle Anlagen der
+  Ebene, mit Raumtemperatur, Fühlern und Zeitplan. Ein/Aus je Anlage bleibt daneben.
+- Dort lassen sich jetzt auch die **Heizgeräte der Räume** einstellen (Konvektor, Steckdose + Temperaturfühler): Soll,
+  Ein/Aus und Boost, mit Raumtemperatur und Heizzeit.
+- Die Tasten − und + reagieren sofort, gesendet wird kurz nach dem letzten Druck.
+- Je Heizgerät einstellbar, ob es auf den Tablets erscheint (Heizgeräte → Geräte → „Auf Tablets“). Heizlüfter mit Script
+  (Bad) sind dort ab Werk aus, die Seite Heizung & Bad bleibt unverändert.
+
 ## Pagurus Cloud 1.133.0 (BETA)
 
 - Haustür (Nuki): Zeitpläne, Regeln und das Nachholen schließen **nicht mehr ab, solange die Tür offen gemeldet ist**.

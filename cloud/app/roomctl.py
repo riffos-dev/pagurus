@@ -30,6 +30,7 @@ from core import alert, dev_name, q
 BUS = None
 DEFAULT = {"on": False, "srcs": [], "kp": 1.0, "ki": 2.0, "cut": 0.5, "up": 5.0, "down": 8.0, "zone": ""}
 WD_COMP = "number:200"
+WISH_MIN, WISH_MAX = 16.0, 26.0   # Bereich des Ebenen-Wunschs an Karte und Tablets
 MAX_AGE = 1800              # Fuehlerwert gilt 30 min
 MIN_GAP = 240               # Geraet hoechstens alle 4 min verstellen (ausser bei grossem Sprung)
 RESEND = 1800               # denselben Wert erst nach 30 min erneut senden
@@ -133,6 +134,17 @@ def set_wish(dev, w, src="cloud", sent=False):
     if z and src != "wd":
         _wd_push(zone_get(z), w)
     _wake.set()
+
+
+def zone_wish(name, w):
+    """Wunsch einer Ebene vom Tablet."""
+    mem = zone_members(name)
+    if not mem:
+        raise ValueError("Ebene nicht gefunden")
+    w = float(w)
+    if not WISH_MIN <= w <= WISH_MAX:
+        raise ValueError(f"Erlaubt sind {WISH_MIN:g} bis {WISH_MAX:g} °C")
+    set_wish(mem[0], round(w * 2) / 2)
 
 
 def zone_save(name, d):
