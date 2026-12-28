@@ -6,8 +6,8 @@
   Ordnernamen („1 Filme“) legen nur die Reihenfolge fest.
 - Das Programm steht im Voraus fest (HORIZON) und laeuft nach der Uhr weiter, auch wenn niemand zuschaut: Wer einschaltet,
   landet mitten in der Sendung, alle Fernseher zeigen dasselbe. Neue Dateien kommen nach der laufenden Sendung dazu.
-- „Gemischt“ wuerfelt die Unterordner (Serien) durcheinander, laesst die Folgen einer Serie aber in der richtigen
-  Reihenfolge. Wiederholt wird erst, wenn alles einmal gelaufen ist.
+- Folgen einer Serie (S01E02, 1x02, Staffel 1 Folge 2 …, siehe riffstream_names.py) laufen hintereinander in der richtigen
+  Reihenfolge, der Rest wird gemischt. Wiederholt wird erst, wenn alles einmal gelaufen ist.
 - Ausgeliefert wird die Datei selbst (mit Bereichsabfragen). Kann der Fernseher Ton oder Bild nicht, wandelt ffmpeg
   beim Abspielen um (?m=a nur den Ton, ?m=v auch das Bild).
 Daten in data/riffstream/state/. Der Videoordner wird nie veraendert.
@@ -29,6 +29,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
 from core import DATA
+from riffstream_names import parse
 
 ENABLED = os.environ.get("RIFFSTREAM", "0").strip().lower() not in ("0", "false", "no", "nein", "off", "aus", "")
 router = APIRouter()
@@ -53,7 +54,8 @@ MIN_DUR = 5
 SETTLE = 30                                      # s ohne Aenderung, dann gilt eine Datei als fertig kopiert
 URL_S = 12 * 3600
 MAX_CONV = 2                                     # gleichzeitige Bild-Umwandlungen
-ORDERS = ("mix", "name", "random")
+ORDERS = ("mix", "alt", "name", "random")
+PLAN_V = 2                                       # steigt, wenn sich die Planung aendert: Programm einmal neu machen
 
 _lock = threading.RLock()
 _wake = threading.Event()
@@ -104,28 +106,9 @@ def fid(path):
     return hashlib.sha256(path.encode("utf-8", "surrogateescape")).hexdigest()[:16]
 
 
-_JUNK = re.compile(r"[ .(\[_-]+(?:(?:19|20)\d\d[ .)\]_-]+)?(?:2160p|1080[pi]|720[pi]|576[pi]|480p|4k|uhd|bluray|blu-ray|bdrip|brrip|dvdrip"
-                   r"|web-?dl|webrip|hdtv|x26[45]|h\.?26[45]|hevc|xvid|divx|remux)(?![a-z0-9]).*$", re.I)
-
-
 def title(path):
-    """(Titel, Untertitel) aus dem Dateinamen: „Serie.S01E02.Titel.1080p.mkv“ -> („Serie“, „Staffel 1, Folge 2 · Titel“)"""
-    parts = path.split("/")
-    n = parts[-1].rsplit(".", 1)[0]
-    n = re.sub(r"\s*\[[A-Za-z0-9_-]{11}\]$", "", n)               # YouTube-Kennung von yt-dlp
-    n = _JUNK.sub("", n) or n
-    if " " not in n:
-        n = re.sub(r"[._]+", " ", n)
-    n = re.sub(r"\s+", " ", n.replace("_", " ")).strip(" -.") or parts[-1]
-    folder = parts[-2] if len(parts) > 2 else ""
-    if re.fullmatch(r"(staffel|season|s)[ ._-]*\d+", folder, re.I) and len(parts) > 3:
-        folder = parts[-3]
-    m = re.search(r"(?<![A-Za-z0-9])S(\d{1,2})[ ._-]?E(\d{1,3})(?!\d)", n, re.I) or re.search(r"(?<!\d)(\d{1,2})x(\d{2})(?!\d)", n)
-    if m:
-        serie, rest = n[:m.start()].strip(" -.") or folder, n[m.end():].strip(" -.")
-        sub = f"Staffel {int(m[1])}, Folge {int(m[2])}" + (f" · {rest}" if rest else "")
-        return (serie or sub, sub if serie else "")
-    return n, folder
+    n = parse(path)
+    return n.t, n.sub
 
 
 def channel_of(path):
@@ -249,21 +232,58 @@ def library():
 
 
 # ======================= Programm =======================
-def order(files, how):
-    files = sorted(files, key=natkey)
+def series(files):
+    """{Datei: (Serie, Staffel, Folge)} – erkannte Folgen, dazu Unterordner mit durchnummerierten Dateien (01 …, 02 …)"""
+    out, dirs = {}, {}
+    for p in files:
+        n = parse(p)
+        if n.key:
+            out[p] = (n.key, n.s or 999, n.e)                      # Staffel 0 = Extras: ans Ende
+        elif p.count("/") > 1:
+            dirs.setdefault(p.rsplit("/", 1)[0], []).append(p)
+    for d, l in dirs.items():
+        nr = [re.match(r"\d{1,3}(?=[ ._)-])", p.rsplit("/", 1)[1]) for p in l]
+        if len(l) > 1 and all(nr) and len({int(m[0]) for m in nr}) == len(l):
+            out.update({p: (d, 1, int(m[0])) for p, m in zip(l, nr)})
+    return out
+
+
+def single(files, ser):
+    """Dieselbe Folge doppelt da (z. B. 720p und 1080p, gleich lang): nur die bessere senden"""
+    best = {}
+    for p in sorted(files, key=lambda p: (-_index[p].get("h", 0), natkey(p))):
+        l = best.setdefault(ser.get(p) or p, [])
+        if not any(abs(_index[p]["d"] - _index[q]["d"]) < 0.05 * _index[q]["d"] for q in l):
+            l.append(p)
+    return [p for l in best.values() for p in l]
+
+
+def order(files, how, ser, last=""):
+    """Reihenfolge fuer den Rest einer Runde. last = letzte geplante Sendung derselben Runde: ihre Serie laeuft weiter."""
+    def pos(p):
+        return (ser[p][1:] if p in ser else (0, 0)), natkey(p)
     if how == "name":
-        return files
+        return sorted(files, key=lambda p: (natkey(parse(p).t), *pos(p)))
+    files = sorted(files, key=pos)
     if how == "random":
         random.shuffle(files)
         return files
     groups = {}
-    for p in files:                                                # Serie = Unterordner; lose Dateien stehen je fuer sich
-        g = p.rsplit("/", 1)[0] if p.count("/") > 1 else p
-        groups.setdefault(g, []).append(p)
-    draw = [g for g, l in groups.items() for _ in l]
-    random.shuffle(draw)
-    its = {g: iter(l) for g, l in groups.items()}
-    return [next(its[g]) for g in draw]
+    for p in files:                                                # eine Serie bleibt zusammen, alles andere steht fuer sich
+        groups.setdefault(ser[p][0] if p in ser else p, []).append(p)
+    if how == "alt":                                               # Serien abwechselnd
+        draw = [g for g, l in groups.items() for _ in l]
+        random.shuffle(draw)
+        its = {g: iter(l) for g, l in groups.items()}
+        return [next(its[g]) for g in draw]
+    units = list(groups)
+    random.shuffle(units)
+    if last in ser and ser[last][0] in groups:                     # angefangene Serie zu Ende bringen, dann Nachgeliefertes
+        g = ser[last][0]
+        units.remove(g)
+        units.insert(0, g)
+        groups[g] = [p for p in groups[g] if pos(p) > pos(last)] + [p for p in groups[g] if pos(p) <= pos(last)]
+    return [p for g in units for p in groups[g]]
 
 
 def advance(c, now):
@@ -278,16 +298,18 @@ def advance(c, now):
 
 
 def extend(c, files, how, now):
+    ser = series(files)
+    files = single(files, ser)
     t = c["items"][-1][0] + c["items"][-1][1] if c["items"] else now
-    rnd = c["items"][-1][3] if c["items"] else c["rnd"]
+    rnd = max(c["items"][-1][3], c["rnd"]) if c["items"] else c["rnd"]
     used = {i[2] for i in c["items"] if i[3] == rnd} | (set(c["done"]) if rnd == c["rnd"] else set())
     while files and t < now + HORIZON and len(c["items"]) < MAX_ITEMS:
         rest = [p for p in files if p not in used]
+        last = c["items"][-1] if c["items"] else (c["past"][-1] if c["past"] else (0, 0, "", -1))
         if not rest:
             rnd, used, rest = rnd + 1, set(), list(files)
-        lst = order(rest, how)
-        last = c["items"][-1][2] if c["items"] else (c["past"][-1][2] if c["past"] else "")
-        if len(lst) > 1 and lst[0] == last:                        # nicht zweimal hintereinander dasselbe
+        lst = order(rest, how, ser, last[2] if last[3] == rnd else "")
+        if len(lst) > 1 and lst[0] == last[2]:                     # nicht zweimal hintereinander dasselbe
             lst.append(lst.pop(0))
         for p in lst:
             if t >= now + HORIZON or len(c["items"]) >= MAX_ITEMS:
@@ -305,10 +327,13 @@ def replan(now, force=None):
         for ch in [c for c in _plan if c not in lib]:
             del _plan[ch]
         for ch, files in lib.items():
-            c = _plan.setdefault(ch, {"rnd": 0, "done": [], "items": [], "past": [], "files": ""})
+            c = _plan.setdefault(ch, {"rnd": 0, "done": [], "items": [], "past": [], "files": "", "v": PLAN_V})
             sig = hashlib.sha256("\n".join(f"{p}|{_index[p]['d']}" for p in sorted(files)).encode()).hexdigest()[:16]
             advance(c, now)
-            if sig != c["files"] or force == ch:
+            fresh = force == ch or c.get("v") != PLAN_V            # neue Runde: Serien beginnen mit der ersten Folge
+            if fresh:
+                c["rnd"], c["done"], c["v"] = max([c["rnd"]] + [i[3] for i in c["items"]]) + 1, [], PLAN_V
+            if sig != c["files"] or fresh:
                 have = set(files)
                 c["items"] = [i for i in c["items"][:1] if i[0] <= now and i[2] in have and _index[i[2]]["d"] == i[1]]
                 c["past"] = [i for i in c["past"] if i[2] in have]
@@ -375,7 +400,7 @@ def set_channel(ch, d):
         c = dict(_cfg.get(ch) or {})
         if "order" in d:
             if d["order"] not in ORDERS:
-                raise ValueError("Reihenfolge: mix, name oder random")
+                raise ValueError("Reihenfolge: mix, alt, name oder random")
             c["order"] = d["order"]
         if "off" in d:
             c["off"] = bool(d["off"])
@@ -432,7 +457,7 @@ def api_overview(request: Request):
 
 @router.post("/api/riffstream/channel")
 async def api_channel(request: Request):
-    """Sender einstellen: {id, order?: mix|name|random, off?: bool, new?: true = neu wuerfeln}"""
+    """Sender einstellen: {id, order?: mix|alt|name|random, off?: bool, new?: true = neu wuerfeln}"""
     _on(request, True)
     d = await request.json()
     try:

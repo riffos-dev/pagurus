@@ -195,8 +195,11 @@ Videos aus einem Ordner laufen als **lineares Fernsehprogramm** in der Google-TV
   (`1 Filme`, `2 Serien`) legt die Reihenfolge fest und erscheint nicht im Namen.
 - Das Programm steht 36 Stunden im Voraus fest und läuft nach der Uhr weiter. Alle Fernseher zeigen dasselbe.
 - Neue Videos nimmt die Cloud nach 1 bis 5 Minuten auf, sobald sie fertig kopiert sind; die laufende Sendung bleibt.
-- **Gemischt** (Standard): Serien-Unterordner werden gemischt, die Folgen einer Serie bleiben in der Reihenfolge.
-  Sonst *nach Name* oder *Zufall*. Wiederholt wird erst, wenn alles einmal lief.
+- **Serien am Stück** (Standard): Folgen einer Serie laufen hintereinander, nach Staffel und Folge, der Rest wird gemischt.
+  Sonst *Serien abwechselnd*, *nach Name* oder *Zufall*. Wiederholt wird erst, wenn alles einmal lief.
+- Serien erkennt die Cloud am Namen: `Serie S01E02 Titel`, `1x02`, `Staffel 1 Folge 2`, `Folge 12`, `Teil 2`, `(2/3)` oder
+  am Ordner (`Serie/Staffel 1/02 Titel`). Gleiche Folge doppelt vorhanden: es läuft die mit der höheren Auflösung.
+- Angezeigt wird der Titel ohne Datum, Sender, Auflösung und andere Technik, auch bei Downloads aus der Mediathek.
 - Die Datei geht unverändert an den Fernseher. Nur wenn er Ton oder Bild nicht abspielen kann (DTS, AVI, MPEG-2 …), wandelt
   ffmpeg während des Abspielens um: Ton nebenbei, Bild mit höchstens 720p und zwei Fernsehern gleichzeitig.
 - Der Videoordner wird nur gelesen.
