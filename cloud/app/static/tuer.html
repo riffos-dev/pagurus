@@ -111,6 +111,12 @@ body.hm.nav1 #nav{display:none}body.hm.nav1 #hs{bottom:0}
 .hz .hn{font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hz .hn small{display:block;color:var(--m);font-size:.85rem;margin-top:.1rem;white-space:normal}
 .hz .hc{display:flex;align-items:center;gap:.4rem;margin-top:.4rem}.hz .hc .b{flex:1;padding:.6rem 0;font-size:1.2rem}.hz .ct{flex:1.2;text-align:center;font-size:1.5rem;font-weight:700}
 .hz.off{opacity:.45}.hz.busy{animation:p .8s ease-in-out infinite}
+.hz .lk2{display:flex;gap:.4rem;margin-top:.4rem}.hz .lk2 .b{flex:1;padding:.55rem 0;font-size:1rem}.hz .b{background:#2f3b47}.hz .b.red{background:#c93c34}.hg{display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:.7rem;align-items:start}.hg .rk{margin:0}.hz .b.boost{background:#8a2a24;color:#fff}.ct.pend{color:var(--w)}
+.zn{background:var(--c);border-radius:1rem;padding:.9rem 1.1rem;margin-bottom:.7rem;display:flex;flex-wrap:wrap;gap:.8rem 1.6rem;align-items:center}
+.zn .zi{flex:1 1 15rem;min-width:0}.zn .zi h3{margin:0;font-size:1.35rem}.zn .zi b{font-size:2.3rem;line-height:1.2}.zn .zi small{display:block;color:var(--m);font-size:.9rem;line-height:1.4}
+.zn .zs{flex:1 1 19rem;display:grid;grid-template-columns:5.5rem 1fr 5.5rem;gap:.6rem;align-items:center}.zn .zs .b{font-size:2.4rem;padding:.7rem 0}
+.zn .zs .ct{text-align:center;font-size:3rem;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}.zn .zs .ct small{display:block;color:var(--m);font-size:.9rem;font-weight:400}
+.zn .zm{flex:1 1 17rem;display:flex;flex-direction:column;gap:.45rem}.zn .zm .hz{margin:0;display:flex;align-items:center;gap:.6rem}.zn .zm .hn{flex:1;min-width:0}.zn .zm .b{padding:.55rem .9rem;font-size:1.2rem;background:#2f3b47}.zn .zm .b.red{background:#c93c34}
 .tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.7rem}
 .tt div{background:var(--c);border-radius:1rem;padding:.8rem 1rem;display:flex;flex-direction:column}.tt div.off{opacity:.45}
 .tt span{font-weight:600;font-size:1.05rem}.tt2{margin-bottom:.7rem}.tt2 div{background:#13202c}.tt b{font-size:2.3rem;line-height:1.2}.tt em{font-style:normal;color:var(--m);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -466,6 +472,7 @@ function go(p){if(!DIMMED)LAST=Date.now();PAGE=p;$('hs').style.display=HAUS&&p!=
  $('hb').scrollTop=0;HKEY='';RKEY='';hRender();if(p!='tuer')hLoad()}
 async function hLoad(){if(!HAUS||Date.now()<HHOLD||PAGE=='radio')return;hLoad.l=Date.now();
  if(PAGE=='bad')return bLoad();
+ if(PAGE=='heizung')heatLoad();
  if(PAGE=='temp'&&D&&D.ww&&!BBUSY)fetch(`/wd/${TOK}/heiz`,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status)))
   .then(j=>{delete j.ts;BS=j;hRender()}).catch(e=>{BS={ww:{ok:false,err:e.message}};hRender()});
  try{const r=await fetch(`/wd/${TOK}/haus`,{cache:'no-store'});const j=await r.json().catch(()=>({}));
@@ -494,14 +501,44 @@ function lamp(t){const id=esc(t.id);
 function cover(t){const id=esc(t.id),st=!t.online?'offline':t.state=='opening'||t.state=='closing'?CST[t.state]:t.pos!=null?t.pos+' %':(CST[t.state]||t.state||'');
  return `<div class="${cls(t,'cv','cv2')}"><div class="cn">${esc(t.name)}<small>${esc(st)}</small></div>${B('▲',`hAct('${id}','cover','open')`)}${B('■',`hAct('${id}','cover','stop')`)}${B('▼',`hAct('${id}','cover','close')`)}${t.posc?B('%',`posOpen('${id}')`):''}</div>`}
 function heat(t){const id=esc(t.id),tg=t.target,st=t.step||1,th=t.k=='thermo',a=th?'target':'climate';
- const val=x=>th?x:{target_C:x},set=x=>`hAct('${id}','${a}',${JSON.stringify(val(x)).replace(/"/g,"'")})`;
+ const val=x=>th?x:{target_C:x},set=d=>`soll('${id}','${a}',${cur},${d},${t.min},${t.max})`;
  const sub=!t.online?'offline':!th&&!t.link?'antwortet nicht':t.paused?'pausiert – '+esc(t.paused):
   [th?(t.on?'Heizt':'aus'):(t.on?esc(MODE[t.mode]||t.mode):'aus'),t.room_C!=null?'Ist '+n1(t.room_C,1)+' °C':'',t.win?'Fenster offen':'',t.boost?'Boost':'',t.bat_low?'Batterie schwach':''].filter(Boolean).join(' · ');
- const cur=tg??22;
+ const cur=HW[t.id]?HW[t.id].v:(tg??22),pend=!!HW[t.id];
  return `<div class="${cls(t,'hz',t.on?(th||t.mode=='heat'?'heat':'cool'):'')}"><div class="hn">${th||t.mode=='heat'?'🔥':'❄'} ${esc(t.name)}<small>${sub}</small></div>
- <div class="hc">${B('−',set(Math.max(t.min,cur-st)))}<div class="ct">${tg!=null?n1(tg,st<1?1:0)+'°':'aus'}</div>${B('+',set(Math.min(t.max,cur+st)))}${B('⏻',th?`hAct('${id}','set',${!t.on})`:`hAct('${id}','climate',{on:${!t.on}})`,t.on?'red':'')}</div></div>`}
+ <div class="hc">${B('−',set(-st))}<div class="ct ${pend?'pend':''}">${pend||tg!=null?n1(cur,st<1?1:0)+'°':'aus'}</div>${B('+',set(st))}${B('⏻',th?`hAct('${id}','set',${!t.on})`:`hAct('${id}','climate',{on:${!t.on}})`,t.on?'red':'')}</div></div>`}
+// Solltemperatur: jeder Druck zeigt sofort den neuen Wert, gesendet wird 0,9 s nach dem letzten
+const HW={};
+function soll(id,a,cur,d,lo,hi){if(!DIMMED)LAST=Date.now();
+ if(!HS||!HS.control){toast('Nur Anzeige – in der Cloud bei der Tafel „Schalten erlaubt“ einschalten',5000);return}
+ const w=HW[id]||(HW[id]={});w.v=Math.max(lo,Math.min(hi,Math.round((cur+d)*2)/2));clearTimeout(w.t);
+ const n=w.n=(w.n||0)+1;hRender();
+ w.t=setTimeout(async()=>{try{await hPost(id,a,a=='climate'?{target_C:w.v}:w.v)}catch(e){toast(e.message,5000)}
+  if(w.n!=n)return;await Promise.all([hLoad(),heatLoad(true)]);if(w.n==n){delete HW[id];hRender()}},900)}
+// Raumheizer (Cloud → Klima & Heizung → Heizgeräte): eigener Abruf, weil die Cloud dafür die Geräte fragt
+let HT=null,HTB=false,HTN=0;
+async function heatLoad(force){if(HTB&&!force)return;HTB=true;const n=++HTN;
+ try{const r=await fetch(`/wd/${TOK}/heizer`,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(n==HTN){HT=j.heaters||[];hRender()}}catch(e){}
+ if(n==HTN)HTB=false}
+// Ein/Aus und Boost: die Heizer mit Script übernehmen Befehle erst nach bis zu 5 s – so lange pulsiert die Karte
+async function heatAct(id,a,v){if(!DIMMED)LAST=Date.now();
+ if(!HS||!HS.control){toast('Nur Anzeige – in der Cloud bei der Tafel „Schalten erlaubt“ einschalten',5000);return}
+ if(HBUSY[id])return;const t=(HT||[]).find(x=>x.id==id);HBUSY[id]=1;hRender();
+ try{await hPost(id,a,v);if(t&&t.typ!='sp')await new Promise(r=>setTimeout(r,5500))}catch(e){toast(e.message,5000)}
+ delete HBUSY[id];await heatLoad(true);hRender()}
+function heater(t){const id=esc(t.id),w=HW[t.id],cur=w?w.v:t.target,S=d=>`soll('${id}','target',${cur},${d},${t.min},${t.max})`;
+ const zeit=t.von&&t.von!=t.bis?`${t.von}–${t.bis}`:'';
+ return `<div class="rk"><div class="rh"><div class="rn">${esc(t.name)}</div>${t.room_C!=null?`<div class="rt" style="color:${tcol(t.room_C)}">${n1(t.room_C,1)} °C</div>`:''}</div>
+ <div class="${cls(t,'hz',t.heat?'heat':'')}"><div class="hn">${t.heat?'🔥 ':''}${t.err?'⚠ ':''}${esc((t.txt||'').replace(/^./,x=>x.toUpperCase()))}${t.online&&t.on&&zeit?`<small>Heizzeit ${esc(zeit)}</small>`:''}</div>
+ ${t.online&&t.target!=null?`<div class="hc">${B('−',S(-t.step))}<div class="ct ${w?'pend':''}">${n1(cur,1)}°</div>${B('+',S(t.step))}</div>
+ <div class="lk2">${B(t.on?'Aus':'Ein',`heatAct('${id}','set',${!t.on})`)}${B(t.boost?'Boost beenden':'Boost'+(t.bt!=null?' '+n1(t.bt,t.bt%1?1:0)+'°':''),`heatAct('${id}','boost',${!t.boost})`,t.boost?'boost':'')}</div>`:''}</div></div>`}
+function zone(z){const id=esc(String(z.id).replace(/[\\']/g,'\\$&')),w=HW[z.id],cur=w?w.v:z.target??20,S=d=>`soll('${id}','target',${cur},${d},${z.min},${z.max})`;
+ return `<div class="zn"><div class="zi"><h3>${esc(z.name)}</h3>${z.room_C!=null?`<b style="color:${tcol(z.room_C)}">${n1(z.room_C,1)} °C</b>`:''}
+ <small>${z.sensors.map(s=>esc(s.n)+' '+(s.v!=null?n1(s.v,1)+'°':'–')).join(' · ')}</small>${z.sched.length?`<small>Zeitplan ${z.sched.map(s=>esc(s.t)+' → '+n1(s.v,s.v%1?1:0)+'°').join(' · ')}</small>`:''}</div>
+ <div class="zs">${B('−',S(-z.step))}<div class="ct ${w?'pend':''}">${w||z.target!=null?n1(cur,1)+'°':'–'}<small>Soll für die Ebene</small></div>${B('+',S(z.step))}</div>
+ <div class="zm">${z.members.map(t=>`<div class="${cls(t,'hz',t.on?(t.mode=='heat'?'heat':'cool'):'')}"><div class="hn">${esc(t.name)}<small>${!t.online?'offline':!t.link?'antwortet nicht':t.paused?'pausiert – '+esc(t.paused):t.on?esc(MODE[t.mode]||t.mode):'aus'}</small></div>${t.act?B('⏻',`hAct('${esc(t.id)}','climate',{on:${!t.on}})`,t.on?'red':''):''}</div>`).join('')}</div></div>`}
 function hRender(){if(!HAUS||PAGE=='tuer')return;if(PAGE=='radio')return rRender();
- const key=JSON.stringify([PAGE,PAGE=='bad'?[BS,BERR,BBUSY,BSOLL]:PAGE=='temp'?[HS,HERR,BS&&BS.ww]:[HS,HERR,HBUSY]]);if(key==HKEY)return;HKEY=key;
+ const key=JSON.stringify([PAGE,PAGE=='bad'?[BS,BERR,BBUSY,BSOLL]:PAGE=='temp'?[HS,HERR,BS&&BS.ww]:PAGE=='heizung'?[HS,HERR,HBUSY,HT,Object.entries(HW).map(([k,w])=>[k,w.v])]:[HS,HERR,HBUSY]]);if(key==HKEY)return;HKEY=key;
  $('hout').innerHTML=HS&&HS.outdoor!=null?`<small>außen</small>${n1(HS.outdoor,1)} °C`:'';
  const R=HS?HS.rooms:[],pg=HP.find(x=>x[0]==PAGE);let acts='',body='';
  if(PAGE=='bad'){$('hout').innerHTML='';$('htitle').textContent=pg?pg[2]:'';$('hacts').innerHTML='';$('hb').innerHTML=badHtml();return}
@@ -511,7 +548,10 @@ function hRender(){if(!HAUS||PAGE=='tuer')return;if(PAGE=='radio')return rRender
   body=rooms('lights',r=>`<div class="lc">${r.lights.map(lamp).join('')}</div>`)||'<div class="he">Keine Lampen oder Schalter mit Raum.</div>'}
  else if(PAGE=='rollos'){acts=all('covers').length?B('Alle ▲',"allCovers('open')")+B('Alle ■',"allCovers('stop')")+B('Alle ▼',"allCovers('close')"):'';
   body=rooms('covers',r=>r.covers.map(cover).join(''))||'<div class="he">Keine Rollos mit Raum.</div>'}
- else if(PAGE=='heizung')body=rooms('climate',r=>r.climate.map(heat).join(''))||'<div class="he">Keine Heizkörperregler oder Klimageräte mit Raum.</div>';
+ else if(PAGE=='heizung'){ // Ebenen (gemeinsamer Wunsch), dann Raumheizer, Heizkörperregler und Klimageräte ohne Ebene
+  const Z=HS.zones||[],zi=Z.map(z=>z.name),free=r=>r.climate.filter(t=>!zi.includes(t.zone));
+  const L=(HT||[]).map(heater).concat(R.filter(r=>free(r).length).map(r=>card(r,free(r).map(heat).join(''))));
+  body=Z.map(zone).join('')+(L.length?`<div class="hg">${L.join('')}</div>`:'')||(HT?'<div class="he">Keine Heizgeräte, Heizkörperregler oder Klimageräte mit Raum.</div>':'<div class="he">Lade …</div>')}
  else if(PAGE=='temp'){
   // Außen, Warmwasser (Speicher der Warmwasser-Logik, wenn an der Tafel eingetragen) und je Raum eine Kachel
   const L=R.filter(r=>r.temps.length).map(r=>{const on=r.temps.filter(x=>x.on),rh=on.find(x=>x.rh!=null);

@@ -176,6 +176,7 @@ def _tile(d):
                  outdoor=s.get("outdoor_C"), modes=s.get("modes") or ["cool", "heat", "dry", "fan", "auto"],
                  fans=s.get("fans") or ["auto", "low", "low_mid", "mid", "mid_high", "high"], step=s.get("step_C") or 1,
                  min=s.get("min_C") or 16, max=s.get("max_C") or 31,
+                 zone=rc["zone"] if rc else None,
                  paused=(d.get("winopen") or {}).get("reason") if (d.get("winopen") or {}).get("paused") else None)
     elif k == "lock":
         t.update(lock_view(d["id"], s))
@@ -561,6 +562,24 @@ def _temps(d):
     return out
 
 
+def _zones(devices):
+    """Ebenen der Raumregelung fuer die Seite Heizung: gemeinsamer Wunsch, Raumfuehler, Anlagen, Zeitplan."""
+    import climate
+    import roomctl
+    by = {d["id"]: d for d in devices}
+    out = []
+    for z in roomctl.zones():
+        mem = [{**_tile(by[m]), "act": bool(by[m].get("room"))} for m in z["members"] if m in by]
+        sched = sorted({(s["today"] or s["time"], s["action"]["target_C"]) for m in z["members"]
+                        for s in climate.sched_list(m) if s["enabled"] and s["action"].get("target_C") is not None})
+        out.append({"id": "zone:" + z["name"], "name": z["name"], "target": z["wish"],
+                    "room_C": z["avg"] if z["avg"] is not None else z["room"],
+                    "sensors": [{"n": s["label"].split(" · ")[0], "v": s["value"]} for s in z["sensors"]],
+                    "members": mem, "sched": [{"t": a, "v": b} for a, b in sched],
+                    "min": roomctl.WISH_MIN, "max": roomctl.WISH_MAX, "step": 0.5})
+    return out
+
+
 def haus_state(p, devices):
     """Alle Raeume in der eingestellten Reihenfolge (devices ist schon danach sortiert) mit Temperaturen,
     Licht/Schaltern, Rollos, Klima und offenen Fenstern/Tueren. Geraete ohne Raum fehlen."""
@@ -602,4 +621,9 @@ def haus_state(p, devices):
         R["t"] = main["t"] if main else None
         R["rh"] = main["rh"] if main else None
         out.append(R)
-    return {"name": p["name"], "control": bool(p["control"]), "rooms": out, "outdoor": _outdoor(), "ts": time.time()}
+    try:
+        zones = _zones(devices)
+    except Exception as e:
+        print("Haussteuerung Ebenen:", e, flush=True)
+        zones = []
+    return {"name": p["name"], "control": bool(p["control"]), "rooms": out, "zones": zones, "outdoor": _outdoor(), "ts": time.time()}

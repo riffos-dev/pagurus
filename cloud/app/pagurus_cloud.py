@@ -817,6 +817,32 @@ def wd_haus(tok: str, request: Request):
     return panel.haus_state(p, devices())
 
 
+@app.get("/wd/{tok}/heizer")
+async def wd_heizer(tok: str, request: Request):
+    """Raumheizer fuer die Seite Heizung der Haussteuerung (eigener Aufruf: fragt die Geraete ab)."""
+    p = _panel(tok, request)
+    if not panel.haus_on(p):
+        raise HTTPException(403, "Haussteuerung ist für diese Tafel nicht eingeschaltet")
+    return {"heaters": await asyncio.to_thread(heizung.tab_view)}
+
+
+async def _haus_heat(p, tid, a, v):
+    """Ebene (zone:<Name>) oder Raumheizer (heater:<ID>) vom Tablet stellen."""
+    if not p["control"] or not panel.haus_on(p):
+        raise HTTPException(403, "Nicht erlaubt")
+    kind, _, ref = tid.partition(":")
+    try:
+        if kind == "heater":
+            await asyncio.to_thread(heizung.tab_act, ref, a, v)
+        elif a == "target":
+            await asyncio.to_thread(roomctl.zone_wish, ref, v)
+        else:
+            raise HTTPException(400, "Unbekannte Aktion")
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
 def _haus_ok(p, tid):
     """Tafel mit Haussteuerung darf Licht/Schalter, Rollos und Klima aller Raeume bedienen (keine Taster/Schloesser)."""
     kind, _, ref = tid.partition(":")
@@ -862,6 +888,8 @@ async def wd_act(tok: str, request: Request):
     p = _panel(tok, request)
     d = await request.json()
     tid, a, v = str(d.get("id") or ""), d.get("a"), d.get("v")
+    if tid.startswith(("zone:", "heater:")):
+        return await _haus_heat(p, tid, a, v)
     if not p["control"] or not (panel.allowed(p, tid) or _haus_ok(p, tid)):
         raise HTTPException(403, "Nicht erlaubt")
     kind, _, ref = tid.partition(":")

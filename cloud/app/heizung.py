@@ -22,6 +22,7 @@ FRITZ!DECT, Zigbee, WiZ ...) und ein oder mehrere Temperaturfuehler (Mittelwert)
 (Zweipunktregler mit Hysterese, siehe sp_step) - mit denselben Einstellungen wie die Script-Heizer
 (Halten, Zeitfenster, Boost, Ein/Aus) plus Frostschutz, Hysterese und optionalen Fensterkontakten.
 """
+import asyncio
 import json
 import threading
 import time
@@ -109,6 +110,8 @@ def cfg_save(d):
         n = {"id": str(r.get("id") or f"r{int(time.time() * 1000) % 10 ** 9}{i}")[:20],
              "name": str(r.get("name") or "Heizer").strip()[:40], "dev": str(r.get("dev") or "").strip(),
              "ip": ip, "typ": r.get("typ") if r.get("typ") in TYPES else "hl", "on": bool(r.get("on", True))}
+        if r.get("tab") is not None:             # auf den Tablets zeigen (fehlt = Vorgabe nach Typ, siehe tab_on)
+            n["tab"] = bool(r["tab"])
         if n["typ"] == "sp":
             n["ip"] = ""
             n["srcs"] = [str(x) for x in (r.get("srcs") or []) if str(x).startswith("dev:")][:6]
@@ -274,6 +277,70 @@ def view(max_age=2.0):
 def _drop_cache():
     with _clock:
         _cache["t"] = 0
+        _tab["t"] = 0
+
+
+# ---------------- Heizer auf den Tablets (Haussteuerung, Seite Heizung) ----------------
+_tab = {"t": 0, "v": []}
+_tab_lock = threading.Lock()
+
+
+def tab_on(r):
+    """Heizer auf den Tablets zeigen? Vorgabe: ja, ausser Heizluefter mit Script (Bad, eigene Seite Heizung & Bad)."""
+    return bool(r.get("on")) and bool(r.get("tab", r.get("typ") != "hl"))
+
+
+def _tab_room(r):
+    v = _room(r)
+    nm = r["name"]
+    if nm in ("", "Heizer", "Neuer Heizer") and r.get("dev"):      # nie benannt: Name des Geraets
+        nm = dev_name(r["dev"])
+    out = {"id": "heater:" + r["id"], "name": nm, "typ": r["typ"], "online": bool(v.get("ok"))}
+    s, c = v.get("state") or {}, v.get("cfg") or {}
+    if not v.get("ok"):
+        return {**out, "txt": "nicht erreichbar"}
+    on = s["on"] if isinstance(s.get("on"), bool) else bool(c.get("on"))
+    heat = (s.get("stufe") or 0) > 0 if r["typ"] == "kv" else bool(s.get("isH"))
+    boost, von, bis = bool(s.get("isB")), c.get("von"), c.get("bis")
+    pause = bool(von and bis and not _in_window(von, bis, now_local().strftime("%H:%M")))
+    if s.get("err"):
+        txt = str(s["err"])
+    elif s.get("winOpen") is True:
+        txt = "Fenster offen"
+    elif boost:
+        txt = f"Boost {c.get('bt', 0):g} °C" + (f", noch {s['rest']} min" if s.get("rest") else "")
+    elif not on:
+        txt = "aus"
+    elif pause:
+        txt = f"Pause bis {von}"
+    else:
+        txt = "heizt" if heat else "hält"
+    return {**out, "on": on, "heat": heat, "boost": boost, "err": bool(s.get("err")), "txt": txt,
+            "room_C": s.get("temp"), "target": c.get("t"), "bt": c.get("bt"), "von": von, "bis": bis,
+            "min": ROOM_KEYS["t"][0], "max": ROOM_KEYS["t"][1], "step": 0.5}
+
+
+def tab_view(max_age=3.0):
+    """Heizer fuer die Tablets. Nur eine Abfrage gleichzeitig, egal wie viele Tablets die Seite zeigen."""
+    with _tab_lock:
+        if time.time() - _tab["t"] >= max_age:
+            t0 = time.time()
+            v = list(POOL.map(_tab_room, [r for r in cfg()["rooms"] if tab_on(r)]))
+            _tab.update(t=t0, v=v)
+        return _tab["v"]
+
+
+def tab_act(rid, a, v):
+    """Bedienung vom Tablet: target = Solltemperatur, set = Ein/Aus, boost = an/aus."""
+    r = room(rid)
+    if not tab_on(r):
+        raise HTTPException(403, "Nicht erlaubt")
+    if a == "target":
+        room_patch(r, {"t": v})
+    elif a in ("set", "boost") and isinstance(v, bool):
+        room_cmd(r, ("on" if v else "off") if a == "set" else ("boost_on" if v else "boost_off"))
+    else:
+        raise HTTPException(400, "Unbekannte Aktion")
 
 
 # ======================= Aufzeichnung Warmwasser =======================
@@ -890,6 +957,10 @@ async def api_room_cmd(rid: str, request: Request):
     cmd = (await request.json()).get("cmd")
     if cmd not in CMDS:
         raise HTTPException(400, "Unbekannter Befehl")
+    return await asyncio.to_thread(room_cmd, r, cmd)
+
+
+def room_cmd(r, cmd):
     if r["typ"] == "sp":
         sp_cmd(r, cmd)
         _drop_cache()
@@ -906,8 +977,10 @@ async def api_room_cmd(rid: str, request: Request):
 async def api_room_cfg(rid: str, request: Request):
     """Einstellungen eines Heizers aendern: aktuellen hl_cfg lesen, geaenderte Werte einsetzen, zurueckschreiben."""
     need(request, "user")
-    r = room(rid)
-    d = await request.json()
+    return await asyncio.to_thread(room_patch, room(rid), await request.json())
+
+
+def room_patch(r, d):
     patch = {}
     for k, v in (d or {}).items():
         rng = ROOM_KEYS.get(k)
