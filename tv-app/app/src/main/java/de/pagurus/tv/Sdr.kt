@@ -636,9 +636,10 @@ private fun TwenteView(s: SdrModel, modifier: Modifier) {
         ready = false
         while (web != null) {
             web?.evaluateJavascript(TWENTE_POLL) { v ->
-                // "bereit|dBm|Ton"
+                // "bereit|dBm|Pufferwerte der Seite" (alle 20 s ins Protokoll: Sprünge stehen als erste Zahl nach dem zweiten "/")
                 val a = v.trim('"').split("|")
                 if (a.size == 3 && a[0] == "1") {
+                    if (a[2].isNotEmpty()) android.util.Log.i("RiffSDR", "Twente Ton: ${a[2]}")
                     ready = true
                     s.rxName = "WebSDR Twente"; s.rxInfo = "Enschede · Mini-Whip auf 20 m Höhe"
                     s.rssi = a[1].toDoubleOrNull()?.takeIf { it.isFinite() }     // solange das Feld leer ist: "NaN"
@@ -671,9 +672,13 @@ private const val TWENTE_POLL = "(function(){try{" +
     "if(w&&c&&c.offsetHeight>0){var h=Math.ceil(innerHeight/z)-(w.offsetHeight-c.offsetHeight);" +
     "if(h>50&&Math.abs(h-c.offsetHeight)>2)waterfallheight(h);c.style.background='#000'}" +
     "if(w)w.scrollIntoView({block:'end',inline:'start'});" +
+    // Grosser Tonpuffer der Seite (0,5 statt 0,125 s): Bluetooth und Fernseher holen den Ton stossweise, mit dem kleinen
+    // springt die Seite sonst staendig zurueck und spielt Stuecke doppelt, das klingt wie Echo
+    "if(window.soundapplet&&soundapplet.setdelay1&&window.rsB!==soundapplet&&typeof set_buffer1=='function'){set_buffer1(true);rsB=soundapplet}" +
     // Sendernamen unter der Skala nachladen, falls die Seite sie nicht geholt hat
     "window.rsN=(window.rsN||0)+1;if(rsN<60&&rsN%20==10&&window.labelsavailable&&window.labels&&!labels.length&&typeof fetchlabels=='function')fetchlabels(0);" +
-    "return '1|'+parseFloat(g('numericalsmeter').textContent)+'|'+(b?1:0)}catch(e){return '0||'}})()"
+    "var d=g('soundappletdebug');" +
+    "return '1|'+parseFloat(g('numericalsmeter').textContent)+'|'+(d&&rsN%40==20?d.innerHTML.replace(/<br>/g,' / ').replace(/[^0-9a-zA-Z .,\\/-]/g,''):'')}catch(e){return '0||'}})()"
 
 // ======================= Fenster =======================
 private class Entry(val t: String, val sub: String = "", val on: Boolean = false)
