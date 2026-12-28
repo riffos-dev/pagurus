@@ -1,5 +1,11 @@
 # Änderungen
 
+## RiffSDR 1.1.3 (BETA)
+
+- **WebSDR Twente:** Der Wasserfall hält jetzt die volle Rahmenhöhe. War die Seite beim Start langsam, blieb er bisher klein und
+  darüber war ein Teil der Homepage zu sehen.
+- Fehlen die Sendernamen unter der Twente-Skala, lädt die App sie nach.
+
 ## Pagurus Cloud 1.135.0 (BETA)
 
 - RiffStream: Folgen einer Serie laufen jetzt **hintereinander in der richtigen Reihenfolge** (Staffel, dann Folge), auch wenn
