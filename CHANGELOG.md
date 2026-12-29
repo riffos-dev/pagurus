@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.138.0 (BETA)
+
+- Neues Plugin **Telefon (Anrufbeantworter)** mit Asterisk: Die Cloud meldet sich mit einem SIP-Konto direkt beim Anbieter an
+  (Vorlagen für voip2gsm, Telekom, 1&1, Vodafone, sipgate, easybell, FRITZ!Box), spielt die Ansage und nimmt auf.
+- Neuer Bereich **Telefon** mit Anrufliste, Aufnahmen zum Anhören und dem Text dazu (Plugin Sprachsteuerung).
+- Neue Meldungen „Anrufbeantworter“ und „Verpasster Anruf“. Telegram und E-Mail bekommen die Aufnahme mit.
+- Einstellbar: Annehmen nach x Sekunden, Zeitraum mit sofortiger Annahme, unterdrückte Nummern, Verhalten je Rufnummer,
+  Ansage als gesprochener Text oder eigene Tondatei.
+
 ## Pagurus Cloud 1.137.0 (BETA)
 
 - Anwesenheit: Die **Bluetooth-Brücke** (ESP32, `pagurus-ble-esp32`) lässt sich als Bluetooth-Empfänger wählen, wie ein

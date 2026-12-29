@@ -169,6 +169,14 @@ CATALOG = [
      "note": "Läuft im Host-Netz (Port 631). Drucker eintragen unter Einstellungen → Drucker.",
      "fields": [{"key": "DRUCKER_HOSTNAME", "label": "Name im Netz", "default": "RiffOS",
                  "hint": "AirPrint zeigt „<Drucker> @ <Name>“, Adresse <Name>.local"}]},
+    {"id": "telefon", "data_hint": "Aufnahmen und Ansagen", "name": "Telefon (Anrufbeantworter)",
+     "group": "Geräte und Hersteller", "kind": "dienst", "flag": "TELEFON", "default": "0", "service": "telefon",
+     "file": "docker-compose.telefon.yml", "image": "pagurus-telefon:latest", "size": "≈ 90 MB", "ram": "≈ 50 MB",
+     "platforms": ["docker"], "data": ["telefon"],
+     "desc": "Anrufbeantworter mit Asterisk: Die Cloud meldet sich selbst beim Telefonanbieter an (SIP-Konto), dazu "
+             "Ansage, Aufnahme, Anrufliste und Meldung mit Aufnahme und Text.",
+     "note": "SIP-Konto eintragen unter Einstellungen → Telefon. Nachrichten als Text brauchen das Plugin "
+             "Sprachsteuerung."},
     {"id": "anwesenheit", "name": "Anwesenheit", "group": "Daten", "kind": "modul", "flag": "ANWESENHEIT",
      "default": "1", "size": "–", "ram": "≈ 3 MB", "platforms": ["docker", "native", "windows"],
      "desc": "Wer ist zuhause: WLAN (Omada), Ping, Bluetooth, Gesicht oder Adresse – als Auslöser in Regeln."},

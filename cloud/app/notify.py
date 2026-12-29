@@ -52,7 +52,7 @@ APP_SILENT = ("online", "reset", "update", "info", "smoke_test", "presence")   #
 QUIET_ALLOW = ["smoke", "water", "alarm"]                # in der Ruhezeit trotzdem (Standard)
 EXTRA_KINDS = {"alarm": "Regel-Nachricht mit Priorität „Alarm“"}
 ICON = {"smoke": "🔥", "water": "💧", "doorbell": "🔔", "open_long": "🚪", "offline": "📴", "alarm": "🚨",
-        "camera": "📷", "net": "🌐", "overpower": "⚡", "overtemp": "🌡", "lock": "🔒"}
+        "camera": "📷", "net": "🌐", "overpower": "⚡", "overtemp": "🌡", "lock": "🔒", "voicemail": "📼", "call": "📞"}
 DEDUP_S = 60
 KEEP_IMG_DAYS = 30
 
@@ -189,7 +189,7 @@ def _ready(r, c):
     return False
 
 
-def dispatch(aid, dev, kind, title, text, prio, img=None, to=None, alarm=False):
+def dispatch(aid, dev, kind, title, text, prio, img=None, to=None, alarm=False, audio=None):
     """Aus core.alert: Meldung an alle passenden Empfaenger (ausser App) in die Warteschlange."""
     c = cfg()
     if not c["enabled"]:
@@ -197,12 +197,12 @@ def dispatch(aid, dev, kind, title, text, prio, img=None, to=None, alarm=False):
     for r in c["recipients"]:
         if r["type"] == "app" or not _ready(r, c) or not wants(r, kind, alarm, to):
             continue
-        _put(r["id"], kind, title, text, prio, img if r.get("img", True) else None, alarm)
+        _put(r["id"], kind, title, text, prio, img if r.get("img", True) else None, alarm, audio=audio)
 
 
-def _put(rid, kind, title, text, prio, img, alarm, test=False):
+def _put(rid, kind, title, text, prio, img, alarm, test=False, audio=None):
     with _cv:
-        _q.append((rid, kind, title, text, prio, img, alarm, test))
+        _q.append((rid, kind, title, text, prio, img, alarm, test, audio))
         _cv.notify()
 
 
@@ -211,12 +211,12 @@ def _icon(kind, alarm):
     return ICON.get("alarm" if alarm and kind not in ICON else kind, "")
 
 
-def _multipart(fields, file_field=None, jpeg=None, fname="bild.jpg"):
+def _multipart(fields, file_field=None, jpeg=None, fname="bild.jpg", mime="image/jpeg"):
     b = "----pagurus" + secrets.token_hex(8)
     parts = [f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields]
     if jpeg:
         parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{file_field}"; filename="{fname}"\r\n'
-                     f'Content-Type: image/jpeg\r\n\r\n'.encode() + jpeg + b"\r\n")
+                     f'Content-Type: {mime}\r\n\r\n'.encode() + jpeg + b"\r\n")
     parts.append(f"--{b}--\r\n".encode())
     return b"".join(parts), f"multipart/form-data; boundary={b}"
 
@@ -243,11 +243,19 @@ def _tg_api(token, method, data=None, timeout=15, raw=None, ctype=None):
     return out.get("result")
 
 
-def send_telegram(c, r, title, text, img, prio, kind, alarm):
+def send_telegram(c, r, title, text, img, prio, kind, alarm, audio=None):
     head = (_icon(kind, alarm) + " " + title).strip()
     body = f"{head}\n{text}"
     silent = "true" if prio <= 2 else "false"
-    if img:
+    if audio:                                 # Aufnahme mit Text darunter; langer Text zusaetzlich ganz als Nachricht
+        if len(body) > 1000:
+            _tg_api(c["tg_token"], "sendMessage", {"chat_id": r["to"], "text": body[:4000],
+                                                   "disable_notification": silent})
+        raw, ct = _multipart([("chat_id", r["to"]), ("caption", head if len(body) > 1000 else body), ("title", title),
+                              ("disable_notification", "true" if len(body) > 1000 else silent)],
+                             "audio", audio, "nachricht.mp3", "audio/mpeg")
+        _tg_api(c["tg_token"], "sendAudio", raw=raw, ctype=ct, timeout=60)
+    elif img:
         raw, ct = _multipart([("chat_id", r["to"]), ("caption", body[:1000]), ("disable_notification", silent)],
                              "photo", img)
         _tg_api(c["tg_token"], "sendPhoto", raw=raw, ctype=ct, timeout=30)
@@ -276,7 +284,7 @@ def send_ntfy(c, r, title, text, img, prio, kind, alarm):
     urllib.request.urlopen(req, timeout=20).read()
 
 
-def send_email(c, r, title, text, img, prio, kind, alarm):
+def send_email(c, r, title, text, img, prio, kind, alarm, audio=None):
     s = c.get("smtp") or {}
     m = EmailMessage()
     m["Subject"] = ((_icon(kind, alarm) + " ") if alarm else "") + f"Pagurus: {title}"
@@ -289,6 +297,8 @@ def send_email(c, r, title, text, img, prio, kind, alarm):
     m.set_content(f"{text}\n\n{now_local().strftime('%d.%m.%Y %H:%M')} · Pagurus Cloud")
     if img:
         m.add_attachment(img, maintype="image", subtype="jpeg", filename="bild.jpg")
+    if audio:
+        m.add_attachment(audio, maintype="audio", subtype="mpeg", filename="nachricht.mp3")
     port = int(s.get("port") or (465 if s.get("sec") == "ssl" else 587))
     ctx = ssl.create_default_context()
     if s.get("sec") == "ssl":
@@ -317,7 +327,7 @@ SENDERS = {"telegram": send_telegram, "ntfy": send_ntfy, "email": send_email, "m
 
 
 def _send_one(item):
-    rid, kind, title, text, prio, img, alarm, test = item
+    rid, kind, title, text, prio, img, alarm, test, audio = item
     c = cfg()
     r = next((x for x in c["recipients"] if x["id"] == rid), None)
     if not r or r["type"] not in SENDERS:
@@ -332,7 +342,8 @@ def _send_one(item):
             _recent.pop(x, None)
     err = ""
     try:
-        SENDERS[r["type"]](c, r, title, text, img, prio, kind, alarm)
+        kw = {"audio": audio} if audio and r["type"] in ("telegram", "email") else {}
+        SENDERS[r["type"]](c, r, title, text, img, prio, kind, alarm, **kw)
     except Exception as e:
         err = str(e) or e.__class__.__name__
         print(f"Benachrichtigung an {r['name']} ({TYPES[r['type']]}): {err}", flush=True)

@@ -215,9 +215,12 @@ PUSH_KINDS = {
     "printer": "Drucker (Störung, Toner, Auftrag hängt)",
     "vpn": "VPN: Client verbunden/getrennt",
     "upnp": "UPnP: neue Portfreigabe",
+    "voicemail": "Anrufbeantworter: neue Nachricht",
+    "call": "Verpasster Anruf",
 }
 DEFAULT_PUSH = ["overpower", "overtemp", "offline", "finished", "reminder", "fridge", "rule", "window", "heating",
-                "lock", "battery", "doorbell", "camera", "adopt", "net", "smoke", "water", "open_long", "cover", "printer", "vpn", "upnp"]
+                "lock", "battery", "doorbell", "camera", "adopt", "net", "smoke", "water", "open_long", "cover", "printer", "vpn", "upnp",
+                "voicemail", "call"]
 _pushq = queue.Queue()
 NOTIFY = None                 # Modul notify (Empfaenger, Ruhezeiten, Versand) – setzt notify.start()
 
@@ -255,9 +258,10 @@ def alert_rows(rows):
     return out
 
 
-def alert(dev, kind, text, push=True, title=None, prio=None, img=None, to=None, alarm=False):
+def alert(dev, kind, text, push=True, title=None, prio=None, img=None, to=None, alarm=False, audio=None):
     """Meldung speichern und (push=True) an die Empfaenger schicken, die diese Art wollen.
-    img: JPEG-Bytes (Kamerabild), to: Liste von Empfaenger-IDs (sonst nach Art), alarm: auch in Ruhezeiten."""
+    img: JPEG-Bytes (Kamerabild), to: Liste von Empfaenger-IDs (sonst nach Art), alarm: auch in Ruhezeiten.
+    audio: MP3-Bytes (Anrufbeantworter), gehen an Telegram und E-Mail mit."""
     n = NOTIFY
     app = 1 if push else 0
     if push and n:
@@ -273,7 +277,7 @@ def alert(dev, kind, text, push=True, title=None, prio=None, img=None, to=None, 
         title = title or PUSH_KINDS.get(kind, "Pagurus Cloud")
         prio = prio or default_prio(kind)
         if n:
-            n.dispatch(aid, dev, kind, title, text, prio, img, to, alarm)
+            n.dispatch(aid, dev, kind, title, text, prio, img, to, alarm, audio)
         elif kind in (setting("push_kinds", DEFAULT_PUSH) or []):
             notify(title, text, prio)
     return aid

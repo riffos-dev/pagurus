@@ -69,6 +69,7 @@ services:
       VICTRON: ${VICTRON:-1}       # Victron per Bluetooth
       NTFY: ${NTFY:-0}             # eigener Push-Server (Dienst ntfy, Profil ntfy)
       DRUCKER: ${DRUCKER:-0}       # Drucker-Warteschlange (Dienst drucker, docker-compose.drucker.yml)
+      TELEFON: ${TELEFON:-0}       # Anrufbeantworter mit Asterisk (Dienst telefon, docker-compose.telefon.yml)
       WG: ${WG:-0}                 # VPN WireGuard (BETA, Dienst wg, docker-compose.wg.yml)
       UPNP: ${UPNP:-0}             # UPnP-Portfreigaben (BETA, Dienst upnp, docker-compose.upnp.yml)
       TZ: ${TZ:-Europe/Berlin}

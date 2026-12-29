@@ -63,6 +63,7 @@ import heizbad
 import shellycfg
 import fritz
 import tafelpost
+import telefon
 import denon
 import musik
 import meshcore
@@ -373,6 +374,7 @@ def startup():
     dhcp.start(BUS)                             # nur mit DHCP=1: Adressen und Namen selbst verwalten
     dnsfilter.start(BUS)                        # Werbefilter im DNS (mit DHCP=1, DNSFILTER=0 = aus)
     drucker.start(BUS)                          # Plugin Drucker (DRUCKER=1): Warteschlange, Zustand, Meldungen
+    telefon.start(BUS)                          # Plugin Telefon (TELEFON=1): Anrufbeantworter, Anrufliste
     wireguard.start(BUS)                        # Add-on VPN (WG=1, BETA): WireGuard-Server, Clients, Meldungen
     upnp.start(BUS)                             # Add-on UPnP (UPNP=1, BETA): Portfreigaben fuer ein eigenes LAN
     matter.start(BUS)
@@ -401,6 +403,7 @@ app.include_router(adopt.router)
 app.include_router(dhcp.router)
 app.include_router(dnsfilter.router)
 app.include_router(drucker.router)
+app.include_router(telefon.router)
 app.include_router(wireguard.router)
 app.include_router(upnp.router)
 app.include_router(matter.router)
@@ -2908,7 +2911,7 @@ def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
-            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "musik": musik.ENABLED, "meshcore": meshcore.ENABLED, "tvgruss": tvgruss.ENABLED, "riffsdr": riffsdr.ENABLED, "riffstream": riffstream.ENABLED, "riffcloud": riffcloud.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
+            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "musik": musik.ENABLED, "meshcore": meshcore.ENABLED, "tvgruss": tvgruss.ENABLED, "riffsdr": riffsdr.ENABLED, "riffstream": riffstream.ENABLED, "riffcloud": riffcloud.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "telefon": telefon.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
                        "history": history.ENABLED, "voice": voice.ENABLED,
                        "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED,
                        "rtl433": rtl433.ENABLED},
