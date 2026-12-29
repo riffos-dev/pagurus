@@ -9,13 +9,15 @@
 //     Verschluesselte Geraete (AES-CCM, BTHome-Schluessel) gehen mit eingetragenem Schluessel.
 //   Victron Instant Readout (Hersteller 0x02E1): Ereignis "victron" {addr, rssi, data} wie das Shelly-Script
 //     pagurus-victron (je Geraet hoechstens alle 5 s) – entschluesselt wird in der Cloud (cloud/app/victron.py).
+//   Anwesenheit: Anhaenger, iBeacons und Schluesselfinder als Ereignis "anwesenheit" wie das Shelly-Script
+//     pagurus-anwesenheit; die Cloud (cloud/app/anwesenheit.py) schickt die Liste per BleBridge.SetPresence.
 // Format nach bthome.io (Objekt-IDs, Verschluesselung) und Shelly-BLE-Doku (Herstellerdaten 0x0BA9, Modell-IDs).
 #pragma once
 #include <NimBLEDevice.h>
 #include <mbedtls/ccm.h>
 #include <sys/time.h>
 
-#define AC_METHODS "Shelly.GetComponents", "BleBridge.GetStatus", "BleBridge.GetConfig", "BleBridge.SetConfig", "BleBridge.SetDevice", "BleBridge.Scan",
+#define AC_METHODS "Shelly.GetComponents", "BleBridge.GetStatus", "BleBridge.GetConfig", "BleBridge.SetConfig", "BleBridge.SetDevice", "BleBridge.Scan", "BleBridge.SetPresence", "BleBridge.PresenceScan",
 #define BB_MAX 32            // BTHome-Geraete (Plaetze)
 #define BB_VAL 10            // Messwerte je Geraet
 #define BB_SEEN 16           // gehoerte, (noch) nicht uebernommene BTHome-Geraete
@@ -23,6 +25,12 @@
 #define BB_IGN 16            // ignorierte Adressen
 #define BB_VIC_MS 5000       // Victron je Geraet hoechstens alle 5 s weitergeben (wie das Shelly-Script)
 #define BB_BEAT_MS 60000     // Geraete ohne Paketnummer: unveraenderte Werte hoechstens jede Minute melden
+#define BP_ADDR 32           // Anwesenheit: feste Adressen
+#define BP_UUID 8            // … iBeacon-UUIDs
+#define BP_NAME 8            // … gesendete Namen
+#define BP_KNOWN 16          // Adressen, die zuletzt einen gesuchten Namen gesendet haben
+#define BP_LAST 64           // Drossel je Geraet
+#define BP_NAME_MS 90000     // Name so lange nicht gehoert: jede Minute kurz aktiv nach Namen fragen
 #define BB_PAGE 8            // Shelly.GetComponents: Komponenten je Antwort (MQTT-Puffer)
 
 // ======================= Daten =======================
@@ -65,6 +73,20 @@ uint32_t bbSent = 0, bbEvents = 0;
 bool bbAllSent = false;
 QueueHandle_t bbQ;
 double bbLastTs = 0;
+
+// Anwesenheit: Liste der Cloud und Treffer. bpMx schuetzt Liste und Zuordnung (Bluetooth-Task <-> loop)
+struct BpHit { uint8_t kind; uint8_t addr[6]; int8_t rssi; bool beacon; uint8_t uuid[16]; uint16_t major, minor; char name[30]; };
+enum { BP_K_ADDR = 1, BP_K_UUID, BP_K_NAME, BP_K_SCAN };
+struct BpLast { uint32_t key = 0, at = 0; };
+struct BpKnown { bool used = false; uint8_t addr[6]; uint8_t n; };
+SemaphoreHandle_t bpMx; QueueHandle_t bpQ;
+uint8_t bpAddr[BP_ADDR][6]; int bpAddrN = 0;
+uint8_t bpUuid[BP_UUID][16]; int bpUuidN = 0;
+char bpName[BP_NAME][30]; volatile uint32_t bpNameAt[BP_NAME] = {0}; int bpNameN = 0;
+BpKnown bpKnown[BP_KNOWN]; int bpKnownPos = 0;
+BpLast bpLast[BP_LAST];
+uint32_t bpMinMs = 10000, bpHits = 0;
+volatile bool bpScanOn = false; uint32_t bpScanAt = 0, bpScanMs = 0;
 
 // Shelly-Modell-ID (Herstellerdaten 0x0BA9 bzw. BTHome-Objekt 0xF0) -> Modellkennung, wie sie die Cloud kennt (blu.py)
 struct BbModel { uint16_t id; const char* idn; };
@@ -193,9 +215,46 @@ void bbSaveDev(int i) {
 }
 
 // ======================= Bluetooth (eigener Task von NimBLE) =======================
+// Werbung gegen die Anwesenheits-Liste pruefen (Reihenfolge wie im Shelly-Script: Adresse, iBeacon, Name, Suche)
+void bpCheck(NimBLEAdvertisedDevice* dev) {
+  if (!bpAddrN && !bpUuidN && !bpNameN && !bpScanOn) return;
+  BpHit h; memset(&h, 0, sizeof h);
+  const uint8_t* n = dev->getAddress().getNative();
+  for (int k = 0; k < 6; k++) h.addr[k] = n[5 - k];
+  h.rssi = dev->getRSSI();
+  for (int m = 0; m < dev->getManufacturerDataCount(); m++) {
+    std::string md = dev->getManufacturerData(m);
+    const uint8_t* d = (const uint8_t*)md.data();
+    if (md.size() >= 24 && d[0] == 0x4C && d[1] == 0x00 && d[2] == 0x02 && d[3] == 0x15) {
+      h.beacon = true; memcpy(h.uuid, d + 4, 16);
+      h.major = d[20] << 8 | d[21]; h.minor = d[22] << 8 | d[23];
+      break;
+    }
+  }
+  if (dev->haveName()) { std::string nm = dev->getName(); strlcpy(h.name, nm.c_str(), sizeof h.name); }
+  if (xSemaphoreTake(bpMx, pdMS_TO_TICKS(5)) != pdTRUE) return;
+  for (int i = 0; i < bpAddrN && !h.kind; i++) if (!memcmp(bpAddr[i], h.addr, 6)) h.kind = BP_K_ADDR;
+  if (h.beacon) for (int i = 0; i < bpUuidN && !h.kind; i++) if (!memcmp(bpUuid[i], h.uuid, 16)) h.kind = BP_K_UUID;
+  if (!h.kind && bpNameN) {
+    int slot = -1, idx = -1;
+    for (int i = 0; i < BP_KNOWN; i++) if (bpKnown[i].used && !memcmp(bpKnown[i].addr, h.addr, 6)) slot = i;
+    if (h.name[0]) for (int i = 0; i < bpNameN; i++) if (!strcmp(bpName[i], h.name)) idx = i;
+    if (idx >= 0) {                                  // Adresse merken: viele Pakete kommen ohne Namen an
+      if (slot < 0) { slot = bpKnownPos; bpKnownPos = (bpKnownPos + 1) % BP_KNOWN; }
+      bpKnown[slot].used = true; memcpy(bpKnown[slot].addr, h.addr, 6); bpKnown[slot].n = idx;
+    } else if (slot >= 0) idx = bpKnown[slot].n;
+    if (idx >= 0) { h.kind = BP_K_NAME; strlcpy(h.name, bpName[idx], sizeof h.name); bpNameAt[idx] = millis(); }
+  }
+  xSemaphoreGive(bpMx);
+  if (!h.kind && bpScanOn && h.rssi > -80) h.kind = BP_K_SCAN;
+  if (h.kind) xQueueSend(bpQ, &h, 0);
+}
+
 class BbScanCb : public NimBLEAdvertisedDeviceCallbacks {
+ public:
   void onResult(NimBLEAdvertisedDevice* dev) override {
     bbAdvN++;
+    bpCheck(dev);
     BbAdv a; memset(&a, 0, sizeof a);
     std::string sd = dev->getServiceData(NimBLEUUID((uint16_t)0xFCD2));
     if (sd.size() >= 1) {
@@ -230,25 +289,41 @@ BbScanCb bbCb;
 
 // Passiv liefert die Werbung oft keinen Namen/kein Modell (steht in der Scan-Antwort). Darum kurz aktiv fragen:
 // 20 s nach dem Start und danach alle 10 min, solange ein Geraet noch ohne Modell ist (Dauer 8 s).
-volatile bool bbActiveDone = false;
-bool bbActive = false; uint32_t bbActiveAt = 0, bbActiveN = 0;
-void bbScanDone(NimBLEScanResults) { bbActiveDone = true; }
-void bbActiveScan(uint32_t sec) {
+// Die Dauer zaehlt bbLoop selbst: Ohne Verbindungs-Rollen (platformio.ini: CENTRAL/PERIPHERAL aus) meldet NimBLE 1.4.3
+// das Ende einer befristeten Suche nicht und setzt seinen Zustand nicht zurueck (ble_gap_disc_complete, nur unter
+// NIMBLE_BLE_CONNECT). Der Funkteil sucht dann nicht mehr, isScanning() bleibt aber wahr. Darum immer unbefristet starten.
+bool bbActive = false; uint32_t bbActiveAt = 0, bbActiveMs = 0, bbActiveN = 0;
+uint32_t bbScanFails = 0, bbScanRestarts = 0;      // Suche liess sich nicht umschalten / kam ohne Werbung neu in Gang
+
+bool bbStopScan() {
   NimBLEScan* sc = NimBLEDevice::getScan();
-  sc->stop();
-  sc->setActiveScan(true);
-  bbActive = true; bbActiveAt = millis(); bbActiveN++;
-  sc->start(sec, bbScanDone, false);
+  int rc = ble_gap_disc_cancel();                  // nicht sc->stop(): das leert die Liste, waehrend der Host-Task sie noch nutzt
+  if (rc != 0 && rc != BLE_HS_EALREADY) { bbScanFails++; return false; }
+  delay(20);                                       // Host-Task arbeitet wartende Werbungen ab
+  NimBLEScanResults rest = sc->getResults();       // aktiv gesehen, aber ohne Scan-Antwort: noch nicht gemeldet
+  for (auto it = rest.begin(); it != rest.end(); ++it) bbCb.onResult(*it);
+  return true;                                     // die Liste leert der naechste start()
 }
 
-void bbStartScan() {
+bool bbStartScan() {
   NimBLEScan* sc = NimBLEDevice::getScan();
   sc->setAdvertisedDeviceCallbacks(&bbCb, true);   // jede Werbung melden (Tasten, Paketnummern)
   sc->setActiveScan(false);                        // passiv: nur zuhoeren, Batterien der Fuehler schonen
   sc->setInterval(100); sc->setWindow(80);         // WLAN braucht Luft (Koexistenz)
   sc->setDuplicateFilter(false);
   sc->setMaxResults(0);                            // nichts speichern, nur Rueckruf
-  sc->start(0, nullptr, false);
+  bool ok = sc->start(0, nullptr, false);
+  if (!ok) bbScanFails++;
+  return ok;
+}
+
+void bbActiveScan(uint32_t sec) {
+  if (!bbStopScan()) return;
+  NimBLEScan* sc = NimBLEDevice::getScan();
+  sc->setActiveScan(true);
+  bbActiveAt = millis(); bbActiveMs = sec * 1000; bbActiveN++;
+  bbActive = sc->start(0, nullptr, false);
+  if (!bbActive) { bbScanFails++; bbStartScan(); }
 }
 
 // ======================= MQTT (Shelly-Format) =======================
@@ -473,6 +548,87 @@ void bbVictron(const BbAdv& a) {
   bbPubEvent("script:1", 1, "victron", x.as<JsonVariantConst>());   // wie das Shelly-Script pagurus-victron
 }
 
+// ======================= Anwesenheit =======================
+String bpHexStr(const uint8_t* d, int n) {
+  String s; char b[3];
+  for (int i = 0; i < n; i++) { snprintf(b, sizeof b, "%02x", d[i]); s += b; }
+  return s;
+}
+
+// {addr:[…], uuid:[…], name:[…], min_ms} uebernehmen; leere Listen = aus
+bool bpApply(JsonVariantConst p, String& e) {
+  static uint8_t A[BP_ADDR][6], U[BP_UUID][16]; static char N[BP_NAME][30];
+  int a = 0, u = 0, n = 0;
+  if (p["addr"].size() > BP_ADDR || p["uuid"].size() > BP_UUID || p["name"].size() > BP_NAME) {
+    e = "Liste zu lang (höchstens " + String(BP_ADDR) + " Adressen, " + String(BP_UUID) + " iBeacons, " + String(BP_NAME) + " Namen)";
+    return false;
+  }
+  for (JsonVariantConst v : p["addr"].as<JsonArrayConst>()) if (!bbParseAddr(v | "", A[a++])) { e = "Adresse ungültig"; return false; }
+  for (JsonVariantConst v : p["uuid"].as<JsonArrayConst>()) if (!bbHex(v | "", U[u++], 16)) { e = "UUID ungültig"; return false; }
+  for (JsonVariantConst v : p["name"].as<JsonArrayConst>()) {
+    const char* s = v | "";
+    if (!*s || strlen(s) > 29) { e = "Name ungültig"; return false; }
+    strlcpy(N[n++], s, 30);
+  }
+  xSemaphoreTake(bpMx, portMAX_DELAY);
+  memcpy(bpAddr, A, sizeof A); memcpy(bpUuid, U, sizeof U); memcpy(bpName, N, sizeof N);
+  bpAddrN = a; bpUuidN = u; bpNameN = n;
+  for (auto& k : bpKnown) k.used = false;
+  for (auto& t : bpNameAt) t = 0;
+  bpMinMs = constrain((int)(p["min_ms"] | 10000), 1000, 600000);
+  xSemaphoreGive(bpMx);
+  return true;
+}
+
+void bpLoad() {
+  Preferences p; p.begin("blebr", true); String s = p.getString("pres", ""); p.end();
+  JsonDocument d; String e;
+  if (s.length() && !deserializeJson(d, s)) bpApply(d.as<JsonVariantConst>(), e);
+}
+
+bool bpNameMissing() {                               // gesuchter Name laenger nicht gehoert
+  for (int i = 0; i < bpNameN; i++) if (!bpNameAt[i] || millis() - bpNameAt[i] > BP_NAME_MS) return true;
+  return false;
+}
+
+bool bpDue(const BpHit& h) {                         // je Geraet hoechstens alle bpMinMs
+  uint32_t k = 2166136261u;
+  auto add = [&](const void* d, size_t n) { for (size_t i = 0; i < n; i++) k = (k ^ ((const uint8_t*)d)[i]) * 16777619u; };
+  add(&h.kind, 1);
+  if (h.kind == BP_K_UUID) { add(h.uuid, 16); add(&h.major, 2); add(&h.minor, 2); }
+  else if (h.kind == BP_K_NAME) add(h.name, strlen(h.name));
+  else add(h.addr, 6);
+  int j = 0; uint32_t now = millis();
+  for (int i = 0; i < BP_LAST; i++) {
+    if (bpLast[i].key == k) { if (now - bpLast[i].at < bpMinMs) return false; bpLast[i].at = now; return true; }
+    if (!bpLast[i].key) { if (bpLast[j].key) j = i; }
+    else if (bpLast[j].key && now - bpLast[i].at > now - bpLast[j].at) j = i;
+  }
+  bpLast[j].key = k; bpLast[j].at = now;
+  return true;
+}
+
+void bpLoop() {
+  if (bpScanOn && millis() - bpScanAt > bpScanMs) bpScanOn = false;
+  BpHit h;
+  for (int k = 0; k < 16 && xQueueReceive(bpQ, &h, 0) == pdTRUE; k++) {
+    if (!mq.connected() || !bpDue(h)) continue;
+    JsonDocument x; JsonObject d = x["data"].to<JsonObject>();
+    d["r"] = h.rssi;
+    if (h.kind == BP_K_ADDR) d["a"] = bbAddrStr(h.addr);
+    else if (h.kind == BP_K_UUID) { d["b"] = bpHexStr(h.uuid, 16); d["M"] = h.major; d["m"] = h.minor; }
+    else if (h.kind == BP_K_NAME) d["n"] = h.name;
+    else {
+      d["s"] = 1; d["a"] = bbAddrStr(h.addr);
+      bool ok = true; for (const char* c = h.name; *c; c++) if (*c < 32 || *c > 126) ok = false;   // kein ungueltiges UTF-8
+      d["n"] = ok ? (const char*)h.name : "";
+      if (h.beacon) { d["b"] = bpHexStr(h.uuid, 16); d["M"] = h.major; d["m"] = h.minor; }
+    }
+    if (h.kind != BP_K_SCAN) bpHits++;
+    bbPubEvent("script:1", 1, "anwesenheit", x.as<JsonVariantConst>());   // wie das Shelly-Script
+  }
+}
+
 // ======================= Schnittstelle zum Kern =======================
 void bbFullStatus(JsonObject o) {
   JsonObject b = o["blebridge"].to<JsonObject>();
@@ -480,6 +636,8 @@ void bbFullStatus(JsonObject o) {
   b["devices"] = n; b["seen"] = bbSeenN; b["victron"] = bbVicN;
   b["adv"] = bbAdvN; b["bthome_rx"] = bbBtN; b["victron_rx"] = bbVicRx; b["drops"] = bbDrops;
   b["sent"] = bbSent; b["events"] = bbEvents; b["active_scans"] = bbActiveN; b["scan"] = bbActive ? "aktiv" : "passiv";
+  b["scan_restarts"] = bbScanRestarts; b["scan_fails"] = bbScanFails;
+  b["presence"] = bpAddrN + bpUuidN + bpNameN; b["presence_hits"] = bpHits;
 }
 
 void bbMqStatus() {
@@ -515,7 +673,8 @@ void bbSerial() {
 
 void bbBegin() {
   bbQ = xQueueCreate(32, sizeof(BbAdv));
-  bbLoadCfg();
+  bpMx = xSemaphoreCreateMutex(); bpQ = xQueueCreate(24, sizeof(BpHit));
+  bbLoadCfg(); bpLoad();
   NimBLEDevice::init("");
   bbStartScan();
 }
@@ -526,18 +685,33 @@ void bbLoop() {
   for (int k = 0; k < 16 && xQueueReceive(bbQ, &a, 0) == pdTRUE; k++) {
     if (a.kind == 1) bbBthome(a); else if (a.kind == 2) bbVictron(a);
   }
-  if (bbActiveDone) { bbActiveDone = false; bbActive = false; bbStartScan(); }   // aktive Runde vorbei: wieder passiv
+  bpLoop();
+  if (bbActive && millis() - bbActiveAt > bbActiveMs) {                          // aktive Runde vorbei: wieder passiv
+    if (bbStopScan()) { bbActive = false; bbStartScan(); } else bbActiveMs += 1000;   // sonst gleich noch einmal
+  }
   if (!bbActive && millis() > 20000 && (!bbActiveN || millis() - bbActiveAt > 600000UL)) {
     bool need = false;
     for (auto& d : bbd) if (d.used && !d.model.length()) need = true;
     for (int j = 0; j < bbSeenN; j++) if (!bbSeen[j].model && !bbSeen[j].name[0]) need = true;
     if (need || !bbActiveN) bbActiveScan(8); else bbActiveAt = millis();
   }
+  // Suche der Cloud: aktiv in Runden. Gesuchter Name fehlt: jede Minute 4 s aktiv (kurz, damit Taster nicht warten)
+  if (!bbActive && bpScanOn) bbActiveScan(5);
+  else if (!bbActive && bpNameN && millis() - bbActiveAt > 60000 && bpNameMissing()) bbActiveScan(4);
   static uint32_t chk = 0;                          // Scan laeuft noch? (NimBLE kann ihn nach einem Fehler beenden)
   if (millis() - chk > 10000) {
     chk = millis();
-    if (bbActive && millis() - bbActiveAt > 30000) bbActive = false;            // Abschluss verpasst
-    if (!bbActive && !NimBLEDevice::getScan()->isScanning()) bbStartScan();
+    static uint32_t advN = 0, advAt = 0;            // Suche laeuft angeblich, aber 60 s keine Werbung: neu aufsetzen
+    if (bbAdvN != advN) { advN = bbAdvN; advAt = millis(); }
+    if (!NimBLEDevice::getScan()->isScanning()) { bbActive = false; bbStartScan(); }
+    else if (millis() - advAt > 60000) {
+      advAt = millis(); bbScanRestarts++; bbActive = false;
+      if (bbStopScan()) bbStartScan();
+      else {                                        // Funkteil lehnt ab (sucht gar nicht mehr): Bluetooth-Host zuruecksetzen,
+        NimBLEDevice::getScan()->setActiveScan(false);   // NimBLE startet die unbefristete Suche danach selbst wieder
+        ble_hs_sched_reset(BLE_HS_ETIMEOUT_HCI);
+      }
+    }
   }
   if (!mq.connected()) { bbAllSent = false; return; }
   if (!bbAllSent) {                                 // nach dem Verbinden alle Komponenten melden (wie ein Shelly)
@@ -632,6 +806,20 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
   if (m == "blebridge.getstatus") { bbStatusJson(o); return true; }
   if (m == "blebridge.getconfig") { bbConfig(o); return true; }
   if (m == "blebridge.scan") { bbActiveScan(constrain((int)(p["duration"] | 8), 2, 30)); return true; }   // Namen holen
+  if (m == "blebridge.setpresence") {
+    if (!bpApply(p, e)) return true;
+    JsonDocument d;
+    for (const char* k : {"addr", "uuid", "name", "min_ms"}) if (!p[k].isNull()) d[k] = p[k];
+    String s; serializeJson(d, s);
+    Preferences pr; pr.begin("blebr", false); bool ok = pr.putString("pres", s) == s.length(); pr.end();
+    if (!ok) { e = "Speichern fehlgeschlagen"; return true; }
+    o["presence"] = bpAddrN + bpUuidN + bpNameN;
+    return true;
+  }
+  if (m == "blebridge.presencescan") {
+    bpScanAt = millis(); bpScanMs = constrain((int)(p["duration"] | 60), 5, 300) * 1000UL; bpScanOn = true;
+    return true;
+  }
   if (m == "blebridge.setconfig") {
     JsonVariantConst c = p["config"];
     if (c["auto_add"].is<bool>()) bbAuto = c["auto_add"];

@@ -1,5 +1,17 @@
 # Änderungen
 
+## Pagurus Cloud 1.137.0 (BETA)
+
+- Anwesenheit: Die **Bluetooth-Brücke** (ESP32, `pagurus-ble-esp32`) lässt sich als Bluetooth-Empfänger wählen, wie ein
+  Shelly Gen2+. Sie meldet Anhänger, iBeacons und Schlüsselfinder und macht bei „Suchen“ mit. Braucht RiffOS 1.40.2.
+
+## Bluetooth-Brücke RiffOS 1.40.2 (BETA)
+
+- **Anwesenheit:** hört Anhänger mit fester Adresse, iBeacons und Geräte mit bestimmtem Namen (Schlüsselfinder). Die Liste
+  kommt von der Cloud und bleibt nach einem Neustart erhalten. Nur diese Variante, alle anderen bleiben auf 1.40.1.
+- **Behoben:** Nach einer aktiven Suche (20 s nach dem Start, „Suchen“) empfing die Brücke bis zum Neustart nichts mehr.
+  Kommt 60 s lang gar keine Werbung an, setzt sie die Suche jetzt außerdem selbst neu auf (`scan_restarts` im Status).
+
 ## RiffTV 1.1.0 (BETA)
 
 - **RiffStream heißt jetzt RiffTV:** neuer Name und neues Banner auf dem Fernseher. Die App aktualisiert sich über die

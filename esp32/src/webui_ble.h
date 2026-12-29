@@ -79,7 +79,7 @@ const OBB={15:['Schalter','an','aus'],16:['Strom','an','aus'],17:['Öffnung','of
 function val(x){const b=OBB[x.obj];if(b||typeof x.v=='boolean')return[(b?b[0]:'Objekt 0x'+x.obj.toString(16))+(x.idx?' '+(x.idx+1):''),b?(x.v?b[1]:b[2]):(x.v?'ja':'nein')];
  const o=OB[x.obj]||['Objekt 0x'+x.obj.toString(16),'',2];return[o[0]+(x.idx?' '+(x.idx+1):''),dez(x.v,o[2])+(o[1]?' '+o[1]:'')]}
 function render(){const D=B.devices||[];
- $('st').textContent=`${D.length} Geräte · Suche ${B.scan} · gehört: ${B.bthome_rx} BTHome, ${B.victron_rx} Victron von ${B.adv} Werbungen`+(B.drops?` · ${B.drops} verworfen`:'')+` · an die Cloud: ${B.sent} Werte, ${B.events} Ereignisse`;
+ $('st').textContent=`${D.length} Geräte · Suche ${B.scan} · gehört: ${B.bthome_rx} BTHome, ${B.victron_rx} Victron von ${B.adv} Werbungen`+(B.drops?` · ${B.drops} verworfen`:'')+` · an die Cloud: ${B.sent} Werte, ${B.events} Ereignisse`+(B.presence?` · Anwesenheit: ${B.presence} Geräte auf der Liste, ${B.presence_hits}× gemeldet`:'');
  $('dv').innerHTML=D.length?D.map(d=>`<div class="card"><h2>${esc(d.name||d.model||'BTHome')} · ${esc(d.addr)}</h2>
   <div class="kv">${kv((d.values||[]).map(val).concat([['Batterie',d.battery!=null?d.battery+' %':'–'],['Empfang',d.rssi!=null?d.rssi+' dBm':'–']]))}</div>
   <div class="l">${d.age_s!=null?'zuletzt vor '+ago(d.age_s):'noch nichts empfangen'}${d.model?' · '+esc(d.model):''}${d.ad_name&&d.ad_name!=d.model?' · „'+esc(d.ad_name)+'“':''}${d.fw?' · Firmware '+esc(d.fw):''} · ${d.packets} Pakete${d.errors?', '+d.errors+' Fehler':''}${d.encrypted?' · verschlüsselt'+(d.key_set?'':' – <span class="warn">Schlüssel fehlt</span>'):''}${d.error?` · <span class="warn">${esc(d.error)}</span>`:''} · Komponente bthomedevice:${d.id}</div>

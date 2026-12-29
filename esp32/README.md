@@ -227,6 +227,10 @@ BLU-Gateway tut. Die Cloud braucht dafür nichts Neues: BLU-Geräte erscheinen w
 - **Victron Instant Readout** (Hersteller 0x02E1): Ereignis `victron` `{addr, rssi, data}` wie das Shelly-Script
   `pagurus-victron`, je Gerät höchstens alle 5 s. Entschlüsselt wird in der Cloud – den Schlüssel dort unter
   *Victron* eintragen (VictronConnect → Gerät → Zahnrad → ⋮ → Produktinfo → Instant Readout).
+- **Anwesenheit** (ab 1.40.2): Anhänger mit fester Adresse, iBeacons und Schlüsselfinder (am Namen) als Ereignis
+  `anwesenheit` wie das Shelly-Script `pagurus-anwesenheit`. In der Cloud unter *Anwesenheit → Bluetooth-Empfänger* die
+  Brücke wählen, sie bekommt die Liste per `BleBridge.SetPresence`. Fehlt ein gesuchter Name länger als 90 s, fragt
+  die Brücke jede Minute 4 s aktiv nach.
 - **Übernehmen:** Unverschlüsselte BTHome-Geräte mit Empfang ab −85 dBm übernimmt die Brücke selbst (abschaltbar,
   Schwelle einstellbar). Reiter *Gefunden* listet die übrigen mit *Übernehmen* / *Ignorieren*; *Entfernen* an
   einem Gerät setzt es auf die Ignorieren-Liste.
@@ -246,7 +250,8 @@ BLU-Gateway tut. Die Cloud braucht dafür nichts Neues: BLU-Geräte erscheinen w
 RPC: `Shelly.GetComponents`, `BleBridge.GetStatus` (Geräte mit Werten, Gefundene, Victron, Zähler),
 `BleBridge.GetConfig`, `BleBridge.SetConfig` (`{"config":{"auto_add","min_rssi","victron"}}`),
 `BleBridge.SetDevice` (`{"addr","add":true,"name","key"}`; `"key":""` löscht den Schlüssel;
-`"delete":true,"ignore":true` entfernt und ignoriert; `"unignore":true`), `BleBridge.Scan` (`{"duration":8}`).
+`"delete":true,"ignore":true` entfernt und ignoriert; `"unignore":true`), `BleBridge.Scan` (`{"duration":8}`),
+`BleBridge.SetPresence` (`{"addr":[],"uuid":[],"name":[],"min_ms":10000}`), `BleBridge.PresenceScan` (`{"duration":60}`).
 
 Formate nach [bthome.io](https://bthome.io) und der Shelly-BLE-Dokumentation (Herstellerdaten 0x0BA9,
 Modell-IDs); Bluetooth über [h2zero/NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) (Apache-2.0).
