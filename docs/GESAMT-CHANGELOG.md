@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 29. Dezember 2026 · 405 Einträge · 38 Tage (20. November 2026 bis 29. Dezember 2026)
+Stand: 29. Dezember 2026 · 406 Einträge · 38 Tage (20. November 2026 bis 29. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 29. Dezember 2026 · 405 Einträge · 38 Tage (20. November 2026 bis 29. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.137.0 | 29. Dezember 2026 |
+| Pagurus Cloud | 1.138.0 | 29. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3468,3 +3468,12 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 
 - Anwesenheit: Die **Bluetooth-Brücke** (ESP32, `pagurus-ble-esp32`) lässt sich als Bluetooth-Empfänger wählen, wie ein
   Shelly Gen2+. Sie meldet Anhänger, iBeacons und Schlüsselfinder und macht bei „Suchen“ mit. Braucht RiffOS 1.40.2.
+
+#### Pagurus Cloud 1.138.0 (BETA)
+
+- Neues Plugin **Telefon (Anrufbeantworter)** mit Asterisk: Die Cloud meldet sich mit einem SIP-Konto direkt beim Anbieter an
+  (Vorlagen für voip2gsm, Telekom, 1&1, Vodafone, sipgate, easybell, FRITZ!Box), spielt die Ansage und nimmt auf.
+- Neuer Bereich **Telefon** mit Anrufliste, Aufnahmen zum Anhören und dem Text dazu (Plugin Sprachsteuerung).
+- Neue Meldungen „Anrufbeantworter“ und „Verpasster Anruf“. Telegram und E-Mail bekommen die Aufnahme mit.
+- Einstellbar: Annehmen nach x Sekunden, Zeitraum mit sofortiger Annahme, unterdrückte Nummern, Verhalten je Rufnummer,
+  Ansage als gesprochener Text oder eigene Tondatei.
