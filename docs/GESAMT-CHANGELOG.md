@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 28. Dezember 2026 · 401 Einträge · 37 Tage (20. November 2026 bis 28. Dezember 2026)
+Stand: 29. Dezember 2026 · 403 Einträge · 38 Tage (20. November 2026 bis 29. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 28. Dezember 2026 · 401 Einträge · 37 Tage (20. November 2026 bis 28. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.135.0 | 28. Dezember 2026 |
+| Pagurus Cloud | 1.136.0 | 29. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3444,3 +3444,15 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 
 - **WebSDR Twente:** Die App stellt den größeren Tonpuffer der Seite ein (0,5 statt 0,125 s). Mit dem kleinen konnte der Ton,
   vor allem über Bluetooth, zurückspringen und sich wie Echo anhören.
+
+### 29. Dezember 2026
+
+#### Pagurus Cloud 1.136.0 (BETA)
+
+- Das Plugin RiffStream heißt jetzt **RiffTV** (Multimedia → RiffTV). Videos direkt im Hauptordner laufen auf dem Sender
+  „RiffTV“. Videoordner, Reihenfolge und Einstellungen bleiben, in der `.env` heißt es weiter `RIFFSTREAM`.
+
+#### RiffTV 1.1.0 (BETA)
+
+- **RiffStream heißt jetzt RiffTV:** neuer Name und neues Banner auf dem Fernseher. Die App aktualisiert sich über die
+  vorhandene, Anmeldung und Einstellungen bleiben.
