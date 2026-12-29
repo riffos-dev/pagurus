@@ -6,7 +6,7 @@
 # Der Dienst meldet sich direkt beim Telefonanbieter an (oder an einer FRITZ!Box als IP-Telefon),
 # Zugang: Cloud → Einstellungen → Telefon.
 # Host-Netz: der Ton (RTP) kommt vom Anbieter auf wechselnden Ports, das geht nicht durch die Docker-Bridge.
-# Ports: SIP UDP 5062, Ton UDP 16400–16440. Am Internet-Router nichts freigeben:
+# Ports: SIP UDP 5062, Ton UDP 16400–16600. Am Internet-Router nichts freigeben:
 # die Verbindung geht von hier aus, Pakete von fremden Adressen verwirft der Dienst.
 # Daten (Aufnahmen, Ansagen): data/telefon/
 services:

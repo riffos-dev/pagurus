@@ -36,7 +36,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-VER = "1.1.0"
+VER = "1.2.0"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CFG_F, STATE_F = DATA / "config.json", DATA / "state.json"
 CALLS, AUDIO, ANSAGE, REC = DATA / "calls", DATA / "audio", DATA / "ansage", DATA / "rec"
@@ -60,8 +60,9 @@ LOG = []
 _lock = threading.RLock()
 _active = {}                                         # Anruf-ID -> Anruf
 _reg = {}                                            # Leitung -> {"ok", "txt", "since"}
+_phones = {}                                         # Nebenstelle -> [Adressen angemeldeter Geraete]
 CFG = {"lines": [], "rules": []}
-_ast = {"proc": None, "lines": [], "hash": "", "since": 0, "err": ""}
+_ast = {"proc": None, "lines": [], "phones": [], "hash": "", "since": 0, "err": ""}
 
 
 def log(msg):
@@ -85,6 +86,39 @@ def norm(n):
     if n.startswith("+"):
         n = "00" + n[1:]
     return "0" + n[4:] if n.startswith("0049") else n
+
+
+EXT_RE = re.compile(r"^[1-9]\d{1,3}$")
+EMERGENCY = ("110", "112")
+
+
+def may_dial(n, level):
+    """Darf ein Telefon diese Nummer waehlen? Notruf immer. de: Deutschland ohne teure Sondernummern."""
+    n = norm(n)
+    if n in EMERGENCY or level == "alles":
+        return True
+    if level != "de" or not n.isdigit():
+        return False
+    return not n.startswith(("00", "010", "0118", "0137", "0138", "0180", "0190", "0900", "118"))
+
+
+def out_number(n, area=""):
+    """Gewaehlte Nummer fuer den Anbieter: + wird 00, Ortsnummern bekommen die Vorwahl der Leitung"""
+    n = re.sub(r"[^\d+*#]", "", str(n or ""))
+    if n.startswith("+"):
+        n = "00" + n[1:]
+    if area and n[:1] in "123456789" and not n.startswith("11"):
+        n = area + n
+    return n
+
+
+def own_numbers(cfg, line, called=()):
+    """Eigene Rufnummern der Leitung, die angerufen wurden. Ist es nicht zu erkennen: alle der Leitung."""
+    ns = [x for x in cfg.get("numbers") or [] if x.get("line") == line["id"]]
+    want = {norm(c) for c in called if c}
+    hit = [x for x in ns if any(w and (norm(x["num"]) == w or len(w) >= 7 and norm(x["num"]).endswith(w.lstrip("0")[-8:]))
+                                for w in want)]
+    return hit or ns
 
 
 def in_time(frm, to, now=None):
@@ -117,7 +151,8 @@ res_pjsip_authenticator_digest res_pjsip_outbound_authenticator_digest res_pjsip
 res_pjsip_endpoint_identifier_ip res_pjsip_nat res_pjsip_dtmf_info res_pjsip_empty_info res_pjsip_rfc3326
 res_speech res_pjsip_diversion res_pjsip_pubsub chan_pjsip bridge_simple bridge_builtin_features
 codec_alaw codec_ulaw codec_g722 codec_resample format_wav format_pcm format_sln pbx_config res_agi
-app_playback func_callerid func_channel res_security_log""".split()
+app_playback func_callerid func_channel res_security_log app_dial app_stack bridge_native_rtp bridge_softmix
+res_pjsip_registrar res_pjsip_endpoint_identifier_user res_pjsip_header_funcs res_pjsip_refer""".split()
 
 
 def dns_srv(name, timeout=3.0):
@@ -213,13 +248,29 @@ def clean(v):
     return re.sub(r"[\x00-\x1f]", "", str(v or "")).replace(";", "\\;")
 
 
-def pjsip_conf(lines):
+def pjsip_phones(phones):
+    out = []
+    for p in phones:
+        e = p["ext"]
+        nm = re.sub(r"[\x00-\x1f\"\\\\<>;]", "", str(p.get("name") or e))[:40]
+        out += [f"[{e}-auth]", "type=auth", "auth_type=userpass", f"username={e}", f"password={clean(p['password'])}", "",
+                f"[{e}]", "type=endpoint", "transport=udp", "context=tel", "disallow=all", "allow=g722,alaw,ulaw",
+                "direct_media=no", "rtp_symmetric=yes", "force_rport=yes", "rewrite_contact=yes", "dtmf_mode=auto",
+                "identify_by=auth_username,username", "rtp_timeout=60", "rtp_timeout_hold=1800", "allow_subscribe=no",
+                "allow_transfer=yes", f"auth={e}-auth", f"aors={e}", f'callerid="{nm}" <{e}>', "",
+                f"[{e}]", "type=aor", "max_contacts=4", "remove_existing=yes", "remove_unavailable=yes",
+                "default_expiration=300", "minimum_expiration=60", "maximum_expiration=3600", "qualify_frequency=60", ""]
+    return out
+
+
+def pjsip_conf(lines, phones=()):
     out = ["; von pagurus_telefon.py erzeugt", "[global]", "type=global", "user_agent=RiffOS Telefon",
-           "endpoint_identifier_order=line,ip", "", "[system]", "type=system", "timer_t1=500", "",
+           "endpoint_identifier_order=line,ip,auth_username,username", "", "[system]", "type=system", "timer_t1=500", "",
            "[udp]", "type=transport", "protocol=udp", f"bind=0.0.0.0:{SIP_PORT}", ""]
     ips = sorted({i for ln in lines for i in ln["ips"]})
-    if ips:
-        out += ["[nur-registrar]", "type=acl", "deny=0.0.0.0/0.0.0.0"] + [f"permit={i}/255.255.255.255" for i in ips] + [""]
+    if ips or phones:
+        out += ["[nur-registrar]", "type=acl", "deny=0.0.0.0/0.0.0.0"] + [f"permit={i}/255.255.255.255" for i in ips] + \
+            (["permit=10.0.0.0/8", "permit=172.16.0.0/12", "permit=192.168.0.0/16"] if phones else []) + [""]      # Telefone: nur aus dem Heimnetz
     seen = set()
     for ln in lines:
         i, ip, port = ln["id"], ln["ip"], ln["port"]
@@ -237,30 +288,35 @@ def pjsip_conf(lines):
                 f"[{i}]", "type=endpoint", "transport=udp", "context=ab", "disallow=all", "allow=g722,alaw,ulaw",
                 "direct_media=no", "rtp_symmetric=yes", "force_rport=yes", "rewrite_contact=yes",
                 "trust_id_inbound=yes", "dtmf_mode=auto", "rtp_timeout=30", "allow_subscribe=no",
-                f"outbound_auth={i}-auth", f"aors={i}", "", f"[{i}]", "type=aor", "max_contacts=0", f"contact=sip:{ip}:{port}",
+                f"outbound_auth={i}-auth", f"aors={i}", f"from_user={clean(ln['user'])}", f"from_domain={ln['host'].split(':')[0]}",
+                f"outbound_proxy=sip:{ip}:{port}\\;lr", "", f"[{i}]", "type=aor", "max_contacts=0", f"contact=sip:{ip}:{port}",
                 f"qualify_frequency={keep}", "authenticate_qualify=yes", ""]
         new = [x for x in ln["ips"] if x not in seen]   # ohne „line“-Kennung: Absenderadresse, Leitung = gewaehlter Benutzer
         if new:
             seen.update(new)
             out += [f"[{i}-ip]", "type=identify", f"endpoint={i}"] + [f"match={x}" for x in new] + [""]
-    return "\n".join(out) + "\n"
+    return "\n".join(out + pjsip_phones(phones)) + "\n"
 
 
-def write_conf(lines):
+def write_conf(lines, phones=()):
     ETC.mkdir(parents=True, exist_ok=True)
     f = {
         "asterisk.conf": "[directories]\nastetcdir => /etc/asterisk\nastmoddir => /usr/lib/asterisk/modules\n"
                          "astvarlibdir => /var/lib/asterisk\nastdbdir => /var/lib/asterisk\n"
                          "astdatadir => /var/lib/asterisk\nastspooldir => /var/spool/asterisk\n"
                          "astrundir => /var/run/asterisk\nastlogdir => /var/log/asterisk\n\n"
-                         "[options]\nverbose = 2\nmaxcalls = 10\nlive_dangerously = no\n",
+                         "[options]\nverbose = 2\nmaxcalls = 40\nlive_dangerously = no\n",
         "modules.conf": "[modules]\nautoload=no\n" + "".join(f"load = {m}.so\n" for m in MODULES),
         "logger.conf": "[general]\ndateformat=%F %T\n[logfiles]\nmessages => notice,warning,error\n",
-        "rtp.conf": f"[general]\nrtpstart={RTP_PORT}\nrtpend={RTP_PORT + 40}\nstrictrtp=yes\n",
+        "rtp.conf": f"[general]\nrtpstart={RTP_PORT}\nrtpend={RTP_PORT + 200}\nstrictrtp=yes\n",
         "extensions.conf": "[general]\nstatic=yes\nwriteprotect=yes\n\n[default]\n\n[ab]\n"
                            "exten => _[+a-zA-Z0-9].,1,Set(EAGI_AUDIO_FORMAT=slin16)\n same => n,EAGI(/app/bruecke.py)\n same => n,Hangup()\n"
-                           "exten => s,1,Set(EAGI_AUDIO_FORMAT=slin16)\n same => n,EAGI(/app/bruecke.py)\n same => n,Hangup()\n",
-        "pjsip.conf": pjsip_conf(lines),
+                           "exten => s,1,Set(EAGI_AUDIO_FORMAT=slin16)\n same => n,EAGI(/app/bruecke.py)\n same => n,Hangup()\n"
+                           # Telefone: Wohin und ob ueberhaupt, entscheidet run_out
+                           "\n[tel]\nexten => _[+*#0-9]!,1,EAGI(/app/bruecke.py)\n same => n,Hangup()\n"
+                           "\n[absender]\nexten => s,1,Set(PJSIP_HEADER(add,P-Preferred-Identity)=<sip:${ARG1}@${ARG2}>)\n"
+                           " same => n,Return()\n",
+        "pjsip.conf": pjsip_conf(lines, phones),
     }
     for n, t in f.items():
         (ETC / n).write_text(t)
@@ -342,9 +398,11 @@ def apply():
         return                                         # Namen nur einmal je Minute neu aufloesen
     _miss.update(t=time.time(), rev=CFG.get("rev"))
     lines = usable_lines(CFG)
-    h = hashlib.sha256(json.dumps([[ln.get(k) for k in ("id", "host", "ip", "port", "user", "auth", "password", "keep")] for ln in lines])
+    phones = [p for p in CFG.get("phones") or [] if EXT_RE.match(str(p.get("ext"))) and p.get("password") and p.get("on", True)]
+    h = hashlib.sha256(json.dumps([[ln.get(k) for k in ("id", "host", "ip", "port", "user", "auth", "password", "keep")] for ln in lines]
+                                  + [[p.get(k) for k in ("ext", "name", "password")] for p in phones])
                        .encode()).hexdigest()
-    if h == _ast["hash"] and (running() or not lines):
+    if h == _ast["hash"] and (running() or not lines and not phones):
         return
     if _active:
         _miss["t"] = 0                                 # laufenden Anruf nicht abwuergen, gleich noch einmal
@@ -356,9 +414,9 @@ def apply():
     stop_asterisk()
     for k in [k for k in _reg if k not in {ln["id"] for ln in lines} and _reg[k].get("txt") == "angemeldet"]:
         _reg.pop(k)
-    _ast.update(hash=h, lines=lines)
-    if lines:
-        write_conf(lines)
+    _ast.update(hash=h, lines=lines, phones=phones)
+    if lines or phones:
+        write_conf(lines, phones)
         for ln in lines:
             _reg[ln["id"]] = {"ok": None, "txt": "meldet sich an …", "since": time.time()}
         start_asterisk()
@@ -393,9 +451,24 @@ def reg_reason(user):
 _retry = {}
 
 
+def poll_phones():
+    now = {}
+    if running() and _ast["phones"]:
+        for m in re.finditer(r"^\s*Contact:\s+(\d+)/sips?:(?:[^@\s]*@)?([\d.]+)\S*\s+\S+\s+(\w+)", cli("pjsip show contacts"), re.M):
+            if m.group(3) not in ("Unavail", "Removed"):
+                now.setdefault(m.group(1), []).append(m.group(2))
+    for p in _ast["phones"]:
+        e = p["ext"]
+        if (e in now) != (e in _phones):
+            log(f"Telefon {e} {p.get('name') or ''}: " + (f"angemeldet ({', '.join(now[e])})" if e in now else "abgemeldet"))
+    _phones.clear()
+    _phones.update(now)
+
+
 def poll_reg():
     if not running():
         return
+    poll_phones()
     txt = cli("pjsip show registrations")
     for ln in _ast["lines"]:
         i = ln["id"]
@@ -421,8 +494,8 @@ def poll_reg():
 
 def write_state():
     with _lock:
-        d = {"ver": VER, "ts": time.time(), "asterisk": running(), "sip_port": SIP_PORT, "lines": dict(_reg),
-             "active": [{k: c[k] for k in ("id", "ts", "line", "num", "name", "state")} for c in _active.values()],
+        d = {"ver": VER, "ts": time.time(), "asterisk": running(), "sip_port": SIP_PORT, "lines": dict(_reg), "phones": dict(_phones),
+             "active": [{k: c[k] for k in ("id", "ts", "line", "num", "name", "state", "dir", "by")} for c in _active.values()],
              "log": LOG[-100:]}
     write_json(STATE_F, d)
 
@@ -525,6 +598,31 @@ class Agi:
             return x.strip("()") if r == "1" else ""
         except Hangup:
             return ""
+
+    def full(self, expr):
+        """Ausdruck auswerten, z. B. ${PJSIP_HEADER(read,To)}"""
+        try:
+            r, x = self.cmd(f'GET FULL VARIABLE "{expr}"', dead=True)
+            return x[1:-1] if r == "1" else ""
+        except Hangup:
+            return ""
+
+    def setvar(self, name, v):
+        self.cmd(f'SET VARIABLE {name} "' + re.sub(r'[\x00-\x1f"\\]', "", str(v)) + '"')
+
+    def dial(self, target, secs, opts=""):
+        """Waehlen und verbinden. -> (DIALSTATUS, Sekunden Gespraech, wer abgenommen hat)"""
+        target = re.sub(r'[\x00-\x20",\\]', "", target)
+        try:
+            self.cmd(f'EXEC Dial "{target},{int(secs)},{opts}"')
+        finally:
+            st = self.var("DIALSTATUS")
+            m = re.match(r"PJSIP/([a-z0-9]+)-", self.var("DIALEDPEERNAME"))
+            sec = self.var("ANSWEREDTIME")
+            self.last = (st, int(sec) if sec.isdigit() else 0, m.group(1) if m else "")
+        return self.last
+
+    last = ("", 0, "")
 
     def up(self):
         """Ist der Anrufer noch da?"""
@@ -801,7 +899,95 @@ def join(parts, dst):
     return out
 
 
+def phone_target(a, exts):
+    """Dial-Ziel fuer alle angemeldeten Geraete dieser Nebenstellen"""
+    have = {p["ext"] for p in _ast["phones"]}
+    out = [a.full("${PJSIP_DIAL_CONTACTS(%s)}" % e) for e in dict.fromkeys(exts) if e in have]
+    return "&".join(x for x in out if x and "," not in x)
+
+
+def ring_phones(a, c, line, ns, secs):
+    """Telefone klingeln lassen. True = Gespraech gefuehrt; sonst geht es mit dem Anrufbeantworter weiter."""
+    # Leitung ohne eingetragene Rufnummer: alle Telefone
+    exts = [e for x in ns for e in x.get("ring") or []] if ns else [p["ext"] for p in _ast["phones"]]
+    t = phone_target(a, exts)
+    if not t:
+        return False
+    rn = next((r["name"] for r in CFG.get("rules") or [] if c["num"] and norm(r.get("num")) == norm(c["num"]) and r.get("name")), "")
+    who = rn or c["name"] or c["num"] or "Unbekannt"
+    if len(CFG.get("numbers") or []) > 1 and len(ns) == 1 and ns[0].get("name"):
+        who = f"{ns[0]['name']}: {who}"
+    a.setvar("CALLERID(name)", who[:60])
+    try:
+        st, sec, by = a.dial(t, secs, "g")
+    except Hangup:
+        st, sec, by = a.last
+        if st == "ANSWER":
+            c.update(result="angenommen", by=by, dur=sec)
+        raise
+    if st == "ANSWER":
+        c.update(result="angenommen", by=by, dur=sec)
+        return True
+    return st == "BUSY" and None                    # None = abgewiesen oder besetzt: nicht weiter klingeln lassen
+
+
+def run_out(a):
+    """Ein Telefon waehlt: Nebenstelle oder nach draussen."""
+    m = re.match(r"PJSIP/(\d+)-", a.env.get("agi_channel", ""))
+    me = next((p for p in _ast["phones"] if m and p["ext"] == m.group(1)), None)
+    want = re.sub(r"[^\d+*#]", "", a.env.get("agi_extension", ""))[:32]
+    if not me and not any(p["ext"] == want for p in _ast["phones"]):      # weiterverbundener Anrufer: nur zu Nebenstellen
+        return
+    me = next((p for p in CFG.get("phones") or [] if me and p["ext"] == me["ext"]), me or {"ext": ""})      # Rechte: aktueller Stand
+    if any(p["ext"] == want for p in _ast["phones"]):
+        t = phone_target(a, [want]) if want != me["ext"] else ""
+        st = a.dial(t, 60)[0] if t else ""
+        if st != "ANSWER":
+            a.cmd("EXEC Hangup " + ("17" if st == "BUSY" else "19" if st == "NOANSWER" else "20"))
+        return
+    if len(want) < 3:                                # vertippte Nebenstelle nicht als Ortsnummer waehlen
+        a.cmd("EXEC Hangup 1")
+        return
+    ns = CFG.get("numbers") or []
+    n = next((x for x in ns if x["id"] == me.get("out")), None) or (ns[0] if ns else {})
+    line = next((x for x in _ast["lines"] if x["id"] == n.get("line")), None) or (_ast["lines"][0] if _ast["lines"] and not n else None)
+    num = out_number(want, (next((x.get("area") for x in CFG.get("lines") or [] if line and x["id"] == line["id"]), "") or ""))
+    c = {"id": time.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3), "ts": time.time(), "line": line["id"] if line else "",
+         "num": num, "name": "", "state": "wählt", "result": "unerreicht", "secs": 0, "audio": False, "dir": "out", "by": me["ext"], "dur": 0}
+    try:
+        if not may_dial(num, me.get("level", "de")):
+            c["result"] = "gesperrt"
+            log(f"Telefon {me['ext']} darf {num} nicht wählen")
+            a.cmd("EXEC Hangup 21")
+            return
+        if not line or not (_reg.get(line["id"]) or {}).get("ok"):
+            log(f"Telefon {me['ext']}: keine angemeldete Leitung für {num}")
+            a.cmd("EXEC Hangup 38")
+            return
+        with _lock:
+            _active[c["id"]] = c
+        log(f"Telefon {me['ext']} ruft {num} an")
+        host = line["host"].split(":")[0]
+        own = norm(n.get("num")) if sum(x["line"] == line["id"] for x in ns) > 1 else ""      # mehrere Nummern je Konto
+        st, _, _ = a.dial(f"PJSIP/{line['id']}/sip:{num.replace('#', '%23')}@{host}", 120,
+                          f"b(absender^s^1({own}^{host}))" if own.isdigit() else "")
+        if st != "ANSWER":
+            a.cmd("EXEC Hangup " + ("17" if st == "BUSY" else "19" if st == "NOANSWER" else "38"))
+    except Hangup:
+        pass
+    finally:
+        st, sec, _ = a.last
+        if c["result"] != "gesperrt":
+            c.update(result={"ANSWER": "verbunden", "BUSY": "besetzt"}.get(st, "unerreicht"), dur=sec)
+        c["end"] = time.time()
+        with _lock:
+            _active.pop(c["id"], None)
+        write_json(CALLS / f"{c['id']}.json", {k: v for k, v in c.items() if k != "state"})
+
+
 def run_call(a):
+    if a.env.get("agi_context") == "tel":
+        return run_out(a)
     lid = a.env.get("agi_extension", "")
     lines = [x for x in CFG.get("lines") or [] if ID_RE.match(str(x.get("id") or ""))]
     chan = re.match(r"PJSIP/([a-z0-9]+)-", a.env.get("agi_channel", ""))
@@ -816,7 +1002,7 @@ def run_call(a):
     name = "" if name.lower() in ("unknown", "anonymous", "") or norm(name) == norm(num) != "" else \
         re.sub(r"[\x00-\x1f]", "", name)[:60]
     c = {"id": time.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3), "ts": time.time(), "line": line["id"],
-         "num": num, "name": name, "state": "klingelt", "result": "verpasst", "secs": 0, "audio": False}
+         "num": num, "name": name, "state": "klingelt", "result": "verpasst", "secs": 0, "audio": False, "dir": "in", "by": "", "dur": 0}
     with _lock:
         _active[c["id"]] = c
     who = name or num or "unbekannt"
@@ -826,10 +1012,25 @@ def run_call(a):
     parts = []
     try:
         after = decide(line, num, CFG.get("rules") or [])
+        # angerufene Nummer: je nach Anbieter in der Anfrage selbst, in To oder in P-Called-Party-ID
+        ns = own_numbers(CFG, line, [lid] + [x for h in ("To", "P-Called-Party-ID")
+                                             for x in re.findall(r"sips?:([^@;>]+)@", a.full("${PJSIP_HEADER(read,%s)}" % h))[:1]])
+        if ns and not any(x.get("ab", True) for x in ns):
+            after = None                             # fuer diese Rufnummer kein Anrufbeantworter
         tk = line.get("talk") or {}
         ast = Assistant(line, c) if after is not None and tk.get("on") and tk.get("mode") == "ki" and CFG.get("ki_key") else None
         a.cmd("EXEC Ringing")
-        a.wait(600 if after is None else after)
+        t0, busy = time.time(), False
+        if after != 0:
+            r = ring_phones(a, c, line, ns, 120 if after is None else after)
+            if r:
+                return
+            busy = r is None
+        if after is None and busy:
+            a.cmd("EXEC Hangup 17")
+            return
+        if not busy:
+            a.wait(max(0, (600 if after is None else after) - (time.time() - t0)))
         if after is None:
             return
         a.up()
@@ -949,7 +1150,7 @@ def prepare():
 def main():
     prepare()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    log(f"Telefondienst {VER} – SIP-Port {SIP_PORT}, Ton {RTP_PORT}–{RTP_PORT + 40}")
+    log(f"Telefondienst {VER} – SIP-Port {SIP_PORT}, Ton {RTP_PORT}–{RTP_PORT + 200}")
     threading.Thread(target=agi_server, daemon=True).start()
     n = 0
     try:
