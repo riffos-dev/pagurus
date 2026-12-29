@@ -8,8 +8,13 @@ Ansage und nimmt auf. Diese Seite haelt Leitungen und Regeln (Setting telefon), 
 data/telefon/state.json und uebernimmt beendete Anrufe aus data/telefon/calls/ in die Tabelle calls.
 
 Text: Aufnahmen gehen an den Sprachdienst (Plugin Sprachsteuerung, Whisper, lokal). Fehlt er, gibt es nur die Aufnahme.
+Gespraech (talk je Leitung): statt der Ansage stellt eine kuenstliche Stimme (Piper) nacheinander Fragen. Die Tondateien
+entstehen beim Speichern (ansage/t<Pruefsumme>.wav), waehrend des Anrufs braucht der Dienst weder Cloud noch Sprachdienst.
+Die Antworten liegen in einer Aufnahme, answers haelt Beschriftung und Zeitbereich; jede wird einzeln zu Text.
+
 Meldungen: „voicemail“ (neue Nachricht mit Text, Aufnahme an Telegram/E-Mail) und „call“ (verpasster Anruf, wahlweise).
 """
+import hashlib
 import io
 import json
 import os
@@ -22,9 +27,10 @@ import urllib.parse
 import wave
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 
 import core
+import telefon_ki as ki
 import voice
 from core import DATA, alert, q, set_setting, setting
 
@@ -41,7 +47,8 @@ CID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$")
 ACTS = {"normal": "normal", "sofort": "sofort annehmen", "nie": "nie annehmen"}
 RESULT = {"nachricht": "Nachricht", "aufgelegt": "ohne Nachricht aufgelegt", "verpasst": "nicht angenommen",
           "angenommen": "am Telefon angenommen"}
-DEFAULTS = {"lines": [], "rules": [], "missed": False, "send_audio": True, "keep_days": 90, "stt": True}
+DEFAULTS = {"lines": [], "rules": [], "missed": False, "send_audio": True, "keep_days": 90, "stt": True, "ki": {}}
+KEY_PATHS = ("/api/telefon/ki",)                      # nur mit dem Schluessel aus config.json, ohne Anmeldung
 PROVIDERS = [      # Registrar; Benutzername und Kennwort hat der Anbieter vergeben. keep: Verbindung offen halten alle … s
     {"id": "voip2gsm", "name": "voip2gsm", "host": "", "user": "SIP-ID komplett, mit .01 am Ende", "keep": 0,
      "host_ph": "v.vsip.eu (STARTER) oder a.vsip.eu … i.vsip.eu",
@@ -60,6 +67,18 @@ PROVIDERS = [      # Registrar; Benutzername und Kennwort hat der Anbieter verge
      "hint": "In der FRITZ!Box anlegen: Telefonie → Telefoniegeräte → Neues Gerät → Telefon → LAN/WLAN (IP-Telefon)."},
     {"id": "andere", "name": "anderer Anbieter", "host": "", "user": "Benutzername oder Rufnummer", "hint": ""},
 ]
+TALK = {"on": False, "mode": "ki", "owner": "", "info": "", "ki_pause": 1, "ki_max": 5, "wait_t": "Einen Moment bitte.",
+        "hi": "Guten Tag, hier ist der Telefonassistent. Im Moment kann niemand ans Telefon kommen. Das Gespräch wird "
+              "aufgezeichnet. Wer ist denn da, und worum geht es?",
+        "greet": "Guten Tag, hier spricht der Telefonassistent. Im Moment ist niemand erreichbar. "
+        "Ich stelle Ihnen ein paar kurze Fragen, zeichne die Antworten auf und gebe sie weiter.",
+        "qs": [{"label": "Name", "text": "Wie ist Ihr Name?", "max_s": 20, "anon": False},
+               {"label": "Anliegen", "text": "Worum geht es?", "max_s": 90, "anon": False},
+               {"label": "Rückrufnummer", "text": "Unter welcher Nummer sind Sie erreichbar?", "max_s": 30, "anon": True},
+               {"label": "Erreichbar", "text": "Wann passt Ihnen ein Rückruf am besten?", "max_s": 30, "anon": False}],
+        "again": "Ich habe Sie leider nicht gehört.", "bye": "Vielen Dank, ich gebe alles weiter. Auf Wiederhören.",
+        "pause": 2, "wait": 6, "repeat": True, "beep": False}
+TALK_TXT = ("greet", "again", "bye", "hi", "wait_t")
 LINE = {"provider": "andere", "auth": "", "proxy": "", "keep": 30, "on": True, "delay": 20, "record": True, "max_s": 180, "silence": 8, "min_s": 2, "anon_fast": False,
         "night": {"on": False, "from": "22:00", "to": "07:00"}, "text": ""}
 WAV_MAX = 16000 * 2 * 120 + 4096
@@ -79,7 +98,9 @@ def _on():
 # ======================= Einstellungen =======================
 def cfg():
     c = {**DEFAULTS, **(setting("telefon", {}) or {})}
-    c["lines"] = [{**LINE, **ln, "night": {**LINE["night"], **(ln.get("night") or {})}} for ln in c["lines"]]
+    c["ki"] = {**ki.DEFAULTS, **(c["ki"] or {})}
+    c["lines"] = [{**LINE, **ln, "night": {**LINE["night"], **(ln.get("night") or {})},
+                   "talk": {**json.loads(json.dumps(TALK)), **(ln.get("talk") or {})}} for ln in c["lines"]]
     return c
 
 
@@ -89,10 +110,34 @@ def save(c):
         write_config(c)
 
 
+def tfile(text):
+    return "t" + hashlib.sha1(text.encode()).hexdigest()[:16]
+
+
+def talk_texts(t):
+    return [x for x in [t[k] for k in TALK_TXT] + [x["text"] for x in t["qs"]] if x]
+
+
+def talk_out(t):
+    """Fassung fuer den Dienst: Dateinamen statt Texte"""
+    if not t["on"]:
+        return {"on": False}
+    return {**{k: v for k, v in t.items() if k not in ("info", "owner")}, "hi_text": t["hi"], "bye_text": t["bye"],
+            **{k: tfile(t[k]) if t[k] else "" for k in TALK_TXT}, "qs": [{**x, "file": tfile(x["text"])} for x in t["qs"]]}
+
+
+def talk_clean():
+    keep = {tfile(x) for ln in cfg()["lines"] for x in talk_texts(ln["talk"])}
+    for f in ANSAGE.glob("t*.wav"):
+        if re.match(r"^t[0-9a-f]{16}$", f.stem) and f.stem not in keep:
+            f.unlink(missing_ok=True)
+
+
 def write_config(c=None):
     c = c or cfg()
-    out = {"rev": int(time.time() * 1000), "rules": c["rules"],
-           "lines": [{k: v for k, v in ln.items() if k != "text"} for ln in c["lines"]]}
+    ok = ki.ready(c["ki"])
+    out = {"rev": int(time.time() * 1000), "rules": c["rules"], "ki_key": c["ki"].get("own", "") if ok else "",
+           "lines": [{**{k: v for k, v in ln.items() if k != "text"}, "talk": talk_out(ln["talk"])} for ln in c["lines"]]}
     try:
         DIR.mkdir(parents=True, exist_ok=True)
         tmp = CFG_F.with_suffix(".tmp")
@@ -118,6 +163,8 @@ def alive(st):
 def init_db():
     q("CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY, ts REAL, line TEXT, num TEXT, name TEXT, result TEXT, "
       "secs REAL, audio INTEGER DEFAULT 0, text TEXT, stt TEXT DEFAULT '', seen INTEGER DEFAULT 0)")
+    if "answers" not in {r["name"] for r in q("PRAGMA table_info(calls)")}:
+        q("ALTER TABLE calls ADD COLUMN answers TEXT DEFAULT ''")
     q("CREATE INDEX IF NOT EXISTS calls_ts ON calls(ts)")
 
 
@@ -143,10 +190,15 @@ def _ingest(f):
         raise ValueError("ungültiger Eintrag")
     c = cfg()
     audio = bool(d.get("audio"))
+    ans = [{"label": _txt(x.get("label"), 40), "q": _txt(x.get("q"), 300), "from": float(x["from"]), "to": float(x["to"]),
+            "r": "k" if x.get("r") == "k" else "a", "text": _txt(x.get("text"), 1200)}
+           for x in (d.get("answers") or [])[:120]]
     stt = "wartet" if audio and c["stt"] and voice.ENABLED else ""
-    q("INSERT OR IGNORE INTO calls(id, ts, line, num, name, result, secs, audio, stt, seen) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    q("INSERT OR IGNORE INTO calls(id, ts, line, num, name, result, secs, audio, stt, seen, answers) "
+      "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
       (cid, float(d["ts"]), str(d.get("line") or ""), str(d.get("num") or "")[:32], str(d.get("name") or "")[:60],
-       d["result"], float(d.get("secs") or 0), int(audio), stt, 0 if audio else 1))
+       d["result"], float(d.get("secs") or 0), int(audio), stt, 0 if audio else 1,
+       json.dumps(ans, ensure_ascii=False) if ans else ""))
     f.unlink()
     if audio:
         _sttq.put((cid, True))
@@ -155,15 +207,65 @@ def _ingest(f):
         alert("telefon", "call", t, push=bool(c["missed"]), title="Verpasster Anruf")
 
 
-def transcribe(cid):
+def _answers(r):
+    try:
+        return json.loads(r["answers"] or "[]")
+    except ValueError:
+        return []
+
+
+def _cut(f, a, b):
+    """Zeitbereich einer Aufnahme als eigene WAV"""
+    out = io.BytesIO()
+    with wave.open(str(f)) as w, wave.open(out, "wb") as o:
+        o.setparams(w.getparams())
+        rate = w.getframerate()
+        w.setpos(min(w.getnframes(), int(a * rate)))
+        o.writeframes(w.readframes(max(0, int((b - a) * rate))))
+    return out.getvalue()
+
+
+def _stt(wav, prompt):
+    r = json.loads(voice._post(f"/stt?long=1&prompt={urllib.parse.quote(prompt[:600])}", wav, "audio/wav", 600))
+    return str(r.get("text") or "").strip()
+
+
+def _talked(cid, ans, names, c, redo):
+    """Gespraech zu Text: fehlende Teile erkennen, freie Gespraeche vom Sprachmodell zusammenfassen lassen"""
+    f = AUDIO / f"{cid}.wav"
+    for x in ans:
+        if x.get("r") != "k" and (redo or not x.get("text")):
+            x["text"] = _stt(_cut(f, x["from"], x["to"]), x["q"] + names)
+    q("UPDATE calls SET answers=? WHERE id=?", (json.dumps(ans, ensure_ascii=False), cid))
+    said = [x for x in ans if x.get("r") != "k" and x["text"]]
+    if not said:
+        return ""
+    if any(x.get("r") == "k" for x in ans) and ki.ready(c["ki"]):
+        try:
+            s = ki.summary(c["ki"], [x if x.get("r") == "k" or not x["q"] else {**x, "text": f"{x['q']} {x['text']}"}
+                                     for x in ans if x["text"]])
+            rows = [("Dringend", "ja" if s["dringend"] else ""), ("Name", s["name"]), ("Anliegen", s["anliegen"]),
+                    ("Rückruf", s["rueckruf"])]
+            if s["anliegen"] or s["name"]:
+                return "\n".join(f"{a}: {b}" for a, b in rows if b)
+        except (RuntimeError, OSError, ValueError, KeyError, TypeError) as e:
+            print("Telefon: Zusammenfassung:", e, flush=True)
+    return "\n".join((f"{x['label'] or x['q']}: " if x["label"] or x["q"] else "") + (x["text"] or "nicht verstanden")
+                     for x in ans if x.get("r") != "k" and (x["text"] or x["q"]))
+
+
+def transcribe(cid, redo=False):
     """Aufnahme -> Text (Sprachdienst). Liefert den Text, bei Fehler None; Ergebnis steht in der Tabelle."""
     f = AUDIO / f"{cid}.wav"
     try:
         c = cfg()
         names = ", ".join(r["name"] for r in c["rules"] if r.get("name"))
-        prompt = "Nachricht auf dem Anrufbeantworter." + (f" Namen: {names}." if names else "")
-        r = json.loads(voice._post(f"/stt?long=1&prompt={urllib.parse.quote(prompt[:600])}", f.read_bytes(), "audio/wav", 600))
-        text = str(r.get("text") or "").strip()
+        names = f" Namen: {names}." if names else ""
+        ans = _answers(q("SELECT answers FROM calls WHERE id=?", (cid,), one=True) or {"answers": ""})
+        if ans:
+            text = _talked(cid, ans, names, c, redo)
+        else:
+            text = _stt(f.read_bytes(), "Nachricht auf dem Anrufbeantworter." + names)
         q("UPDATE calls SET text=?, stt=? WHERE id=?", (text, "ok" if text else "leer", cid))
         return text
     except Exception as e:
@@ -180,12 +282,12 @@ def _stt_loop():
             if not r:
                 continue
             c = cfg()
-            text = transcribe(cid) if c["stt"] and voice.ENABLED else None
+            text = transcribe(cid, not tell) if c["stt"] and voice.ENABLED else None
             if tell:
                 mp3 = AUDIO / f"{cid}.mp3"
                 audio = mp3.read_bytes() if c["send_audio"] and mp3.exists() else None
                 body = f"{who(r['num'], r['name'], c)}, {int(r['secs'])} s" + \
-                       (f"\n„{text}“" if text else "\nKein Text erkannt" if text == "" else "")
+                       (f"\n{text}" if text and r["answers"] else f"\n„{text}“" if text else "\nKein Text erkannt" if text == "" else "")
                 alert("telefon", "voicemail", body, title="Anrufbeantworter", prio=4, audio=audio)
         except Exception as e:
             print("Telefon:", e, flush=True)
@@ -221,7 +323,11 @@ def _watch(c, st):
 
 
 def _loop():
-    write_config()
+    with _lock:
+        c = cfg()
+        if not c["ki"].get("own"):
+            c["ki"]["own"] = secrets.token_hex(24)
+        save(c)
     for r in q("SELECT id FROM calls WHERE stt='wartet' ORDER BY ts"):      # beim Neustart liegen geblieben
         _sttq.put((r["id"], True))
     n = 0
@@ -261,7 +367,7 @@ def _calls(limit=100, only=""):
     names = {ln["id"]: ln["name"] for ln in c["lines"]}
     rows = q("SELECT * FROM calls " + ("WHERE audio=1 " if only == "nachrichten" else "") + "ORDER BY ts DESC LIMIT ?",
              (max(1, min(500, limit)),))
-    return [{**dict(r), "who": who(r["num"], r["name"], c), "result_t": RESULT.get(r["result"], r["result"]),
+    return [{**dict(r), "answers": _answers(r), "who": who(r["num"], r["name"], c), "result_t": RESULT.get(r["result"], r["result"]),
              "line_name": names.get(r["line"], ""), "wav": (AUDIO / f"{r['id']}.wav").exists()} for r in rows]
 
 
@@ -288,7 +394,8 @@ def view(admin):
         fz = (setting("fritz") or {}).get("host") or ""
         fz = re.sub(r"^https?://", "", fz).split("/")[0].split(":")[0]
         out.update({k: c[k] for k in ("rules", "missed", "send_audio", "keep_days", "stt")}, acts=ACTS, fritz=fz, providers=PROVIDERS,
-                   log=list(reversed(st.get("log") or [])))
+                   log=list(reversed(st.get("log") or [])), ki={**{k: c["ki"][k] for k in ("url", "model", "voice_url")},
+                                                                  "has_key": bool(c["ki"]["key"])})
     return out
 
 
@@ -461,6 +568,145 @@ def api_line_del(lid: str, request: Request):
         c["lines"] = [x for x in c["lines"] if x["id"] != lid]
         save(c)
     (ANSAGE / f"{lid}.wav").unlink(missing_ok=True)
+    talk_clean()
+    return view(True)
+
+
+@router.post("/api/telefon/lines/{lid}/talk")
+async def api_talk(lid: str, request: Request):
+    """Gespraech: Texte, Fragen und Zeiten; beim Speichern werden alle Saetze gesprochen"""
+    need(request, "admin")
+    _on()
+    old = _line(lid)["talk"]
+    d = await request.json()
+    t = {**old}
+    for k in ("on", "repeat", "beep"):
+        if k in d:
+            t[k] = bool(d[k])
+    if d.get("mode") in ("ki", "fragen"):
+        t["mode"] = d["mode"]
+    if "owner" in d:
+        t["owner"] = _txt(d["owner"], 80)
+    if "info" in d:
+        t["info"] = re.sub(r"[^\S\n]+", " ", str(d["info"] or "")).strip()[:1500]
+    for k in TALK_TXT:
+        if k in d:
+            t[k] = _txt(d[k], 600)
+    for k, lo, hi, label in (("pause", 1, 10, "Sprechpause"), ("wait", 2, 30, "Warten auf Antwort"),
+                             ("ki_max", 1, 20, "Gespräch höchstens")):
+        if k in d:
+            t[k] = _int(d, k, lo, hi, label)
+    if "ki_pause" in d:
+        try:
+            t["ki_pause"] = round(float(str(d["ki_pause"]).replace(",", ".")), 1)
+        except ValueError:
+            raise HTTPException(400, "Sprechpause: Zahl angeben")
+        if not 0.5 <= t["ki_pause"] <= 5:
+            raise HTTPException(400, "Sprechpause: 0,5 bis 5")
+    if "qs" in d:
+        t["qs"] = []
+        for x in list(d["qs"] or [])[:12]:
+            text = _txt(x.get("text"), 300)
+            if not text:
+                raise HTTPException(400, "Frage ohne Text")
+            t["qs"].append({"label": _txt(x.get("label"), 40), "text": text, "anon": bool(x.get("anon")),
+                            "max_s": _int(x, "max_s", 5, 300, "Antwort höchstens")})
+    if t["on"]:
+        if t["mode"] == "ki" and not ki.ready(cfg()["ki"]):
+            raise HTTPException(409, "Erst unter „Sprachmodell“ die Adresse eintragen")
+        if t["mode"] == "ki" and not t["hi"]:
+            raise HTTPException(400, "Begrüßung fehlt")
+        if not t["qs"]:
+            raise HTTPException(400, "Mindestens eine Frage angeben")
+        if not voice.ENABLED:
+            raise HTTPException(409, "Für das Gespräch das Plugin Sprachsteuerung installieren (Einstellungen → Plugins)")
+        import asyncio
+        try:
+            for text in dict.fromkeys(talk_texts(t)):
+                _store(tfile(text), await asyncio.to_thread(voice.tts, text, 16000), 0)
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(502, f"Sprachausgabe: {e}")
+    with _lock:
+        c = cfg()
+        ln = next((x for x in c["lines"] if x["id"] == lid), None)
+        if not ln:
+            raise HTTPException(404, "Leitung unbekannt")
+        ln["talk"] = t
+        save(c)
+        talk_clean()
+    return view(True)
+
+
+def key_ok(k):
+    own = cfg()["ki"].get("own") if ENABLED else ""
+    return bool(own) and secrets.compare_digest(own.encode(), str(k).encode())
+
+
+@router.post("/api/telefon/ki")
+async def api_ki(request: Request):
+    """Vom Telefondienst: {line, num, name, turns:[{r, text}], audio} -> JSON-Zeilen; ohne audio nur vorbereiten"""
+    _on()
+    if not key_ok(request.headers.get("x-pagurus-telefon", "")):
+        raise HTTPException(403, "Schlüssel falsch")
+    import asyncio
+    import base64
+    d = await request.json()
+    c = cfg()
+    if not ki.ready(c["ki"]):
+        raise HTTPException(409, "Sprachmodell nicht eingerichtet")
+    t = _line(str(d.get("line")))["talk"]
+    num, name = _txt(d.get("num"), 32), _txt(d.get("name"), 60)
+    n = norm(num)
+    name = next((r["name"] for r in c["rules"] if n and norm(r["num"]) == n and r.get("name")), name)
+    turns = [{"r": "k" if x.get("r") == "k" else "a", "text": _txt(x.get("text"), 1200)} for x in (d.get("turns") or [])[-60:]]
+    if not d.get("audio"):
+        try:
+            await asyncio.to_thread(ki.warm, c["ki"], t, num, name, turns)
+        except (RuntimeError, OSError, ValueError, KeyError) as e:
+            raise HTTPException(502, str(e))
+        return {"ok": True}
+    wav = base64.b64decode(d["audio"])
+    return StreamingResponse(ki.round_(c["ki"], t, num, name, turns, wav), media_type="application/x-ndjson")
+
+
+@router.post("/api/telefon/ki/settings")
+async def api_ki_set(request: Request):
+    """{url, model, key, voice_url, test} – test: nicht speichern, einen Satz durchspielen"""
+    need(request, "admin")
+    _on()
+    d = await request.json()
+    new = {}
+    for k, label in (("url", "Sprachmodell"), ("voice_url", "Sprachdienst")):
+        if k in d:
+            u = re.sub(r"/v1/?$", "", _txt(d[k], 200)).rstrip("/")
+            if u and not re.match(r"^https?://", u):
+                u = "http://" + u
+            if u and not re.match(r"^https?://[A-Za-z0-9.\-]+(:\d{1,5})?(/[A-Za-z0-9._~/\-]*)?$", u):
+                raise HTTPException(400, f"{label}: Adresse wie http://192.168.0.10:8099")
+            new[k] = u
+    if "model" in d:
+        new["model"] = _txt(d["model"], 120)
+    if d.get("key"):
+        new["key"] = _txt(d["key"], 300)
+    old = cfg()["ki"]
+    if new.get("url", old["url"]) != old["url"] and "key" not in new:
+        new["key"] = ""                                # alten Schluessel nie an eine neue Adresse schicken
+    if d.get("test"):
+        k = {**old, **new}
+        if not ki.ready(k):
+            raise HTTPException(400, "Adresse des Sprachmodells fehlt")
+        import asyncio
+        t = next((ln["talk"] for ln in cfg()["lines"]), TALK)
+        try:
+            return await asyncio.to_thread(ki.test, k, t)
+        except Exception as e:
+            raise HTTPException(502, str(e)[:300])
+    with _lock:
+        c = cfg()
+        c["ki"].update(new)
+        save(c)
     return view(True)
 
 
@@ -565,7 +811,7 @@ def api_ansage_del(lid: str, request: Request):
     return view(True)
 
 
-def _store(lid, wav):
+def _store(lid, wav, least=16000):
     """Pruefen und neu schreiben, damit Asterisk sicher einen schlichten Kopf bekommt."""
     if len(wav) > WAV_MAX:
         raise HTTPException(413, "Ansage: höchstens 2 Minuten")
@@ -576,7 +822,7 @@ def _store(lid, wav):
             raw = w.readframes(w.getnframes())
     except (wave.Error, EOFError):
         raise HTTPException(400, "Ansage: keine lesbare WAV-Datei")
-    if len(raw) < 16000:
+    if len(raw) < max(2, least):
         raise HTTPException(400, "Ansage: kürzer als eine halbe Sekunde")
     ANSAGE.mkdir(parents=True, exist_ok=True)
     tmp = ANSAGE / f"{lid}.tmp"

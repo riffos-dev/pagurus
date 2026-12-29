@@ -682,6 +682,18 @@ Andere Telefone am selben Konto klingeln weiter, wenn der Anbieter mehrere Anmel
 sofort, nur Ansage, Länge, Ende nach Stille. Ansage: mitgeliefert, gesprochener Text oder eigene Tondatei. Je Rufnummer:
 Name, sofort oder nie annehmen.
 
+**Telefonassistent:** *Einstellungen → Telefon → Assistent …* je SIP-Konto. Statt der Ansage spricht eine künstliche Stimme
+mit dem Anrufer, entweder als **freies Gespräch** mit einem Sprachmodell oder mit **festen Fragen** (Plugin Sprachsteuerung
+genügt). Danach kommt eine Zusammenfassung mit Name, Anliegen und Rückrufzeit. Das Sprachmodell bekommt nur den Namen, für
+den es spricht, die eingetragenen Hinweise und das Gespräch. Geräte schalten oder Daten der Cloud lesen kann es nicht.
+Antwortet es nicht, laufen die festen Fragen.
+
+Sprachmodell einrichten: Ein Rechner mit AVX2 (z. B. Core i5 ab 4. Generation) und etwa 5,5 GB freiem RAM genügt, auf einem
+Celeron N4100 ist es zu langsam. Dort `cloud/ki/docker-compose.yml` starten (Modell Gemma 4 E2B, dazu Erkennung und Stimme),
+in der Cloud unter *Sprachmodell für freie Gespräche* `http://<Rechner>:8099` und als Sprachdienst `http://<Rechner>:10300`
+eintragen und *Testen* drücken: Das zeigt die Zeit bis zur ersten Antwort. Beide Ports in der Firewall des Rechners nur für die
+Cloud öffnen. Es geht auch jeder andere Server mit OpenAI-Schnittstelle, dann mit Modellname und API-Schlüssel.
+
 **Netz:** Host-Netz, SIP UDP 5062 (`TELEFON_SIP_PORT`), Ton UDP 16400–16440 (`TELEFON_RTP_PORT`). Am Router nichts
 freigeben, die Verbindung geht von der Cloud aus. Pakete von anderen Adressen als denen des Anbieters verwirft der Dienst,
 hinauswählen kann er nicht. Daten: `data/telefon/` (Aufnahmen, Ansagen). Protokoll: `docker logs pagurus-telefon`.
