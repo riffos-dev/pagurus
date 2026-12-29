@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 29. Dezember 2026 · 403 Einträge · 38 Tage (20. November 2026 bis 29. Dezember 2026)
+Stand: 29. Dezember 2026 · 405 Einträge · 38 Tage (20. November 2026 bis 29. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 29. Dezember 2026 · 403 Einträge · 38 Tage (20. November 2026 bis 29. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.136.0 | 29. Dezember 2026 |
+| Pagurus Cloud | 1.137.0 | 29. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3456,3 +3456,15 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 
 - **RiffStream heißt jetzt RiffTV:** neuer Name und neues Banner auf dem Fernseher. Die App aktualisiert sich über die
   vorhandene, Anmeldung und Einstellungen bleiben.
+
+#### Bluetooth-Brücke RiffOS 1.40.2 (BETA)
+
+- **Anwesenheit:** hört Anhänger mit fester Adresse, iBeacons und Geräte mit bestimmtem Namen (Schlüsselfinder). Die Liste
+  kommt von der Cloud und bleibt nach einem Neustart erhalten. Nur diese Variante, alle anderen bleiben auf 1.40.1.
+- **Behoben:** Nach einer aktiven Suche (20 s nach dem Start, „Suchen“) empfing die Brücke bis zum Neustart nichts mehr.
+  Kommt 60 s lang gar keine Werbung an, setzt sie die Suche jetzt außerdem selbst neu auf (`scan_restarts` im Status).
+
+#### Pagurus Cloud 1.137.0 (BETA)
+
+- Anwesenheit: Die **Bluetooth-Brücke** (ESP32, `pagurus-ble-esp32`) lässt sich als Bluetooth-Empfänger wählen, wie ein
+  Shelly Gen2+. Sie meldet Anhänger, iBeacons und Schlüsselfinder und macht bei „Suchen“ mit. Braucht RiffOS 1.40.2.
