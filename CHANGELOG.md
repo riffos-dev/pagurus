@@ -9,6 +9,8 @@
 
 - **Anwesenheit:** hört Anhänger mit fester Adresse, iBeacons und Geräte mit bestimmtem Namen (Schlüsselfinder). Die Liste
   kommt von der Cloud und bleibt nach einem Neustart erhalten. Nur diese Variante, alle anderen bleiben auf 1.40.1.
+- **Behoben:** Nach einer aktiven Suche (20 s nach dem Start, „Suchen“) empfing die Brücke bis zum Neustart nichts mehr.
+  Kommt 60 s lang gar keine Werbung an, setzt sie die Suche jetzt außerdem selbst neu auf (`scan_restarts` im Status).
 
 ## RiffTV 1.1.0 (BETA)
 

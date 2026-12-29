@@ -251,6 +251,7 @@ void bpCheck(NimBLEAdvertisedDevice* dev) {
 }
 
 class BbScanCb : public NimBLEAdvertisedDeviceCallbacks {
+ public:
   void onResult(NimBLEAdvertisedDevice* dev) override {
     bbAdvN++;
     bpCheck(dev);
@@ -288,25 +289,41 @@ BbScanCb bbCb;
 
 // Passiv liefert die Werbung oft keinen Namen/kein Modell (steht in der Scan-Antwort). Darum kurz aktiv fragen:
 // 20 s nach dem Start und danach alle 10 min, solange ein Geraet noch ohne Modell ist (Dauer 8 s).
-volatile bool bbActiveDone = false;
-bool bbActive = false; uint32_t bbActiveAt = 0, bbActiveN = 0;
-void bbScanDone(NimBLEScanResults) { bbActiveDone = true; }
-void bbActiveScan(uint32_t sec) {
+// Die Dauer zaehlt bbLoop selbst: Ohne Verbindungs-Rollen (platformio.ini: CENTRAL/PERIPHERAL aus) meldet NimBLE 1.4.3
+// das Ende einer befristeten Suche nicht und setzt seinen Zustand nicht zurueck (ble_gap_disc_complete, nur unter
+// NIMBLE_BLE_CONNECT). Der Funkteil sucht dann nicht mehr, isScanning() bleibt aber wahr. Darum immer unbefristet starten.
+bool bbActive = false; uint32_t bbActiveAt = 0, bbActiveMs = 0, bbActiveN = 0;
+uint32_t bbScanFails = 0, bbScanRestarts = 0;      // Suche liess sich nicht umschalten / kam ohne Werbung neu in Gang
+
+bool bbStopScan() {
   NimBLEScan* sc = NimBLEDevice::getScan();
-  sc->stop();
-  sc->setActiveScan(true);
-  bbActive = true; bbActiveAt = millis(); bbActiveN++;
-  sc->start(sec, bbScanDone, false);
+  int rc = ble_gap_disc_cancel();                  // nicht sc->stop(): das leert die Liste, waehrend der Host-Task sie noch nutzt
+  if (rc != 0 && rc != BLE_HS_EALREADY) { bbScanFails++; return false; }
+  delay(20);                                       // Host-Task arbeitet wartende Werbungen ab
+  NimBLEScanResults rest = sc->getResults();       // aktiv gesehen, aber ohne Scan-Antwort: noch nicht gemeldet
+  for (auto it = rest.begin(); it != rest.end(); ++it) bbCb.onResult(*it);
+  return true;                                     // die Liste leert der naechste start()
 }
 
-void bbStartScan() {
+bool bbStartScan() {
   NimBLEScan* sc = NimBLEDevice::getScan();
   sc->setAdvertisedDeviceCallbacks(&bbCb, true);   // jede Werbung melden (Tasten, Paketnummern)
   sc->setActiveScan(false);                        // passiv: nur zuhoeren, Batterien der Fuehler schonen
   sc->setInterval(100); sc->setWindow(80);         // WLAN braucht Luft (Koexistenz)
   sc->setDuplicateFilter(false);
   sc->setMaxResults(0);                            // nichts speichern, nur Rueckruf
-  sc->start(0, nullptr, false);
+  bool ok = sc->start(0, nullptr, false);
+  if (!ok) bbScanFails++;
+  return ok;
+}
+
+void bbActiveScan(uint32_t sec) {
+  if (!bbStopScan()) return;
+  NimBLEScan* sc = NimBLEDevice::getScan();
+  sc->setActiveScan(true);
+  bbActiveAt = millis(); bbActiveMs = sec * 1000; bbActiveN++;
+  bbActive = sc->start(0, nullptr, false);
+  if (!bbActive) { bbScanFails++; bbStartScan(); }
 }
 
 // ======================= MQTT (Shelly-Format) =======================
@@ -619,6 +636,7 @@ void bbFullStatus(JsonObject o) {
   b["devices"] = n; b["seen"] = bbSeenN; b["victron"] = bbVicN;
   b["adv"] = bbAdvN; b["bthome_rx"] = bbBtN; b["victron_rx"] = bbVicRx; b["drops"] = bbDrops;
   b["sent"] = bbSent; b["events"] = bbEvents; b["active_scans"] = bbActiveN; b["scan"] = bbActive ? "aktiv" : "passiv";
+  b["scan_restarts"] = bbScanRestarts; b["scan_fails"] = bbScanFails;
   b["presence"] = bpAddrN + bpUuidN + bpNameN; b["presence_hits"] = bpHits;
 }
 
@@ -668,7 +686,9 @@ void bbLoop() {
     if (a.kind == 1) bbBthome(a); else if (a.kind == 2) bbVictron(a);
   }
   bpLoop();
-  if (bbActiveDone) { bbActiveDone = false; bbActive = false; bbStartScan(); }   // aktive Runde vorbei: wieder passiv
+  if (bbActive && millis() - bbActiveAt > bbActiveMs) {                          // aktive Runde vorbei: wieder passiv
+    if (bbStopScan()) { bbActive = false; bbStartScan(); } else bbActiveMs += 1000;   // sonst gleich noch einmal
+  }
   if (!bbActive && millis() > 20000 && (!bbActiveN || millis() - bbActiveAt > 600000UL)) {
     bool need = false;
     for (auto& d : bbd) if (d.used && !d.model.length()) need = true;
@@ -681,8 +701,17 @@ void bbLoop() {
   static uint32_t chk = 0;                          // Scan laeuft noch? (NimBLE kann ihn nach einem Fehler beenden)
   if (millis() - chk > 10000) {
     chk = millis();
-    if (bbActive && millis() - bbActiveAt > 30000) bbActive = false;            // Abschluss verpasst
-    if (!bbActive && !NimBLEDevice::getScan()->isScanning()) bbStartScan();
+    static uint32_t advN = 0, advAt = 0;            // Suche laeuft angeblich, aber 60 s keine Werbung: neu aufsetzen
+    if (bbAdvN != advN) { advN = bbAdvN; advAt = millis(); }
+    if (!NimBLEDevice::getScan()->isScanning()) { bbActive = false; bbStartScan(); }
+    else if (millis() - advAt > 60000) {
+      advAt = millis(); bbScanRestarts++; bbActive = false;
+      if (bbStopScan()) bbStartScan();
+      else {                                        // Funkteil lehnt ab (sucht gar nicht mehr): Bluetooth-Host zuruecksetzen,
+        NimBLEDevice::getScan()->setActiveScan(false);   // NimBLE startet die unbefristete Suche danach selbst wieder
+        ble_hs_sched_reset(BLE_HS_ETIMEOUT_HCI);
+      }
+    }
   }
   if (!mq.connected()) { bbAllSent = false; return; }
   if (!bbAllSent) {                                 // nach dem Verbinden alle Komponenten melden (wie ein Shelly)
