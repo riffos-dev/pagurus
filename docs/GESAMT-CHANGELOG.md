@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 29. Dezember 2026 · 406 Einträge · 38 Tage (20. November 2026 bis 29. Dezember 2026)
+Stand: 29. Dezember 2026 · 407 Einträge · 38 Tage (20. November 2026 bis 29. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 29. Dezember 2026 · 406 Einträge · 38 Tage (20. November 2026 bis 29. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.138.0 | 29. Dezember 2026 |
+| Pagurus Cloud | 1.139.0 | 29. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3477,3 +3477,14 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Neue Meldungen „Anrufbeantworter“ und „Verpasster Anruf“. Telegram und E-Mail bekommen die Aufnahme mit.
 - Einstellbar: Annehmen nach x Sekunden, Zeitraum mit sofortiger Annahme, unterdrückte Nummern, Verhalten je Rufnummer,
   Ansage als gesprochener Text oder eigene Tondatei.
+
+#### Pagurus Cloud 1.139.0 (BETA)
+
+- Telefon: **Telefonassistent**. Eine künstliche Stimme nimmt an und führt ein freies Gespräch: fragt nach Name, Anliegen
+  und Rückruf, antwortet auf Rückfragen und verabschiedet sich. Danach kommt eine Zusammenfassung als Meldung, das ganze
+  Gespräch steht unter *Telefon* zum Lesen und Anhören.
+- Das Sprachmodell läuft im eigenen Netz (llama.cpp oder jeder Server mit OpenAI-Schnittstelle), Erkennung und Stimme
+  ebenso. `cloud/ki/` bringt beides fertig für einen zweiten Rechner mit. Antwortet es nicht, stellt der Assistent feste Fragen.
+- Alternativ ohne Sprachmodell: **feste Fragen**, frei einstellbar, jede Antwort einzeln als Text.
+- Einstellbar je SIP-Konto: für wen er spricht, Hinweise, Begrüßung, Fragen, Sätze, Pausen und Höchstdauer.
+- Der Telefondienst erkennt Sprechpausen jetzt selbst, auch bei Netzen, die in Pausen keinen Ton senden.
