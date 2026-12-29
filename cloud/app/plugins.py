@@ -110,12 +110,12 @@ CATALOG = [
      "desc": "Kurz-, Mittel- und Langwelle, Amateurfunk und CB über öffentliche KiwiSDR-Empfänger (0–30 MHz) hören – "
              "mit Wasserfall, S-Meter und Stationsnamen in der Google-TV-App RiffSDR.",
      "note": "Braucht Internet (je Fernseher rund 0,2 Mbit/s) und die TV-App RiffSDR mit Anmeldung an dieser Cloud."},
-    {"id": "riffstream", "data_hint": "Programm und Laufzeiten – die Videos bleiben", "name": "RiffStream (eigenes Fernsehprogramm)",
+    {"id": "riffstream", "data_hint": "Programm und Laufzeiten – die Videos bleiben", "name": "RiffTV (eigenes Fernsehprogramm)",
      "group": "Geräte und Hersteller", "kind": "paket", "flag": "RIFFSTREAM", "default": "0", "size": "≈ 400 MB (ffmpeg)",
      "ram": "≈ 10 MB", "platforms": ["docker", "native"], "data": ["riffstream/state"], "file": "docker-compose.riffstream.yml",
      "desc": "Videos aus einem Ordner laufen als lineares Fernsehprogramm: jeder Unterordner ist ein Sender, alle Fernseher "
-             "zeigen dasselbe. Bedient mit der Google-TV-App RiffStream.",
-     "note": "Übersicht unter Multimedia → RiffStream. Der Videoordner wird nur gelesen, nie verändert.",
+             "zeigen dasselbe. Bedient mit der Google-TV-App RiffTV.",
+     "note": "Übersicht unter Multimedia → RiffTV. Der Videoordner wird nur gelesen, nie verändert.",
      "fields": [{"key": "RIFFSTREAM_DIR", "label": "Ordner mit den Videos", "default": "", "placeholder": "/mnt/videos",
                  "hint": "auf dem Rechner der Cloud; leer = cloud/data/riffstream/videos"}]},
     {"id": "riffcloud", "name": "RiffCloud (App mit PIN)", "group": "Netz", "kind": "modul", "flag": "RIFFCLOUD",

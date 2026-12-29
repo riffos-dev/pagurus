@@ -23,7 +23,7 @@ services:
       args:
         VISION: ${VISION:-1}       # Erkennung (Gesichter/QR/Kennzeichen); 0 = ohne OpenCV/ONNX bauen
         RIFFSDR: ${RIFFSDR:-0}     # Plugin RiffSDR (Kurzwelle für die TV-App); 1 = mitbauen
-        RIFFSTREAM: ${RIFFSTREAM:-0}   # Plugin RiffStream (Videos als Fernsehprogramm); 1 = mit ffmpeg bauen
+        RIFFSTREAM: ${RIFFSTREAM:-0}   # Plugin RiffTV (Videos als Fernsehprogramm); 1 = mit ffmpeg bauen
         TUYA: ${TUYA:-0}           # Add-on Tuya (Tuya-BLE-Gateway, Schlüssel per App-Login); 1 = mitbauen
         RTL433: ${RTL433:-1}       # Funkfühler (Wetterstationen 433 MHz, rtl_433); 0 = ohne bauen
     image: pagurus-cloud:latest
@@ -57,7 +57,7 @@ services:
       # Plugins (Einstellungen → Plugins schaltet sie über den Updater; fehlt ein Wert, gilt der Standard hier)
       VISION: ${VISION:-1}         # Erkennung in Kamerabildern (Bibliotheken im Image, siehe build oben)
       RIFFSDR: ${RIFFSDR:-0}       # RiffSDR: Kurzwelle über KiwiSDR-Empfänger, TV-App RiffSDR
-      RIFFSTREAM: ${RIFFSTREAM:-0}   # RiffStream: Videos als Fernsehprogramm (Ordner: docker-compose.riffstream.yml)
+      RIFFSTREAM: ${RIFFSTREAM:-0}   # RiffTV: Videos als Fernsehprogramm (Ordner: docker-compose.riffstream.yml)
       TUYA: ${TUYA:-0}             # Tuya-BLE-Gateway (Bibliotheken im Image)
       MATTER: ${MATTER:-1}         # Matter-Bridge (Dienst matter)
       DENON: ${DENON:-1}           # Denon-/Marantz-Receiver

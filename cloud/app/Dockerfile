@@ -11,7 +11,7 @@ RUN if [ "$TUYA" = "1" ]; then pip install --no-cache-dir -r requirements-tuya.t
 # Plugin RiffSDR (Kurzwelle fuer die TV-App) – nur mit  RIFFSDR=1  in der .env
 ARG RIFFSDR=0
 RUN if [ "$RIFFSDR" = "1" ]; then pip install --no-cache-dir -r requirements-riffsdr.txt; fi
-# Plugin RiffStream (Videos als Fernsehprogramm) – nur mit  RIFFSTREAM=1  in der .env
+# Plugin RiffTV (Videos als Fernsehprogramm) – nur mit  RIFFSTREAM=1  in der .env
 ARG RIFFSTREAM=0
 RUN if [ "$RIFFSTREAM" = "1" ]; then apt-get update && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*; fi

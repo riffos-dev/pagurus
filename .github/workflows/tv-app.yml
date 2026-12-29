@@ -53,7 +53,7 @@ jobs:
           cp app/build/outputs/apk/control/release/app-control-release.apk "dist/schalten/pagurus-tv-schalten-${{ steps.ver.outputs.ctrl }}.apk"
           cp app/build/outputs/apk/riffbeat/release/app-riffbeat-release.apk "dist/riffbeat/riffbeat-tv-${{ steps.ver.outputs.rb }}.apk"
           cp app/build/outputs/apk/riffsdr/release/app-riffsdr-release.apk "dist/riffsdr/riffsdr-tv-${{ steps.ver.outputs.sdr }}.apk"
-          cp app/build/outputs/apk/riffstream/release/app-riffstream-release.apk "dist/riffstream/riffstream-tv-${{ steps.ver.outputs.rs }}.apk"
+          cp app/build/outputs/apk/riffstream/release/app-riffstream-release.apk "dist/riffstream/rifftv-${{ steps.ver.outputs.rs }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -89,4 +89,4 @@ jobs:
           rel schalten "tv-schalten-${{ steps.ver.outputs.ctrl }}" "Licht & Rollos (jetzt in RiffControl) ${{ steps.ver.outputs.ctrl }}" "TV-App/Schalten/${{ steps.ver.outputs.ctrl }}"
           rel riffbeat "tv-riffbeat-${{ steps.ver.outputs.rb }}" "RiffBeat (Musik-Player TV) ${{ steps.ver.outputs.rb }}" "TV-App/RiffBeat/${{ steps.ver.outputs.rb }}"
           rel riffsdr "tv-riffsdr-${{ steps.ver.outputs.sdr }}" "RiffSDR (Kurzwelle TV) ${{ steps.ver.outputs.sdr }}" "TV-App/RiffSDR/${{ steps.ver.outputs.sdr }}"
-          rel riffstream "tv-riffstream-${{ steps.ver.outputs.rs }}" "RiffStream (eigenes Fernsehprogramm TV) ${{ steps.ver.outputs.rs }}" "TV-App/RiffStream/${{ steps.ver.outputs.rs }}"
+          rel riffstream "tv-riffstream-${{ steps.ver.outputs.rs }}" "RiffTV (eigenes Fernsehprogramm TV) ${{ steps.ver.outputs.rs }}" "TV-App/RiffTV/${{ steps.ver.outputs.rs }}"

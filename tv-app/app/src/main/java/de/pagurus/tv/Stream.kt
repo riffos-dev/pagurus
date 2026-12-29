@@ -52,7 +52,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /*
- * RiffStream: eigenes Fernsehprogramm aus einem Videoordner. Das Programm macht die Cloud (Plugin RIFFSTREAM,
+ * RiffTV: eigenes Fernsehprogramm aus einem Videoordner. Das Programm macht die Cloud (Plugin RIFFSTREAM,
  * riffstream.py): Sender, Sendungen und Zeiten. Die App rechnet nur aus, wo die laufende Sendung gerade steht, und spielt
  * die Datei ab dort. Kann der Fernseher Ton oder Bild nicht, holt sie dieselbe Stelle umgewandelt (?m=a bzw. ?m=v).
  */
@@ -340,7 +340,7 @@ private fun BoxScope.Empty(s: StreamModel, onSettings: () -> Unit) {
     val none = s.senders != null && s.senders!!.isEmpty()
     val fr = remember { FocusRequester() }
     Column(Modifier.align(Alignment.Center).width(620.dp).background(Color(0xCC070B14), RoundedCornerShape(16.dp)).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("RiffStream", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TXT)
+        Text("RiffTV", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TXT)
         Spacer(Modifier.height(8.dp))
         Text(s.problem ?: if (s.senders == null) "Verbinde mit der Cloud …" else if (none) s.hint else "Programm wird geladen …", fontSize = 18.sp, color = if (s.problem != null) YELLOW else DIM)
         if (s.sender == null) {
@@ -410,7 +410,7 @@ private fun Guide(s: StreamModel, onSettings: () -> Unit, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color(0xE6070B14)).padding(horizontal = 40.dp, vertical = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text("RiffStream", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TXT)
+                Text("RiffTV", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TXT)
                 Text("by RiffOS", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
             }
             Spacer(Modifier.weight(1f))
