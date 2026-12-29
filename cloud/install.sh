@@ -224,6 +224,7 @@ victron|VICTRON|0|docker,native|Victron per Bluetooth|klein
 dhcp|DHCP|0|docker,native|DHCP + DNS für die Geräte (braucht Netzwerkkarte im Gerätenetz)|≈ 60 MB
 dnsfilter|DNSFILTER|0|docker,native|Werbefilter im DNS wie AdGuard (braucht DHCP + DNS)|≈ 10 MB
 drucker|DRUCKER|0|docker|Drucker-Warteschlange (CUPS, AirPrint, Zustand und Störungen)|≈ 330 MB
+telefon|TELEFON|0|docker|Telefon: Anrufbeantworter mit Asterisk und eigenem SIP-Konto|≈ 90 MB
 wg|WG|0|docker|VPN WireGuard (BETA): Zugang von unterwegs, Clients per QR-Code|≈ 25 MB
 upnp|UPNP|0|docker|UPnP-Portfreigaben (BETA) für ein eigenes LAN/VLAN der Cloud|≈ 15 MB
 anwesenheit|ANWESENHEIT|0|docker,native|Anwesenheit (wer ist zuhause)|klein
@@ -280,6 +281,7 @@ plugin_extra() {   # Zusatzangaben und Compose-Teile der Plugins mit eigenem Die
     voice:docker) list_add COMPOSE_PROFILES , voice ;;
     ntfy:docker) list_add COMPOSE_PROFILES , ntfy ;;
     drucker:docker) list_add COMPOSE_FILE : docker-compose.drucker.yml ;;
+    telefon:docker) list_add COMPOSE_FILE : docker-compose.telefon.yml ;;
     wg:docker) list_add COMPOSE_FILE : docker-compose.wg.yml ;;
     riffstream:docker)
       ask v "RiffTV: Ordner mit den Videos (leer = cloud/data/riffstream/videos)" "${RIFFSTREAM_DIR:-}"; env_set RIFFSTREAM_DIR "$v"

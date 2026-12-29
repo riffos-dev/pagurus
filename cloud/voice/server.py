@@ -7,6 +7,7 @@ Modelle einmal heruntergeladen (Hugging Face) und danach im Datenordner (/data) 
 
 POST /stt     Audio -> Text. WAV oder rohes PCM (16 bit, mono, ?rate=16000). ?prompt= Woerter, die vorkommen
               koennen (Geraete-, Raum- und Szenennamen) – Whisper erkennt eigene Namen damit deutlich sicherer.
+              ?long=1: bis 10 min statt 30 s, mit Beam 5 (Anrufbeantworter)
 POST /tts     {"text": "...", "rate": 22050, "speed": 1.0} -> WAV (16 bit, mono, gewuenschte Abtastrate)
 GET  /config  Modell, Stimme, Threads; POST /config aendert sie (wird in /data/config.json gemerkt)
 GET  /voices  deutsche Piper-Stimmen
@@ -20,6 +21,7 @@ POST /sats/{id}       {"vol", "mode": "wake|button", "led", "name", "room"} an d
 DELETE /sats/{id}     vergessen
 GET  /wakewords       Aktivierungswoerter (eingebaut + eigene .onnx in data/voice/wakeword)
 """
+import asyncio
 import io
 import json
 import os
@@ -198,22 +200,26 @@ def wav_bytes(a16, rate):
 
 
 @app.post("/stt")
-async def stt(request: Request, rate: int = 16000, prompt: str = "", lang: str = "de"):
+async def stt(request: Request, rate: int = 16000, prompt: str = "", lang: str = "de", long: int = 0):
     body = await request.body()
     if len(body) < 3200:
         raise HTTPException(400, "Zu wenig Audio")
     a = read_audio(body, request.headers.get("content-type", ""), rate)
-    if len(a) > 16000 * 30:
-        a = a[: 16000 * 30]                       # Befehle sind kurz – mehr als 30 s nicht auswerten
+    if long:                                      # Anrufbeantworter: bis 10 min, im Hintergrund, genauer (Beam 5)
+        return await asyncio.to_thread(transcribe, a[: 16000 * 600], prompt, lang, True)
+    return transcribe(a[: 16000 * 30], prompt, lang)      # Befehle sind kurz – mehr als 30 s nicht auswerten
+
+
+def transcribe(a, prompt="", lang="de", long=False):
     peak = float(np.max(np.abs(a))) if len(a) else 0.0
     if 0.0005 < peak < 0.25:                      # leise Aufnahme (Fernfeld-Mikrofon) anheben
         a = a * min(8.0, 0.5 / peak)
     t0 = time.time()
     try:
         m = stt_model()
-        seg, info = m.transcribe(a, language=lang or None, beam_size=int(CFG.get("beam") or 1), vad_filter=True,
+        seg, info = m.transcribe(a, language=lang or None, beam_size=5 if long else int(CFG.get("beam") or 1), vad_filter=True,
                                  initial_prompt=prompt[:800] or None, condition_on_previous_text=False,
-                                 without_timestamps=True)
+                                 without_timestamps=not long)
         text = " ".join(s.text.strip() for s in seg).strip()
         _state["stt_err"] = ""
     except HTTPException:

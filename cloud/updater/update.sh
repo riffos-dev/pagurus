@@ -55,13 +55,14 @@ do_update() {
   echo "-- docker compose build"
   # Add-ons: DHCP/DNS nur, wenn docker-compose.dhcp.yml eingebunden ist (COMPOSE_FILE in der .env),
   # Sprachsteuerung nur mit COMPOSE_PROFILES=voice in der .env, Matter nur ohne MATTER=0 (Plugins),
-  # Drucker, VPN (wg), UPnP nur mit ihrer Compose-Datei in COMPOSE_FILE
+  # Drucker, Telefon, VPN (wg), UPnP nur mit ihrer Compose-Datei in COMPOSE_FILE
   SVCS="$(docker compose config --services 2>/dev/null)"
   EXTRA=""
   [ "$(env_get MATTER)" = 0 ] || EXTRA="matter"
   echo "$SVCS" | grep -qx dhcp && EXTRA="$EXTRA dhcp"
   echo "$SVCS" | grep -qx voice && EXTRA="$EXTRA voice"
   echo "$SVCS" | grep -qx drucker && EXTRA="$EXTRA drucker"
+  echo "$SVCS" | grep -qx telefon && EXTRA="$EXTRA telefon"
   echo "$SVCS" | grep -qx wg && EXTRA="$EXTRA wg"
   echo "$SVCS" | grep -qx upnp && EXTRA="$EXTRA upnp"
   docker compose build cloud $EXTRA || return 1
@@ -102,7 +103,7 @@ list_mod() {   # list_mod SCHLUESSEL TRENNER add|del EINTRAG  – COMPOSE_FILE (
   [ "$3" = add ] && new="$(printf '%s\n%s\n' "$new" "$4")"
   env_set "$1" "$(printf '%s\n' "$new" | awk -v s="$2" 'NF && !seen[$0]++ {printf "%s%s", (n++ ? s : ""), $0}')"
 }
-HOST_KEYS="VISION TUYA RTL433 MATTER VOICE ZIGBEE DHCP DNSFILTER DRUCKER WIZ DENON MUSIK MESHCORE TVGRUSS RIFFSDR RIFFSTREAM RIFFSTREAM_DIR RIFFCLOUD FRITZ VICTRON HISTORY ANWESENHEIT NTFY
+HOST_KEYS="VISION TUYA RTL433 MATTER VOICE ZIGBEE DHCP DNSFILTER DRUCKER TELEFON WIZ DENON MUSIK MESHCORE TVGRUSS RIFFSDR RIFFSTREAM RIFFSTREAM_DIR RIFFCLOUD FRITZ VICTRON HISTORY ANWESENHEIT NTFY
  COMPOSE_FILE COMPOSE_PROFILES WHISPER_MODEL ZIGBEE_PORT ZIGBEE_ADAPTER ZIGBEE_USB ZIGBEE_CHANNEL ZIGBEE_IMAGE
  DHCP_PARENT DHCP_IP DHCP_SUBNET DHCP_GATEWAY DRUCKER_HOSTNAME"
 host_report() {   # data/plugins.host: was laeuft wirklich (fuer die Plugin-Liste der Cloud)

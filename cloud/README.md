@@ -170,6 +170,7 @@ Sicherungen, Benutzer und Fernzugang. Alles Weitere ist ein **Plugin** – insta
 | DHCP + DNS (`DHCP`) | Dienst `dhcp`, `docker-compose.dhcp.yml` | ≈ 60 MB | ✓ | ✓ | – |
 | Werbefilter im DNS (`DNSFILTER`, braucht DHCP + DNS) | Funktion | ≈ 5–10 MB Listen | ✓ | ✓ | – |
 | Drucker-Warteschlange (`DRUCKER`, CUPS, AirPrint) | Dienst `drucker` | ≈ 330 MB | ✓ | – | – |
+| Telefon (`TELEFON`, Anrufbeantworter mit Asterisk) | Dienst `telefon`, `docker-compose.telefon.yml` | ≈ 90 MB | ✓ | – | – |
 | Anwesenheit (`ANWESENHEIT`), Verlauf (`HISTORY`) | Funktion | – | ✓ | ✓ | ✓ |
 | Eigener Push-Server ntfy (`NTFY`) | Dienst `ntfy`, Profil `ntfy` | ≈ 40 MB | ✓ | – | – |
 
@@ -660,6 +661,30 @@ antwortet der Drucker beim Anlegen nicht, gilt ein PCL-Ersatztreiber, der ersetz
 Aufträge wiederholt der Dienst alle 30 s bis zu 24 h, fertige Aufträge bleiben 30 Tage in der Liste, ihre Dateien
 1 Tag (*noch einmal* drucken). Daten: `data/drucker/` (Warteschlangen, Treiber, wartende Aufträge) – mitsichern.
 Protokoll: *Protokoll des Druckdienstes* in der Oberfläche oder `docker logs pagurus-drucker`.
+
+## Telefon (Plugin, Standard aus)
+
+Anrufbeantworter mit Asterisk im Dienst `pagurus-telefon`. Die Cloud meldet sich mit einem SIP-Konto selbst beim
+Telefonanbieter an, ohne FRITZ!Box dazwischen. Nimmt niemand ab, spielt sie die Ansage und nimmt auf. Anrufe und
+Nachrichten stehen unter *Telefon*, eine neue Nachricht kommt als Meldung (Art „Anrufbeantworter“), an Telegram und
+E-Mail mit Aufnahme. Den Text dazu macht das Plugin Sprachsteuerung (Whisper, läuft in der Cloud).
+
+**Installieren:** *Einstellungen → Plugins → Telefon (Anrufbeantworter)*. Von Hand: in der `.env` `TELEFON=1` und
+`docker-compose.telefon.yml` an `COMPOSE_FILE` anhängen, dann `docker compose up -d --build telefon cloud`.
+
+**SIP-Konto:** *Einstellungen → Telefon → SIP-Konto hinzufügen*, Vorlagen für voip2gsm, Telekom, 1&1, Vodafone, sipgate,
+easybell und FRITZ!Box (dort als IP-Telefon). Bei voip2gsm genau den SIP-Server eintragen, der im Nutzercenter unter
+*Telefonie → Anschlüsse* steht (`v.vsip.eu` beim STARTER, sonst `a.vsip.eu` … `i.vsip.eu`): Anrufe kommen nur auf diesem an.
+Lehnt der Anbieter die Anmeldung ab, versucht es der Dienst nur alle 15 Minuten wieder, damit er nicht gesperrt wird.
+Andere Telefone am selben Konto klingeln weiter, wenn der Anbieter mehrere Anmeldungen je Konto zulässt.
+
+**Einstellbar je Konto:** Annehmen nach x Sekunden, Zeitraum mit sofortiger Annahme (z. B. nachts), unterdrückte Nummern
+sofort, nur Ansage, Länge, Ende nach Stille. Ansage: mitgeliefert, gesprochener Text oder eigene Tondatei. Je Rufnummer:
+Name, sofort oder nie annehmen.
+
+**Netz:** Host-Netz, SIP UDP 5062 (`TELEFON_SIP_PORT`), Ton UDP 16400–16440 (`TELEFON_RTP_PORT`). Am Router nichts
+freigeben, die Verbindung geht von der Cloud aus. Pakete von anderen Adressen als denen des Anbieters verwirft der Dienst,
+hinauswählen kann er nicht. Daten: `data/telefon/` (Aufnahmen, Ansagen). Protokoll: `docker logs pagurus-telefon`.
 
 ## VPN – WireGuard (Add-on, BETA, Standard aus)
 
