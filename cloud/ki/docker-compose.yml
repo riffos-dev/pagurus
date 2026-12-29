@@ -1,0 +1,29 @@
+# Sprachmodell und Spracherkennung fuer den Telefonassistenten auf einem zweiten, schnelleren Rechner (Plugin Telefon).
+# Braucht einen Prozessor mit AVX2, etwa 5,5 GB RAM und 10 GB Platte. Anleitung: README, Abschnitt „Telefon“.
+#   mkdir -p models && curl -L -o models/gemma-4-E2B-it-Q4_K_M.gguf \
+#     https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf
+#   docker compose up -d --build
+# Beide Dienste haben keine Anmeldung: Ports 8099 und 10300 in der Firewall nur fuer die Cloud oeffnen.
+services:
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: pagurus-llm
+    restart: unless-stopped
+    network_mode: host
+    command: >-
+      -m /m/${LLM_MODEL:-gemma-4-E2B-it-Q4_K_M.gguf} -c 4096 -np 1 -t ${LLM_THREADS:-4}
+      --host 0.0.0.0 --port 8099 --jinja --reasoning-budget 0
+    volumes:
+      - ./models:/m:ro
+  voice:
+    build: ../voice
+    image: pagurus-voice:latest
+    container_name: pagurus-voice
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      WAKE_WORD: "-"
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./voice:/data

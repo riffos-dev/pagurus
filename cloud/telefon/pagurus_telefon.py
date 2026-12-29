@@ -3,7 +3,7 @@
 """Pagurus Telefondienst (Plugin Telefon der Pagurus Cloud): Anrufbeantworter mit Asterisk.
 
 Asterisk meldet sich je Leitung mit einem SIP-Konto an: direkt beim Telefonanbieter oder als IP-Telefon an einer FRITZ!Box. Jeder Anruf
-landet im Waehlplan bei genau einem Schritt: AGI an dieses Programm (nur 127.0.0.1). Es entscheidet, wann abgenommen
+landet im Waehlplan bei genau einem Schritt: EAGI (bruecke.py) an dieses Programm. Es entscheidet, wann abgenommen
 wird, spielt die Ansage, nimmt auf und legt die Aufnahme fuer die Cloud ab. Hinauswaehlen kann der Dienst nicht: im
 Waehlplan gibt es kein Dial, und SIP nimmt nur Pakete von den eingetragenen Adressen an.
 
@@ -14,12 +14,16 @@ Abstimmung mit der Cloud nur ueber Dateien in /data (= data/telefon der Cloud):
   audio/<id>.wav/.mp3  von hier: Aufnahme (wav fuer die Spracherkennung, mp3 zum Anhoeren)
   state.json           von hier: Anmeldung je Leitung, laufende Anrufe, Protokoll
 """
+import array
+import base64
 import hashlib
 import json
 import math
 import os
+import queue
 import re
 import secrets
+import select
 import shutil
 import signal
 import socket
@@ -28,10 +32,11 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import wave
 from pathlib import Path
 
-VER = "1.0.0"
+VER = "1.1.0"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CFG_F, STATE_F = DATA / "config.json", DATA / "state.json"
 CALLS, AUDIO, ANSAGE, REC = DATA / "calls", DATA / "audio", DATA / "ansage", DATA / "rec"
@@ -50,7 +55,6 @@ def _port(key, default):
 
 SIP_PORT = _port("TELEFON_SIP_PORT", 5062)
 RTP_PORT = _port("TELEFON_RTP_PORT", 16400)
-AGI_PORT = _port("TELEFON_AGI_PORT", 14573)
 ID_RE = re.compile(r"^[a-z0-9]{1,20}$")
 LOG = []
 _lock = threading.RLock()
@@ -254,8 +258,8 @@ def write_conf(lines):
         "logger.conf": "[general]\ndateformat=%F %T\n[logfiles]\nmessages => notice,warning,error\n",
         "rtp.conf": f"[general]\nrtpstart={RTP_PORT}\nrtpend={RTP_PORT + 40}\nstrictrtp=yes\n",
         "extensions.conf": "[general]\nstatic=yes\nwriteprotect=yes\n\n[default]\n\n[ab]\n"
-                           f"exten => _[+a-zA-Z0-9].,1,AGI(agi://127.0.0.1:{AGI_PORT}/)\n same => n,Hangup()\n"
-                           f"exten => s,1,AGI(agi://127.0.0.1:{AGI_PORT}/)\n same => n,Hangup()\n",
+                           "exten => _[+a-zA-Z0-9].,1,Set(EAGI_AUDIO_FORMAT=slin16)\n same => n,EAGI(/app/bruecke.py)\n same => n,Hangup()\n"
+                           "exten => s,1,Set(EAGI_AUDIO_FORMAT=slin16)\n same => n,EAGI(/app/bruecke.py)\n same => n,Hangup()\n",
         "pjsip.conf": pjsip_conf(lines),
     }
     for n, t in f.items():
@@ -428,25 +432,69 @@ class Hangup(Exception):
     pass
 
 
+CLOUD_URL = os.environ.get("CLOUD_URL") or "http://127.0.0.1:8080"
+NOPROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 class Agi:
-    def __init__(self, conn):
-        self.conn, self.f, self.env, self.gone = conn, conn.makefile("rwb"), {}, False
+    """Steuerung eines Anrufs. fds: Befehle lesen, Befehle schreiben, Ton des Anrufers (16 kHz, 16 bit, mono)."""
+
+    def __init__(self, fds, sock):
+        self.r, self.w, self.sock = os.fdopen(fds[0], "rb"), os.fdopen(fds[1], "wb"), sock
+        self.audio, self.env, self.gone = fds[2], {}, False
+        os.set_blocking(self.audio, False)
+        sock.setblocking(False)
         while True:
-            line = self.f.readline().decode("utf-8", "replace").strip()
+            line = self.r.readline().decode("utf-8", "replace").strip()
             if not line:
                 break
             k, _, v = line.partition(":")
             self.env[k.strip()] = v.strip()
+
+    def close(self):
+        for x in (self.r, self.w):
+            try:
+                x.close()
+            except OSError:
+                pass
+        os.close(self.audio)
+
+    def pcm(self, s):
+        """Ton des Anrufers aus den naechsten s Sekunden; Hangup, wenn aufgelegt wurde"""
+        if self.gone:
+            raise Hangup
+        ok, _, _ = select.select([self.audio, self.sock], [], [], s)
+        if self.sock in ok:
+            try:
+                self.sock.recv(16)
+            except OSError:
+                pass
+            self.gone = True
+            raise Hangup
+        if self.audio in ok:
+            try:
+                d = os.read(self.audio, 65536)
+            except BlockingIOError:
+                return b""
+            if not d:
+                self.gone = True
+                raise Hangup
+            return d
+        return b""
+
+    def drain(self):
+        while self.pcm(0):
+            pass
 
     def cmd(self, c, dead=False):
         """-> (result, Zusatz). Aufgelegt -> Hangup, ausser dead=True."""
         if self.gone and not dead:
             raise Hangup
         try:
-            self.f.write((c + "\n").encode())
-            self.f.flush()
+            self.w.write((c + "\n").encode())
+            self.w.flush()
             while True:
-                raw = self.f.readline()
+                raw = self.r.readline()
                 if not raw:
                     self.gone = True
                     raise Hangup
@@ -455,7 +503,7 @@ class Agi:
                     self.gone = True
                     continue
                 if r.startswith("520-"):               # mehrzeilige Hilfe bis „520 End …“
-                    while not self.f.readline().startswith(b"520 "):
+                    while not self.r.readline().startswith(b"520 "):
                         pass
                     return "-1", ""
                 break
@@ -507,16 +555,250 @@ def wav_len(p):
         return 0.0
 
 
-def sound(lid):
+def sound(lid, fallback="standard"):
     """Ansage der Leitung als Asterisk-Datei (ohne Endung). Asterisk erkennt 16 kHz nur an der Endung .wav16."""
     src = ANSAGE / f"{lid}.wav"
     if not src.exists():
-        return SND / "standard"
+        return SND / fallback if fallback else None
     dst = SND / f"{lid}.wav16"
     if not dst.exists() or dst.stat().st_mtime != src.stat().st_mtime:
         shutil.copy2(src, dst)
         os.chmod(dst, 0o644)
     return SND / lid
+
+
+def talk_sounds(line):
+    """Gespraech der Leitung mit fertigen Tondateien; None, wenn aus oder eine Datei fehlt (dann normale Ansage)."""
+    t = line.get("talk") or {}
+    if not t.get("on") or not t.get("qs"):
+        return None
+    try:
+        out = {**t, **{k: sound(t[k], None) if t.get(k) else "" for k in ("greet", "again", "bye", "hi", "wait_t")},
+               "qs": [{**x, "snd": sound(x["file"], None)} for x in t["qs"]]}
+    except (KeyError, TypeError, OSError):
+        return None
+    if None in (out["greet"], out["again"], out["bye"], out["hi"], out["wait_t"]) or any(x["snd"] is None for x in out["qs"]):
+        log(f"Gespräch {line.get('name') or line['id']}: Tondateien fehlen, es läuft die normale Ansage")
+        return None
+    return out
+
+
+def level(d):
+    return sum(map(abs, array.array("h", d))) / (len(d) // 2)
+
+
+def listen(a, f, mx, pause, wait=0):
+    """Anrufer aufnehmen, bis er pause Sekunden schweigt (0 = nie). -> (Datei oder None, aufgelegt?)
+
+    wait: so lange darf er vorher ueberlegen (0 = wie pause).
+    Die Schwelle folgt dem Grundrauschen. Kommt gar kein Ton (manche Netze senden in Pausen nichts), zaehlt das als Stille."""
+    size = 640                                     # 20 ms
+    rec, rest, floor, loud, first, last, gone = bytearray(), b"", 60.0, 0, 0, 0, False
+    t0 = quiet = time.time()
+    wait = wait or pause
+    try:
+        a.drain()
+        while True:
+            d = a.pcm(0.1)
+            now = time.time()
+            rest += d
+            while len(rest) >= size:
+                x, rest = rest[:size], rest[size:]
+                v = level(x)
+                floor = v if v < floor else min(floor * 1.003 + 0.05, 600)
+                if v > max(250, floor * 3):
+                    loud = min(loud + 1, 25)
+                    if loud >= 3:                  # 60 ms am Stueck, kein Knacken
+                        quiet, last = now, len(rec)
+                        first = first or max(1, len(rec) - 10 * size)
+                else:
+                    loud = 0
+                rec += x
+            if now - t0 >= mx:
+                break
+            if first and pause and now - quiet >= pause:
+                break
+            if not first and wait and now - t0 >= wait:
+                break
+    except Hangup:
+        gone = True
+    if not first:
+        return None, gone
+    if pause:               # Stille davor und danach weg, kurzer Rand bleibt
+        rec = rec[(first // size) * size:last + 15 * size]
+    if len(rec) < 12 * size:
+        return None, gone
+    with wave.open(str(f), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(bytes(rec))
+    return f, gone
+
+
+class Assistant:
+    """Freies Gespraech: Die Cloud erkennt, fragt das Sprachmodell und schickt die Antwort satzweise als Ton."""
+
+    def __init__(self, line, c):
+        self.line, self.c, self.turns, self.up = line, c, [], None
+        threading.Thread(target=self._warm, daemon=True).start()
+
+    def _req(self, audio=None, timeout=30):
+        body = {"line": self.line["id"], "num": self.c["num"], "name": self.c["name"], "turns": self.turns}
+        if audio:
+            body["audio"] = base64.b64encode(audio).decode()
+        r = urllib.request.Request(CLOUD_URL.rstrip("/") + "/api/telefon/ki", json.dumps(body).encode(),
+                                   {"Content-Type": "application/json", "X-Pagurus-Telefon": CFG.get("ki_key") or ""})
+        return NOPROXY.open(r, timeout=timeout)
+
+    def _warm(self):
+        try:
+            self.turns = [{"r": "k", "text": self.line["talk"].get("hi_text") or ""}]
+            with self._req() as r:
+                r.read()
+            self.up = True
+        except Exception as e:
+            self.up = False
+            log(f"Sprachmodell antwortet nicht, es laufen die festen Fragen: {str(e)[:120]}")
+
+    def ready(self, a, secs=4):
+        end = time.time() + secs
+        while self.up is None and time.time() < end:
+            a.pcm(0.1)
+        return self.up is not False          # noch beim Laden: trotzdem versuchen
+
+    def ask(self, f):
+        """Antwort holen, laeuft neben dem Gespraech her; liefert eine Warteschlange, None = fertig"""
+        out = queue.Queue()
+
+        def go():
+            try:
+                with self._req(f.read_bytes(), 40) as r:
+                    for raw in r:
+                        out.put(json.loads(raw))
+            except Exception as e:
+                out.put({"err": str(e)[:160]})
+            out.put(None)
+        threading.Thread(target=go, daemon=True).start()
+        return out
+
+
+def run_ki(a, c, t, parts, ast):
+    """Freies Gespraech. True = fertig, False = Sprachmodell ausgefallen (dann stellt run_talk die festen Fragen)."""
+    if not ast.ready(a):
+        return False
+    c["state"] = "Gespräch"
+    end = time.time() + 60 * max(1, min(20, int(t.get("ki_max", 5))))
+    a.play(t["hi"], "#")
+    parts.append(({"r": "k", "text": t.get("hi_text") or ""}, t["hi"].with_suffix(".wav16")))
+    silent = n = 0
+    while True:
+        f, gone = listen(a, REC / f"{c['id']}-k{n}.wav16", 60, float(t.get("ki_pause", 1)), int(t.get("wait", 6)))
+        n += 1
+        if not f:
+            if gone:
+                raise Hangup
+            silent += 1
+            if silent >= 2:
+                break
+            if t["again"]:
+                a.play(t["again"], "#")
+            continue
+        me = {"r": "a", "text": ""}
+        parts.append((me, f))
+        if gone:
+            raise Hangup
+        c["state"] = "Assistent überlegt"
+        box, t0, told, done, spoke = ast.ask(f), time.time(), False, False, []
+        while True:
+            a.drain()
+            try:
+                d = box.get(timeout=0.1)
+            except queue.Empty:
+                if not told and not spoke and t["wait_t"] and time.time() - t0 > 5:
+                    told = True
+                    a.play(t["wait_t"])
+                continue
+            if d is None:
+                break
+            if d.get("err"):
+                log(f"Gespräch abgebrochen: {d['err']}")
+                return False
+            if d.get("heard"):
+                me["text"] = d["heard"]
+            if d.get("say"):
+                p = SND / f"{c['id']}-{n}-{len(spoke)}"
+                p.with_suffix(".wav16").write_bytes(base64.b64decode(d["wav"]))
+                os.chmod(p.with_suffix(".wav16"), 0o644)
+                parts.append(({"r": "k", "text": d["say"]}, p.with_suffix(".wav16")))
+                spoke.append(d["say"])
+                c["state"] = "Gespräch"
+                a.play(p)
+            done = done or bool(d.get("end"))
+        if done:
+            return True
+        if not spoke:                 # nichts verstanden
+            silent += 1
+            if silent >= 2:
+                break
+            a.play(t["again"] or t["hi"], "#")
+            continue
+        silent = 0
+        ast.turns += [{"r": "a", "text": me["text"]}, {"r": "k", "text": " ".join(spoke)}]
+        if time.time() > end or n >= 30:
+            break
+    if t["bye"]:
+        a.play(t["bye"])
+    return True
+
+
+def run_talk(a, c, t, parts, greet=True):
+    """Fragen stellen und Antworten sammeln; parts bleibt auch beim Auflegen erhalten."""
+    qs = [x for x in t["qs"] if not (x.get("anon") and c["num"])]
+    if t["greet"] and greet:
+        a.play(t["greet"], "#")
+    silent = 0
+    for i, x in enumerate(qs):
+        c["state"] = f"Frage {i + 1} von {len(qs)}" + (f": {x['label']}" if x.get("label") else "")
+        mx = max(5, min(300, int(x.get("max_s", 60))))
+        for n in range(2 if t.get("repeat", True) else 1):
+            if n and t["again"]:
+                a.play(t["again"], "#")
+            a.play(x["snd"], "#")
+            if t.get("beep"):
+                a.play(SND / "ton")
+            f, gone = listen(a, REC / f"{c['id']}-{i}-{n}.wav16", mx, float(t.get("pause", 2)), int(t.get("wait", 6)))
+            if f:
+                parts.append((x, f))
+            if gone:
+                raise Hangup
+            if f:
+                break
+        silent = 0 if f else silent + 1
+        if silent >= 2:            # zweimal hintereinander keine Antwort: da ist niemand mehr
+            break
+    if t["bye"]:
+        c["state"] = "Verabschiedung"
+        a.play(t["bye"])
+
+
+def join(parts, dst):
+    """Antworten zu einer Aufnahme verbinden; liefert Beschriftung und Zeitbereich je Antwort."""
+    out, pos, gap = [], 0, 8000
+    with wave.open(str(dst), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        for x, f in parts:
+            with wave.open(str(f)) as r:
+                pcm = r.readframes(r.getnframes())
+            n = len(pcm) // 2
+            w.writeframes(pcm + b"\0" * (gap * 2))
+            out.append({"label": x.get("label") or "", "q": "" if "r" in x else x.get("text") or "", "from": round(pos / 16000, 3),
+                        "to": round((pos + n) / 16000, 3), "r": x.get("r", "a"),
+                        "text": x["text"] if "r" in x else ""})
+            pos += n + gap
+    return out
 
 
 def run_call(a):
@@ -541,8 +823,11 @@ def run_call(a):
     log(f"Anruf von {who} auf {line.get('name') or line['id']}")
     raw = REC / c["id"]
     answered = False
+    parts = []
     try:
         after = decide(line, num, CFG.get("rules") or [])
+        tk = line.get("talk") or {}
+        ast = Assistant(line, c) if after is not None and tk.get("on") and tk.get("mode") == "ki" and CFG.get("ki_key") else None
         a.cmd("EXEC Ringing")
         a.wait(600 if after is None else after)
         if after is None:
@@ -554,13 +839,20 @@ def run_call(a):
         answered = True
         c.update(state="Ansage", result="aufgelegt")
         a.wait(0.6)
-        a.play(sound(line["id"]), "#")
-        if line.get("record", True):
+        talk = talk_sounds(line)
+        if talk:
+            if not (ast and talk["hi"] and run_ki(a, c, talk, parts, ast)):
+                run_talk(a, c, talk, parts, greet=not parts)
+        else:
+            a.play(sound(line["id"]), "#")
+        if not talk and line.get("record", True):
             a.play(SND / "ton")
             c["state"] = "Aufnahme"
             mx = max(10, min(600, int(line.get("max_s", 180))))
             sil = max(0, min(30, int(line.get("silence", 8))))
-            a.cmd(f'RECORD FILE {raw} wav16 "#" {mx * 1000}' + (f" s={sil}" if sil else ""))
+            _, gone = listen(a, raw.with_suffix(".wav16"), mx, sil)
+            if gone:
+                raise Hangup
         a.cmd("HANGUP")
     except Hangup:
         pass
@@ -569,8 +861,13 @@ def run_call(a):
             c["result"] = "angenommen"
         c["end"] = time.time()
         try:
-            finish(c, line, raw.with_suffix(".wav16"))
+            if any(x.get("r") != "k" for x, _ in parts):      # sonst hat nur der Assistent gesprochen
+                c["answers"] = join(parts, raw.with_suffix(".wav16"))
+            finish(c, {**line, "min_s": 0} if c.get("answers") else line, raw.with_suffix(".wav16"))
         finally:
+            for _, f in parts:
+                if c["id"] in f.name:
+                    f.unlink(missing_ok=True)
             with _lock:
                 _active.pop(c["id"], None)
         log(f"Anruf von {who} beendet: {c['result']}" + (f", {c['secs']} s Aufnahme" if c["audio"] else ""))
@@ -595,7 +892,14 @@ def finish(c, line, rec):
 
 
 def agi_server():
-    s = socket.create_server(("127.0.0.1", AGI_PORT), backlog=10)
+    p = Path("/run/pagurus/agi.sock")
+    p.parent.mkdir(exist_ok=True)
+    p.unlink(missing_ok=True)
+    s = socket.socket(socket.AF_UNIX)
+    s.bind(str(p))
+    shutil.chown(p, "asterisk", "asterisk")
+    os.chmod(p, 0o600)
+    s.listen(10)
     while True:
         conn, _ = s.accept()
         threading.Thread(target=_serve, args=(conn,), daemon=True).start()
@@ -604,8 +908,15 @@ def agi_server():
 def _serve(conn):
     try:
         with conn:
-            conn.settimeout(900)
-            run_call(Agi(conn))
+            conn.settimeout(5)
+            _, fds, _, _ = socket.recv_fds(conn, 1, 3)
+            if len(fds) != 3:
+                raise OSError("Brücke unvollständig")
+            a = Agi(fds, conn)
+            try:
+                run_call(a)
+            finally:
+                a.close()
     except Exception as e:
         log(f"Anruf: {e.__class__.__name__}: {e}")
 

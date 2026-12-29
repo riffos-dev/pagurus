@@ -174,7 +174,7 @@ CATALOG = [
      "file": "docker-compose.telefon.yml", "image": "pagurus-telefon:latest", "size": "≈ 90 MB", "ram": "≈ 50 MB",
      "platforms": ["docker"], "data": ["telefon"],
      "desc": "Anrufbeantworter mit Asterisk: Die Cloud meldet sich selbst beim Telefonanbieter an (SIP-Konto), dazu "
-             "Ansage, Aufnahme, Anrufliste und Meldung mit Aufnahme und Text.",
+             "Ansage oder Telefonassistent, Aufnahme, Anrufliste und Meldung mit Aufnahme und Text.",
      "note": "SIP-Konto eintragen unter Einstellungen → Telefon. Nachrichten als Text brauchen das Plugin "
              "Sprachsteuerung."},
     {"id": "anwesenheit", "name": "Anwesenheit", "group": "Daten", "kind": "modul", "flag": "ANWESENHEIT",

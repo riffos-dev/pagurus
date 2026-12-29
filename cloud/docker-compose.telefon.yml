@@ -19,6 +19,7 @@ services:
     environment:
       TELEFON_SIP_PORT: ${TELEFON_SIP_PORT:-5062}
       TELEFON_RTP_PORT: ${TELEFON_RTP_PORT:-16400}
+      CLOUD_URL: ${TELEFON_CLOUD_URL:-http://127.0.0.1:${WEB_PORT:-8080}}   # freies Gespraech laeuft ueber die Cloud
       TZ: ${TZ:-Europe/Berlin}
     volumes:
       - ./data/telefon:/data

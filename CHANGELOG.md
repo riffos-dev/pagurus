@@ -1,5 +1,16 @@
 # Änderungen
 
+## Pagurus Cloud 1.139.0 (BETA)
+
+- Telefon: **Telefonassistent**. Eine künstliche Stimme nimmt an und führt ein freies Gespräch: fragt nach Name, Anliegen
+  und Rückruf, antwortet auf Rückfragen und verabschiedet sich. Danach kommt eine Zusammenfassung als Meldung, das ganze
+  Gespräch steht unter *Telefon* zum Lesen und Anhören.
+- Das Sprachmodell läuft im eigenen Netz (llama.cpp oder jeder Server mit OpenAI-Schnittstelle), Erkennung und Stimme
+  ebenso. `cloud/ki/` bringt beides fertig für einen zweiten Rechner mit. Antwortet es nicht, stellt der Assistent feste Fragen.
+- Alternativ ohne Sprachmodell: **feste Fragen**, frei einstellbar, jede Antwort einzeln als Text.
+- Einstellbar je SIP-Konto: für wen er spricht, Hinweise, Begrüßung, Fragen, Sätze, Pausen und Höchstdauer.
+- Der Telefondienst erkennt Sprechpausen jetzt selbst, auch bei Netzen, die in Pausen keinen Ton senden.
+
 ## Pagurus Cloud 1.138.0 (BETA)
 
 - Neues Plugin **Telefon (Anrufbeantworter)** mit Asterisk: Die Cloud meldet sich mit einem SIP-Konto direkt beim Anbieter an
