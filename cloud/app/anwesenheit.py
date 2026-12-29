@@ -1009,10 +1009,36 @@ def on_ble(gw, d):
         _wake.set()
 
 
+def is_bridge(dev):
+    """Bluetooth-Bruecke (ESP32, pagurus-ble): kein Script, die Liste geht per BleBridge.SetPresence ans Geraet."""
+    r = q("SELECT model FROM devices WHERE id=?", (dev,), one=True)
+    return bool(r) and str(r["model"] or "").upper().startswith("PAGURUS-BLE")
+
+
+def _bridge_rpc(gw, method, params):
+    try:
+        return BUS.rpc(gw, method, params)
+    except Exception as e:
+        if "handler" in str(e).lower() or "404" in str(e) or "method" in str(e).lower():
+            raise RuntimeError("Bluetooth-Brücke braucht RiffOS ab 1.40.2 – erst aktualisieren") from None
+        raise
+
+
+def _gw_add(gw):
+    c = cfg()
+    c["ble"]["gateways"] = sorted(set(c["ble"].get("gateways") or []) | {gw})
+    _save(c)
+
+
 def install(gw, c=None):
-    """Script auf einen Shelly Gen2+ spielen (bzw. Liste aktualisieren), Bluetooth einschalten, Autostart."""
+    """Shelly Gen2+: Script aufspielen (bzw. Liste aktualisieren), Bluetooth ein, Autostart. Bruecke: Liste schicken."""
     import scripts
     rpc = BUS.rpc
+    if is_bridge(gw):
+        a, u, n = _watch(c or cfg())
+        _bridge_rpc(gw, "BleBridge.SetPresence", {"addr": a, "uuid": u, "name": n, "min_ms": BLE_MIN_MS})
+        _gw_add(gw)
+        return {"ok": True, "id": None, "reboot": False}
     try:
         reboot = bool((rpc(gw, "BLE.SetConfig", {"config": {"enable": True}}) or {}).get("restart_required"))
     except Exception as e:
@@ -1029,22 +1055,23 @@ def install(gw, c=None):
         rpc(gw, "Shelly.Reboot")
     else:
         rpc(gw, "Script.Start", {"id": sid})
-    c = cfg()
-    c["ble"]["gateways"] = sorted(set(c["ble"].get("gateways") or []) | {gw})
-    _save(c)
+    _gw_add(gw)
     return {"ok": True, "id": sid, "reboot": reboot}
 
 
 def uninstall(gw):
     rpc = BUS.rpc
     try:
-        for s in (rpc(gw, "Script.List") or {}).get("scripts", []):
-            if s.get("name") == SCRIPT_NAME:
-                try:
-                    rpc(gw, "Script.Stop", {"id": s["id"]})
-                except Exception:
-                    pass
-                rpc(gw, "Script.Delete", {"id": s["id"]})
+        if is_bridge(gw):
+            _bridge_rpc(gw, "BleBridge.SetPresence", {"addr": [], "uuid": [], "name": []})
+        else:
+            for s in (rpc(gw, "Script.List") or {}).get("scripts", []):
+                if s.get("name") == SCRIPT_NAME:
+                    try:
+                        rpc(gw, "Script.Stop", {"id": s["id"]})
+                    except Exception:
+                        pass
+                    rpc(gw, "Script.Delete", {"id": s["id"]})
     finally:
         c = cfg()
         c["ble"]["gateways"] = [g for g in c["ble"].get("gateways") or [] if g != gw]
@@ -1073,6 +1100,9 @@ def ble_scan(secs):
     errs = []
     for gw in cfg()["ble"].get("gateways") or []:
         try:
+            if is_bridge(gw):
+                _bridge_rpc(gw, "BleBridge.PresenceScan", {"duration": secs})
+                continue
             lst = (BUS.rpc(gw, "Script.List") or {}).get("scripts", [])
             sid = next((s["id"] for s in lst if s.get("name") == SCRIPT_NAME), None)
             if sid is None:
@@ -1245,8 +1275,9 @@ def view(request):
                 q("SELECT id, name FROM devices WHERE COALESCE(gen,1)>=2 AND id NOT LIKE '%~%' AND hidden=0 "
                   "AND COALESCE(comp,'')!='sensor:0' AND id NOT LIKE 'fritz-%' AND id NOT LIKE 'elevate-%' "
                   "AND id NOT LIKE 'victron-%' AND id NOT LIKE 'nuki-%' AND id NOT LIKE 'blu-%' AND id NOT LIKE 'wiz-%' "
-                  "AND UPPER(COALESCE(app,'')) NOT LIKE 'PAGURUS%' AND UPPER(COALESCE(app,'')) NOT LIKE 'HERMIT%' "
-                  "AND UPPER(COALESCE(model,'')) NOT LIKE 'PAGURUS%' AND UPPER(COALESCE(model,'')) NOT LIKE 'HERMIT%' "
+                  "AND (UPPER(COALESCE(model,'')) LIKE 'PAGURUS-BLE%' OR ("
+                  "UPPER(COALESCE(app,'')) NOT LIKE 'PAGURUS%' AND UPPER(COALESCE(app,'')) NOT LIKE 'HERMIT%' "
+                  "AND UPPER(COALESCE(model,'')) NOT LIKE 'PAGURUS%' AND UPPER(COALESCE(model,'')) NOT LIKE 'HERMIT%')) "
                   "ORDER BY name")]
         with _lock:
             scan = sorted(({"addr": a, **v} for a, v in SCAN.items()), key=lambda x: -(x.get("rssi") or -200))[:80]
@@ -1456,7 +1487,7 @@ async def api_scan(request: Request):
     need(request, "admin")
     d = await request.json()
     if not cfg()["ble"].get("gateways"):
-        raise HTTPException(400, "Erst einen Shelly als Bluetooth-Empfänger einrichten")
+        raise HTTPException(400, "Erst einen Shelly oder eine Bluetooth-Brücke als Bluetooth-Empfänger einrichten")
     errs = await asyncio.to_thread(ble_scan, d.get("secs") or 60)
     return {**view(request), "errors": errs}
 

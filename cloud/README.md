@@ -1154,7 +1154,7 @@ ihrer Geräte in den letzten *Weg nach* Minuten (Standard 10) gesehen wurde.
 |---|---|---|
 | Handy im WLAN, Omada | Open API des Controllers (Globale Ansicht → Einstellungen → Plattform-Integration → Open API → Neue Anmeldedaten, Modus *Client*), Abfrage alle 30 s | zuverlässigste Quelle, schlafende Handys bleiben angemeldet; MAC aus der Liste wählen |
 | Handy im WLAN, Ping | ICMP-Ping und offener TCP-Port (iPhone 62078), vorher mDNS-Weckpaket | braucht feste IP, eine Reservierung oder das DHCP-Add-on (IP per MAC) |
-| Bluetooth | Shelly Gen2+/Gen3/Gen4 mit Script `pagurus-anwesenheit` (wie beim Victron-Empfänger) | Anhänger/Uhren mit fester Adresse, iBeacon (UUID, optional Major/Minor) oder am gesendeten Namen (Schlüsselfinder für Google „Mein Gerät finden“ wechseln die Adresse, der Name bleibt); Handys wechseln ihre Bluetooth-Adresse |
+| Bluetooth | Shelly Gen2+/Gen3/Gen4 mit Script `pagurus-anwesenheit` (wie beim Victron-Empfänger) oder Bluetooth-Brücke `pagurus-ble-esp32` ab RiffOS 1.40.2 | Anhänger/Uhren mit fester Adresse, iBeacon (UUID, optional Major/Minor) oder am gesendeten Namen (Schlüsselfinder für Google „Mein Gerät finden“ wechseln die Adresse, der Name bleibt); Handys wechseln ihre Bluetooth-Adresse |
 | Gesicht | Erkennung an einer Kamera (`face.<person>`) | zählt als „kommt nach Hause“ |
 | URL | `…/hook/anwesenheit/<schlüssel>/home` bzw. `/away`, GET oder POST; OwnTracks (HTTP-Modus, POST ohne `/home`, Ereignis *transition*) | z. B. iOS-Kurzbefehl „WLAN verbunden“; von unterwegs nur mit VPN |
 | Von Hand | Knöpfe *Zuhause* / *Weg* / *Automatisch* | gilt, bis die Geräte etwas anderes melden |

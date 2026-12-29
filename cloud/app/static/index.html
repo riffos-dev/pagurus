@@ -1834,7 +1834,7 @@ if(!isAdmin()||!AN.omada)return;const o=AN.omada;
 if(!AN_F){AN_F=1;$('an_ou').value=o.url||'';$('an_oi').value=o.client_id||'';$('an_oc').value=o.cid||'';$('an_osi').value=o.site||'';$('an_op').value=o.poll||30;$('an_ov').checked=!!o.verify;$('an_am').value=AN.away_min;$('an_rs').value=(AN.ble||{}).rssi??-100}
 $('an_ost').innerHTML=!o.url?'nicht eingerichtet':o.ok?`<span style="color:var(--on)">verbunden</span> · ${o.n} Clients · ${ago(o.ts)}`:o.ok===false?`<span class="err-l">${esc(o.err)}</span>`:'wird geprüft …';
 const B=AN.ble||{};$('an_gw').innerHTML=(B.gateways||[]).length?B.gateways.map(g=>`<span class="tag ${g.online?'g':''}">${esc(g.name)} <a class="lk" title="Script entfernen" onclick="anGw('${esc(g.dev)}')">✕</a></span>`).join(' '):'<span class="l">noch keiner</span>';
-$('an_gsel').innerHTML=(B.candidates||[]).filter(c=>!(B.gateways||[]).some(g=>g.dev==c.dev)).map(c=>`<option value="${esc(c.dev)}">${esc(c.name)}</option>`).join('')||'<option value="">– kein Shelly Gen2+ –</option>';
+$('an_gsel').innerHTML=(B.candidates||[]).filter(c=>!(B.gateways||[]).some(g=>g.dev==c.dev)).map(c=>`<option value="${esc(c.dev)}">${esc(c.name)}</option>`).join('')||'<option value="">– kein Shelly Gen2+ / keine Brücke –</option>';
 const S=B.scan||[];$('an_scan').innerHTML=S.length?`<tr><th>Gefunden${B.scan_left?' (noch '+B.scan_left+' s)':''}</th><th>Name</th><th class="n">Signal</th><th>Empfänger</th><th>zuletzt</th></tr>`+S.map(x=>`<tr><td><code>${esc(x.beacon?'iBeacon '+anUuid(x.beacon)+' / '+x.major+' / '+x.minor:x.addr)}</code></td><td>${esc(x.name||'')}</td><td class="n">${x.rssi} dBm</td><td>${esc(devName(x.via))}</td><td>${ago(x.ts)}</td></tr>`).join(''):(B.scan_left?'<tr><td class="empty">Suche läuft …</td></tr>':'')}
 function anHaus(){const H=AN.haus;if(!H)return;
 $('an_hst').innerHTML=H.away?'<b style="color:var(--off,#c62828)">Haus leer</b>':'<b style="color:var(--on)">Haus belegt</b>';
@@ -1881,7 +1881,7 @@ function anDel(id){if(!confirm('Person löschen? Regeln mit dieser Person lösen
 function anOm(){run(async()=>{AN=await api('anwesenheit/settings',{method:'POST',body:{test:true,omada:{url:$('an_ou').value,client_id:$('an_oi').value,secret:$('an_os').value,cid:$('an_oc').value,site:$('an_osi').value,poll:parseInt($('an_op').value)||30,verify:$('an_ov').checked}}});$('an_os').value='';AN_F=0;anShow()},'Omada verbunden')}
 function anOmClr(){if(!confirm('Omada-Zugang löschen?'))return;run(async()=>{AN=await api('anwesenheit/settings',{method:'POST',body:{omada:{clear:true}}});AN_F=0;anShow()},'Abgemeldet')}
 function anSet(){run(async()=>{AN=await api('anwesenheit/settings',{method:'POST',body:{away_min:$('an_am').value,rssi:$('an_rs').value}});AN_F=0;anShow()},'Gespeichert')}
-function anGw(rm){const dev=rm||$('an_gsel').value;if(!dev)return;if(rm&&!confirm('Script pagurus-anwesenheit von diesem Shelly entfernen?'))return;
+function anGw(rm){const dev=rm||$('an_gsel').value;if(!dev)return;if(rm&&!confirm('Bluetooth-Empfänger entfernen?'))return;
 run(async()=>{AN=await api('anwesenheit/gateway',{method:'POST',body:{dev,remove:!!rm}});anShow()},rm?'Entfernt':'Eingerichtet')}
 function anScan(){run(async()=>{const r=await api('anwesenheit/scan',{method:'POST',body:{secs:60}});AN=r;anShow();if(r.errors&&r.errors.length)toast(r.errors.join('; '));let n=0;const t=setInterval(async()=>{if(++n>13||TAB!='an'){clearInterval(t);return}try{AN=await api('anwesenheit');anShow()}catch(e){}},5000)},'Suche läuft 60 s')}
 
