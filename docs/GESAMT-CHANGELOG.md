@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 29. Dezember 2026 · 407 Einträge · 38 Tage (20. November 2026 bis 29. Dezember 2026)
+Stand: 29. Dezember 2026 · 408 Einträge · 38 Tage (20. November 2026 bis 29. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 29. Dezember 2026 · 407 Einträge · 38 Tage (20. November 2026 bis 29. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.139.0 | 29. Dezember 2026 |
+| Pagurus Cloud | 1.140.0 | 29. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3488,3 +3488,12 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Alternativ ohne Sprachmodell: **feste Fragen**, frei einstellbar, jede Antwort einzeln als Text.
 - Einstellbar je SIP-Konto: für wen er spricht, Hinweise, Begrüßung, Fragen, Sätze, Pausen und Höchstdauer.
 - Der Telefondienst erkennt Sprechpausen jetzt selbst, auch bei Netzen, die in Pausen keinen Ton senden.
+
+#### Pagurus Cloud 1.140.0 (BETA)
+
+- Telefon wird zur **Telefonanlage**: SIP-Konten für IP-Telefone und Softphones anlegen, mit Nebenstelle, Kennwort und fertigen
+  Zugangsdaten zum Eintragen. Die Übersicht zeigt, welches Telefon angemeldet ist.
+- **Eigene Rufnummern**: welche Telefone bei welcher Nummer klingeln, mit oder ohne Anrufbeantworter danach.
+- Telefone rufen sich untereinander an, verbinden weiter und wählen nach draußen. Je Telefon einstellbar: nur intern, Deutschland
+  ohne teure Sondernummern oder alles, dazu die Rufnummer, mit der es rausruft.
+- Namen bekannter Anrufer erscheinen auf dem Telefondisplay. Die Anrufliste zeigt auch ausgehende und angenommene Anrufe.
