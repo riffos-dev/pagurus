@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 D.Koch – RiffOS / Pagurus Cloud
-"""RiffStream: aus Datei- und Ordnernamen lesbare Titel machen und Serien, Staffel und Folge erkennen.
+"""RiffTV: aus Datei- und Ordnernamen lesbare Titel machen und Serien, Staffel und Folge erkennen.
 
     parse("Serien/Der.Unsichtbare.S01E04.Hokuspokus.German.1080p.mkv")
       -> Name(t="Der Unsichtbare", sub="Staffel 1, Folge 4 · Hokuspokus", key="derunsichtbare", s=1, e=4)

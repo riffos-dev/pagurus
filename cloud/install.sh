@@ -217,7 +217,7 @@ musik|MUSIK|0|docker,native|Musik-Fernbedienung (Navidrome, Radio, HEOS auf Rece
 meshcore|MESHCORE|0|docker,native|MeshCore-Proxy (Zustände und Befehle übers Funknetz)|klein
 tvgruss|TVGRUSS|0|docker,native|TV-Begrüßung (Begrüßungsbild für Fernseher, Wetter, Termine)|klein
 riffsdr|RIFFSDR|0|docker,native|RiffSDR (Kurzwelle am Fernseher über öffentliche Empfänger)|≈ 5 MB
-riffstream|RIFFSTREAM|0|docker,native|RiffStream (Videos aus einem Ordner als Fernsehprogramm)|≈ 400 MB
+riffstream|RIFFSTREAM|0|docker,native|RiffTV (Videos aus einem Ordner als Fernsehprogramm)|≈ 400 MB
 riffcloud|RIFFCLOUD|0|docker,native|RiffCloud (Haupt-App für Handy und TV, Zugang mit PIN)|klein
 fritz|FRITZ|0|docker,native|FRITZ!DECT über die FRITZ!Box|klein
 victron|VICTRON|0|docker,native|Victron per Bluetooth|klein
@@ -282,7 +282,7 @@ plugin_extra() {   # Zusatzangaben und Compose-Teile der Plugins mit eigenem Die
     drucker:docker) list_add COMPOSE_FILE : docker-compose.drucker.yml ;;
     wg:docker) list_add COMPOSE_FILE : docker-compose.wg.yml ;;
     riffstream:docker)
-      ask v "RiffStream: Ordner mit den Videos (leer = cloud/data/riffstream/videos)" "${RIFFSTREAM_DIR:-}"; env_set RIFFSTREAM_DIR "$v"
+      ask v "RiffTV: Ordner mit den Videos (leer = cloud/data/riffstream/videos)" "${RIFFSTREAM_DIR:-}"; env_set RIFFSTREAM_DIR "$v"
       list_add COMPOSE_FILE : docker-compose.riffstream.yml ;;
     upnp:docker) list_add COMPOSE_FILE : docker-compose.upnp.yml ;;
     zigbee:docker)
@@ -397,8 +397,8 @@ native_deps() {
   if [ "$(env_get RTL433)" != 0 ]; then         # Funkfuehler (Wetterstationen 433 MHz): Dekoder rtl_433
     apt_install rtl-433 || warn "rtl-433 nicht installierbar – Funkfühler bleiben aus"
   fi
-  if [ "$(env_get RIFFSTREAM)" = 1 ]; then      # RiffStream: Laufzeiten lesen, Ton/Bild umwandeln
-    apt_install ffmpeg || warn "ffmpeg nicht installierbar – RiffStream bleibt ohne Programm"
+  if [ "$(env_get RIFFSTREAM)" = 1 ]; then      # RiffTV: Laufzeiten lesen, Ton/Bild umwandeln
+    apt_install ffmpeg || warn "ffmpeg nicht installierbar – RiffTV bleibt ohne Programm"
   fi
   python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' \
     || die "Python $(python3 -V | cut -d' ' -f2) ist zu alt (mindestens 3.10, z. B. Debian 12 / Ubuntu 22.04 / Mint 21)."

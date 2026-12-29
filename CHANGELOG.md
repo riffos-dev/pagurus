@@ -1,5 +1,15 @@
 # Änderungen
 
+## RiffTV 1.1.0 (BETA)
+
+- **RiffStream heißt jetzt RiffTV:** neuer Name und neues Banner auf dem Fernseher. Die App aktualisiert sich über die
+  vorhandene, Anmeldung und Einstellungen bleiben.
+
+## Pagurus Cloud 1.136.0 (BETA)
+
+- Das Plugin RiffStream heißt jetzt **RiffTV** (Multimedia → RiffTV). Videos direkt im Hauptordner laufen auf dem Sender
+  „RiffTV“. Videoordner, Reihenfolge und Einstellungen bleiben, in der `.env` heißt es weiter `RIFFSTREAM`.
+
 ## RiffSDR 1.1.4 (BETA)
 
 - **WebSDR Twente:** Die App stellt den größeren Tonpuffer der Seite ein (0,5 statt 0,125 s). Mit dem kleinen konnte der Ton,

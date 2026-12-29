@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Eigenstaendige Player (RiffBeat, RiffSDR, RiffStream): ohne Geraete, Kameras und Meldungen */
+/** Eigenstaendige Player (RiffBeat, RiffSDR, RiffTV): ohne Geraete, Kameras und Meldungen */
 val PLAYER_APP = BuildConfig.MUSIK || BuildConfig.SDR || BuildConfig.STREAM
 /** RiffControl (de.pagurus.tv): Haus anzeigen und schalten, Kameras, Meldungen, Klingel */
 val HOME_APP = !PLAYER_APP && !BuildConfig.CONTROL
@@ -506,7 +506,7 @@ fun SettingsScreen(
     Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 22.dp), horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally)) {
         Column(Modifier.width(520.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
             if (HOME_APP) RiffControlLogo(28)
-            else Text(if (BuildConfig.STREAM) "RiffStream" else if (BuildConfig.SDR) "RiffSDR" else "RiffBeat", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
+            else Text(if (BuildConfig.STREAM) "RiffTV" else if (BuildConfig.SDR) "RiffSDR" else "RiffBeat", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
             Text("by RiffOS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ACCENT)
             Spacer(Modifier.height(16.dp))
             if (loggedIn) {

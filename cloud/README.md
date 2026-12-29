@@ -163,7 +163,7 @@ Sicherungen, Benutzer und Fernzugang. Alles Weitere ist ein **Plugin** – insta
 | Tuya-BLE-Gateway (`TUYA`) | Bibliotheken im Cloud-Image | ≈ 40 MB | ✓ | ✓ | – |
 | Funkfühler 433/868 MHz (`RTL433`) | rtl_433 im Cloud-Image | ≈ 5 MB | ✓ | ✓ | – |
 | RiffSDR (`RIFFSDR`, Kurzwelle für die TV-App) | Bibliotheken im Cloud-Image | ≈ 5 MB | ✓ | ✓ | – |
-| RiffStream (`RIFFSTREAM`, Videos als Fernsehprogramm, TV-App) | ffmpeg im Cloud-Image, `docker-compose.riffstream.yml` | ≈ 400 MB | ✓ | ✓ | – |
+| RiffTV (`RIFFSTREAM`, Videos als Fernsehprogramm, TV-App) | ffmpeg im Cloud-Image, `docker-compose.riffstream.yml` | ≈ 400 MB | ✓ | ✓ | – |
 | RiffCloud (`RIFFCLOUD`, Haupt-App für Handy und Google TV mit PIN) | Funktion | – | ✓ | ✓ | ✓ |
 | WiZ (`WIZ`), Denon/Marantz (`DENON`), FRITZ!DECT (`FRITZ`), Victron (`VICTRON`) | Funktion | – | ✓ | ✓ | ✓ |
 | MeshCore-Proxy (`MESHCORE`, Companion-Knoten per TCP) | Funktion | – | ✓ | ✓ | ✓ |
@@ -183,15 +183,17 @@ Einstellungen bleiben, auf Wunsch werden auch die Daten des Plugins gelöscht (`
 
 **Bestehende Installationen bleiben, wie sie sind:** Fehlt ein Schalter in der `.env`, gilt der bisherige Standard
 (an: Matter, Erkennung, Funkfühler, WiZ, Denon, MeshCore (verbindet erst nach Einrichtung), FRITZ!DECT, Victron, Anwesenheit, Verlauf, Werbefilter mit DHCP;
-aus: Sprache, Zigbee, Tuya, RiffSDR, RiffStream, RiffCloud, DHCP, Drucker, ntfy). Erst ein Klick auf *Löschen* nimmt etwas weg. Matter ist abschaltbar über `MATTER=0`
+aus: Sprache, Zigbee, Tuya, RiffSDR, RiffTV, RiffCloud, DHCP, Drucker, ntfy). Erst ein Klick auf *Löschen* nimmt etwas weg. Matter ist abschaltbar über `MATTER=0`
 (`scale: 0` in `docker-compose.yml`), ohne Docker über den Dienst `pagurus-matter`.
 
-## RiffStream
+## RiffTV
 
-Videos aus einem Ordner laufen als **lineares Fernsehprogramm** in der Google-TV-App RiffStream. Installieren unter
-*Einstellungen → Plugins*, dort auch den Ordner angeben. Übersicht und Reihenfolge: *Multimedia → RiffStream*.
+Hieß bis Cloud 1.135.0 „RiffStream“. Schalter, Dateien und Ordner heißen weiter `riffstream`.
 
-- **Jeder Unterordner ist ein Sender.** Videos direkt im Hauptordner laufen auf dem Sender „RiffStream“. Eine Nummer vorn
+Videos aus einem Ordner laufen als **lineares Fernsehprogramm** in der Google-TV-App RiffTV. Installieren unter
+*Einstellungen → Plugins*, dort auch den Ordner angeben. Übersicht und Reihenfolge: *Multimedia → RiffTV*.
+
+- **Jeder Unterordner ist ein Sender.** Videos direkt im Hauptordner laufen auf dem Sender „RiffTV“. Eine Nummer vorn
   (`1 Filme`, `2 Serien`) legt die Reihenfolge fest und erscheint nicht im Namen.
 - Das Programm steht 36 Stunden im Voraus fest und läuft nach der Uhr weiter. Alle Fernseher zeigen dasselbe.
 - Neue Videos nimmt die Cloud nach 1 bis 5 Minuten auf, sobald sie fertig kopiert sind; die laufende Sendung bleibt.
@@ -969,7 +971,7 @@ Sicherung: den Ordner `data/` kopieren.
 | `MATTER_PORT`, `MATTER_NAME` | Matter-Port (Standard 5540) und Name der Bridge |
 | `VISION` | `1` (Standard) = Erkennung (OpenCV, ONNX) ins Image bauen, `0` = ohne |
 | `RIFFSDR` | `0` (Standard) = ohne, `1` = RiffSDR mitbauen (Kurzwelle über öffentliche KiwiSDR-Empfänger, TV-App RiffSDR) |
-| `RIFFSTREAM` | `0` (Standard) = ohne, `1` = RiffStream mitbauen (mit `COMPOSE_FILE`, siehe „RiffStream“) |
+| `RIFFSTREAM` | `0` (Standard) = ohne, `1` = RiffTV mitbauen (mit `COMPOSE_FILE`, siehe „RiffTV“) |
 | `RIFFSTREAM_DIR` | Ordner mit den Videos auf dem Rechner der Cloud; leer = `data/riffstream/videos` |
 | `RIFFCLOUD` | `0` (Standard) = ohne, `1` = Zugang der App RiffCloud mit PIN (gekoppelte Geräte unter Einstellungen → RiffCloud) |
 | `TUYA` | `0` (Standard) = ohne, `1` = Add-on Tuya mitbauen (Tuya-BLE-Gateway-Fühler, Knopf *Tuya-Schlüssel …*) |

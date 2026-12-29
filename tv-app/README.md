@@ -1,4 +1,4 @@
-# Google-TV-Apps: RiffControl, RiffBeat, RiffSDR, RiffStream (RiffOS)
+# Google-TV-Apps: RiffControl, RiffBeat, RiffSDR, RiffTV (RiffOS)
 
 > **Beta:** RiffOS (Pagurus OS, Pagurus Cloud, Apps und Werkzeuge) ist in der **Beta-Phase**. Es läuft im Alltag,
 > aber einzelne Funktionen sind noch nicht auf jeder Hardware getestet und können sich noch ändern.
@@ -11,7 +11,7 @@ Apps aus einem Code (Gradle-Flavors):
 | RiffControl | `de.pagurus.tv` | `tv-<Version>` | Haus anzeigen und schalten: Licht, Rollos, Klima, Kameras, Klingel |
 | RiffBeat | `de.pagurus.tv.riffbeat` | `tv-riffbeat-<Version>` | Musik-Player (Navidrome über die Cloud) |
 | RiffSDR | `de.pagurus.tv.riffsdr` | `tv-riffsdr-<Version>` | Kurzwelle 0–30 MHz über öffentliche KiwiSDR-Empfänger |
-| RiffStream | `de.pagurus.tv.riffstream` | `tv-riffstream-<Version>` | eigenes Fernsehprogramm aus einem Videoordner |
+| RiffTV | `de.pagurus.tv.riffstream` | `tv-riffstream-<Version>` | eigenes Fernsehprogramm aus einem Videoordner |
 
 ## RiffControl (ab 2.0.0)
 
@@ -46,14 +46,16 @@ RiffControl ist aus den beiden Apps „Pagurus“ (Anzeige) und „Pagurus Licht
   Fernseher, die Cloud liefert nur Stationsnamen und Bänder. Ändert Twente die Seite, betrifft das `TwenteView` in `Sdr.kt`.
 - Stationsnamen kommen aus dem EiBi-Sendeplan, nicht aus dem Signal.
 
-## RiffStream (ab 1.0.0)
+## RiffTV (bis 1.0.0 „RiffStream“)
 
-![RiffStream](../docs/img/tv-riffstream.png)
+Paketname, Release-Tag und Plugin-Kennung heißen weiter `riffstream`, damit Updates und Anmeldung erhalten bleiben.
+
+![RiffTV](../docs/img/tv-riffstream.png)
 
 (Bild aus dem Emulator mit Testvideos.)
 
-- Braucht das Plugin **RiffStream** in der Cloud (ab 1.131.0, Einstellungen → Plugins). Videos kommen in den Ordner der
-  Cloud, jeder Unterordner ist ein Sender (siehe `cloud/README.md`, „RiffStream“).
+- Braucht das Plugin **RiffTV** in der Cloud (ab 1.131.0, Einstellungen → Plugins). Videos kommen in den Ordner der
+  Cloud, jeder Unterordner ist ein Sender (siehe `cloud/README.md`, „RiffTV“).
 - Einschalten zeigt den zuletzt gewählten Sender, mitten in der laufenden Sendung.
 - ▲ ▼ oder Programm +/−: Sender. Zifferntasten: Sendernummer. **OK**: Programmübersicht.
 - Play/Pause hält an und spielt später dort weiter, ◀ ▶ springt 30 Sekunden (bis zu 5 Stunden zurück). *OK → Zurück zu

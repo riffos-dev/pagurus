@@ -228,7 +228,7 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 <p class="l" id="mm_li"></p>
 <div id="mm_s"></div>
 <div class="row user-only" style="margin-top:10px;gap:6px"><button class="bt" onclick="mmSearchDlg()">Sender suchen</button><button class="bt g" onclick="mmEditDlg()">Adresse eintragen</button><button class="bt g" onclick="mmTextDlg()">Als Text bearbeiten</button></div></div>
-<div class="card" data-p="rs"><div class="row sp"><h2 style="margin:0">RiffStream – eigenes Fernsehprogramm</h2><button class="bt g s user-only" onclick="rsScan()">Ordner jetzt einlesen</button></div>
+<div class="card" data-p="rs"><div class="row sp"><h2 style="margin:0">RiffTV – eigenes Fernsehprogramm</h2><button class="bt g s user-only" onclick="rsScan()">Ordner jetzt einlesen</button></div>
 <p class="l" id="rs_i"></p></div>
 <div data-p="rs" id="rs_c"></div>
 <div class="card" data-p="rs" id="rs_bc"><h2>Nicht abspielbar</h2><div class="scroll"><table id="rs_b"></table></div></div>
@@ -830,7 +830,7 @@ const devUrl=d=>d.web||`http://${d.ip}/`;   // hinter Shelly-Range-Extender: Por
 // Navigation: Hauptbereiche (Menü links, am Handy Leiste unten), darunter Unterseiten; Bereiche ohne Inhalt werden ausgeblendet.
 // Unterseiten sind Reiter (<section class="tab">) oder Teile davon: PART nennt den Reiter, data-p im HTML den Teil.
 const NAV=[{k:'dv',n:'Geräte',ts:['dv']},{k:'rl',n:'Rollos',ts:['rl','sh']},{k:'kl',n:'Klima',ts:['kl','hz']},{k:'en',n:'Energie',ts:['en','vl']},{k:'hh',n:'Haushalt',ts:['wa','kg']},{k:'km',n:'Kameras & Tür',ts:['km','vis']},{k:'mm',n:'Multimedia',ts:['mm','rs','mms']},{k:'au',n:'Automatik',ts:['au','zp','sn','an','sc']},{sep:1},{k:'al',n:'Meldungen',ts:['al']},{k:'se',n:'Einstellungen',ts:['se']}];
-const TN={rl:'Rollos',sh:'Beschattung',kl:'Heizen/Kühlen',hz:'Warmwasser',en:'Verbrauch',vl:'Messwerte',wa:'Wäsche',kg:'Kühlgeräte',km:'Kameras & Klingel',vis:'Erkennung',mm:'Wiedergabe & Sender',rs:'RiffStream',mms:'Einrichtung',au:'Regeln',zp:'Zeitpläne',sn:'Szenen',an:'Anwesenheit',sc:'Scripte'};
+const TN={rl:'Rollos',sh:'Beschattung',kl:'Heizen/Kühlen',hz:'Warmwasser',en:'Verbrauch',vl:'Messwerte',wa:'Wäsche',kg:'Kühlgeräte',km:'Kameras & Klingel',vis:'Erkennung',mm:'Wiedergabe & Sender',rs:'RiffTV',mms:'Einrichtung',au:'Regeln',zp:'Zeitpläne',sn:'Szenen',an:'Anwesenheit',sc:'Scripte'};
 const PART={vis:'km',mms:'mm',rs:'mm',zp:'au',sn:'au'},NBAR=['dv','rl','kl','au','en','hh','km','mm'];
 const NIC={dv:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',rl:'M4 4h16M5 4v13h14V4M5 8h14M5 12h14M12 17v3',kl:'M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0z',hh:'M5 3h14v18H5zM5 8h14M12 18a4 4 0 100-8 4 4 0 000 8z',en:'M13 3L5 14h6l-1 7 8-11h-6z',km:'M3 7h11v10H3zM14 11l7-4v10l-7-4z',mm:'M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z',au:'M12 7v5l4 2M12 21a9 9 0 100-18 9 9 0 000 18z',al:'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4',se:'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5',mo:'M5 12h.01M12 12h.01M19 12h.01'};
 const nic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k=='mo'?3:1.7}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NIC[k]}"/></svg>`;
@@ -3057,12 +3057,12 @@ function mmDevs(force){const ad=isAdmin()?'':'disabled',opt=(L,c)=>(L.some(x=>x[
 function mmDev(id,b){run(async()=>{try{MM=await api('multimedia/device/'+id,{method:'POST',body:b})}finally{if(document.activeElement)document.activeElement.blur();mmShow(true)}},'Gespeichert')}
 function mmAdopt(id){const d=MM.devices.find(x=>x.id==id);if(!confirm(`Die Liste von „${d.n}“ ersetzt die gemeinsame Liste und gilt dann auf allen Geräten ohne eigene Liste. Fortfahren?`))return;MML='';mmDev(id,{adopt:true})}
 
-// ---------- RiffStream: Videos aus einem Ordner als Fernsehprogramm (riffstream.py) ----------
+// ---------- RiffTV: Videos aus einem Ordner als Fernsehprogramm (riffstream.py) ----------
 let RS=null;
 async function loadRs(force){if(!ADDONS.riffstream)return;RS=await api('riffstream/overview');rsShow(force)}
 const rsHm=t=>new Date(t*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),rsDur=s=>{const m=Math.round(s/60);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
 function rsShow(force){const r=RS,ad=isAdmin()?'':'disabled';
- mmPut('rs_i',`Ordner auf dem Rechner der Cloud: <b>${esc(r.folder)}</b><br>Jeder Unterordner ist ein Sender. Geschaut wird mit der Google-TV-App RiffStream.${r.todo?`<br>${r.todo} neue Videos werden gerade eingelesen.`:''}${r.err?`<br><span style="color:var(--e)">${esc(r.err)}</span>`:''}`,force);
+ mmPut('rs_i',`Ordner auf dem Rechner der Cloud: <b>${esc(r.folder)}</b><br>Jeder Unterordner ist ein Sender. Geschaut wird mit der Google-TV-App RiffTV.${r.todo?`<br>${r.todo} neue Videos werden gerade eingelesen.`:''}${r.err?`<br><span style="color:var(--e)">${esc(r.err)}</span>`:''}`,force);
  mmPut('rs_c',r.channels.length?r.channels.map((c,i)=>{const n=c.next[0];return `<div class="card"${c.off?' style="opacity:.6"':''}><div class="row sp"><h2 style="margin:0">${esc(c.n)}</h2><div class="row" style="gap:6px"><select aria-label="Reihenfolge" ${ad} onchange="this.blur();rsSet(${i},{order:this.value})">${[['mix','Serien am Stück, Rest gemischt'],['alt','Serien abwechselnd'],['name','Nach Name'],['random','Zufall']].map(x=>`<option value="${x[0]}" ${x[0]==c.order?'selected':''}>${x[1]}</option>`).join('')}</select><button class="bt g s admin-only" onclick="rsSet(${i},{new:true})">Neu mischen</button><button class="bt g s admin-only" onclick="rsSet(${i},{off:${!c.off}})">${c.off?'Einblenden':'Ausblenden'}</button></div></div>
 <p class="l">${c.count} Videos, ${rsDur(c.dur)}${c.conv?` · ${c.conv} davon werden beim Abspielen umgewandelt`:''}${c.off?' · am Fernseher ausgeblendet':''}</p>
 <table>${c.next.map((x,k)=>`<tr><td style="white-space:nowrap;width:110px">${rsHm(x.s)}–${rsHm(x.s+x.d)}</td><td>${k==0&&x.s<=r.now?'<span class="tag g">läuft</span> ':''}<b>${esc(x.t)}</b>${x.sub?` <span class="l">${esc(x.sub)}</span>`:''}</td></tr>`).join('')}</table></div>`}).join(''):`<div class="card"><div class="empty">${r.todo?'Die Videos werden eingelesen …':'Noch keine Videos im Ordner.'}</div></div>`,force);

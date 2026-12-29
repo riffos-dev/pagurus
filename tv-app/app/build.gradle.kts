@@ -69,7 +69,7 @@ android {
             buildConfigField("boolean", "MUSIK", "false")
             buildConfigField("boolean", "SDR", "true")
         }
-        // RiffStream: Videos aus einem Ordner als Fernsehprogramm (Cloud-Plugin RIFFSTREAM)
+        // RiffTV: Videos aus einem Ordner als Fernsehprogramm (Cloud-Plugin RIFFSTREAM)
         create("riffstream") {
             dimension = "app"
             applicationId = "de.pagurus.tv.riffstream"

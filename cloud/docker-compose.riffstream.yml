@@ -1,4 +1,4 @@
-# Plugin RiffStream der Pagurus Cloud (Standard aus): Videos aus einem Ordner als Fernsehprogramm (TV-App RiffStream).
+# Plugin RiffTV der Pagurus Cloud (Standard aus): Videos aus einem Ordner als Fernsehprogramm (TV-App RiffTV).
 # Einschalten am einfachsten unter Einstellungen → Plugins. Von Hand in der .env:
 #   RIFFSTREAM=1
 #   RIFFSTREAM_DIR=/mnt/videos      (Ordner auf diesem Rechner; leer = data/riffstream/videos neben dieser Datei)

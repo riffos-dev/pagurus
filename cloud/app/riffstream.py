@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 D.Koch – RiffOS / Pagurus Cloud
-"""RiffStream (Plugin, RIFFSTREAM=1): Videos aus einem Ordner als lineares Fernsehprogramm – fuer die TV-App RiffStream.
+"""RiffTV (Plugin, RIFFSTREAM=1): Videos aus einem Ordner als lineares Fernsehprogramm – fuer die TV-App RiffTV.
 
-- Jeder Unterordner ist ein Sender, Videos direkt im Hauptordner laufen auf dem Sender „RiffStream“. Nummern vorn im
+- Jeder Unterordner ist ein Sender, Videos direkt im Hauptordner laufen auf dem Sender „RiffTV“. Nummern vorn im
   Ordnernamen („1 Filme“) legen nur die Reihenfolge fest.
 - Das Programm steht im Voraus fest (HORIZON) und laeuft nach der Uhr weiter, auch wenn niemand zuschaut: Wer einschaltet,
   landet mitten in der Sendung, alle Fernseher zeigen dasselbe. Neue Dateien kommen nach der laufenden Sendung dazu.
@@ -116,7 +116,7 @@ def channel_of(path):
 
 
 def ch_name(ch):
-    return re.sub(r"^\d+(?:\s*[-_.)]+\s*|\s+)(?=\S)", "", ch) or ch if ch else "RiffStream"
+    return re.sub(r"^\d+(?:\s*[-_.)]+\s*|\s+)(?=\S)", "", ch) or ch if ch else "RiffTV"
 
 
 # ======================= Ordner einlesen =======================
@@ -210,7 +210,7 @@ def scan():
             if r.get("err") != "ffmpeg fehlt":
                 _index[p] = {"id": fid(p), "sz": sz, "mt": mt, "seen": time.time(), **r}
             else:
-                _st["err"] = "ffmpeg fehlt – Plugin RiffStream neu installieren"
+                _st["err"] = "ffmpeg fehlt – Plugin RiffTV neu installieren"
             _st["todo"] = len(todo) - n
         if n % 20 == 0:
             replan(time.time())
@@ -436,7 +436,7 @@ def start():
 # ======================= Schnittstelle =======================
 def _on(request, admin=False):
     if not ENABLED:
-        raise HTTPException(404, "RiffStream ist nicht installiert (Cloud → Einstellungen → Plugins)")
+        raise HTTPException(404, "RiffTV ist nicht installiert (Cloud → Einstellungen → Plugins)")
     if admin and request.state.user["role"] != "admin":
         raise HTTPException(403, "Keine Berechtigung")
 
