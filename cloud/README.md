@@ -669,7 +669,7 @@ Telefonanbieter an, ohne FRITZ!Box dazwischen. Nimmt niemand ab, spielt sie die 
 Nachrichten stehen unter *Telefon*, eine neue Nachricht kommt als Meldung (Art „Anrufbeantworter“), an Telegram und
 E-Mail mit Aufnahme. Den Text dazu macht das Plugin Sprachsteuerung (Whisper, läuft in der Cloud).
 
-**Installieren:** *Einstellungen → Plugins → Telefon (Anrufbeantworter)*. Von Hand: in der `.env` `TELEFON=1` und
+**Installieren:** *Einstellungen → Plugins → Telefon (Telefonanlage, Anrufbeantworter)*. Von Hand: in der `.env` `TELEFON=1` und
 `docker-compose.telefon.yml` an `COMPOSE_FILE` anhängen, dann `docker compose up -d --build telefon cloud`.
 
 **SIP-Konto:** *Einstellungen → Telefon → SIP-Konto hinzufügen*, Vorlagen für voip2gsm, Telekom, 1&1, Vodafone, sipgate,
@@ -681,6 +681,17 @@ Andere Telefone am selben Konto klingeln weiter, wenn der Anbieter mehrere Anmel
 **Einstellbar je Konto:** Annehmen nach x Sekunden, Zeitraum mit sofortiger Annahme (z. B. nachts), unterdrückte Nummern
 sofort, nur Ansage, Länge, Ende nach Stille. Ansage: mitgeliefert, gesprochener Text oder eigene Tondatei. Je Rufnummer:
 Name, sofort oder nie annehmen.
+
+**Telefone:** *Einstellungen → Telefon → Telefon anlegen* erzeugt ein SIP-Konto mit Nebenstelle und Kennwort. *Zugangsdaten*
+zeigt, was im IP-Telefon oder Softphone einzutragen ist: Server = Adresse der Cloud, Port 5062, UDP. Untereinander wählen die
+Telefone die Nebenstelle, nach draußen direkt die Nummer, mit eingetragener *Ortsvorwahl* am SIP-Konto auch Ortsnummern.
+Je Telefon einstellbar: nur intern, Deutschland (ohne 0900, 0180, 0137, 118 …) oder alles. 110 und 112 sind immer frei, ob und
+wohin der Anbieter sie vermittelt, hängt von ihm ab. Anmelden geht nur aus privaten Netzen (Heimnetz, VPN).
+
+**Eigene Rufnummern:** Nummer, SIP-Konto, welche Telefone klingeln und ob danach der Anrufbeantworter annimmt. Nimmt innerhalb
+der eingestellten Sekunden niemand ab, übernimmt Ansage oder Assistent. Hat ein Konto mehrere Nummern, erkennt der Dienst die
+angerufene an der SIP-Anfrage; geht das beim Anbieter nicht, klingeln die Telefone aller Nummern des Kontos. Abgehend sendet
+er die gewählte Nummer als `P-Preferred-Identity`, das muss der Anbieter erlauben.
 
 **Telefonassistent:** *Einstellungen → Telefon → Assistent …* je SIP-Konto. Statt der Ansage spricht eine künstliche Stimme
 mit dem Anrufer, entweder als **freies Gespräch** mit einem Sprachmodell oder mit **festen Fragen** (Plugin Sprachsteuerung
@@ -694,9 +705,9 @@ in der Cloud unter *Sprachmodell für freie Gespräche* `http://<Rechner>:8099` 
 eintragen und *Testen* drücken: Das zeigt die Zeit bis zur ersten Antwort. Beide Ports in der Firewall des Rechners nur für die
 Cloud öffnen. Es geht auch jeder andere Server mit OpenAI-Schnittstelle, dann mit Modellname und API-Schlüssel.
 
-**Netz:** Host-Netz, SIP UDP 5062 (`TELEFON_SIP_PORT`), Ton UDP 16400–16440 (`TELEFON_RTP_PORT`). Am Router nichts
+**Netz:** Host-Netz, SIP UDP 5062 (`TELEFON_SIP_PORT`), Ton UDP 16400–16600 (`TELEFON_RTP_PORT`). Am Router nichts
 freigeben, die Verbindung geht von der Cloud aus. Pakete von anderen Adressen als denen des Anbieters verwirft der Dienst,
-hinauswählen kann er nicht. Daten: `data/telefon/` (Aufnahmen, Ansagen). Protokoll: `docker logs pagurus-telefon`.
+dazu kommen private Netze, sobald ein Telefon angelegt ist. Daten: `data/telefon/` (Aufnahmen, Ansagen). Protokoll: `docker logs pagurus-telefon`.
 
 ## VPN – WireGuard (Add-on, BETA, Standard aus)
 

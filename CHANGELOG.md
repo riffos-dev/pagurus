@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.140.0 (BETA)
+
+- Telefon wird zur **Telefonanlage**: SIP-Konten für IP-Telefone und Softphones anlegen, mit Nebenstelle, Kennwort und fertigen
+  Zugangsdaten zum Eintragen. Die Übersicht zeigt, welches Telefon angemeldet ist.
+- **Eigene Rufnummern**: welche Telefone bei welcher Nummer klingeln, mit oder ohne Anrufbeantworter danach.
+- Telefone rufen sich untereinander an, verbinden weiter und wählen nach draußen. Je Telefon einstellbar: nur intern, Deutschland
+  ohne teure Sondernummern oder alles, dazu die Rufnummer, mit der es rausruft.
+- Namen bekannter Anrufer erscheinen auf dem Telefondisplay. Die Anrufliste zeigt auch ausgehende und angenommene Anrufe.
+
 ## Pagurus Cloud 1.139.0 (BETA)
 
 - Telefon: **Telefonassistent**. Eine künstliche Stimme nimmt an und führt ein freies Gespräch: fragt nach Name, Anliegen

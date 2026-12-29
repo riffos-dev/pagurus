@@ -46,8 +46,10 @@ TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 CID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$")
 ACTS = {"normal": "normal", "sofort": "sofort annehmen", "nie": "nie annehmen"}
 RESULT = {"nachricht": "Nachricht", "aufgelegt": "ohne Nachricht aufgelegt", "verpasst": "nicht angenommen",
-          "angenommen": "am Telefon angenommen"}
-DEFAULTS = {"lines": [], "rules": [], "missed": False, "send_audio": True, "keep_days": 90, "stt": True, "ki": {}}
+          "angenommen": "am Telefon angenommen", "verbunden": "ausgehend", "besetzt": "ausgehend, besetzt",
+          "unerreicht": "ausgehend, nicht erreicht", "gesperrt": "nicht gewählt, für dieses Telefon gesperrt"}
+LEVELS = {"intern": "nur andere Telefone (und Notruf)", "de": "Deutschland, ohne teure Sondernummern", "alles": "alles, auch Ausland"}
+DEFAULTS = {"lines": [], "rules": [], "missed": False, "send_audio": True, "keep_days": 90, "stt": True, "ki": {}, "phones": [], "numbers": []}
 KEY_PATHS = ("/api/telefon/ki",)                      # nur mit dem Schluessel aus config.json, ohne Anmeldung
 PROVIDERS = [      # Registrar; Benutzername und Kennwort hat der Anbieter vergeben. keep: Verbindung offen halten alle … s
     {"id": "voip2gsm", "name": "voip2gsm", "host": "", "user": "SIP-ID komplett, mit .01 am Ende", "keep": 0,
@@ -79,7 +81,7 @@ TALK = {"on": False, "mode": "ki", "owner": "", "info": "", "ki_pause": 1, "ki_m
         "again": "Ich habe Sie leider nicht gehört.", "bye": "Vielen Dank, ich gebe alles weiter. Auf Wiederhören.",
         "pause": 2, "wait": 6, "repeat": True, "beep": False}
 TALK_TXT = ("greet", "again", "bye", "hi", "wait_t")
-LINE = {"provider": "andere", "auth": "", "proxy": "", "keep": 30, "on": True, "delay": 20, "record": True, "max_s": 180, "silence": 8, "min_s": 2, "anon_fast": False,
+LINE = {"provider": "andere", "auth": "", "proxy": "", "area": "", "keep": 30, "on": True, "delay": 20, "record": True, "max_s": 180, "silence": 8, "min_s": 2, "anon_fast": False,
         "night": {"on": False, "from": "22:00", "to": "07:00"}, "text": ""}
 WAV_MAX = 16000 * 2 * 120 + 4096
 
@@ -137,6 +139,7 @@ def write_config(c=None):
     c = c or cfg()
     ok = ki.ready(c["ki"])
     out = {"rev": int(time.time() * 1000), "rules": c["rules"], "ki_key": c["ki"].get("own", "") if ok else "",
+           "phones": c["phones"], "numbers": c["numbers"],
            "lines": [{**{k: v for k, v in ln.items() if k != "text"}, "talk": talk_out(ln["talk"])} for ln in c["lines"]]}
     try:
         DIR.mkdir(parents=True, exist_ok=True)
@@ -165,6 +168,9 @@ def init_db():
       "secs REAL, audio INTEGER DEFAULT 0, text TEXT, stt TEXT DEFAULT '', seen INTEGER DEFAULT 0)")
     if "answers" not in {r["name"] for r in q("PRAGMA table_info(calls)")}:
         q("ALTER TABLE calls ADD COLUMN answers TEXT DEFAULT ''")
+    for k, t in (("dir", "TEXT DEFAULT 'in'"), ("by", "TEXT DEFAULT ''"), ("dur", "REAL DEFAULT 0")):
+        if k not in {r["name"] for r in q("PRAGMA table_info(calls)")}:
+            q(f'ALTER TABLE calls ADD COLUMN "{k}" {t}')
     q("CREATE INDEX IF NOT EXISTS calls_ts ON calls(ts)")
 
 
@@ -194,11 +200,12 @@ def _ingest(f):
             "r": "k" if x.get("r") == "k" else "a", "text": _txt(x.get("text"), 1200)}
            for x in (d.get("answers") or [])[:120]]
     stt = "wartet" if audio and c["stt"] and voice.ENABLED else ""
-    q("INSERT OR IGNORE INTO calls(id, ts, line, num, name, result, secs, audio, stt, seen, answers) "
-      "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    q("INSERT OR IGNORE INTO calls(id, ts, line, num, name, result, secs, audio, stt, seen, answers, "
+      "dir, \"by\", dur) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       (cid, float(d["ts"]), str(d.get("line") or ""), str(d.get("num") or "")[:32], str(d.get("name") or "")[:60],
        d["result"], float(d.get("secs") or 0), int(audio), stt, 0 if audio else 1,
-       json.dumps(ans, ensure_ascii=False) if ans else ""))
+       json.dumps(ans, ensure_ascii=False) if ans else "",
+       "out" if d.get("dir") == "out" else "in", str(d.get("by") or "")[:8], float(d.get("dur") or 0)))
     f.unlink()
     if audio:
         _sttq.put((cid, True))
@@ -365,10 +372,11 @@ def start(bus_obj=None):
 def _calls(limit=100, only=""):
     c = cfg()
     names = {ln["id"]: ln["name"] for ln in c["lines"]}
+    tel = {p["ext"]: p["name"] for p in c["phones"]}
     rows = q("SELECT * FROM calls " + ("WHERE audio=1 " if only == "nachrichten" else "") + "ORDER BY ts DESC LIMIT ?",
              (max(1, min(500, limit)),))
     return [{**dict(r), "answers": _answers(r), "who": who(r["num"], r["name"], c), "result_t": RESULT.get(r["result"], r["result"]),
-             "line_name": names.get(r["line"], ""), "wav": (AUDIO / f"{r['id']}.wav").exists()} for r in rows]
+             "line_name": names.get(r["line"], ""), "by_name": tel.get(r["by"]) or r["by"], "wav": (AUDIO / f"{r['id']}.wav").exists()} for r in rows]
 
 
 def unseen():
@@ -393,6 +401,10 @@ def view(admin):
     if admin:
         fz = (setting("fritz") or {}).get("host") or ""
         fz = re.sub(r"^https?://", "", fz).split("/")[0].split(":")[0]
+        on = st.get("phones") or {} if ok else {}
+        out["phones"] = [{**{k: v for k, v in p.items() if k != "password"}, "ips": on.get(p["ext"]) or []} for p in c["phones"]]
+        out.update(numbers=c["numbers"], levels=LEVELS, sip_port=st.get("sip_port") or 5062,
+                   sip_host=os.environ.get("PUBLIC_BROKER") or "")
         out.update({k: c[k] for k in ("rules", "missed", "send_audio", "keep_days", "stt")}, acts=ACTS, fritz=fz, providers=PROVIDERS,
                    log=list(reversed(st.get("log") or [])), ki={**{k: c["ki"][k] for k in ("url", "model", "voice_url")},
                                                                   "has_key": bool(c["ki"]["key"])})
@@ -538,6 +550,10 @@ async def api_line(request: Request):
             raise HTTPException(400, "Registrar, Rufnummer/Benutzername und Kennwort angeben")
         if any(x["id"] != ln["id"] and (x["host"], x["user"]) == (ln["host"], ln["user"]) for x in c["lines"]):
             raise HTTPException(400, "Dieses SIP-Konto ist schon eingetragen")
+        if "area" in d:
+            ln["area"] = re.sub(r"[^\d]", "", str(d["area"] or ""))[:8]
+            if ln["area"] and not re.match(r"^0[1-9]\d{1,5}$", ln["area"]):
+                raise HTTPException(400, "Ortsvorwahl: z. B. 04721")
         for k in ("on", "record", "anon_fast"):
             if k in d:
                 ln[k] = bool(d[k])
@@ -566,9 +582,149 @@ def api_line_del(lid: str, request: Request):
         if lid not in {x["id"] for x in c["lines"]}:
             raise HTTPException(404, "Leitung unbekannt")
         c["lines"] = [x for x in c["lines"] if x["id"] != lid]
+        _drop_numbers(c, {x["id"] for x in c["numbers"] if x["line"] == lid})
         save(c)
     (ANSAGE / f"{lid}.wav").unlink(missing_ok=True)
     talk_clean()
+    return view(True)
+
+
+def _drop_numbers(c, ids):
+    c["numbers"] = [x for x in c["numbers"] if x["id"] not in ids]
+    for p in c["phones"]:
+        if p["out"] in ids:
+            p["out"] = ""
+
+
+@router.post("/api/telefon/phones")
+async def api_phone(request: Request):
+    """Telefon anlegen (ohne id) oder aendern: {id, ext, name, on, out, level, password | new_pw}"""
+    need(request, "admin")
+    _on()
+    d = await request.json()
+    with _lock:
+        c = cfg()
+        old = next((x for x in c["phones"] if x["id"] == d.get("id")), None)
+        if d.get("id") and not old:
+            raise HTTPException(404, "Telefon unbekannt")
+        if not old and len(c["phones"]) >= 30:
+            raise HTTPException(400, "Höchstens 30 Telefone")
+        p = old or {"id": "t" + secrets.token_hex(3), "ext": "", "name": "", "password": "", "on": True, "out": "", "level": "de"}
+        before = p["ext"]
+        if "ext" in d or not old:
+            e = str(d.get("ext") or "").strip()
+            if not re.match(r"^[1-9]\d{1,3}$", e) or e in ("110", "112", "115") or e.startswith("11") and len(e) > 2:
+                raise HTTPException(400, "Nebenstelle: 2 bis 4 Ziffern, nicht mit 0 beginnend, keine Notruf- oder 11x-Nummer")
+            if any(x["ext"] == e and x is not p for x in c["phones"]):
+                raise HTTPException(400, f"Nebenstelle {e} gibt es schon")
+            p["ext"] = e
+        if "name" in d:
+            p["name"] = _txt(d["name"], 40)
+        p["name"] = p["name"] or f"Telefon {p['ext']}"
+        if "on" in d:
+            p["on"] = bool(d["on"])
+        if "out" in d:
+            if d["out"] and d["out"] not in {x["id"] for x in c["numbers"]}:
+                raise HTTPException(400, "Rufnummer unbekannt")
+            p["out"] = d["out"] or ""
+        if "level" in d:
+            if d["level"] not in LEVELS:
+                raise HTTPException(400, "Berechtigung unbekannt")
+            p["level"] = d["level"]
+        if d.get("password"):
+            if not re.match(r"^[A-Za-z0-9._\-]{10,40}$", str(d["password"])):
+                raise HTTPException(400, "Kennwort: 10 bis 40 Zeichen, Buchstaben, Ziffern und . _ -")
+            p["password"] = str(d["password"])
+        elif not p["password"] or d.get("new_pw"):
+            p["password"] = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(16))
+        if not old:
+            c["phones"].append(p)
+            for x in c["numbers"]:                       # neues Telefon klingelt erst einmal ueberall mit
+                x["ring"].append(p["ext"])
+        elif before != p["ext"]:
+            for x in c["numbers"]:
+                x["ring"] = [p["ext"] if e == before else e for e in x["ring"]]
+        c["phones"].sort(key=lambda x: (len(x["ext"]), x["ext"]))
+        save(c)
+    return {**view(True), "id": p["id"]}
+
+
+@router.get("/api/telefon/phones/{pid}/zugang")
+def api_phone_login(pid: str, request: Request):
+    """Zugangsdaten zum Eintragen im Telefon"""
+    need(request, "admin")
+    _on()
+    p = next((x for x in cfg()["phones"] if x["id"] == pid), None)
+    if not p:
+        raise HTTPException(404, "Telefon unbekannt")
+    return Response(json.dumps({"user": p["ext"], "password": p["password"]}), media_type="application/json",
+                    headers={"Cache-Control": "no-store"})
+
+
+@router.delete("/api/telefon/phones/{pid}")
+def api_phone_del(pid: str, request: Request):
+    need(request, "admin")
+    _on()
+    with _lock:
+        c = cfg()
+        p = next((x for x in c["phones"] if x["id"] == pid), None)
+        if not p:
+            raise HTTPException(404, "Telefon unbekannt")
+        c["phones"].remove(p)
+        for x in c["numbers"]:
+            x["ring"] = [e for e in x["ring"] if e != p["ext"]]
+        save(c)
+    return view(True)
+
+
+@router.post("/api/telefon/numbers")
+async def api_number(request: Request):
+    """Eigene Rufnummer: {id, num, name, line, ring: [Nebenstellen], ab}"""
+    need(request, "admin")
+    _on()
+    d = await request.json()
+    with _lock:
+        c = cfg()
+        old = next((x for x in c["numbers"] if x["id"] == d.get("id")), None)
+        if d.get("id") and not old:
+            raise HTTPException(404, "Rufnummer unbekannt")
+        if not old and len(c["numbers"]) >= 50:
+            raise HTTPException(400, "Höchstens 50 Rufnummern")
+        x = old or {"id": "n" + secrets.token_hex(3), "num": "", "name": "", "line": "", "ring": [p["ext"] for p in c["phones"]], "ab": True}
+        if "num" in d or not old:
+            n = re.sub(r"[^\d+]", "", str(d.get("num") or ""))
+            if not re.match(r"^(\+|0)\d{5,18}$", n):
+                raise HTTPException(400, "Rufnummer mit Vorwahl angeben, z. B. 0151 23456789")
+            if any(norm(y["num"]) == norm(n) and y is not x for y in c["numbers"]):
+                raise HTTPException(400, "Diese Rufnummer ist schon eingetragen")
+            x["num"] = n
+        if "name" in d:
+            x["name"] = _txt(d["name"], 40)
+        if "line" in d or not old:
+            if d.get("line") not in {ln["id"] for ln in c["lines"]}:
+                raise HTTPException(400, "SIP-Konto auswählen, über das die Nummer läuft")
+            x["line"] = d["line"]
+        if "ring" in d:
+            have = {p["ext"] for p in c["phones"]}
+            x["ring"] = [e for e in dict.fromkeys(map(str, d["ring"] or [])) if e in have]
+        if "ab" in d:
+            x["ab"] = bool(d["ab"])
+        if not old:
+            c["numbers"].append(x)
+        save(c)
+    return {**view(True), "id": x["id"]}
+
+
+@router.delete("/api/telefon/numbers/{nid}")
+def api_number_del(nid: str, request: Request):
+    need(request, "admin")
+    _on()
+    with _lock:
+        c = cfg()
+        if nid not in {x["id"] for x in c["numbers"]}:
+            raise HTTPException(404, "Rufnummer unbekannt")
+        _drop_numbers(c, {nid})
+        save(c)
     return view(True)
 
 
