@@ -158,6 +158,8 @@ class Api:
                 r = self.call("GET", f"{path}?page={page}&pageSize={size}", headers=headers)
             else:
                 r = self.call(method, path, {"page": page, "pageSize": size, **(extra or {})}, headers)
+            if isinstance(r, list):              # manche Listen kommen ohne Seiten
+                return out + r
             data = (r or {}).get("data") or []
             out += data
             if len(data) < size:
@@ -352,9 +354,14 @@ def poll(c):
         if not sites:
             raise RuntimeError("Der Zugang sieht keinen Standort – im Controller beim Open-API-Zugang Standorte freigeben")
         st.update(ok=True, err="", ts=time.time(), sites=sites)
-        for s in sites:
-            omada_set.refresh(c, st, api, s["id"])
-        omada_set.poe_resume(c, api, _POE)
+        try:
+            for s in sites:
+                omada_set.refresh(c, st, api, s["id"])
+            omada_set.poe_resume(c, api, _POE)
+        except OSError:
+            raise
+        except Exception as e:                   # Schaltbares ist Beiwerk: Anwesenheit und Meldungen laufen weiter
+            print(f"Omada steuern: {type(e).__name__}: {e}", flush=True)
     except (RuntimeError, OSError, ValueError, urllib.error.HTTPError) as e:
         st.update(ok=False, err=str(e)[:240])
         raise RuntimeError(st["err"])
