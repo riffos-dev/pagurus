@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 29. Dezember 2026 · 408 Einträge · 38 Tage (20. November 2026 bis 29. Dezember 2026)
+Stand: 30. Dezember 2026 · 410 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 29. Dezember 2026 · 408 Einträge · 38 Tage (20. November 2026 bis 29. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.140.0 | 29. Dezember 2026 |
+| Pagurus Cloud | 1.141.0 | 30. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3497,3 +3497,19 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Telefone rufen sich untereinander an, verbinden weiter und wählen nach draußen. Je Telefon einstellbar: nur intern, Deutschland
   ohne teure Sondernummern oder alles, dazu die Rufnummer, mit der es rausruft.
 - Namen bekannter Anrufer erscheinen auf dem Telefondisplay. Die Anrufliste zeigt auch ausgehende und angenommene Anrufe.
+
+### 30. Dezember 2026
+
+#### Pagurus Cloud 1.141.0 (BETA)
+
+- **Raumtemperatur für die App RiffCloud** (ab App 2.1.0): Temperatur je Raum und die Regler dazu, also Ebenen der Raumregelung,
+  Raumheizer, Klimaanlagen und Heizkörperregler.
+- Zugeordnet wird automatisch nach dem Raum des Temperaturfühlers, sonst nach dem Raum des Geräts. In der App je Regler änderbar.
+- Ein stromloser Heizer hält die Anzeige der übrigen nicht mehr auf.
+
+#### RiffCloud 2.1.0 (Handy, BETA)
+
+- **Temperatur für jeden Raum**: unter *Räume* steht bei jedem Raum mit Heizung eine Zeile mit Ist, Soll und − / + in 0,5-°-Schritten
+- Neue Seite *Temperaturen* (Thermometer oben rechts) mit allen Räumen auf einen Blick
+- Antippen öffnet Ein/Aus, Boost, Zeitplan und die Zuordnung zu Räumen. Die Wohnebene hat einen gemeinsamen Sollwert
+- Braucht Cloud 1.141.0
