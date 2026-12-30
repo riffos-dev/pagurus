@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 30. Dezember 2026 · 416 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
+Stand: 30. Dezember 2026 · 417 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 30. Dezember 2026 · 416 Einträge · 39 Tage (20. November 2026 bis 30. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.145.0 | 30. Dezember 2026 |
+| Pagurus Cloud | 1.146.0 | 30. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3547,6 +3547,14 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Tablet-Seite **Heizung & Bad neu gestaltet**: links das Bad mit Temperaturring, Soll daneben mit großen Tasten, rechts
   Warmwasser mit Kessel, Leitung und Ölverbrauch. Pumpe, Brenner, Lüfter und Fenster erscheinen nur, wenn sie aktiv sind.
 - Nachts steht beim Warmwasser „Nacht, nur Frostschutz“ statt eines Solls von 8 °C.
+
+#### Pagurus Cloud 1.146.0 (BETA)
+
+- **Wetterstation auf dem 7"-Display** (neue Firmware `pagurus-wetter-8048s070` für das ESP32-8048S070): große Uhr mit
+  Sekunden, Wochentag und Datum, außen und innen Temperatur und Feuchte mit Tendenz, Wettersymbol, Tageswerte,
+  Regenwahrscheinlichkeit und Luftdruck-Tendenz.
+- Fühler für außen und innen wählt man unter **Einstellungen → Wandtafeln → Wetterstation**. Meldet der Außenfühler nichts,
+  zeigt das Display den Wert des Wetterdienstes und schreibt das dazu.
 
 #### RiffCloud 2.1.0 (Handy, BETA)
 
