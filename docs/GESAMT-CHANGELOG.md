@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 30. Dezember 2026 · 417 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
+Stand: 31. Dezember 2026 · 418 Einträge · 40 Tage (20. November 2026 bis 31. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -3562,3 +3562,11 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Neue Seite *Temperaturen* (Thermometer oben rechts) mit allen Räumen auf einen Blick
 - Antippen öffnet Ein/Aus, Boost, Zeitplan und die Zuordnung zu Räumen. Die Wohnebene hat einen gemeinsamen Sollwert
 - Braucht Cloud 1.141.0
+
+### 31. Dezember 2026
+
+#### RiffCloud 2.1.1 (Handy, BETA)
+
+- **Fehler behoben:** Mit einem falschen Portal-Passwort probierte die App unterwegs von allein immer weiter und löste so die
+  15-Minuten-Sperre des Portals selbst aus. Jetzt schickt sie ein abgelehntes Passwort nicht noch einmal, sondern zeigt den Fehler,
+  bis unter *Mehr* ein neues gespeichert ist. Das Portal bleibt unverändert.
