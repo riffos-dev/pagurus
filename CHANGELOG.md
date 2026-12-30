@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Cloud 1.144.2 (BETA)
+
+- Omada: WLANs erscheinen auch bei Controllern, die sie nur nach WLAN-Gruppen ausgeben (z. B. 6.3.0).
+
 ## Pagurus Cloud 1.144.1 (BETA)
 
 - Omada: Antwortet der Controller bei WLANs, PoE oder LEDs anders als erwartet, laufen Anzeige, Anwesenheit und Ausfall-Meldungen
