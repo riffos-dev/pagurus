@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 30. Dezember 2026 · 412 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
+Stand: 30. Dezember 2026 · 413 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 30. Dezember 2026 · 412 Einträge · 39 Tage (20. November 2026 bis 30. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.143.0 | 30. Dezember 2026 |
+| Pagurus Cloud | 1.144.0 | 30. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3522,6 +3522,16 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   etwas langsamer) und Stimme, mit *Anhören* vor dem Speichern. Gilt für Begrüßung, Fragen und das freie Gespräch.
 - Eigene Pausen im Text: `…` macht 1 Sekunde, `[2]` macht 2 Sekunden.
 - Neue Stimme mit besserer Betonung zur Auswahl. Sie braucht länger zum Sprechen, das freie Gespräch antwortet damit später.
+
+#### Pagurus Cloud 1.144.0 (BETA)
+
+- **Omada steuern**: WLAN ein- und ausschalten, Name, Kennwort und Sichtbarkeit ändern, Kanal, Kanalbreite und Sendeleistung
+  je Access Point, Access Point, Switch oder Router neu starten, PoE-Ports schalten oder kurz stromlos machen, Geräte sperren
+  und freigeben, LEDs aus.
+- **In Regeln, Zeitplänen, Szenen und bei Tastern**: WLAN, PoE-Port, Neustart, LEDs und gesperrte Geräte als Ziel, z. B.
+  Gäste-WLAN für vier Stunden an oder das Tablet abends sperren.
+- Der Zugang im Controller braucht dafür die Rolle Administrator. VLANs und Firewall bleiben im Controller.
+- Laufzeit der Omada-Geräte in Tagen statt „28day(s)“.
 
 #### RiffCloud 2.1.0 (Handy, BETA)
 
