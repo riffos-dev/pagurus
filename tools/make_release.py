@@ -76,6 +76,7 @@ ESP32 = {"tclac": ("pagurus-tclac-esp32", "esp32", "0x1000"),
          "gast_8048s070": ("pagurus-gast-8048s070", "esp32s3", "0x0", "16MB"),
          "tuer_8048s070": ("pagurus-tuer-8048s070", "esp32s3", "0x0", "16MB"),
          "musik_8048s070": ("pagurus-musik-8048s070", "esp32s3", "0x0", "16MB"),
+         "wetter_8048s070": ("pagurus-wetter-8048s070", "esp32s3", "0x0", "16MB"),
          "musik_2432s028": ("pagurus-musik-2432s028", "esp32", "0x1000"),
          "sprech_a1s": ("pagurus-sprech-a1s", "esp32", "0x1000"),
          "sat_s3": ("pagurus-sat-s3", "esp32s3", "0x0"),
@@ -119,7 +120,7 @@ for name, lname in ONE_MB.items():
 # Uebergang: bis 1.21 hiessen die Varianten hermit-… (AZ-Touch bis 1.19.4). Alte Firmware fragt in update.json
 # und update/<variante>.json nach ihrem alten Namen – der zeigt auf die neue Datei. Dazu bin/hermit-*.bin als
 # Kopie fuer aeltere Flash-Tools (gleicher Inhalt, kostet im Repo keinen Platz). Siehe docs/UMBENENNUNG.md.
-NEU_SEIT_PAGURUS = ("pagurus-ir-", "pagurus-tuyable-", "pagurus-ble-", "pagurus-bwwp-", "pagurus-gast-", "pagurus-tuer-", "pagurus-musik-", "pagurus-sprech-", "pagurus-sat-")       # gab es nie als hermit-…
+NEU_SEIT_PAGURUS = ("pagurus-ir-", "pagurus-tuyable-", "pagurus-ble-", "pagurus-bwwp-", "pagurus-gast-", "pagurus-tuer-", "pagurus-musik-", "pagurus-wetter-", "pagurus-sprech-", "pagurus-sat-")       # gab es nie als hermit-…
 for name in [n for n in files if n.startswith("pagurus-") and not n.startswith(NEU_SEIT_PAGURUS)]:
     files["hermit-" + name[len("pagurus-"):]] = dict(files[name])
 for f in sorted(bindir.glob("pagurus-*.bin*")):

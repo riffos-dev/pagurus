@@ -65,6 +65,7 @@ SETTINGS = {
     "zigbee": "Zigbee",
     "fritz": "FRITZ!DECT",
     "wiz": "WiZ",
+    "wetter": "Wetterstation",
     "denon": "Denon/Marantz",
     "rtl433": "Funkfühler",
     "shellycfg": "Shelly-Konfigurator",
