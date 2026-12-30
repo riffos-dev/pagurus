@@ -264,6 +264,8 @@ def _addr(src_real, row, rows):
 def _expand(target, mode):
     """Ziel (dev:, room:, scene:) -> [(Zeilen-ID, Modus)]."""
     from engine import resolve
+    if (target or "").startswith("omada:"):
+        raise Cloud("Omada läuft über die Cloud")
     if (target or "").startswith("scene:"):
         r = q("SELECT actions FROM scenes WHERE id=?", (int(target[6:] or 0),), one=True)
         if not r:
@@ -272,6 +274,8 @@ def _expand(target, mode):
         for a in json.loads(r["actions"] or "[]"):
             if str(a.get("target", "")).startswith("scene:"):
                 continue
+            if str(a.get("target", "")).startswith("omada:"):
+                raise Cloud("Omada läuft über die Cloud")
             out += [(d, a.get("mode") or "on") for d in resolve(a.get("target"))]
         return out
     return [(d, mode) for d in resolve(target)]

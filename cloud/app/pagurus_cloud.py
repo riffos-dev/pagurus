@@ -720,6 +720,11 @@ async def buttons_save(dev: str, request: Request):
         mode = x.get("mode") or "toggle"
         if x["target"].startswith("scene:"):
             mode = "on"
+        elif x["target"].startswith("omada:"):
+            if "/dev/" in x["target"]:
+                mode = "reboot"                          # Access Point, Switch, Router: nur Neustart
+            if not engine.act_ok(x["target"], mode):
+                raise HTTPException(400, "Aktion passt nicht zum Ziel")
         elif mode not in ("on", "off", "toggle") + engine.LIGHT_MODES:
             raise HTTPException(400, "Aktion: an, aus, umschalten oder Licht")
         rows.append((int(x.get("input", 0)), x["event"], x["target"], mode))
@@ -2036,7 +2041,7 @@ def fridge_delete(dev: str, request: Request):
 
 # ======================= Zeitplaene + Regeln =======================
 def _target_ok(t, scene=True):
-    if not t or t.partition(":")[0] not in (("dev", "room", "scene") if scene else ("dev", "room")) \
+    if not t or t.partition(":")[0] not in (("dev", "room", "omada", "scene") if scene else ("dev", "room", "omada")) \
             or not t.partition(":")[2]:
         raise HTTPException(400, "Ziel fehlt")
 
@@ -2063,7 +2068,7 @@ async def scene_save(request: Request):
     for a in d.get("actions") or []:
         _target_ok(a.get("target"), scene=False)
         m = str(a.get("mode") or "on")
-        if not engine.mode_ok(m):
+        if not engine.act_ok(a["target"], m):
             raise HTTPException(400, "Aktion fehlt")
         acts.append({"target": a["target"], "mode": m})
     if not acts:
@@ -2131,7 +2136,7 @@ async def schedule_save(request: Request):
     act = str(d.get("action") or "")
     if d["target"].startswith("scene:"):
         d["action"] = act = "run"
-    if not engine.mode_ok(act, ("run",)):
+    if not engine.act_ok(d["target"], act, ("run",)):
         raise HTTPException(400, "Aktion fehlt")
     try:
         engine.sched_time(d.get("time"), now_local().date())
@@ -2262,7 +2267,7 @@ async def rule_save(request: Request):
     for a in action:
         if a.get("type") == "switch":
             _target_ok(a.get("target"))
-            if not engine.mode_ok(a.get("mode") or "on"):
+            if not engine.act_ok(a["target"], a.get("mode") or "on"):
                 raise HTTPException(400, "Aktion fehlt")
     vals = (d.get("name") or "Regel", 1 if d.get("enabled", True) else 0, json.dumps(trig), json.dumps(action))
     if d.get("id"):

@@ -195,6 +195,9 @@ def target_label(target):
     if kind == "scene":
         r = q("SELECT name FROM scenes WHERE id=?", (int(val or 0),), one=True)
         return f"Szene {r['name'] if r else val}"
+    if kind == "omada":
+        import omada_set
+        return omada_set.label(target)
     return f"Raum {val}" if kind == "room" else dev_name(val)
 
 
@@ -257,6 +260,14 @@ def mode_ok(mode, extra=()):
     if m in ("on", "off", "toggle", "unlatch", "unlock", "lock") + LIGHT_MODES + tuple(extra):
         return True
     return any(m.startswith(p) and m[4:].isdigit() and lo <= int(m[4:]) <= 100 for p, lo in (("pos:", 0), ("dim:", 1)))
+
+
+def act_ok(target, mode, extra=()):
+    """Passt die Aktion zum Ziel? Omada-Ziele haben eigene Aktionen (omada_set.MODES)."""
+    if str(target or "").startswith("omada:"):
+        import omada_set
+        return omada_set.mode_ok(target, mode)
+    return mode_ok(mode, extra)
 
 
 def dimmable(comp):
@@ -353,6 +364,9 @@ def do_switch(target, mode, ttl=None, stagger=None, why=""):
     import rolloauto
     if (target or "").startswith("scene:"):
         return run_scene(int(target[6:] or 0), ttl, stagger)
+    if (target or "").startswith("omada:"):
+        import omada_set
+        return omada_set.switch(target, mode)
     mode, fade = split_mode(mode)
     errs = []
     devs = resolve(target)
