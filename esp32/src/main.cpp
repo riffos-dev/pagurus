@@ -72,6 +72,8 @@ inline void updPrep() {}
 #include "webui_bwwp_gz.h"
 #elif defined(DEV_GAST)
 #include "webui_gast_gz.h"
+#elif defined(DEV_WETTER)
+#include "webui_wetter_gz.h"
 #elif defined(DEV_TUER) && defined(DEV_MUSIK)
 #include "webui_musik_gz.h"
 #elif defined(DEV_TUER)
@@ -111,6 +113,14 @@ inline void updPrep() {}
 #define DEV_VARIANT "pagurus-sprech-a1s"
 #define DEV_APP     "Intercom"
 #define DEF_BEEP    false
+#elif defined(DEV_WETTER)
+// Wetterstation 7" Sunton ESP32-8048S070 (Kern wie die Musik-Fernbedienung: DEV_TUER + DEV_MUSIK + DEV_WETTER) – Serial = UART0
+#define DEV_PREFIX  "pagurus-wetter"
+#define DEV_MODEL   "PAGURUS-WETTER-8048S070"
+#define DEV_VARIANT "pagurus-wetter-8048s070"
+#define DEV_APP     "WeatherStation"
+#define DEF_BEEP    false
+#define TUER_COMP   "wetter:0"
 #elif defined(DEV_TUER) && defined(DEV_MUSIK)
 // Musik-Fernbedienung 7" Sunton ESP32-8048S070 (wie Tuerspion gebaut, DEV_TUER + DEV_MUSIK) – Serial = UART0
 #define DEV_PREFIX  "pagurus-musik"

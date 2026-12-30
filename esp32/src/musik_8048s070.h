@@ -8,9 +8,20 @@
 //   musik:0   Status: Bildschirm, Cloud/Tafel, Ziel, was laeuft
 //   Ereignis  motion:0 motion / no_motion (Bewegungsmelder an IO17/IO18, MQTT-Topic oder Musik.Motion)
 // MUSIK_CYD: dieselbe Fernbedienung auf dem kleinen CYD (ESP32-2432S028R, 320x240) – Anzeige in src/musik/cyd_*.cpp.
+// DEV_WETTER: Wetterstation auf demselben 7"-Board – Anzeige und Daten in src/wetter/, Komponente wetter:0, RPC Wetter.*
 // Daten kommen von der Pagurus Cloud ueber eine Wandtafel (musik.py), siehe src/musik/musik_net.cpp.
 #pragma once
+#ifdef DEV_WETTER
+#include "wetter/wetter.h"
+#define M_RPC "Wetter"
+#define M_RPC_LC "wetter"
+#define M_LOG "[wetter]"
+#else
 #include "musik/musik.h"
+#define M_RPC "Musik"
+#define M_RPC_LC "musik"
+#define M_LOG "[musik]"
+#endif
 #include <esp_wifi.h>
 #include <esp_heap_caps.h>
 
@@ -24,8 +35,8 @@
 #define M_PIR_C 18
 #endif
 
-#define AC_METHODS "Musik.GetStatus", "Musik.GetConfig", "Musik.SetConfig", "Musik.Wake", "Musik.Motion", \
-                   "Musik.Refresh", "Light.GetStatus", "Light.Set", "Light.Toggle",
+#define AC_METHODS M_RPC ".GetStatus", M_RPC ".GetConfig", M_RPC ".SetConfig", M_RPC ".Wake", M_RPC ".Motion", \
+                   M_RPC ".Refresh", "Light.GetStatus", "Light.Set", "Light.Toggle",
 
 GastCfg gc;           // Hardware-Einstellungen fuer gast_hw.cpp (Bild drehen, Touch, Pixeltakt)
 GastSys gs;           // Touch-/Bildschirm-/WLAN-Zustand fuer gast_hw.cpp und die Oberflaeche
@@ -176,7 +187,7 @@ void tuerScreenLoop() {
 uint32_t ageS(uint32_t at) { return at ? (millis() - at) / 1000 : 0; }
 
 void tuerLightStatus(JsonObject o) {
-  o["id"] = 0; o["source"] = "musik"; o["output"] = tst.target > 0; o["brightness"] = tc.bright;
+  o["id"] = 0; o["source"] = M_RPC_LC; o["output"] = tst.target > 0; o["brightness"] = tc.bright;
 }
 
 void tuerStatus(JsonObject o) {
@@ -193,7 +204,17 @@ void tuerStatus(JsonObject o) {
   c["ok"] = d.ok; c["url"] = tuerDoorUrl();
   if (d.err.length()) c["error"] = d.err;
   if (d.okAt) c["age_s"] = ageS(d.okAt);
-  c["panel"] = d.panel; c["control"] = d.control; c["navidrome"] = d.nd; c["targets"] = (int)d.targets.size();
+  c["panel"] = d.panel;
+#ifdef DEV_WETTER
+  auto side = [&](const char* k, const WSide& x) {
+    JsonObject j = o[k].to<JsonObject>();
+    j["name"] = x.n; if (!isnan(x.t)) j["tC"] = x.t; if (x.rh >= 0) j["rh"] = x.rh; if (x.wx) j["weather"] = true;
+  };
+  side("outside", d.out); side("inside", d.in);
+  if (d.wx.ok) { o["weather"]["symbol"] = d.wx.sym; o["weather"]["text"] = d.wx.txt; o["weather"]["hPa"] = d.wx.hpa; }
+  tuerDataUnlock();
+#else
+  c["control"] = d.control; c["navidrome"] = d.nd; c["targets"] = (int)d.targets.size();
   JsonObject n = o["now"].to<JsonObject>();
   n["target"] = d.sel;
   for (auto& t : d.targets) if (t.id == d.sel) n["target_name"] = t.n;
@@ -205,6 +226,7 @@ void tuerStatus(JsonObject o) {
   if (d.coverErr.length()) v["error"] = d.coverErr;
   tuerDataUnlock();
   o["sd"]["ok"] = (bool)gs.sdOk; o["sd"]["mb"] = (uint32_t)gs.sdMb;
+#endif
   o["touch"] = gastTouchInfo();
 }
 
@@ -295,18 +317,18 @@ bool tuerMqMessage(const char* topic, const uint8_t* payload, unsigned int len) 
 }
 
 bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
-  if (m == "musik.getstatus") { tuerStatus(o); return true; }
-  if (m == "musik.getconfig") { tuerConfig(o); return true; }
-  if (m == "musik.setconfig") {
+  if (m == M_RPC_LC ".getstatus") { tuerStatus(o); return true; }
+  if (m == M_RPC_LC ".getconfig") { tuerConfig(o); return true; }
+  if (m == M_RPC_LC ".setconfig") {
     bool restart = false;
     e = tuerSetConfig(p["config"], restart);
     if (!e.length() && restart) rebootAt = millis() + 1500;
     o["restart_required"] = restart;
     return true;
   }
-  if (m == "musik.refresh") { tuerNetRefresh(); return true; }
-  if (m == "musik.wake") { tuerWakeUi(); return true; }
-  if (m == "musik.motion") { tuerExtMotion(p["on"].is<bool>() ? p["on"].as<bool>() : true); return true; }
+  if (m == M_RPC_LC ".refresh") { tuerNetRefresh(); return true; }
+  if (m == M_RPC_LC ".wake") { tuerWakeUi(); return true; }
+  if (m == M_RPC_LC ".motion") { tuerExtMotion(p["on"].is<bool>() ? p["on"].as<bool>() : true); return true; }
   if (m == "light.getstatus") { tuerLightStatus(o); return true; }
   if (m == "light.toggle") { if (tst.target > 0) tst.manualOff = true; else tuerWakeUi(); o["was_on"] = tst.target > 0; return true; }
   if (m == "light.set") {
@@ -358,7 +380,7 @@ void tuerHandleShot() {
 
 // ======================= Start / Schleife =======================
 void tuerBegin() {
-  Serial.printf("\n[musik] RiffOS %s %s, Reset-Grund %d, Heap %u, PSRAM %u\n", FW_VERSION, DEV_VARIANT,
+  Serial.printf("\n" M_LOG " RiffOS %s %s, Reset-Grund %d, Heap %u, PSRAM %u\n", FW_VERSION, DEV_VARIANT,
                 (int)esp_reset_reason(), ESP.getFreeHeap(), ESP.getFreePsram());
   tuerLoadCfg();
   strlcpy(gs.devId, devId.c_str(), sizeof gs.devId);
@@ -368,18 +390,18 @@ void tuerBegin() {
   strlcpy(gs.apSsid, ap.c_str(), sizeof gs.apSsid);
   tst.lastMotion = millis();
   tuerNetBegin();
-  if (!gastHwBegin()) Serial.println("[musik] Anzeige nicht gestartet");
+  if (!gastHwBegin()) Serial.println(M_LOG " Anzeige nicht gestartet");
   server.on("/screen.bmp", HTTP_GET, tuerHandleShot);
   WiFi.onEvent([](arduino_event_id_t e, arduino_event_info_t i) {
     if (e == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
       const uint8_t* b = i.wifi_sta_connected.bssid;
-      Serial.printf("[musik] WLAN verbunden mit %02x:%02x:%02x:%02x:%02x:%02x Kanal %d\n", b[0], b[1], b[2], b[3], b[4], b[5],
+      Serial.printf(M_LOG " WLAN verbunden mit %02x:%02x:%02x:%02x:%02x:%02x Kanal %d\n", b[0], b[1], b[2], b[3], b[4], b[5],
                     i.wifi_sta_connected.channel);
     } else if (e == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
-      Serial.printf("[musik] WLAN getrennt, Grund %d\n", i.wifi_sta_disconnected.reason);
+      Serial.printf(M_LOG " WLAN getrennt, Grund %d\n", i.wifi_sta_disconnected.reason);
     }
   });
-  Serial.printf("[musik] bereit, Heap %u, PSRAM %u\n", ESP.getFreeHeap(), ESP.getFreePsram());
+  Serial.printf(M_LOG " bereit, Heap %u, PSRAM %u\n", ESP.getFreeHeap(), ESP.getFreePsram());
 }
 
 void tuerLoop() {
@@ -400,13 +422,13 @@ void tuerLoop() {
     uint32_t lvMs, lvN; gastLvStats(lvMs, lvN);
     TuerData& d = tuerData();
     tuerDataLock();
-    Serial.printf("[musik] %lus WLAN %d %s | Cloud %s %s | Cover %lu | heap %u psram %u | lvgl %lu max %lums | bl %d%%\n",
+    Serial.printf(M_LOG " %lus WLAN %d %s | Cloud %s %s | Daten %lu | heap %u psram %u | lvgl %lu max %lums | bl %d%%\n",
                   (unsigned long)(millis() / 1000), (int)WiFi.status(), gs.ip, d.ok ? "ok" : "-", d.err.c_str(),
-                  (unsigned long)d.coverNo, heap_caps_get_free_size(MALLOC_CAP_INTERNAL), ESP.getFreePsram(),
+                  (unsigned long)d.ver, heap_caps_get_free_size(MALLOC_CAP_INTERNAL), ESP.getFreePsram(),
                   (unsigned long)lvN, (unsigned long)lvMs, tst.cur);
     tuerDataUnlock();
   }
 }
 
 void tuerUpdating() { gs.updating = true; tuerScreenLoop(); delay(400); }
-void tuerUpdateFailed(const String& e) { Serial.printf("[musik] Update abgebrochen: %s\n", e.c_str()); gs.updating = false; }
+void tuerUpdateFailed(const String& e) { Serial.printf(M_LOG " Update abgebrochen: %s\n", e.c_str()); gs.updating = false; }

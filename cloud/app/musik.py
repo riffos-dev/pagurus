@@ -1563,12 +1563,13 @@ def multimedia():
     """Alles fuer den Reiter: gemeinsame Senderliste, Geraete mit ihren Radio-Einstellungen, Ziele mit Zustand."""
     import panel
     import radio
+    import wetter
     devs, sel = [], cfg()["sel"]
     for p in q("SELECT * FROM panels ORDER BY name"):
         if (p["kind"] or "") == "aussen":
             continue
         c = panel.inner_cfg(p) or {}
-        remote = str(p["id"]) in sel and not c.get("radio")
+        remote = str(p["id"]) in sel and not c.get("radio") and not wetter.is_station(p["id"])
         devs.append({"id": p["id"], "n": p["name"], "radio": bool(c.get("radio")), "remote": remote,
                      "sender": c.get("sender") or [], "seen": panel.SEEN.get(p["id"], 0), **radio.view(c)})
     tgs = []

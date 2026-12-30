@@ -90,6 +90,7 @@ import shellyws
 import smoke
 import vision
 import voice
+import wetter
 import winopen
 from bus import BUS, check_offline, ht_overdue, on_frame, seen, set_status
 from core import (DATA, dev_name, KEEP_POWER_DAYS, OFFLINE_AFTER, TZ, alert, alert_rows, now_local, price_eur_kwh, q, qid,
@@ -1094,6 +1095,37 @@ async def api_mm_play(request: Request):
     if a not in ("play", "pause", "stop", "next", "prev", "vol", "mute"):
         raise HTTPException(400, "Unbekannter Befehl")
     return await _mm(musik.act, {"id": "mm", "name": "Cloud", "control": 1, "kind": "", "cfg": ""}, a, d.get("v"), {}, tid)
+
+
+# ======================= Wetterstation 7"-Display (wetter.py) =======================
+@app.get("/wd/{tok}/wetter")
+async def wd_wetter(tok: str, request: Request, h: str = "", timeout: int = 20):
+    """Wetterstation (Long-Polling): aussen, innen, Wetterdienst. Antwortet sofort, wenn sich etwas geaendert hat."""
+    p = _panel(tok, request)
+    panel.SEEN[p["id"]] = time.time()
+    end = time.time() + max(0, min(timeout, 30))
+    while True:
+        st = await asyncio.to_thread(wetter.state, p)
+        hs = wetter.state_hash(st)
+        if hs != h or time.time() >= end or await request.is_disconnected():
+            return {**st, "h": hs}
+        await asyncio.sleep(2)
+
+
+@app.get("/api/wetter")
+def api_wetter(request: Request):
+    need(request, "admin")
+    return wetter.view()
+
+
+@app.post("/api/wetter/{pid}")
+async def api_wetter_save(pid: int, request: Request):
+    need(request, "admin")
+    d = await request.json()
+    try:
+        return await asyncio.to_thread(wetter.save, pid, d)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 # ======================= Musik-Fernbedienung (musik.py) =======================

@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus Cloud 1.146.0 (BETA)
+
+- **Wetterstation auf dem 7"-Display** (neue Firmware `pagurus-wetter-8048s070` für das ESP32-8048S070): große Uhr mit
+  Sekunden, Wochentag und Datum, außen und innen Temperatur und Feuchte mit Tendenz, Wettersymbol, Tageswerte,
+  Regenwahrscheinlichkeit und Luftdruck-Tendenz.
+- Fühler für außen und innen wählt man unter **Einstellungen → Wandtafeln → Wetterstation**. Meldet der Außenfühler nichts,
+  zeigt das Display den Wert des Wetterdienstes und schreibt das dazu.
+
 ## Pagurus Cloud 1.145.0 (BETA)
 
 - Tablet-Seite **Heizung & Bad neu gestaltet**: links das Bad mit Temperaturring, Soll daneben mit großen Tasten, rechts

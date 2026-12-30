@@ -465,6 +465,21 @@ microSD-Karte (FAT32, bis 32 GB; vor dem Einschalten einstecken): Cover und Send
 
 Aufspielen: `pagurus-musik-2432s028-factory.bin` ab `0x0` (Chip `esp32`, bei Bedarf BOOT halten).
 
+## Wetterstation 7" (`pagurus-wetter-8048s070`, BETA)
+
+Dasselbe Board wie Musik-Fernbedienung, Türspion und Gästeanzeige (ESP32-8048S070), als reine Anzeige: Uhr mit Sekunden, Wochentag,
+Datum, außen und innen Temperatur und Feuchte mit Tendenz, Wettersymbol, Tageswerte und Luftdruck-Tendenz. Die Werte
+kommen von der Pagurus Cloud (ab 1.146.0, `wetter.py`) über eine **Wandtafel**, die an das Gerät gebunden ist; Fühler wählt
+man in der Cloud unter Einstellungen → Wandtafeln → Wetterstation. Ohne Cloud läuft die Uhr weiter, die Messwerte werden
+nach 15 min zu „--“.
+
+- Env `wetter_8048s070` (Kern `musik_8048s070.h` mit `DEV_WETTER`, Anzeige und Netz in `src/wetter/`), Komponente `wetter:0`,
+  RPC `Wetter.GetStatus/GetConfig/SetConfig/Wake/Motion/Refresh`, dazu `Light.*` für die Beleuchtung.
+- Wechsel von der Musik-Fernbedienung und zurück per Firmware-Upload in der Weboberfläche, WLAN, MQTT und
+  Bildschirm-Einstellungen bleiben. Die Geräte-ID wechselt auf `pagurus-wetter-…`.
+- 5× auf die Uhr tippen → Geräteinfo, `http://<IP>/screen.bmp` = Bildschirmfoto.
+- Ziffern (DSEG, SIL OFL 1.1) und Symbole erzeugt `wetter_assets/make_assets.py`.
+
 ## Sprechstelle Haustür (`pagurus-sprech-a1s`)
 
 Ai-Thinker **ESP32 Audio Kit** (Modul ESP32-A1S, Codec **ES8388**, zwei Mikrofone, 2 × 3-W-Verstärker NS4150).

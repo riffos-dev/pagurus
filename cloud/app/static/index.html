@@ -685,6 +685,10 @@ sieht und bedient genau die ausgewählten Kacheln, ohne Anmeldung.<br>
 <div class="scroll"><table id="pntab"></table></div><button class="bt g" style="margin-top:8px" onclick="pnDlg()">Neue Wandtafel</button>
 <div id="pnlog" style="margin-top:10px"></div></div>
 
+<div data-sg="wd" class="card admin-only" id="ws_card"><h2>Wetterstation (7"-Display)</h2>
+<p class="l">Uhr, Wetter, Temperatur und Feuchte auf dem Display <b>RiffOS Wetterstation</b> (ESP32-8048S070). Es braucht eine Wandtafel, die unter <b>Gerät</b> an das Display gebunden ist, und erscheint hier, sobald es sich gemeldet hat.</p>
+<div id="ws_l"></div></div>
+
 <div data-sg="zu" class="card admin-only"><h2>Fernzugang-Portal</h2>
 <p class="l">PHP-Seite auf einem Webhosting (Ordner <code>portal/</code> im Repo). Die Cloud meldet sich dort von sich aus per HTTPS, holt Schaltbefehle ab und überträgt Zustand und Meldungen – kein offener Port nötig.</p>
 <div class="f"><label>Portal-Adresse</label><input id="po_url" placeholder="https://deine-domain.de/pagurus/">
@@ -2005,7 +2009,12 @@ if($('po_lo'))$('po_lo').style.display=po.url||po.token_set?'':'none';
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
 await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt(),loadFz(),loadVc(),loadWz(),loadSw(),loadLr(),loadOrph(),loadDn(),loadNt(),loadFl(),loadDr(),loadTfSe(),loadWg(),loadUp(),loadOm(),loadMc(),loadTvg(),loadRc(),loadBn(),loadVo(),loadZb(),loadRf()])}
 let PN=[],PUB='';
-async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
+let WS=null;
+async function loadWs(){WS=await api('wetter');wsShow()}
+function wsShow(){const o=(c,a)=>{const n=WS.sources.find(x=>x.id==a);return `<option value="">automatisch${n?' ('+esc(n.name)+')':''}</option>`+WS.sources.map(x=>`<option value="${esc(x.id)}" ${x.id==c?'selected':''}>${esc(x.name)}${x.hum?'':' (ohne Feuchte)'}</option>`).join('')};
+ $('ws_l').innerHTML=(WS.panels.length?WS.panels.map(p=>`<div class="f" style="margin-top:8px"><label>Display</label><b>${esc(p.name)}</b><label>Fühler außen</label><select onchange="wsSet(${p.id},{out:this.value})">${o(p.out,WS.auto.out)}</select><label>Fühler innen</label><select onchange="wsSet(${p.id},{in:this.value})">${o(p.in,WS.auto.in)}</select><label>Beschriftung innen</label><input maxlength="24" value="${esc(p.name_in)}" placeholder="Raum des Fühlers" onchange="wsSet(${p.id},{name:this.value})"></div>`).join(''):'<div class="empty">Noch kein Display.</div>')+(WS.location&&WS.weather_on?'':'<p class="l" style="color:var(--w)">Für Wettersymbol und Tendenz fehlt der Standort, oder das Wetter ist unter Beschattung ausgeschaltet.</p>')}
+function wsSet(id,b){run(async()=>{try{WS=await api('wetter/'+id,{method:'POST',body:b})}finally{wsShow()}},'Gespeichert')}
+async function loadPanels(){loadWs().catch(()=>{});PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
 $('pntab').innerHTML=PN.length?'<tr><th>Tafel</th><th>Kacheln</th><th>Adresse</th><th></th></tr>'+PN.map(p=>{const u=PUB+'/wd/'+p.token;
 return `<tr><td><b>${esc(p.name)}</b>${p.kind=='aussen'?' <span class="tag">Außenstelle</span>':''}${(p.cfg||{}).haus?' <span class="tag">Haussteuerung</span>':''}${(p.cfg||{}).post?' <span class="tag">Telegram</span>':''}${(p.cfg||{}).radio?' <span class="tag">Radio</span>':''}${(p.cfg||{}).bad?' <span class="tag">Heizung &amp; Bad</span>':''}${p.seen?(Date.now()/1000-p.seen<90?' <span class="tag g">verbunden</span>':` <span class="tag r">zuletzt ${hm(p.seen)}</span>`):''}${(p.cfg||{}).wake?' <span class="tag">hell bei Bewegung</span>':''}${p.control||p.kind=='aussen'?'':' <span class="tag">nur Anzeige</span>'}${p.pin_set?' <span class="tag">PIN</span>':''}</td><td>${p.tiles.length}</td>
