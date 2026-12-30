@@ -67,6 +67,7 @@ import telefon
 import denon
 import musik
 import meshcore
+import omada
 import riffcloud
 import riffsdr
 import riffstream
@@ -383,6 +384,7 @@ def startup():
     vision.start()
     scripts.start(BUS)
     voice.start(BUS)                            # nur mit VOICE=1: Sprachsteuerung (Whisper/Piper)
+    omada.start(BUS)                            # Plugin Omada (OMADA=1): Access Points, Clients, Ausfall-Meldungen
     anwesenheit.start(BUS)                      # Anwesenheit (ANWESENHEIT=0 schaltet ab)
     demo.start()                                # nur mit DEMO=1: simulierte Geraete
     history.start()                             # Verlauf: Abtasten, Verdichten, bisherigen Verlauf uebernehmen
@@ -415,6 +417,7 @@ app.include_router(victron.router)
 app.include_router(wiz.router)
 app.include_router(denon.router)
 app.include_router(meshcore.router)
+app.include_router(omada.router)
 app.include_router(tvgruss.router)
 app.include_router(riffcloud.router)
 app.include_router(riffsdr.router)
@@ -481,6 +484,9 @@ def dev_row(r, latest=None):
     if ap:                                        # hinter Shelly-Range-Extender: nur ueber Portweiterleitung erreichbar
         out["web"] = ap["url"]
         out["ap_via"] = ap["via"]
+    wl = omada.wifi_of(r["mac"]) if r["mac"] else None
+    if wl:                                        # Plugin Omada: Access Point und Empfang laut Controller
+        out["wlan"] = wl
     if r["push"]:                                 # Taster/Tueroeffner: Knopf statt An/Aus
         out["push"] = r["push"]
         out["push_label"] = r["push_label"] or "Öffnen"
@@ -2947,7 +2953,7 @@ def info(request: Request):
     return {"version": VERSION, "mqtt": BUS.connected, "auth": users_exist(), "update": UPD["available"],
             "broker": os.environ.get("PUBLIC_BROKER", ""), "user": request.state.user,
             "price_ct": setting("price_ct", 30.0),
-            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "musik": musik.ENABLED, "meshcore": meshcore.ENABLED, "tvgruss": tvgruss.ENABLED, "riffsdr": riffsdr.ENABLED, "riffstream": riffstream.ENABLED, "riffcloud": riffcloud.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "telefon": telefon.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
+            "addons": {"tuya": addon_tuya.AVAILABLE, "wiz": wiz.ENABLED, "denon": denon.ENABLED, "musik": musik.ENABLED, "meshcore": meshcore.ENABLED, "omada": omada.ENABLED, "tvgruss": tvgruss.ENABLED, "riffsdr": riffsdr.ENABLED, "riffstream": riffstream.ENABLED, "riffcloud": riffcloud.ENABLED, "dhcp": dhcp.ENABLED, "dnsfilter": dnsfilter.ENABLED, "drucker": drucker.ENABLED, "telefon": telefon.ENABLED, "wg": wireguard.ENABLED, "upnp": upnp.ENABLED,
                        "history": history.ENABLED, "voice": voice.ENABLED,
                        "anwesenheit": anwesenheit.ENABLED, "zigbee": zigbee.ENABLED,
                        "rtl433": rtl433.ENABLED},

@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.142.0 (BETA)
+
+- Neues Plugin **Omada**: Access Points, Switches und Router vom TP-Link-Omada-Controller mit Zustand, Auslastung und Firmware,
+  dazu der Internet-Zustand des Routers. Mehrere Controller möglich. Die Cloud liest nur.
+- **WLAN je Gerät**: an welchem Access Point ein Gerät hängt und wie gut der Empfang ist, auch beim Bearbeiten eines Geräts und
+  als Name des Access Points in der Shelly-Empfangsübersicht.
+- Neue Meldung „Netzwerk“, wenn ein Access Point, Switch, der Router oder das Internet ausfällt, und wenn es wieder läuft.
+- Anwesenheit nimmt die Handys aus dem Plugin, bei mehreren Standorten nur aus dem gewählten.
+
 ## Pagurus Cloud 1.141.0 (BETA)
 
 - **Raumtemperatur für die App RiffCloud** (ab App 2.1.0): Temperatur je Raum und die Regler dazu, also Ebenen der Raumregelung,
