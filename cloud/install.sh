@@ -219,7 +219,7 @@ tvgruss|TVGRUSS|0|docker,native|TV-Begrüßung (Begrüßungsbild für Fernseher,
 riffsdr|RIFFSDR|0|docker,native|RiffSDR (Kurzwelle am Fernseher über öffentliche Empfänger)|≈ 5 MB
 riffstream|RIFFSTREAM|0|docker,native|RiffTV (Videos aus einem Ordner als Fernsehprogramm)|≈ 400 MB
 riffcloud|RIFFCLOUD|0|docker,native|RiffCloud (Haupt-App für Handy und TV, Zugang mit PIN)|klein
-omada|OMADA|0|docker,native|Omada (Access Points, WLAN-Empfang, Ausfall-Meldung)|klein
+omada|OMADA|0|docker,native|Omada (Access Points, WLAN schalten, Ausfall-Meldung)|klein
 fritz|FRITZ|0|docker,native|FRITZ!DECT über die FRITZ!Box|klein
 victron|VICTRON|0|docker,native|Victron per Bluetooth|klein
 dhcp|DHCP|0|docker,native|DHCP + DNS für die Geräte (braucht Netzwerkkarte im Gerätenetz)|≈ 60 MB

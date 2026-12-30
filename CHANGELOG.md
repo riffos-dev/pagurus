@@ -1,5 +1,15 @@
 # Änderungen
 
+## Pagurus Cloud 1.144.0 (BETA)
+
+- **Omada steuern**: WLAN ein- und ausschalten, Name, Kennwort und Sichtbarkeit ändern, Kanal, Kanalbreite und Sendeleistung
+  je Access Point, Access Point, Switch oder Router neu starten, PoE-Ports schalten oder kurz stromlos machen, Geräte sperren
+  und freigeben, LEDs aus.
+- **In Regeln, Zeitplänen, Szenen und bei Tastern**: WLAN, PoE-Port, Neustart, LEDs und gesperrte Geräte als Ziel, z. B.
+  Gäste-WLAN für vier Stunden an oder das Tablet abends sperren.
+- Der Zugang im Controller braucht dafür die Rolle Administrator. VLANs und Firewall bleiben im Controller.
+- Laufzeit der Omada-Geräte in Tagen statt „28day(s)“.
+
 ## Pagurus Cloud 1.143.0 (BETA)
 
 - Telefonassistent: **Pausen und Sprechweise einstellbar**. Pause zwischen den Sätzen (Standard 0,6 s), Sprechtempo (Standard

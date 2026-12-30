@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 D.Koch – Pagurus OS
-"""Plugin Omada: TP-Link-Omada-Controller anzeigen (Access Points, Switches, Router, Clients) – nur lesend.
+"""Plugin Omada: TP-Link-Omada-Controller anzeigen (Access Points, Switches, Router, Clients)
+und steuern (omada_set.py).
 
 Der Controller bleibt ein eigenes Geraet, das WLAN haengt nicht an der Cloud. Gelesen wird ueber die offizielle
 Open API (Client-Modus: Client-ID + Secret, im Controller unter Globale Ansicht → Einstellungen → Plattform-Integration
-→ Open API). Es gehen nur lesende Abfragen raus (Client-Liste ab Controller 6 ist ein POST, aendert aber nichts).
+→ Open API). Diese Datei liest nur (Client-Liste ab Controller 6 ist ein POST, aendert aber nichts), geschaltet wird
+in omada_set.py und nur auf Klick, Regel oder Zeitplan.
 
 - Mehrere Controller (Setting omada.controllers), je Controller alle Standorte, die der Zugang sehen darf.
 - Je Abfrage: Geraete, verbundene Clients, WAN-Zustand der Router. Funkkanaele der APs alle 5 min.
@@ -32,6 +34,7 @@ import urllib.request
 from fastapi import APIRouter, HTTPException, Request
 
 import core
+import omada_set
 from core import alert, q, set_setting, setting
 
 ENABLED = os.environ.get("OMADA", "0").strip().lower() in ("1", "true", "yes", "on", "an", "ja")
@@ -39,6 +42,7 @@ router = APIRouter()
 _lock = threading.RLock()
 _wake = threading.Event()
 ST = {}                     # Controller-ID -> Laufzeitstand (siehe _new_st)
+_POE = {}                   # Ziel -> seit wann der PoE-Port auf das Wiedereinschalten wartet
 _API = {}                   # Controller-ID -> (Zugangsdaten, Api)
 WIFI = {}                   # MAC (12 hex) -> {ap, rssi, ssid, band, channel, ts}
 WIFI_S = 180                # s: so lange gilt ein Empfangswert
@@ -86,8 +90,8 @@ class Api:
             self.ctx.check_hostname = False
             self.ctx.verify_mode = ssl.CERT_NONE   # Controller im Heimnetz hat meist ein eigenes Zertifikat
 
-    def _req(self, method, path, body=None, tok=None):
-        h = {"Content-Type": "application/json", "Accept": "application/json"}
+    def _req(self, method, path, body=None, tok=None, headers=None):
+        h = {"Content-Type": "application/json", "Accept": "application/json", **(headers or {})}
         if tok:
             h["Authorization"] = "AccessToken=" + tok
         req = urllib.request.Request(self.c["url"].rstrip("/") + path, method=method, headers=h,
@@ -131,12 +135,12 @@ class Api:
             self.tok, self.exp = r["accessToken"], time.time() + int(r.get("expiresIn") or 7200) - 120
         return self.tok
 
-    def call(self, method, path, body=None):
+    def call(self, method, path, body=None, headers=None):
         """Abfrage unter /openapi/<v>/<omada-id>…; path mit {cid}. Liefert result, Fehler als RuntimeError."""
         for attempt in (0, 1):
             tok = self.token(force=bool(attempt))
             try:
-                j = self._req(method, path.replace("{cid}", self.cid), body, tok)
+                j = self._req(method, path.replace("{cid}", self.cid), body, tok, headers)
             except urllib.error.HTTPError as e:
                 if e.code == 401 and not attempt:
                     continue
@@ -147,13 +151,13 @@ class Api:
                 raise RuntimeError(str(j.get("msg") or f"Fehler {j.get('errorCode')}"))
             return j.get("result")
 
-    def pages(self, method, path, size=1000):
+    def pages(self, method, path, size=1000, extra=None, headers=None):
         out = []
         for page in range(1, 11):
             if method == "GET":
-                r = self.call("GET", f"{path}?page={page}&pageSize={size}")
+                r = self.call("GET", f"{path}?page={page}&pageSize={size}", headers=headers)
             else:
-                r = self.call(method, path, {"page": page, "pageSize": size})
+                r = self.call(method, path, {"page": page, "pageSize": size, **(extra or {})}, headers)
             data = (r or {}).get("data") or []
             out += data
             if len(data) < size:
@@ -233,7 +237,7 @@ def _import():
 
 # ======================= Abfrage =======================
 def _new_st():
-    return {"ok": None, "err": "", "ts": 0, "try": 0, "ver": "", "sites": [], "radios": {}, "radio_ts": {}}
+    return {"ok": None, "err": "", "ts": 0, "try": 0, "ver": "", "sites": [], "radios": {}, "radio_ts": {}, "ctl": {}}
 
 
 def api_of(c):
@@ -348,6 +352,9 @@ def poll(c):
         if not sites:
             raise RuntimeError("Der Zugang sieht keinen Standort – im Controller beim Open-API-Zugang Standorte freigeben")
         st.update(ok=True, err="", ts=time.time(), sites=sites)
+        for s in sites:
+            omada_set.refresh(c, st, api, s["id"])
+        omada_set.poe_resume(c, api, _POE)
     except (RuntimeError, OSError, ValueError, urllib.error.HTTPError) as e:
         st.update(ok=False, err=str(e)[:240])
         raise RuntimeError(st["err"])
@@ -520,7 +527,9 @@ def view():
             for k in s["clients"] or []:
                 if k["wireless"]:
                     per[k["ap_mac"]] = per.get(k["ap_mac"], 0) + 1
+            ctl = st["ctl"].get(s["id"]) or {}
             sites.append({"id": s["id"], "name": s["name"], "warn": s["warn"],
+                          "ctl": {k: ctl.get(k) for k in ("ssids", "poe", "blocked", "led", "err")},
                           "devices": [{**{k: v for k, v in d.items() if k != "raw_mac"}, "clients": per.get(d["mac"], 0),
                                        "radios": st["radios"].get(d["mac"]) or [], "wan": s["wan"].get(d["mac"]) or []}
                                       for d in s["devices"] or []],
@@ -528,7 +537,7 @@ def view():
         out.append({**{k: x[k] for k in ("id", "name", "url", "cid", "client_id", "verify", "poll", "home", "presence")},
                     "secret_set": bool(x["secret"]), "ok": st["ok"], "err": st["err"], "ts": st["ts"], "ver": st["ver"],
                     "home_missing": bool(x["presence"] and st["ok"] and not home), "sites": sites})
-    return {"enabled": ENABLED, "controllers": out, "alerts": c["alerts"]}
+    return {"enabled": ENABLED, "controllers": out, "alerts": c["alerts"], "favs": omada_set.favs()}
 
 
 # ======================= API =======================
@@ -593,6 +602,8 @@ def api_del(cid: str, request: Request):
         c["controllers"] = [x for x in c["controllers"] if x["id"] != cid]
         set_setting("omada", c)
         set_setting("omada_state", {k: v for k, v in (setting("omada_state") or {}).items() if not k.startswith(cid + "/")})
+        for k in ("omada_favs", "omada_poe"):
+            set_setting(k, [f for f in setting(k) or [] if not (f["t"] if k == "omada_favs" else f).startswith(f"omada:{cid}/")])
         ST.pop(cid, None)
         _API.pop(cid, None)
     return view()
@@ -612,3 +623,92 @@ async def api_alerts(request: Request):
             c["alerts"]["delay"] = _num(d["delay"], 0, 240, "Meldung nach")
         set_setting("omada", c)
     return view()
+
+
+# ----------------------- Steuern (omada_set.py) -----------------------
+async def _do(fn, *a):
+    try:
+        return await asyncio.to_thread(fn, *a)
+    except RuntimeError as e:
+        raise HTTPException(502, str(e))
+
+
+def _ref(*ids):
+    if not all(re.fullmatch(r"[A-Za-z0-9_\-]+", x) for x in ids):
+        raise HTTPException(400, "Ungültige Kennung")
+
+
+@router.get("/api/omada/targets")
+def api_targets():
+    """Schaltbares fuer Regeln, Zeitplaene, Szenen: [{t, k, n}]"""
+    return omada_set.targets()
+
+
+@router.post("/api/omada/act")
+async def api_act(request: Request):
+    """{target, mode} von Hand schalten"""
+    _on(request)
+    d = await request.json()
+    if not omada_set.mode_ok(d.get("target"), d.get("mode")):
+        raise HTTPException(400, "Aktion passt nicht zum Ziel")
+    print(f"Omada: {request.state.user.get('name', '?')}: {omada_set.label(d['target'])} -> {d['mode']}", flush=True)
+    await _do(omada_set.act, d["target"], d["mode"])
+    return view()
+
+
+@router.post("/api/omada/fav")
+async def api_fav(request: Request):
+    """{target (client), name, on}: Client in Regeln und Zeitplaenen anbieten"""
+    _on(request)
+    d = await request.json()
+    t = omada_set.parse(d.get("target"))
+    if not t or t[1] != "client":
+        raise HTTPException(400, "Ziel fehlt")
+    with _lock:
+        f = [x for x in omada_set.favs() if x["t"] != d["target"]]
+        if d.get("on"):
+            f.append({"t": d["target"], "name": str(d.get("name") or "").strip()[:60] or t[3]})
+        set_setting("omada_favs", f)
+    return view()
+
+
+@router.get("/api/omada/ssid/{cid}/{site}/{sid}")
+async def api_ssid(cid: str, site: str, sid: str, request: Request):
+    _on(request)
+    _ref(cid, site, sid)
+    return await _do(omada_set.ssid_get, cid, site, sid)
+
+
+@router.post("/api/omada/ssid/{cid}/{site}/{sid}")
+async def api_ssid_save(cid: str, site: str, sid: str, request: Request):
+    """{name, key (leer = unveraendert), hidden}"""
+    _on(request)
+    _ref(cid, site, sid)
+    d = await request.json()
+    name, key = str(d.get("name") or "").strip(), str(d.get("key") or "")
+    if not 1 <= len(name.encode()) <= 32:
+        raise HTTPException(400, "Name: 1 bis 32 Zeichen")
+    if key and not (8 <= len(key) <= 63 and all(32 <= ord(ch) < 127 for ch in key)):
+        raise HTTPException(400, "Kennwort: 8 bis 63 Zeichen, ohne Umlaute")
+    diff = await _do(omada_set.ssid_save, cid, site, sid, {"name": name, "key": key, "hidden": bool(d.get("hidden"))})
+    return {**view(), "diff": diff}
+
+
+@router.get("/api/omada/radio/{cid}/{site}/{mac}")
+async def api_radio(cid: str, site: str, mac: str, request: Request):
+    _on(request)
+    _ref(cid, site, mac)
+    return await _do(omada_set.radio_get, cid, site, norm_mac(mac))
+
+
+@router.post("/api/omada/radio/{cid}/{site}/{mac}")
+async def api_radio_save(cid: str, site: str, mac: str, request: Request):
+    """{key, on, ch, width, power} fuer ein Band"""
+    _on(request)
+    _ref(cid, site, mac)
+    d = await request.json()
+    new = {"key": d.get("key"), "on": bool(d.get("on", True))}
+    for k in ("ch", "width", "power"):
+        if d.get(k) is not None:
+            new[k] = _num(d[k], 0, 1000, k)
+    return await _do(omada_set.radio_save, cid, site, norm_mac(mac), new)

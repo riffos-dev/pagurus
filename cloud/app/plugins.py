@@ -126,7 +126,7 @@ CATALOG = [
     {"id": "omada", "name": "Omada (WLAN und Netzwerk)", "group": "Netz", "kind": "modul", "flag": "OMADA",
      "default": "0", "size": "–", "ram": "≈ 3 MB", "platforms": ["docker", "native", "windows"],
      "desc": "Access Points, Switches und Router vom TP-Link-Omada-Controller: Zustand, Auslastung, welches Gerät an "
-             "welchem Access Point hängt, Meldung bei Ausfall. Liest nur, ändert nichts am Netz.",
+             "welchem Access Point hängt, Meldung bei Ausfall. WLAN, PoE-Ports und Neustarts schalten, Geräte sperren.",
      "note": "Einrichten unter Einstellungen → Omada. Braucht einen Open-API-Zugang aus dem Controller."},
     {"id": "fritz", "name": "FRITZ!DECT", "group": "Geräte und Hersteller", "kind": "modul", "flag": "FRITZ",
      "default": "1", "size": "–", "ram": "≈ 2 MB", "platforms": ["docker", "native", "windows"],
