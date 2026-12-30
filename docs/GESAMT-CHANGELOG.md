@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 30. Dezember 2026 · 414 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
+Stand: 30. Dezember 2026 · 415 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 30. Dezember 2026 · 414 Einträge · 39 Tage (20. November 2026 bis 30. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.144.1 | 30. Dezember 2026 |
+| Pagurus Cloud | 1.144.2 | 30. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3537,6 +3537,10 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 
 - Omada: Antwortet der Controller bei WLANs, PoE oder LEDs anders als erwartet, laufen Anzeige, Anwesenheit und Ausfall-Meldungen
   trotzdem weiter, und die Seite zeigt den Grund.
+
+#### Pagurus Cloud 1.144.2 (BETA)
+
+- Omada: WLANs erscheinen auch bei Controllern, die sie nur nach WLAN-Gruppen ausgeben (z. B. 6.3.0).
 
 #### RiffCloud 2.1.0 (Handy, BETA)
 
