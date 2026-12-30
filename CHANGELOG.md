@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.144.1 (BETA)
+
+- Omada: Antwortet der Controller bei WLANs, PoE oder LEDs anders als erwartet, laufen Anzeige, Anwesenheit und Ausfall-Meldungen
+  trotzdem weiter, und die Seite zeigt den Grund.
+
 ## Pagurus Cloud 1.144.0 (BETA)
 
 - **Omada steuern**: WLAN ein- und ausschalten, Name, Kennwort und Sichtbarkeit ändern, Kanal, Kanalbreite und Sendeleistung

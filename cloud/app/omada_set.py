@@ -104,8 +104,10 @@ def refresh(c, st, api, site, force=False):
     for key, fn in (("ssids", _ssids), ("poe", _poe), ("blocked", _blocked), ("led", _led)):
         try:
             n[key] = fn(api, site)
-        except (RuntimeError, TypeError, ValueError) as e:
-            n["err"][key] = str(e)[:200]
+        except OSError:
+            raise                                        # Controller weg: das meldet poll()
+        except Exception as e:                           # unerwartete Antwort darf Abfrage und Meldungen nicht aufhalten
+            n["err"][key] = (str(e) if isinstance(e, RuntimeError) else f"{type(e).__name__}: {e}")[:200]
             n[key] = (x or {}).get(key, None if key == "led" else [])
     ctl[site] = n
     _remember(c, st, site, n)
