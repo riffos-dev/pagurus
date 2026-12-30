@@ -101,3 +101,9 @@ Neue Einträge einfach unten anhängen; `tools/gesamt_changelog.py` sortiert nac
 - Neue Seite *Temperaturen* (Thermometer oben rechts) mit allen Räumen auf einen Blick
 - Antippen öffnet Ein/Aus, Boost, Zeitplan und die Zuordnung zu Räumen. Die Wohnebene hat einen gemeinsamen Sollwert
 - Braucht Cloud 1.141.0
+
+## RiffCloud 2.1.1 (Handy, BETA)
+<!-- datum: 2026-12-31 -->
+- **Fehler behoben:** Mit einem falschen Portal-Passwort probierte die App unterwegs von allein immer weiter und löste so die
+  15-Minuten-Sperre des Portals selbst aus. Jetzt schickt sie ein abgelehntes Passwort nicht noch einmal, sondern zeigt den Fehler,
+  bis unter *Mehr* ein neues gespeichert ist. Das Portal bleibt unverändert.
