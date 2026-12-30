@@ -476,7 +476,7 @@ nach 15 min zu „--“.
 - Env `wetter_8048s070` (Kern `musik_8048s070.h` mit `DEV_WETTER`, Anzeige und Netz in `src/wetter/`), Komponente `wetter:0`,
   RPC `Wetter.GetStatus/GetConfig/SetConfig/Wake/Motion/Refresh`, dazu `Light.*` für die Beleuchtung.
 - Wechsel von der Musik-Fernbedienung und zurück per Firmware-Upload in der Weboberfläche, WLAN, MQTT und
-  Bildschirm-Einstellungen bleiben. Die Geräte-ID wechselt auf `pagurus-wetter-…`.
+  Bildschirm-Einstellungen bleiben, ebenso die Geräte-ID (`pagurus-musik-…`) und damit der Eintrag in der Cloud.
 - 5× auf die Uhr tippen → Geräteinfo, `http://<IP>/screen.bmp` = Bildschirmfoto.
 - Ziffern (DSEG, SIL OFL 1.1) und Symbole erzeugt `wetter_assets/make_assets.py`.
 
