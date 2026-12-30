@@ -29,7 +29,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait as futures_wait
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -330,11 +330,57 @@ def tab_view(max_age=3.0):
         return _tab["v"]
 
 
+_app = {}                                        # Heizer-ID -> {"t": Zeit, "v": Anzeige, "f": laufende Abfrage}
+_app_lock = threading.Lock()
+
+
+def _app_fetch(r):
+    t0 = time.time()
+    v = _tab_room(r)
+    with _app_lock:
+        e = _app.setdefault(r["id"], {"t": 0, "v": None, "f": None})
+        if t0 >= e.get("min", 0):                # vor einer Bedienung gestartete Abfragen nicht mehr uebernehmen
+            e["v"] = v
+            e["t"] = time.time()
+
+
+def app_view(rooms, max_age=3.0, wait=1.5):
+    """Heizer fuer die App RiffCloud. Wartet hoechstens `wait` s; ein langsames oder stromloses Geraet haelt die
+    uebrigen nicht auf, sein letzter Stand kommt mit und wird im Hintergrund nachgezogen."""
+    fs = []
+    for r in rooms:
+        with _app_lock:
+            e = _app.setdefault(r["id"], {"t": 0, "v": None, "f": None})
+            old = 20 if e["v"] and not e["v"]["online"] else max_age
+            if (e["f"] is None or e["f"].done()) and time.time() - e["t"] >= old:
+                e["f"] = POOL.submit(_app_fetch, r)
+            if e["f"]:
+                fs.append(e["f"])
+    futures_wait(fs, timeout=wait)
+    return [(_app.get(r["id"]) or {}).get("v") or
+            {"id": "heater:" + r["id"], "name": r["name"], "typ": r["typ"], "online": False, "wait": True,
+             "txt": "wird abgefragt"} for r in rooms]
+
+
+def app_act(rid, a, v):
+    try:
+        room_act(room(rid), a, v)
+    finally:
+        with _app_lock:
+            e = _app.get(rid)
+            if e:
+                e.update(t=0, min=time.time(), f=None)
+
+
 def tab_act(rid, a, v):
     """Bedienung vom Tablet: target = Solltemperatur, set = Ein/Aus, boost = an/aus."""
     r = room(rid)
     if not tab_on(r):
         raise HTTPException(403, "Nicht erlaubt")
+    room_act(r, a, v)
+
+
+def room_act(r, a, v):
     if a == "target":
         room_patch(r, {"t": v})
     elif a in ("set", "boost") and isinstance(v, bool):

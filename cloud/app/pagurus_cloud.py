@@ -75,6 +75,7 @@ import victron
 import wiz
 import rtl433
 import radio
+import raumtemp
 import zigbee
 import notify
 import doorguard
@@ -1543,6 +1544,40 @@ async def climate_zone_save(name: str, request: Request):
     except Exception as e:
         raise HTTPException(502, f"Wall Display: {e}")
     return {"name": z["name"], "wish": z["wish"], "wd": z["wd"]}
+
+
+@app.get("/api/raumtemp")
+async def raumtemp_get(request: Request):
+    """App RiffCloud: Temperatur je Raum und die Regler dazu (Ebenen, Raumheizer, Klima, Heizkoerperregler)."""
+    lvl = {"viewer": 0, "user": 1, "admin": 2}.get(request.state.user["role"], 0)
+    v = await asyncio.to_thread(lambda: raumtemp.view(devices()))
+    return {**v, "control": lvl >= 1, "admin": lvl >= 2}
+
+
+@app.post("/api/raumtemp")
+async def raumtemp_set(request: Request):
+    """{"id": Regler, "a": target|set|boost|rooms, "v": Wert}"""
+    need(request, "user")
+    d = await request.json()
+    iid, a, v = str(d.get("id") or ""), d.get("a"), d.get("v")
+    kind, _, ref = iid.partition(":")
+    try:
+        if a == "rooms":
+            need(request, "admin")
+            await asyncio.to_thread(raumtemp.save_rooms, iid, v, {x.get("room") for x in devices()})
+        elif kind == "heater":
+            await asyncio.to_thread(heizung.app_act, ref, a, v)
+        elif kind == "zone" and a == "target":
+            await asyncio.to_thread(roomctl.zone_wish, ref, v)
+        elif kind == "dev" and a == "target" and get_dev(ref)["comp"] == "thermostat:0":
+            await asyncio.to_thread(fritz.set_target, ref, float(v))
+        else:                                    # Klimaanlage: die App nimmt /api/devices/<id>/climate
+            raise HTTPException(400, "Unbekannte Aktion")
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:
+        raise HTTPException(502, str(e))
+    return {"ok": True}
 
 
 @app.get("/api/climates/{dev}/rc")

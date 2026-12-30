@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.141.0 (BETA)
+
+- **Raumtemperatur für die App RiffCloud** (ab App 2.1.0): Temperatur je Raum und die Regler dazu, also Ebenen der Raumregelung,
+  Raumheizer, Klimaanlagen und Heizkörperregler.
+- Zugeordnet wird automatisch nach dem Raum des Temperaturfühlers, sonst nach dem Raum des Geräts. In der App je Regler änderbar.
+- Ein stromloser Heizer hält die Anzeige der übrigen nicht mehr auf.
+
 ## Pagurus Cloud 1.140.0 (BETA)
 
 - Telefon wird zur **Telefonanlage**: SIP-Konten für IP-Telefone und Softphones anlegen, mit Nebenstelle, Kennwort und fertigen

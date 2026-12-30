@@ -94,3 +94,10 @@ Neue Einträge einfach unten anhängen; `tools/gesamt_changelog.py` sortiert nac
 - **Unterwegs:** zusätzlich zum Portal eine eigene https-Adresse, auch mit Vorschalt-Login.
 - **Fehler behoben:** Rückfragen der Cloud-Seite (Löschen, Umbenennen …) wurden in der App verschluckt. Hochladen und
   Herunterladen gehen jetzt auch.
+
+## RiffCloud 2.1.0 (Handy, BETA)
+<!-- datum: 2026-12-30 -->
+- **Temperatur für jeden Raum**: unter *Räume* steht bei jedem Raum mit Heizung eine Zeile mit Ist, Soll und − / + in 0,5-°-Schritten
+- Neue Seite *Temperaturen* (Thermometer oben rechts) mit allen Räumen auf einen Blick
+- Antippen öffnet Ein/Aus, Boost, Zeitplan und die Zuordnung zu Räumen. Die Wohnebene hat einen gemeinsamen Sollwert
+- Braucht Cloud 1.141.0
