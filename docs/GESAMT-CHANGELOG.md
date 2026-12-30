@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 30. Dezember 2026 · 411 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
+Stand: 30. Dezember 2026 · 412 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 30. Dezember 2026 · 411 Einträge · 39 Tage (20. November 2026 bis 30. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.142.0 | 30. Dezember 2026 |
+| Pagurus Cloud | 1.143.0 | 30. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3515,6 +3515,13 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   als Name des Access Points in der Shelly-Empfangsübersicht.
 - Neue Meldung „Netzwerk“, wenn ein Access Point, Switch, der Router oder das Internet ausfällt, und wenn es wieder läuft.
 - Anwesenheit nimmt die Handys aus dem Plugin, bei mehreren Standorten nur aus dem gewählten.
+
+#### Pagurus Cloud 1.143.0 (BETA)
+
+- Telefonassistent: **Pausen und Sprechweise einstellbar**. Pause zwischen den Sätzen (Standard 0,6 s), Sprechtempo (Standard
+  etwas langsamer) und Stimme, mit *Anhören* vor dem Speichern. Gilt für Begrüßung, Fragen und das freie Gespräch.
+- Eigene Pausen im Text: `…` macht 1 Sekunde, `[2]` macht 2 Sekunden.
+- Neue Stimme mit besserer Betonung zur Auswahl. Sie braucht länger zum Sprechen, das freie Gespräch antwortet damit später.
 
 #### RiffCloud 2.1.0 (Handy, BETA)
 
