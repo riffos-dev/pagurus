@@ -79,7 +79,7 @@ TALK = {"on": False, "mode": "ki", "owner": "", "info": "", "ki_pause": 1, "ki_m
                {"label": "Rückrufnummer", "text": "Unter welcher Nummer sind Sie erreichbar?", "max_s": 30, "anon": True},
                {"label": "Erreichbar", "text": "Wann passt Ihnen ein Rückruf am besten?", "max_s": 30, "anon": False}],
         "again": "Ich habe Sie leider nicht gehört.", "bye": "Vielen Dank, ich gebe alles weiter. Auf Wiederhören.",
-        "pause": 2, "wait": 6, "repeat": True, "beep": False}
+        "pause": 2, "wait": 6, "repeat": True, "beep": False, "gap": 0.6, "speed": 0.9, "voice": "de_DE-thorsten-medium"}
 TALK_TXT = ("greet", "again", "bye", "hi", "wait_t")
 LINE = {"provider": "andere", "auth": "", "proxy": "", "area": "", "keep": 30, "on": True, "delay": 20, "record": True, "max_s": 180, "silence": 8, "min_s": 2, "anon_fast": False,
         "night": {"on": False, "from": "22:00", "to": "07:00"}, "text": ""}
@@ -112,8 +112,40 @@ def save(c):
         write_config(c)
 
 
-def tfile(text):
-    return "t" + hashlib.sha1(text.encode()).hexdigest()[:16]
+def tfile(text, t):
+    return "t" + hashlib.sha1(f"{text}|{t['gap']}|{t['speed']}|{t['voice']}".encode()).hexdigest()[:16]
+
+
+def tused(text, t):
+    """Tondatei fuer den Dienst; nach dem Update auf 1.143 die alte, bis die neue gesprochen ist"""
+    new, old = tfile(text, t), "t" + hashlib.sha1(text.encode()).hexdigest()[:16]
+    return old if not (ANSAGE / f"{new}.wav").exists() and (ANSAGE / f"{old}.wav").exists() else new
+
+
+def speak(text, t):
+    return ki.speak(text, t, lambda b: voice._post("/tts", b, "application/json", 60))
+
+
+def _respeak():
+    """Fehlende Saetze sprechen (nach einem Update mit neuer Sprechweise)"""
+    for ln in cfg()["lines"]:
+        t = ln["talk"]
+        todo = [x for x in dict.fromkeys(talk_texts(t)) if not (ANSAGE / f"{tfile(x, t)}.wav").exists()] if t["on"] else []
+        for x in todo:
+            _store(tfile(x, t), speak(x, t), 0)
+        if todo:
+            with _lock:
+                save(cfg())
+                talk_clean()
+
+
+def _respeak_loop():
+    for wait in (20, 60, 300, 900, 3600):             # der Sprachdienst startet evtl. gerade selbst neu
+        time.sleep(wait)
+        try:
+            return _respeak()
+        except Exception as e:
+            print("Telefon: Sätze sprechen:", e, flush=True)
 
 
 def talk_texts(t):
@@ -124,12 +156,13 @@ def talk_out(t):
     """Fassung fuer den Dienst: Dateinamen statt Texte"""
     if not t["on"]:
         return {"on": False}
-    return {**{k: v for k, v in t.items() if k not in ("info", "owner")}, "hi_text": t["hi"], "bye_text": t["bye"],
-            **{k: tfile(t[k]) if t[k] else "" for k in TALK_TXT}, "qs": [{**x, "file": tfile(x["text"])} for x in t["qs"]]}
+    return {**{k: v for k, v in t.items() if k not in ("info", "owner")}, "hi_text": ki.plain(t["hi"]), "bye_text": ki.plain(t["bye"]),
+            **{k: tused(t[k], t) if t[k] else "" for k in TALK_TXT},
+            "qs": [{**x, "text": ki.plain(x["text"]), "file": tused(x["text"], t)} for x in t["qs"]]}
 
 
 def talk_clean():
-    keep = {tfile(x) for ln in cfg()["lines"] for x in talk_texts(ln["talk"])}
+    keep = {tused(x, ln["talk"]) for ln in cfg()["lines"] for x in talk_texts(ln["talk"])}
     for f in ANSAGE.glob("t*.wav"):
         if re.match(r"^t[0-9a-f]{16}$", f.stem) and f.stem not in keep:
             f.unlink(missing_ok=True)
@@ -366,6 +399,8 @@ def start(bus_obj=None):
     core.ALERT_NAMES["telefon"] = lambda dev: "Telefon"
     threading.Thread(target=_loop, daemon=True).start()
     threading.Thread(target=_stt_loop, daemon=True).start()
+    if voice.ENABLED:
+        threading.Thread(target=_respeak_loop, daemon=True).start()
 
 
 # ======================= Ansicht =======================
@@ -405,7 +440,7 @@ def view(admin):
         out["phones"] = [{**{k: v for k, v in p.items() if k != "password"}, "ips": on.get(p["ext"]) or []} for p in c["phones"]]
         out.update(numbers=c["numbers"], levels=LEVELS, sip_port=st.get("sip_port") or 5062,
                    sip_host=os.environ.get("PUBLIC_BROKER") or "")
-        out.update({k: c[k] for k in ("rules", "missed", "send_audio", "keep_days", "stt")}, acts=ACTS, fritz=fz, providers=PROVIDERS,
+        out.update({k: c[k] for k in ("rules", "missed", "send_audio", "keep_days", "stt")}, acts=ACTS, tvoices=ki.VOICES, fritz=fz, providers=PROVIDERS,
                    log=list(reversed(st.get("log") or [])), ki={**{k: c["ki"][k] for k in ("url", "model", "voice_url")},
                                                                   "has_key": bool(c["ki"]["key"])})
     return out
@@ -490,6 +525,28 @@ def _int(d, k, lo, hi, label):
     if not lo <= v <= hi:
         raise HTTPException(400, f"{label}: {lo} bis {hi}")
     return v
+
+
+def _dec(d, k, lo, hi, label):
+    try:
+        v = round(float(str(d[k]).replace(",", ".")), 2)
+    except ValueError:
+        raise HTTPException(400, f"{label}: Zahl angeben")
+    if not lo <= v <= hi:
+        raise HTTPException(400, f"{label}: {lo:g} bis {hi:g}".replace(".", ","))
+    return v
+
+
+def _style(d, t):
+    """Sprechweise uebernehmen: Pause zwischen Saetzen, Tempo, Stimme"""
+    if "gap" in d:
+        t["gap"] = _dec(d, "gap", 0, 3, "Pause zwischen Sätzen")
+    if "speed" in d:
+        t["speed"] = _dec(d, "speed", 0.6, 1.4, "Sprechtempo")
+    if "voice" in d:
+        if d["voice"] not in ki.VOICES:
+            raise HTTPException(400, "Stimme unbekannt")
+        t["voice"] = d["voice"]
 
 
 def _txt(v, n):
@@ -753,12 +810,8 @@ async def api_talk(lid: str, request: Request):
         if k in d:
             t[k] = _int(d, k, lo, hi, label)
     if "ki_pause" in d:
-        try:
-            t["ki_pause"] = round(float(str(d["ki_pause"]).replace(",", ".")), 1)
-        except ValueError:
-            raise HTTPException(400, "Sprechpause: Zahl angeben")
-        if not 0.5 <= t["ki_pause"] <= 5:
-            raise HTTPException(400, "Sprechpause: 0,5 bis 5")
+        t["ki_pause"] = _dec(d, "ki_pause", 0.5, 5, "Sprechpause")
+    _style(d, t)
     if "qs" in d:
         t["qs"] = []
         for x in list(d["qs"] or [])[:12]:
@@ -779,7 +832,10 @@ async def api_talk(lid: str, request: Request):
         import asyncio
         try:
             for text in dict.fromkeys(talk_texts(t)):
-                _store(tfile(text), await asyncio.to_thread(voice.tts, text, 16000), 0)
+                if t != old or not (ANSAGE / f"{tfile(text, t)}.wav").exists():
+                    _store(tfile(text, t), await asyncio.to_thread(speak, text, t), 0)
+            if t["mode"] == "ki" and t["voice"] != old["voice"]:
+                await asyncio.to_thread(ki.set_voice, cfg()["ki"], t["voice"])
         except HTTPException:
             raise
         except Exception as e:
@@ -922,10 +978,10 @@ def api_ansage(lid: str, request: Request):
 
 @router.post("/api/telefon/ansage/{lid}/text")
 async def api_ansage_text(lid: str, request: Request):
-    """{text, test} – Ansage mit der Stimme des Plugins Sprachsteuerung sprechen; test: nur anhoeren"""
+    """{text, test, gap, speed, voice} – Ansage mit der Stimme des Plugins Sprachsteuerung sprechen; test: nur anhoeren"""
     need(request, "admin")
     _on()
-    _line(lid)
+    ln = _line(lid)
     d = await request.json()
     text = _txt(d.get("text"), 600)
     if not text:
@@ -934,7 +990,11 @@ async def api_ansage_text(lid: str, request: Request):
         raise HTTPException(409, "Für gesprochenen Text das Plugin Sprachsteuerung installieren – oder eine Datei hochladen")
     import asyncio
     try:
-        wav = await asyncio.to_thread(voice.tts, text, 16000)
+        t = dict(ln["talk"])
+        _style(d, t)
+        wav = await asyncio.to_thread(speak, text, t)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(502, f"Sprachausgabe: {e}")
     if d.get("test"):
