@@ -130,32 +130,38 @@ body.hm.nav1 #nav{display:none}body.hm.nav1 #hs{bottom:0}
 #pok{background:#2a8a4a;color:#fff;font-size:1.8rem;padding:1.1rem}#pok.dis{opacity:.5;pointer-events:none}
 #bov{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;flex-direction:column;gap:1.2rem;z-index:6}
 #bov .n{font-size:1.4rem;font-weight:600}#bov .v{font-size:3rem;font-weight:700}#bov input{width:70vw;height:3rem;accent-color:#f2c94c}
-/* Heizung & Bad (Tafel-Einstellung „bad“, wie das AZ-Touch-Display) */
-.hzb{display:grid;grid-template-columns:repeat(auto-fit,minmax(22rem,1fr));gap:.8rem;height:100%}
-.hzc{background:var(--c);border-radius:1rem;padding:.9rem 1rem;display:flex;flex-direction:column;gap:.7rem;min-height:0}
-.hzc h3{margin:0;font-size:.85rem;letter-spacing:.08em;color:var(--m);font-weight:600;display:flex;justify-content:space-between}
-.hzc h3 span{letter-spacing:0;font-weight:500}
-.hv{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
-.hv>div{background:var(--c2);border-radius:.8rem;padding:.7rem .8rem;position:relative}
-.hv .l{color:var(--m);font-size:1rem}.hv .v{font-size:2.6rem;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}.hv .v small{font-size:1.2rem;color:var(--m);font-weight:400;margin-left:.15rem}
-.hv .s{color:var(--m);font-size:.95rem}.hv .s.e{color:var(--e)}
-.hv .fl{position:absolute;right:.7rem;top:.7rem;font-size:.85rem;padding:.15rem .5rem;border-radius:.4rem;background:#0004;color:var(--m)}
-.hv .fl.on{background:#1b3247;color:#7fc8f8}.hv .fl.burn{background:#47301d;color:#f0a35e}
-.bar{height:.35rem;background:#0006;border-radius:.2rem;margin-top:.4rem;position:relative}.bar i{display:block;height:100%;border-radius:.2rem}
-.bar b{position:absolute;top:-.25rem;width:.18rem;height:.85rem;background:var(--fg)}
-.hl{display:flex;justify-content:space-between;align-items:baseline;background:var(--c2);border-radius:.8rem;padding:.6rem .8rem;font-size:1.05rem}.hl b{font-size:1.4rem}
-.hk{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:auto}
-.hk .b{padding:1rem .4rem;font-size:1.35rem;line-height:1.2}.hk .b small{display:block;font-size:1rem;font-weight:400;opacity:.85}
-.hk .b.boost{background:#8a2a24;color:#fff}.hk .b.zirk{background:#1f6b5c;color:#fff}.hk .b.amber{background:#8a6a12;color:#fff}
-.bt{display:flex;align-items:center;gap:1rem}
-.bt .big{font-size:4.2rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.bt .big small{font-size:2rem;color:var(--m)}
-.bt .side{display:flex;flex-direction:column;gap:.3rem;font-size:1.05rem;margin-left:auto}
-.bt .side span{display:flex;align-items:center;gap:.45rem;color:var(--m)}.bt .side span i{width:.7rem;height:.7rem;border-radius:50%;background:#2a3540}
-.bt .side span.on{color:var(--fg)}.bt .side span.on i{background:var(--c-on,#7fc8f8)}
-.hsoll{display:grid;grid-template-columns:4.5rem 1fr 4.5rem;gap:.6rem;align-items:center}
-.hsoll .b{font-size:2.2rem;padding:.55rem 0}.hsoll .t{text-align:center;font-size:1.7rem;font-weight:700}.hsoll .t small{display:block;color:var(--m);font-size:.9rem;font-weight:400}.hsoll .t.pend{color:var(--w)}
-.hst{text-align:center;font-size:1.3rem;font-weight:700;min-height:1.6rem}
-.hst.red{color:var(--e)}.hst.blue{color:#7fc8f8}.hst.orange{color:#f0a35e}.hst.teal{color:#5fd4bd}.hst.dim{color:var(--m)}
+/* Heizung & Bad (Tafel-Einstellung „bad“): links das Bad mit Temperaturring, rechts Warmwasser */
+.hzb{display:grid;grid-template-columns:repeat(auto-fit,minmax(24rem,1fr));gap:.9rem;height:100%}
+.hzc{border-radius:1.6rem;padding:1.1rem 1.2rem 1.2rem;display:flex;flex-direction:column;gap:.9rem;min-height:0;background:linear-gradient(160deg,#1b2530,#121920);box-shadow:inset 0 0 0 1px #ffffff0f}
+.hzc.warm{background:linear-gradient(160deg,#3a2517,#16181c 70%)}
+.hzc h3{margin:0;font-size:1.3rem;font-weight:600;display:flex;align-items:center;gap:.6rem;min-height:2rem}
+.hzc h3 em{margin-left:auto;font-style:normal;font-weight:400;font-size:1.1rem;color:#b4bfca}
+.hzc svg.ic{width:1.6rem;height:1.6rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.hzc h3 .ic{color:#ffb066}.hzc h3 .ic.c{color:#6cc4ff}
+.hch{display:flex;gap:.4rem;margin-left:auto}.hch span{font-size:1rem;font-weight:600;padding:.3rem .8rem;border-radius:1rem;background:#6cc4ff26;color:#9ad6ff;white-space:nowrap}
+.hch span.o{background:#ff9a4d2b;color:#ffbd85}.hch span.e{background:#e5534b38;color:#ff9d97}
+.hmid{flex:1;min-height:0;display:flex;align-items:center;gap:1rem}
+.ring{position:relative;flex:1;align-self:stretch;min-width:0;min-height:0}
+.ring svg{position:absolute;left:0;top:0;width:100%;height:100%}
+.ring .in{position:absolute;left:0;right:0;top:50%;transform:translateY(-54%);text-align:center}
+.ring .t{font-size:4.3rem;font-weight:600;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.ring .t small{font-size:2rem;font-weight:400;color:#b4bfca;letter-spacing:0}
+.hst{font-size:1.15rem;font-weight:600;margin:.45rem auto 0;max-width:10.5rem;line-height:1.2;color:#dfe6ec}
+.hst.red{color:#ff8d86}.hst.blue{color:#8fd0ff}.hst.orange{color:#ffb066}.hst.teal{color:#6fe0c8}.hst.dim{color:#b4bfca}
+.hsoll{flex:none;width:7rem;display:flex;flex-direction:column;align-items:center;gap:.6rem}
+.hsoll .b{width:5.2rem;height:5.2rem;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.6rem;font-weight:400;background:#ffffff17}
+.hsoll .t{text-align:center;font-size:2rem;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}.hsoll .t small{display:block;color:#b4bfca;font-size:1.05rem;font-weight:400}.hsoll .t.pend{color:#ffd36b}
+.ww{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center}
+.ww .t{font-size:5rem;font-weight:600;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.ww .t small{font-size:2rem;font-weight:400;color:#b4bfca;letter-spacing:0;margin-left:.2rem}
+.ww .s{color:#b4bfca;font-size:1.15rem;margin-top:.45rem}.ww .s.e{color:#ff8d86;font-weight:600}
+.bar{height:.7rem;background:#0006;border-radius:.4rem;margin-top:.9rem;position:relative}.bar i{display:block;height:100%;border-radius:.4rem}
+.bar b{position:absolute;top:-.25rem;width:.25rem;height:1.2rem;border-radius:.15rem;background:#fff}
+.h3w{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+.h3w div{background:#ffffff0d;border-radius:1rem;padding:.6rem .8rem;color:#b4bfca;font-size:1.05rem;white-space:nowrap}.h3w b{display:block;color:var(--fg);font-size:1.5rem;font-weight:600;margin-top:.1rem;font-variant-numeric:tabular-nums}
+.hk{display:flex;gap:.7rem}
+.hk .b{flex:1;display:flex;align-items:center;justify-content:center;gap:.7rem;height:5rem;padding:0 .5rem;border-radius:1.3rem;background:#ffffff17;font-size:1.25rem;line-height:1.2;text-align:left}
+.hk .b .ic{width:1.9rem;height:1.9rem}.hk .b small{display:block;font-size:1.05rem;font-weight:400;opacity:.8}
+.hk .b.boost{background:linear-gradient(135deg,#ff9147,#e2572f);color:#fff}.hk .b.zirk{background:linear-gradient(135deg,#2f9be0,#2272b8);color:#fff}.hk .b.amber{background:#a87908;color:#fff}
+.hk .b.boost small,.hk .b.zirk small,.hk .b.amber small{opacity:1}
 .hzc.busy .hk,.hzc.busy .hsoll{opacity:.6}
 /* Radio (Tafel-Einstellung Radio, spielt über die Türspion-App / Bluetooth-Lautsprecher) */
 #rnow{display:flex;align-items:center;gap:1rem;background:var(--c);border-radius:1rem;padding:1rem 1.2rem;margin-bottom:.8rem}
@@ -538,10 +544,10 @@ function zone(z){const id=esc(String(z.id).replace(/[\\']/g,'\\$&')),w=HW[z.id],
  <div class="zs">${B('−',S(-z.step))}<div class="ct ${w?'pend':''}">${w||z.target!=null?n1(cur,1)+'°':'–'}<small>Soll für die Ebene</small></div>${B('+',S(z.step))}</div>
  <div class="zm">${z.members.map(t=>`<div class="${cls(t,'hz',t.on?(t.mode=='heat'?'heat':'cool'):'')}"><div class="hn">${esc(t.name)}<small>${!t.online?'offline':!t.link?'antwortet nicht':t.paused?'pausiert – '+esc(t.paused):t.on?esc(MODE[t.mode]||t.mode):'aus'}</small></div>${t.act?B('⏻',`hAct('${esc(t.id)}','climate',{on:${!t.on}})`,t.on?'red':''):''}</div>`).join('')}</div></div>`}
 function hRender(){if(!HAUS||PAGE=='tuer')return;if(PAGE=='radio')return rRender();
- const key=JSON.stringify([PAGE,PAGE=='bad'?[BS,BERR,BBUSY,BSOLL]:PAGE=='temp'?[HS,HERR,BS&&BS.ww]:PAGE=='heizung'?[HS,HERR,HBUSY,HT,Object.entries(HW).map(([k,w])=>[k,w.v])]:[HS,HERR,HBUSY]]);if(key==HKEY)return;HKEY=key;
+ const key=JSON.stringify([PAGE,PAGE=='bad'?[BS,BERR,BBUSY,BSOLL,new Date().getDate()]:PAGE=='temp'?[HS,HERR,BS&&BS.ww]:PAGE=='heizung'?[HS,HERR,HBUSY,HT,Object.entries(HW).map(([k,w])=>[k,w.v])]:[HS,HERR,HBUSY]]);if(key==HKEY)return;HKEY=key;
  $('hout').innerHTML=HS&&HS.outdoor!=null?`<small>außen</small>${n1(HS.outdoor,1)} °C`:'';
  const R=HS?HS.rooms:[],pg=HP.find(x=>x[0]==PAGE);let acts='',body='';
- if(PAGE=='bad'){$('hout').innerHTML='';$('htitle').textContent=pg?pg[2]:'';$('hacts').innerHTML='';$('hb').innerHTML=badHtml();return}
+ if(PAGE=='bad'){$('hout').innerHTML='';$('htitle').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});$('hacts').innerHTML='';$('hb').innerHTML=badHtml();return}
  const rooms=(k,f)=>{const L=R.filter(r=>r[k].length);return L.length?`<div class="cols">${L.map(r=>card(r,f(r))).join('')}</div>`:''};
  if(!HS)body=`<div class="he">${esc(HERR||'Lade …')}</div>`;
  else if(PAGE=='licht'){const on=all('lights').filter(t=>t.lamp&&t.on).length;acts=on?B(`💡 Alle Lichter aus (${on})`,'allLightsOff()'):'';
@@ -597,30 +603,35 @@ const n1c=(v,d=1)=>v==null?'--':n1(v,d);
 function bar(v,lo,hi,col,mark){const f=v==null?0:Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
  const m=mark==null?'':`<b style="left:calc(${Math.max(0,Math.min(1,(mark-lo)/(hi-lo)))*100}% - .09rem)"></b>`;
  return `<div class="bar"><i style="width:${f*100}%;background:${col}"></i>${m}</div>`}
+const HIC={flame:'<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 1.5-2 .5-6 2-9.5z"/>',drop:'<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/>',
+ power:'<path d="M12 3v9M6.5 7a8 8 0 1 0 11 0"/>',loop:'<path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5"/>',bolt:'<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',warn:'<path d="M12 4 3 19h18zM12 10v4M12 16.5v.1"/>'};
+const hic=(k,c)=>`<svg class="ic ${c||''}" viewBox="0 0 24 24">${HIC[k]}</svg>`;
+const hkb=(ic,t,s,f,c)=>B(`${hic(ic)}<div>${t}<small>${s}</small></div>`,f,c);
+// Temperaturring: 270°, 10–30 °C, weißer Punkt = Soll
+function tring(v,soll,hot){const R=84,L=2*Math.PI*R*.75,f=x=>Math.max(0,Math.min(1,(x-10)/20)),g=soll==null?0:(135+270*f(soll))*Math.PI/180;
+ const arc=(c,l)=>`<circle cx="100" cy="100" r="${R}" fill="none" stroke="${c}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${l} 999" transform="rotate(135 100 100)"/>`;
+ return `<svg viewBox="6 6 188 172"><defs><linearGradient id="tg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${hot?'#ffc061':'#3f8cff'}"/><stop offset="1" stop-color="${hot?'#ff5f3c':'#5fe0d0'}"/></linearGradient></defs>
+ ${arc('#ffffff17',L)}${v!=null&&f(v)>0?arc('url(#tg)',L*f(v)):''}${soll!=null?`<circle cx="${100+R*Math.cos(g)}" cy="${100+R*Math.sin(g)}" r="8.5" fill="#fff" stroke="#10161c" stroke-width="4"/>`:''}</svg>`}
+const WMODE={nacht:'Nacht, nur Frostschutz',legionellen:'Legionellenschutz',schornsteinfeger:'Schornsteinfeger'};
 function badHtml(){if(!BS)return `<div class="he">${esc(BERR||'Lade …')}</div>`;
  if(!BS.configured)return '<div class="he">Keine Quellen eingestellt – in der Cloud bei der Tafel unter „Heizung &amp; Bad“ eintragen.</div>';
- const w=BS.ww||{},z=BS.zirk||{},b=BS.bad||{},out=[];
- if(w.configured||z.configured){const ok=w.ok;
-  out.push(`<div class="hzc ${BBUSY?'busy':''}"><h3>HEIZUNG <span style="color:${ok?'var(--m)':'var(--e)'}">${ok?'':'Logik: '+esc(w.err||'keine Verbindung')}</span></h3>
-  <div class="hv"><div><div class="l">Speicher</div><span class="fl ${w.pump?'on':''}">Pumpe</span>
-    <div class="v">${n1c(w.s)}<small>°C</small></div><div class="s">${w.soll!=null?'Soll '+Math.round(w.soll)+' °C':'&nbsp;'}</div>${bar(w.s,20,70,'#4ea8ff',w.soll)}</div>
-   <div><div class="l">Kessel</div><span class="fl ${w.burn&&!w.bf?'burn':''}">Brenner</span>
-    <div class="v" style="color:${ok?'#f0a35e':'var(--m)'}">${n1c(w.k)}<small>°C</small></div>
-    <div class="s ${w.fault||w.bf?'e':''}">${w.fault?'Fühlerstörung':w.bf?'Brennerstörung':w.r!=null?'Rücklauf '+Math.round(w.r)+' °C':'&nbsp;'}</div>${bar(w.k,20,80,'#f0a35e')}</div></div>
-  <div class="hv"><div class="hl"><span>Öl heute</span><b>${ok?n1(w.cons,1):'--'} L</b></div>
-   <div class="hl"><span>Leitung</span><b>${z.t!=null?n1(z.t,1)+' °C':'--'}</b></div></div>
-  <div class="hk">${w.configured?B(`Boost<small>${w.boost?'läuft':'aus'}</small>`,"bAct('boost')",w.boost?'boost':''):''}
-   ${z.configured?B(`Zirkulation<small>${z.ok?(z.on?'an':'aus'):'keine Verbindung'}</small>`,"bAct('zirk')",z.on?'zirk':''):''}</div></div>`)}
- if(b.configured){const on=b.ok,fault=on&&b.err,sv=BSOLL!=null?BSOLL:b.soll;
-  const F=[['Lüfter',on&&b.fan,'#7fc8f8'],['Heizt',on&&b.heat,'#f0a35e'],['Fenster',on&&b.win,'#7fc8f8']];
-  out.push(`<div class="hzc ${BBUSY?'busy':''}"><h3>${esc((b.name||'Bad').toUpperCase())} <span>${on?`jetzt ${b.pwr} W · heute ${b.today!=null?n1(b.today,2)+' kWh':'--'}`:''}</span></h3>
-  <div class="bt"><div class="big" style="color:${on&&b.temp!=null?(b.heat?'#f0a35e':'var(--fg)'):'var(--m)'}">${on?n1c(b.temp):'--,-'}<small>°</small></div>
-   <div class="side">${F.map(([l,v,c])=>`<span class="${v?'on':''}" style="--c-on:${c}"><i></i>${l}</span>`).join('')}</div></div>
-  ${bar(on?b.temp:null,10,30,b.heat?'#f0a35e':'#4ea8ff',sv)}
-  <div class="hst ${on?b.col:'red'}">${esc(on?b.status:'Heizlüfter: '+(b.err||'keine Verbindung'))}</div>
-  <div class="hsoll">${B('−','bSoll(-0.5)')}<div class="t ${BSOLL!=null?'pend':''}">${sv!=null?n1(sv,1)+' °C':'--'}<small>Soll</small></div>${B('+','bSoll(0.5)')}</div>
-  <div class="hk">${B(`Betrieb<small>${b.on?'ein':'aus'}</small>`,`bAct('bad_on',${!b.on})`,b.on?'zirk':'')}
-   ${fault?B('Störung<small>quittieren</small>',"bAct('bad_boost')",'amber'):B(`Boost<small>${b.boost?(b.rest>0?b.rest+' min':'an'):'aus'}</small>`,"bAct('bad_boost')",b.boost?'boost':'')}</div></div>`)}
+ const w=BS.ww||{},z=BS.zirk||{},b=BS.bad||{},out=[],chips=L=>L.length?`<div class="hch">${L.map(([t,c])=>`<span class="${c}">${t}</span>`).join('')}</div>`:'';
+ if(b.configured){const on=b.ok,fault=on&&b.err,sv=BSOLL!=null?BSOLL:b.soll,hot=on&&b.heat;
+  const C=on?[b.win&&['Fenster offen',''],b.fan&&!b.heat&&['Lüfter läuft',''],b.heat&&[n1(b.pwr,0)+' W','o']].filter(Boolean):[];
+  out.push(`<div class="hzc ${hot?'warm':''} ${BBUSY?'busy':''}"><h3>${hic('flame')}Bad${chips(C)||(on&&b.today!=null?`<em>heute ${n1(b.today,1)} kWh</em>`:'')}</h3>
+  <div class="hmid"><div class="ring">${tring(on?b.temp:null,sv,hot)}<div class="in"><div class="t">${on?n1c(b.temp):'--,-'}<small>°</small></div>
+    <div class="hst ${on?b.col:'red'}">${esc(on?b.status:b.err||'keine Verbindung')}</div></div></div>
+   <div class="hsoll">${B('+','bSoll(0.5)')}<div class="t ${BSOLL!=null?'pend':''}">${sv!=null?n1(sv,1)+'°':'--'}<small>Soll</small></div>${B('−','bSoll(-0.5)')}</div></div>
+  <div class="hk">${hkb('power','Heizung',!on?'keine Verbindung':b.on?'ein':'aus',`bAct('bad_on',${!b.on})`,b.on?'zirk':'')}
+   ${fault?hkb('warn','Störung','quittieren',"bAct('bad_boost')",'amber'):hkb('bolt','Boost',b.boost?(b.rest>0?'noch '+b.rest+' min':'an'):b.boost_min?b.boost_min+' min':'aus',"bAct('bad_boost')",b.boost?'boost':'')}</div></div>`)}
+ if(w.configured||z.configured){const ok=w.ok,err=w.configured&&!ok?(w.err||'keine Verbindung'):w.fault?'Fühlerstörung '+w.fault:w.bf?'Brennerstörung':'';
+  const sub=err||WMODE[w.mode]||(w.soll!=null?'Soll '+Math.round(w.soll)+' °C':''),mark=w.mode=='nacht'?null:w.soll;
+  const C=[ok&&w.pump&&['Pumpe',''],ok&&w.burn&&!w.bf&&['Brenner','o']].filter(Boolean);
+  out.push(`<div class="hzc ${BBUSY?'busy':''}"><h3>${hic('drop','c')}Warmwasser${chips(C)}</h3>
+  ${w.configured?`<div class="ww"><div class="t">${n1c(w.s)}<small>°C</small></div><div class="s ${err?'e':''}">${esc(sub)||'&nbsp;'}</div>${bar(w.s,20,70,'linear-gradient(90deg,#3f8cff,#ff9a4d)',mark)}</div>`:'<div class="ww"></div>'}
+  <div class="h3w">${w.configured?`<div>Kessel<b>${w.k!=null?n1(w.k,0)+' °C':'--'}</b></div>`:''}${z.configured?`<div>Leitung<b>${z.t!=null?n1(z.t,0)+' °C':'--'}</b></div>`:''}${w.configured?`<div>Öl heute<b>${ok?n1(w.cons,1)+' L':'--'}</b></div>`:''}</div>
+  <div class="hk">${w.configured?hkb('bolt','Boost',!ok?'keine Verbindung':w.boost?'läuft':'aus',"bAct('boost')",w.boost?'boost':''):''}
+   ${z.configured?hkb('loop','Zirkulation',z.ok?(z.on?'an':'aus'):'keine Verbindung',"bAct('zirk')",z.on?'zirk':''):''}</div></div>`)}
  return `<div class="hzb">${out.join('')}</div>`+(BERR?`<div class="he" style="color:var(--e)">${esc(BERR)}</div>`:'')}
 
 // ---- Musik-Fernbedienung (musik.py): Befehle der Cloud in der App ausfuehren, Zustand zurueckmelden

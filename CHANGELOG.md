@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.145.0 (BETA)
+
+- Tablet-Seite **Heizung & Bad neu gestaltet**: links das Bad mit Temperaturring, Soll daneben mit großen Tasten, rechts
+  Warmwasser mit Kessel, Leitung und Ölverbrauch. Pumpe, Brenner, Lüfter und Fenster erscheinen nur, wenn sie aktiv sind.
+- Nachts steht beim Warmwasser „Nacht, nur Frostschutz“ statt eines Solls von 8 °C.
+
 ## Pagurus Cloud 1.144.2 (BETA)
 
 - Omada: WLANs erscheinen auch bei Controllern, die sie nur nach WLAN-Gruppen ausgeben (z. B. 6.3.0).
