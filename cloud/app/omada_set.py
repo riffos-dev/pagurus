@@ -51,19 +51,46 @@ def _dash(mac):
 
 
 def _ssids(api, site):
-    """Liste der WLANs. Neue Controller: v1 mit Kopfzeile api-version v2, sonst der Weg unter /openapi/v2."""
-    err = None
+    """Liste der WLANs. Je nach Controller-Version kommt sie flach (v1 mit Kopfzeile api-version v2 oder unter /openapi/v2)
+    oder nur als WLAN-Gruppen mit Namen – dann je Gruppe nachfragen."""
+    base, err, groups = f"sites/{site}/wireless-network", None, []
     for v, h in (("v1", {"api-version": "v2"}), ("v2", None)):
         try:
-            out = api.pages("GET", f"/openapi/{v}/{{cid}}/sites/{site}/wireless-network/ssids", 100, headers=h)
+            out = [x for x in api.pages("GET", f"/openapi/{v}/{{cid}}/{base}/ssids", 100, headers=h) if isinstance(x, dict)]
         except RuntimeError as e:
             err = err or e
             continue
-        return [{"id": str(s.get("id") or s.get("ssidId")), "name": s.get("name") or "?", "on": s.get("ssidEnable") is not False,
-                 "guest": bool(s.get("guestNetEnable")), "hidden": s.get("broadcast") is False,
-                 "band": _i(s.get("band")) or 0, "sec": SEC.get(_i(s.get("security")), "")}
-                for s in out if s.get("id") or s.get("ssidId")]
-    raise err
+        if any("ssidEnable" in x for x in out):
+            return _ssid_rows(out, "")
+        groups = groups or [x for x in out if "ssidList" in x]
+        err = None
+    if not groups:
+        for h in ({"api-version": "v2"}, None):
+            try:
+                r = api.call("GET", f"/openapi/v1/{{cid}}/{base}/wlans?page=1&pageSize=100", headers=h)
+            except RuntimeError as e:
+                err = err or e
+                continue
+            r = r.get("gridWlanGroup") or r if isinstance(r, dict) else r
+            groups = [x for x in (r.get("data") or [] if isinstance(r, dict) else r or []) if isinstance(x, dict)]
+            if groups:
+                break
+    out = []
+    for g in groups:
+        w = str(g.get("wlanId") or g.get("id") or "")
+        if w:
+            out += _ssid_rows(api.pages("GET", f"/openapi/v1/{{cid}}/{base}/wlans/{w}/ssids", 100), w)
+    if not groups and err:
+        raise err
+    seen = set()                                 # dasselbe WLAN kann in mehreren Gruppen stehen
+    return [x for x in out if not (x["id"] in seen or seen.add(x["id"]))]
+
+
+def _ssid_rows(rows, wlan):
+    return [{"id": str(s.get("ssidId") or s.get("id")), "wlan": wlan, "name": s.get("name") or s.get("ssidName") or "?",
+             "on": s.get("ssidEnable") is not False, "guest": bool(s.get("guestNetEnable")),
+             "hidden": s.get("broadcast") is False, "band": _i(s.get("band")) or 0, "sec": SEC.get(_i(s.get("security")), "")}
+            for s in rows if s.get("id") or s.get("ssidId")]
 
 
 def _poe(api, site):
@@ -329,8 +356,13 @@ def poe_resume(c, api, running_since):
 
 
 # ======================= WLAN bearbeiten =======================
-def _ssid_url(site, sid):
-    return f"/openapi/v1/{{cid}}/sites/{site}/wireless-network/ssids/{sid}"
+def _ssid_url(st, site, sid):
+    """-> (Lesen, Schreiben). WLANs, die nur ueber ihre Gruppe lesbar waren, liegen unter dem aelteren Weg."""
+    base = f"/openapi/v1/{{cid}}/sites/{site}/wireless-network"
+    w = next((x["wlan"] for x in ((st["ctl"].get(site) or {}).get("ssids") or []) if x["id"] == sid), "")
+    if w:
+        return f"{base}/wlans/{w}/ssids/{sid}", f"{base}/wlans/{w}/ssids/{sid}/update-basic-config"
+    return f"{base}/ssids/{sid}", f"{base}/ssids/{sid}/basic-config"
 
 
 def _key_known(d):
@@ -339,9 +371,9 @@ def _key_known(d):
 
 
 def ssid_get(cid, site, sid):
-    _, _, api = _ctx(cid)
+    _, st, api = _ctx(cid)
     try:
-        d = api.call("GET", _ssid_url(site, sid)) or {}
+        d = api.call("GET", _ssid_url(st, site, sid)[0]) or {}
     except (RuntimeError, OSError) as e:
         raise RuntimeError(explain(e))
     return {"name": d.get("name") or "", "hidden": d.get("broadcast") is False, "guest": bool(d.get("guestNetEnable")),
@@ -354,7 +386,8 @@ def ssid_save(cid, site, sid, new):
     c, st, api = _ctx(cid)
     try:
         with _act_lock:
-            d = api.call("GET", _ssid_url(site, sid)) or {}
+            get, put = _ssid_url(st, site, sid)
+            d = api.call("GET", get) or {}
             if "name" not in d or "security" not in d:
                 raise RuntimeError("der Controller liefert die Einstellungen dieses WLANs nicht vollständig, nichts geändert")
             body = {k: d[k] for k in BASIC if d.get(k) is not None}
@@ -372,8 +405,8 @@ def ssid_save(cid, site, sid, new):
                 raise RuntimeError("dieses WLAN hat kein gemeinsames Kennwort")
             if body == {k: d[k] for k in BASIC if d.get(k) is not None}:
                 return []
-            api.call("PATCH", _ssid_url(site, sid) + "/basic-config", body)
-            n = api.call("GET", _ssid_url(site, sid)) or {}
+            api.call("PATCH", put, body)
+            n = api.call("GET", get) or {}
             refresh(c, st, api, site, True)
     except (RuntimeError, OSError) as e:
         raise RuntimeError(explain(e))
