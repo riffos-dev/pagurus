@@ -700,6 +700,9 @@ genügt). Danach kommt eine Zusammenfassung mit Name, Anliegen und Rückrufzeit.
 den es spricht, die eingetragenen Hinweise und das Gespräch. Geräte schalten oder Daten der Cloud lesen kann es nicht.
 Antwortet es nicht, laufen die festen Fragen.
 
+Sprechweise: Stimme, Tempo und Pause zwischen den Sätzen stehen oben im Dialog. Im Text macht `…` eine Pause von 1 Sekunde,
+`[2]` eine von 2 Sekunden. Die Stimme mit besserer Betonung (`thorsten-high`) rechnet etwa sechsmal so lange wie die normale.
+
 Sprachmodell einrichten: Ein Rechner mit AVX2 (z. B. Core i5 ab 4. Generation) und etwa 5,5 GB freiem RAM genügt, auf einem
 Celeron N4100 ist es zu langsam. Dort `cloud/ki/docker-compose.yml` starten (Modell Gemma 4 E2B, dazu Erkennung und Stimme),
 in der Cloud unter *Sprachmodell für freie Gespräche* `http://<Rechner>:8099` und als Sprachdienst `http://<Rechner>:10300`

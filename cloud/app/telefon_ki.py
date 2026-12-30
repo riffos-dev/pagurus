@@ -9,13 +9,16 @@ der erste Satz ist also schon zu hoeren, waehrend der zweite noch entsteht.
 Sprachmodell: jeder Server mit OpenAI-Schnittstelle (/v1/chat/completions), gedacht fuer llama.cpp im eigenen Netz
 (cloud/ki/). Das Modell bekommt nur Name, Zusatzangaben und das Gespraech. Es hat keinen Zugriff auf Geraete oder Daten.
 """
+import array
 import base64
+import io
 import json
 import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import wave
 
 import voice
 
@@ -175,9 +178,75 @@ def hear(k, wav, prompt):
     return re.sub(r"\s+", " ", str(r.get("text") or "")).strip()[:1000]
 
 
-def say(k, text):
-    sp = float(voice.cfg().get("speed") or 1.0)
-    return _voice(k, "/tts", json.dumps({"text": text[:600], "rate": 16000, "speed": sp}).encode(), "application/json", 30)
+VOICES = {"de_DE-thorsten-medium": "Thorsten, normal",
+          "de_DE-thorsten-high": "Thorsten, betont besser, langsamer"}
+RATE = 16000
+MARK = re.compile(r"\s*(?:\[\s*(\d{1,2}(?:[.,]\d)?)\s*(?:s|sek|sekunden)?\s*\]|…|\.{3,})\s*", re.I)      # [2] = 2 Sekunden, … = 1 Sekunde
+
+
+def plain(text):
+    """Text ohne Pausenzeichen, fuer Verlauf und Anzeige"""
+    return re.sub(r"\s+", " ", MARK.sub(" ", text)).strip()
+
+
+def pieces(text, gap):
+    """Text -> [(Satz, Pause danach in Sekunden)]"""
+    out, pos = [], 0
+
+    def add(t, pause):
+        a = i = 0
+        for m in re.finditer(r"[.!?]+(?=\s)", t):
+            if ABBR.search(t[:m.end()]) or m.end() - a < 3:
+                continue
+            i = m.end()
+            out.append([t[a:i].strip(), gap])
+            a = i
+        if re.search(r"\w", t[a:]):
+            out.append([t[a:].strip(), pause])
+        elif out:
+            out[-1][1] = pause
+    for m in MARK.finditer(text):
+        add(text[pos:m.start()], min(10.0, float(m.group(1).replace(",", "."))) if m.group(1) else 1.0)
+        pos = m.end()
+    add(text[pos:], 0.0)
+    return [(s, p) for s, p in out if re.search(r"\w", s)]
+
+
+def trim(wav):
+    """WAV vom Sprachdienst -> Ton ohne Stille an den Raendern, damit die eingestellte Pause stimmt"""
+    with wave.open(io.BytesIO(wav)) as w:
+        a = array.array("h", w.readframes(w.getnframes()))
+    keep, n = int(RATE * 0.03), len(a)
+    i = next((x for x in range(n) if abs(a[x]) > 330), 0)
+    j = next((x for x in range(n - 1, -1, -1) if abs(a[x]) > 330), n - 1)
+    return a[max(0, i - keep):j + 1 + keep * 2].tobytes()
+
+
+def speak(text, t, post, lead=0.0):
+    """Text mit Pausen sprechen. t: Gespraechseinstellungen (gap, speed, voice), post(body): /tts des Sprachdienstes"""
+    pcm = bytearray(int(RATE * lead) * 2)
+    ps = pieces(text, float(t["gap"]))
+    for i, (s, p) in enumerate(ps):
+        pcm += trim(post(json.dumps({"text": s[:600], "rate": RATE, "speed": t["speed"], "voice": t["voice"]}).encode()))
+        if i < len(ps) - 1:
+            pcm += bytes(int(RATE * p) * 2)
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(bytes(pcm))
+    return out.getvalue()
+
+
+def say(k, text, t, lead=0.0):
+    return speak(text, t, lambda b: _voice(k, "/tts", b, "application/json", 30), lead)
+
+
+def set_voice(k, name):
+    """Eigener Sprachdienst fuer Gespraeche: Stimme dort einstellen und laden (aeltere Fassungen kennen "voice" je Satz nicht)"""
+    if k.get("voice_url"):
+        _voice(k, "/config", json.dumps({"piper_voice": name}).encode(), "application/json", 10)
 
 
 # ======================= eine Runde =======================
@@ -202,7 +271,7 @@ def round_(k, t, num, name, turns, wav, log=print):
             if s == END:
                 end = True
                 break
-            w = say(k, s)
+            w = say(k, s, t, float(t["gap"]) if n else 0.0)
             first = first or time.time()
             n += 1
             yield line({"say": s, "wav": base64.b64encode(w).decode()})
@@ -232,7 +301,7 @@ def test(k, t):
     """Ein Satz hin und zurueck mit Zeiten, fuer die Einstellungen"""
     q = "Guten Tag, hier ist Peter Schneider. Es geht um die Heizung."
     hi = [{"r": "k", "text": t.get("hi") or "Guten Tag."}]
-    wav = say(k, q)
+    wav = say(k, q, t)
     warm(k, t, "1", "", hi)
     t0 = time.time()
     heard = first = ""

@@ -8,7 +8,7 @@ Modelle einmal heruntergeladen (Hugging Face) und danach im Datenordner (/data) 
 POST /stt     Audio -> Text. WAV oder rohes PCM (16 bit, mono, ?rate=16000). ?prompt= Woerter, die vorkommen
               koennen (Geraete-, Raum- und Szenennamen) – Whisper erkennt eigene Namen damit deutlich sicherer.
               ?long=1: bis 10 min statt 30 s, mit Beam 5 (Anrufbeantworter)
-POST /tts     {"text": "...", "rate": 22050, "speed": 1.0} -> WAV (16 bit, mono, gewuenschte Abtastrate)
+POST /tts     {"text": "...", "rate": 22050, "speed": 1.0, "voice": "..."} -> WAV (16 bit, mono, gewuenschte Abtastrate)
 GET  /config  Modell, Stimme, Threads; POST /config aendert sie (wird in /data/config.json gemerkt)
 GET  /voices  deutsche Piper-Stimmen
 GET  /health  Zustand und geladene Modelle
@@ -73,6 +73,7 @@ app = FastAPI(title="Pagurus Sprachdienst")
 CFG = dict(DEFAULTS)
 _stt = {"model": None, "name": ""}
 _tts = {"voice": None, "name": ""}
+_tts2 = {"voice": None, "name": ""}               # zweite Stimme, wenn ein Dienst (Telefon) eine andere will als eingestellt
 _stt_lock, _tts_lock = threading.Lock(), threading.Lock()
 _state = {"stt": "", "tts": "", "stt_err": "", "tts_err": "", "started": time.time(), "stt_n": 0, "tts_n": 0,
           "stt_ms": 0, "tts_ms": 0}
@@ -128,11 +129,12 @@ def _piper():
     return p
 
 
-def tts_voice():
+def tts_voice(name=""):
     with _tts_lock:
-        name = CFG["piper_voice"]
-        if _tts["voice"] is None or _tts["name"] != name:
-            _tts.update(voice=None, name="")
+        name = name or CFG["piper_voice"]
+        slot = _tts if name == CFG["piper_voice"] else _tts2
+        if slot["voice"] is None or slot["name"] != name:
+            slot.update(voice=None, name="")
             _state["tts"] = f"lädt {name}"
             p = _piper()
             d = DATA / "piper"
@@ -146,8 +148,7 @@ def tts_voice():
             except Exception as e:
                 _state.update(tts="", tts_err=f"{name}: {e}"[:300])
                 raise
-            _tts.update(voice=v, name=name)
-            _cache.clear()
+            slot.update(voice=v, name=name)
             _state.update(tts=f"{name} geladen", tts_err="")
         return _tts["voice"]
 
@@ -233,10 +234,10 @@ def transcribe(a, prompt="", lang="de", long=False):
     return {"text": text, "ms": ms, "secs": round(len(a) / 16000, 2), "model": _stt["name"]}
 
 
-def synth(text, rate=22050, speed=1.0, volume=1.0):
+def synth(text, rate=22050, speed=1.0, volume=1.0, name=""):
     """Text -> float32 (gewuenschte Abtastrate). Zwischen Saetzen kurze Pause."""
     p = _piper()
-    v = tts_voice()
+    v = tts_voice(name)
     cfg = p.SynthesisConfig(length_scale=1.0 / speed, volume=volume)
     chunks = list(v.synthesize(text, syn_config=cfg))
     if not chunks:
@@ -249,15 +250,15 @@ def synth(text, rate=22050, speed=1.0, volume=1.0):
     return resample(np.concatenate(parts), sr, rate)
 
 
-def tts_pcm(text, rate=22050, speed=1.0, volume=1.0):
+def tts_pcm(text, rate=22050, speed=1.0, volume=1.0, name=""):
     """int16 mit Zwischenspeicher (Antworten wiederholen sich oft)"""
-    key = (text, rate, speed, volume, CFG["piper_voice"])
+    key = (text, rate, speed, volume, name or CFG["piper_voice"])
     if key in _cache:
         _cache.move_to_end(key)
         return _cache[key]
     t0 = time.time()
     try:
-        a = synth(text, rate, speed, volume)
+        a = synth(text, rate, speed, volume, name)
         _state["tts_err"] = ""
     except Exception as e:
         _state["tts_err"] = str(e)[:300]
@@ -280,8 +281,9 @@ async def tts(request: Request):
     rate = max(8000, min(48000, int(d.get("rate") or 22050)))
     speed = max(0.5, min(2.0, float(d.get("speed") or 1.0)))
     vol = max(0.1, min(2.0, float(d.get("volume") or 1.0)))
+    name = d.get("voice") if d.get("voice") in VOICES else ""
     try:
-        a = tts_pcm(text, rate, speed, vol)
+        a = tts_pcm(text, rate, speed, vol, name)
     except Exception as e:
         raise HTTPException(500, f"Sprachausgabe: {e}")
     return Response(wav_bytes(a, rate), media_type="audio/wav")

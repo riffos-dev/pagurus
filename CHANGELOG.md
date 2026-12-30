@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.143.0 (BETA)
+
+- Telefonassistent: **Pausen und Sprechweise einstellbar**. Pause zwischen den Sätzen (Standard 0,6 s), Sprechtempo (Standard
+  etwas langsamer) und Stimme, mit *Anhören* vor dem Speichern. Gilt für Begrüßung, Fragen und das freie Gespräch.
+- Eigene Pausen im Text: `…` macht 1 Sekunde, `[2]` macht 2 Sekunden.
+- Neue Stimme mit besserer Betonung zur Auswahl. Sie braucht länger zum Sprechen, das freie Gespräch antwortet damit später.
+
 ## Pagurus Cloud 1.142.0 (BETA)
 
 - Neues Plugin **Omada**: Access Points, Switches und Router vom TP-Link-Omada-Controller mit Zustand, Auslastung und Firmware,
