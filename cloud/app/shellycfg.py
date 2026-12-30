@@ -26,6 +26,7 @@ import urllib.request
 from fastapi import APIRouter, HTTPException, Request
 
 import gen2
+import omada
 import shellyws
 from core import q, set_setting, setting
 
@@ -607,7 +608,7 @@ def devices():
             continue                               # Gen1-Batteriefuehler: nur ueber Adresse, solange wach
         out.append({"id": r["id"], "name": r["name"] or r["id"], "ip": r["ip"] or "", "model": r["model"] or "",
                     "ver": r["ver"] or "", "online": bool(r["online"]), "room": r["room"] or "", "gen": r["gen"] or 2,
-                    "pagurus": pag, "via": shellyws.via(r["id"]),
+                    "pagurus": pag, "via": shellyws.via(r["id"]), "mac": r["mac"] or "",
                     "sleepy": shellyws.sleepy(r["id"], r["comp"])})
     return out
 
@@ -657,7 +658,7 @@ def signal():
             return o
         o.update({"rssi": w.get("rssi"), "ssid": w.get("ssid"), "bssid": str(w.get("bssid") or "").upper(),
                   "channel": w.get("channel"), "ap_clients": w.get("ap_client_count")})
-        o["ap"] = names.get(o["bssid"], "")
+        o["ap"] = names.get(o["bssid"]) or (omada.wifi_of(d["mac"]) or {}).get("ap") or ""   # eigener Name, sonst Omada
         o["level"] = grade(o["rssi"])
         return o
     if BUS is None:

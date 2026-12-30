@@ -45,17 +45,15 @@ import os
 import re
 import secrets
 import socket
-import ssl
 import struct
 import threading
 import time
-import urllib.error
-import urllib.request
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
 import core
+import omada
 from core import q, set_setting, setting
 
 ENABLED = os.environ.get("ANWESENHEIT", "1").strip().lower() not in ("0", "false", "no", "off", "aus")
@@ -90,7 +88,6 @@ SEEN = {}                   # (person-id, geraete-schluessel) -> {"ts", "src", "
 SCAN = {}                   # BLE-Suche: adresse -> {"ts", "rssi", "name", "via", "beacon", "major", "minor"}
 STATE = {"omada": {"ok": None, "err": "", "ts": 0, "clients": [], "api": None},
          "icmp": None, "scan_until": 0}
-_OM = {"tok": "", "exp": 0, "cid": ""}
 CMD = {}                    # Geraet -> Zeit des letzten Schaltbefehls aus der Cloud (Regel, Zeitplan, App, Automatik)
 ACT = {"ts": 0, "via": ""}  # letzte Betaetigung von Hand
 _started = time.time()
@@ -657,135 +654,32 @@ def set_guest(on, until=0, src="von Hand"):
 
 
 # ======================= Quelle: Omada-Controller (Open API) =======================
-def _ctx(c):
-    if c.get("verify"):
-        return ssl.create_default_context()
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE                # Controller im Heimnetz hat meist ein eigenes Zertifikat
-    return ctx
-
-
-def _om_req(c, method, path, body=None, tok=None):
-    h = {"Content-Type": "application/json", "Accept": "application/json"}
-    if tok:
-        h["Authorization"] = "AccessToken=" + tok
-    req = urllib.request.Request(c["url"].rstrip("/") + path, method=method, headers=h,
-                                 data=json.dumps(body).encode() if body is not None else None)
-    with urllib.request.urlopen(req, timeout=10, context=_ctx(c)) as r:
-        return json.loads(r.read() or b"{}")
-
-
-def _om_cid(c):
-    if c.get("cid"):
-        return c["cid"]
-    j = _om_req(c, "GET", "/api/info")
-    cid = (j.get("result") or {}).get("omadacId")
-    if not cid:
-        raise RuntimeError("Omada-ID nicht gefunden – im Controller unter Open API → Anzeigen ablesen")
-    return cid
-
-
-def _om_token(c, force=False):
-    cid = _om_cid(c)
-    if not force and _OM["tok"] and _OM["cid"] == cid and time.time() < _OM["exp"]:
-        return cid, _OM["tok"]
-    j = _om_req(c, "POST", "/openapi/authorize/token?grant_type=client_credentials",
-                {"omadacId": cid, "client_id": c["client_id"], "client_secret": c["secret"]})
-    if j.get("errorCode") != 0:
-        raise RuntimeError(f"Anmeldung am Controller abgelehnt: {j.get('msg') or j.get('errorCode')}")
-    r = j.get("result") or {}
-    _OM.update(tok=r.get("accessToken") or "", exp=time.time() + int(r.get("expiresIn") or 7200) - 120, cid=cid)
-    return cid, _OM["tok"]
-
-
-TOKEN_ERR = (-44106, -44111, -44112, -44113, -44116)
-
-
-def _om_call(c, method, path, body=None):
-    cid, tok = _om_token(c)
-    for attempt in (0, 1):
-        try:
-            j = _om_req(c, method, path.replace("{cid}", cid), body, tok)
-        except urllib.error.HTTPError as e:
-            if e.code == 401 and not attempt:
-                cid, tok = _om_token(c, True)
-                continue
-            raise
-        if j.get("errorCode") in TOKEN_ERR and not attempt:
-            cid, tok = _om_token(c, True)
-            continue
-        return j
-    return j
-
-
-def _om_sites(c):
-    if c.get("site"):
-        return [c["site"]]
-    j = _om_call(c, "GET", "/openapi/v1/{cid}/sites?page=1&pageSize=100")
-    if j.get("errorCode") != 0:
-        raise RuntimeError(f"Standorte: {j.get('msg') or j.get('errorCode')}")
-    return [s.get("siteId") or s.get("id") for s in (j.get("result") or {}).get("data") or [] if s.get("siteId") or s.get("id")]
-
-
-def _om_clients_site(c, site):
-    """Verbundene Clients eines Standorts. Controller 5.x: GET v1; ab 6.x: POST v2 (page/pageSize im Body)."""
-    order = [STATE["omada"]["api"]] if STATE["omada"]["api"] else []
-    order += [v for v in ("v1", "v2") if v not in order]
-    err = ""
-    for v in order:
-        out, page = [], 1
-        try:
-            while page <= 10:
-                if v == "v1":
-                    j = _om_call(c, "GET", f"/openapi/v1/{{cid}}/sites/{site}/clients?page={page}&pageSize=1000")
-                else:
-                    j = _om_call(c, "POST", f"/openapi/v2/{{cid}}/sites/{site}/clients", {"page": page, "pageSize": 1000})
-                if j.get("errorCode") != 0:
-                    raise RuntimeError(j.get("msg") or f"Fehler {j.get('errorCode')}")
-                data = (j.get("result") or {}).get("data") or []
-                out += data
-                if len(data) < 1000:
-                    break
-                page += 1
-            STATE["omada"]["api"] = v
-            return out
-        except urllib.error.HTTPError as e:
-            err = f"HTTP {e.code}"
-        except RuntimeError as e:
-            err = str(e)
-    raise RuntimeError(f"Client-Liste: {err}")
+def omada_feed(clients):
+    """Verbundene Clients (mac, name, ip, ssid, ap, wireless) – eigene Abfrage oder Plugin Omada (nur Heim-Standort)."""
+    by_mac = {x["mac"]: x for x in clients}
+    for p in cfg()["persons"]:
+        for d in p["devices"]:
+            x = by_mac.get(d.get("mac")) if d.get("kind") == "wlan" else None
+            if x:
+                seen(p["id"], dkey(d), f"WLAN {d.get('label') or ''}{' · ' + x['ap'] if x.get('ap') else ''}".strip(),
+                     ip=x.get("ip") or None)
+    STATE["omada"].update(ok=True, err="", ts=time.time(), clients=[
+        {k: x.get(k) or "" for k in ("mac", "name", "ip", "ssid", "ap")} | {"wireless": x.get("wireless")} for x in clients])
+    _wake.set()
 
 
 def omada_poll(c=None):
-    c = c or cfg()
-    o = c["omada"]
-    om = STATE["omada"]
+    """Eigene Abfrage ohne Plugin Omada (Zugang unter Anwesenheit eingetragen)."""
+    o = (c or cfg())["omada"]
     try:
-        clients = []
-        for s in _om_sites(o):
-            clients += _om_clients_site(o, s)
-        now = time.time()
-        lst = []
-        for e in clients:
-            if e.get("active") is False:
-                continue
-            mac = norm_mac(e.get("mac"))
-            if not mac:
-                continue
-            lst.append({"mac": mac, "name": e.get("name") or e.get("hostName") or "", "ip": e.get("ip") or "",
-                        "ssid": e.get("ssid") or "", "ap": e.get("apName") or "", "wireless": e.get("wireless")})
-        by_mac = {x["mac"]: x for x in lst}
-        for p in c["persons"]:
-            for d in p["devices"]:
-                if d.get("kind") == "wlan" and d.get("mac") in by_mac:
-                    x = by_mac[d["mac"]]
-                    seen(p["id"], dkey(d), f"WLAN {d.get('label') or ''}{' · ' + x['ap'] if x['ap'] else ''}".strip(),
-                         ip=x["ip"] or None)
-        om.update(ok=True, err="", ts=now, clients=lst)
-        return lst
+        api = omada.api_of({**o, "id": "anwesenheit"})
+        out = []
+        for s in [o["site"]] if o.get("site") else [x["id"] for x in api.sites()]:
+            out += [x for x in map(omada._client, api.clients(s)) if x["mac"]]
+        STATE["omada"]["api"] = api.clients_v
+        omada_feed(out)
     except Exception as e:
-        om.update(ok=False, err=str(e)[:200], ts=time.time())
+        STATE["omada"].update(ok=False, err=str(e)[:200], ts=time.time())
         raise
 
 
@@ -793,7 +687,7 @@ def _omada_loop():
     while True:
         c = cfg()
         o = c["omada"]
-        if ENABLED and o.get("url") and o.get("client_id") and o.get("secret"):
+        if ENABLED and omada.ready(o) and not omada.takes_presence():
             try:
                 omada_poll(c)
             except Exception as e:
@@ -1263,7 +1157,7 @@ def view(request):
         om = STATE["omada"]
         out["omada"] = {**{k: o.get(k) for k in ("url", "cid", "client_id", "site", "verify", "poll")},
                         "secret_set": bool(o.get("secret")), "ok": om["ok"], "err": om["err"], "ts": om["ts"],
-                        "n": len(om["clients"]), "api": om["api"]}
+                        "n": len(om["clients"]), "api": om["api"], "plugin": omada.takes_presence()}
         out["clients"] = om["clients"][:400]
         lips = _lease_ips()
         out["leases"] = [{"mac": m, "ip": ip} for m, ip in sorted(lips.items())][:400]
@@ -1413,7 +1307,6 @@ async def api_settings(request: Request):
                                   poll=max(15, min(600, int(o.get("poll") or 30))))
                 if o.get("secret"):
                     c["omada"]["secret"] = str(o["secret"]).strip()
-            _OM.update(tok="", exp=0)
             STATE["omada"].update(ok=None, err="", api=None, clients=[] if o.get("clear") else STATE["omada"]["clients"])
         _save(c)
     if d.get("test") and c["omada"].get("url"):

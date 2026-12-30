@@ -166,6 +166,7 @@ Sicherungen, Benutzer und Fernzugang. Alles Weitere ist ein **Plugin** – insta
 | RiffTV (`RIFFSTREAM`, Videos als Fernsehprogramm, TV-App) | ffmpeg im Cloud-Image, `docker-compose.riffstream.yml` | ≈ 400 MB | ✓ | ✓ | – |
 | RiffCloud (`RIFFCLOUD`, Haupt-App für Handy und Google TV mit PIN) | Funktion | – | ✓ | ✓ | ✓ |
 | WiZ (`WIZ`), Denon/Marantz (`DENON`), FRITZ!DECT (`FRITZ`), Victron (`VICTRON`) | Funktion | – | ✓ | ✓ | ✓ |
+| Omada (`OMADA`, Access Points, WLAN-Empfang, Ausfall-Meldung) | Funktion | – | ✓ | ✓ | ✓ |
 | MeshCore-Proxy (`MESHCORE`, Companion-Knoten per TCP) | Funktion | – | ✓ | ✓ | ✓ |
 | DHCP + DNS (`DHCP`) | Dienst `dhcp`, `docker-compose.dhcp.yml` | ≈ 60 MB | ✓ | ✓ | – |
 | Werbefilter im DNS (`DNSFILTER`, braucht DHCP + DNS) | Funktion | ≈ 5–10 MB Listen | ✓ | ✓ | – |
@@ -184,7 +185,7 @@ Einstellungen bleiben, auf Wunsch werden auch die Daten des Plugins gelöscht (`
 
 **Bestehende Installationen bleiben, wie sie sind:** Fehlt ein Schalter in der `.env`, gilt der bisherige Standard
 (an: Matter, Erkennung, Funkfühler, WiZ, Denon, MeshCore (verbindet erst nach Einrichtung), FRITZ!DECT, Victron, Anwesenheit, Verlauf, Werbefilter mit DHCP;
-aus: Sprache, Zigbee, Tuya, RiffSDR, RiffTV, RiffCloud, DHCP, Drucker, ntfy). Erst ein Klick auf *Löschen* nimmt etwas weg. Matter ist abschaltbar über `MATTER=0`
+aus: Sprache, Zigbee, Tuya, RiffSDR, RiffTV, RiffCloud, Omada, DHCP, Drucker, ntfy). Erst ein Klick auf *Löschen* nimmt etwas weg. Matter ist abschaltbar über `MATTER=0`
 (`scale: 0` in `docker-compose.yml`), ohne Docker über den Dienst `pagurus-matter`.
 
 ## RiffTV
@@ -786,6 +787,26 @@ und der Portbereich sind erlaubt, alles andere wird abgelehnt. Die Liste *Aktive
 NAT des LANs liegen in `PAGURUS-UPNP` im Backend von Docker; beim Stoppen wird alles entfernt.
 Daten: `data/upnp/`. Protokoll: `docker logs pagurus-upnp`.
 
+## Omada (Plugin, Standard aus)
+
+Zeigt, was der TP-Link-Omada-Controller weiß: Access Points, Switches und Router mit Zustand, Auslastung und Firmware, den
+Internet-Zustand des Routers und welches Gerät mit welchem Empfang an welchem Access Point hängt. Die Cloud liest nur über
+die offizielle Open API. Der Controller bleibt eigenständig, das WLAN hängt nicht an der Cloud.
+
+**Installieren:** *Einstellungen → Plugins → Omada* (oder `OMADA=1` in der `.env`).
+
+**Zugang:** im Controller *Globale Ansicht → Einstellungen → Plattform-Integration → Open API → Neue Anmeldedaten*, Modus
+*Client*, eine Rolle mit Lesezugriff, Standorte wählen. In der Cloud unter *Einstellungen → Omada → Controller hinzufügen*
+Adresse, Client-ID und Client-Secret eintragen. Mehrere Controller gehen auch. Bei Controllern in der TP-Link-Cloud zusätzlich
+die Omada-ID angeben (*Erweitert*).
+
+**Meldungen** (Art „Netzwerk“): Access Point, Switch oder Router ausgefallen, Internet weg, Controller nicht erreichbar, jeweils
+nach einstellbarer Zeit (Standard 5 min) und wieder, sobald es läuft. Was noch nie in Ordnung war, z. B. ein unbenutzter
+WAN-Port, meldet nichts.
+
+**Anwesenheit:** Mit dem Haken am Controller kommen die Handys für die Anwesenheit aus dem Plugin. Bei mehreren Standorten zählt
+nur der gewählte Standort als zuhause. Ein bisher unter *Anwesenheit* eingetragener Zugang wird übernommen.
+
 ## Funkfühler und Wetterstationen (433 MHz)
 
 Die Cloud dekodiert Funkthermometer, Wetterstationen, Regen-, Wind- und Bodenfühler mit
@@ -1021,6 +1042,7 @@ Sicherung: den Ordner `data/` kopieren.
 | `RIFFSDR` | `0` (Standard) = ohne, `1` = RiffSDR mitbauen (Kurzwelle über öffentliche KiwiSDR-Empfänger, TV-App RiffSDR) |
 | `RIFFSTREAM` | `0` (Standard) = ohne, `1` = RiffTV mitbauen (mit `COMPOSE_FILE`, siehe „RiffTV“) |
 | `RIFFSTREAM_DIR` | Ordner mit den Videos auf dem Rechner der Cloud; leer = `data/riffstream/videos` |
+| `OMADA` | `0` (Standard) = ohne, `1` = TP-Link-Omada-Controller anzeigen (Einstellungen → Omada), nur lesend |
 | `RIFFCLOUD` | `0` (Standard) = ohne, `1` = Zugang der App RiffCloud mit PIN (gekoppelte Geräte unter Einstellungen → RiffCloud) |
 | `TUYA` | `0` (Standard) = ohne, `1` = Add-on Tuya mitbauen (Tuya-BLE-Gateway-Fühler, Knopf *Tuya-Schlüssel …*) |
 | `WIZ` | `1` (Standard) = WiZ-Lampen/-Steckdosen lokal steuern, `0` = aus (keine Suche, keine Abfrage) |

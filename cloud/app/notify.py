@@ -52,7 +52,7 @@ APP_SILENT = ("online", "reset", "update", "info", "smoke_test", "presence")   #
 QUIET_ALLOW = ["smoke", "water", "alarm"]                # in der Ruhezeit trotzdem (Standard)
 EXTRA_KINDS = {"alarm": "Regel-Nachricht mit Priorität „Alarm“"}
 ICON = {"smoke": "🔥", "water": "💧", "doorbell": "🔔", "open_long": "🚪", "offline": "📴", "alarm": "🚨",
-        "camera": "📷", "net": "🌐", "overpower": "⚡", "overtemp": "🌡", "lock": "🔒", "voicemail": "📼", "call": "📞"}
+        "camera": "📷", "net": "🌐", "overpower": "⚡", "overtemp": "🌡", "lock": "🔒", "voicemail": "📼", "call": "📞", "omada": "📡"}
 DEDUP_S = 60
 KEEP_IMG_DAYS = 30
 

@@ -217,10 +217,11 @@ PUSH_KINDS = {
     "upnp": "UPnP: neue Portfreigabe",
     "voicemail": "Anrufbeantworter: neue Nachricht",
     "call": "Verpasster Anruf",
+    "omada": "Netzwerk: Access Point, Switch oder Internet ausgefallen",
 }
 DEFAULT_PUSH = ["overpower", "overtemp", "offline", "finished", "reminder", "fridge", "rule", "window", "heating",
                 "lock", "battery", "doorbell", "camera", "adopt", "net", "smoke", "water", "open_long", "cover", "printer", "vpn", "upnp",
-                "voicemail", "call"]
+                "voicemail", "call", "omada"]
 _pushq = queue.Queue()
 NOTIFY = None                 # Modul notify (Empfaenger, Ruhezeiten, Versand) – setzt notify.start()
 
