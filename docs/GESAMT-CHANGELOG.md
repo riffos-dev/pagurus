@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 30. Dezember 2026 · 410 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
+Stand: 30. Dezember 2026 · 411 Einträge · 39 Tage (20. November 2026 bis 30. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 30. Dezember 2026 · 410 Einträge · 39 Tage (20. November 2026 bis 30. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.141.0 | 30. Dezember 2026 |
+| Pagurus Cloud | 1.142.0 | 30. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3506,6 +3506,15 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Raumheizer, Klimaanlagen und Heizkörperregler.
 - Zugeordnet wird automatisch nach dem Raum des Temperaturfühlers, sonst nach dem Raum des Geräts. In der App je Regler änderbar.
 - Ein stromloser Heizer hält die Anzeige der übrigen nicht mehr auf.
+
+#### Pagurus Cloud 1.142.0 (BETA)
+
+- Neues Plugin **Omada**: Access Points, Switches und Router vom TP-Link-Omada-Controller mit Zustand, Auslastung und Firmware,
+  dazu der Internet-Zustand des Routers. Mehrere Controller möglich. Die Cloud liest nur.
+- **WLAN je Gerät**: an welchem Access Point ein Gerät hängt und wie gut der Empfang ist, auch beim Bearbeiten eines Geräts und
+  als Name des Access Points in der Shelly-Empfangsübersicht.
+- Neue Meldung „Netzwerk“, wenn ein Access Point, Switch, der Router oder das Internet ausfällt, und wenn es wieder läuft.
+- Anwesenheit nimmt die Handys aus dem Plugin, bei mehreren Standorten nur aus dem gewählten.
 
 #### RiffCloud 2.1.0 (Handy, BETA)
 
