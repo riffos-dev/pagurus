@@ -28,14 +28,22 @@ function lightOn(n) {
   });
 }
 
+// Nachtmodus-Zeitfenster des Dimmers (der Status des Dimmers meldet den Nachtmodus nicht)
+function isNight(n) {
+  let t = Shelly.getComponentStatus("sys").time;
+  if (!t || !n.enable) return false;
+  let a = n.active_between[0], b = n.active_between[1];
+  return a <= b ? (t >= a && t < b) : (t >= a || t < b);
+}
+
 function boost() {
   if (busy || old !== null) return;
   busy = true;
   rpc(DIMMER, "Light.GetStatus", { id: 0 }, function (ok, s) {
-    if (!ok || !s || !s.output || !s.night_mode) { busy = false; return; }
+    if (!ok || !s || !s.output || s.brightness >= BRI) { busy = false; return; }
     rpc(DIMMER, "Light.GetConfig", { id: 0 }, function (ok, c) {
       let b = ok && c && c.night_mode ? c.night_mode.brightness : 0;
-      if (!b || b >= BRI) { busy = false; return; }
+      if (!b || b >= BRI || !isNight(c.night_mode)) { busy = false; return; }
       Shelly.call("KVS.Set", { key: KEY, value: b }, function (r, ec) {
         if (ec !== 0) { busy = false; return; }
         old = b;
