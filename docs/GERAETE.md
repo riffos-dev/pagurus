@@ -397,7 +397,7 @@ ESP8285 (1 MB) passt.
 | Relais | GPIO14 |
 | Taste | GPIO3 (gedrückt = LOW) |
 | LED | GPIO1 = Relais, GPIO13 = WLAN (beide invertiert) |
-| Messchip | BL0937: CF GPIO4, CF1 GPIO5, SEL GPIO12 (invertiert) – Leistung kalibrieren |
+| Messchip | BL0937: CF GPIO4, CF1 GPIO5, SEL GPIO12 (HIGH = Spannung) – Leistung kalibrieren |
 | Abschaltleistung ab Werk | 3500 W (16 A) |
 
 GPIO1/GPIO3 sind zugleich die serielle Schnittstelle: Die Firmware gibt dort nichts aus, die Taste beim Einschalten nicht drücken.
