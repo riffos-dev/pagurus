@@ -183,7 +183,7 @@ def _job(dev, base):
             if not ((r.get("stable") or {}).get("version")):
                 raise RuntimeError("Gerät findet im Spiegel kein Update (" + json.dumps(r, ensure_ascii=False)[:120] + ")")
             _rpc(dev, "Shelly.Update", {"stage": "stable"}, 15, tries=1)     # nicht doppelt anstossen
-            slow = variant.split("-", 1)[-1] in ("rfbridge", "plug1m", "sp112", "sp1")    # 1 MB: Umweg ueber den Loader
+            slow = variant.split("-", 1)[-1] in ("rfbridge", "plug1m", "sp112", "sp1", "sp112-cse")    # 1 MB: Umweg ueber den Loader
             t_end = time.time() + (480 if slow else 300)
             seen_off, now_ver = False, ver
             while time.time() < t_end:

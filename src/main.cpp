@@ -38,6 +38,9 @@
 #if PM_ADE
 #include "ade7953.h"
 #endif
+#if PM_CSE
+#include "cse7766.h"           // Gosund SP112 (aeltere Ausfuehrung)
+#endif
 #if HAS_EM
 #include "ade7880.h"           // Shelly 3EM: drei Phasen (em:0 / emdata:0 wie Shelly Pro 3EM)
 #endif
@@ -417,7 +420,7 @@ void loadCal() {
 #endif
   f.close();
   if (vv > 0.001f && vv < 10) cfg.vCal = vv;
-  if (ii > 0.0001f && ii < (PM_ADE ? 10 : 1)) cfg.iCal = ii;
+  if (ii > 0.0001f && ii < (PM_ADE || PM_CSE ? 10 : 1)) cfg.iCal = ii;
   if (v > 0.05f && v < 100.0f) { cfg.pwrCal = v; cfg.calSrc = src.length() ? src : "manual"; }
 }
 
@@ -1746,6 +1749,8 @@ int adcIdle = -1; uint32_t adcLastMs = 0; bool adcPressed = false;
 int adcRead() { return analogRead(A0); }
 #endif
 
+inline int pinLevel(int p) { return p == 16 ? (GP16I & 1) : ((GPI >> p) & 1); }   // GPIO16 haengt nicht in GPI
+
 bool sampleInput(uint32_t now) {
 #if !HAS_INPUT
   return false;
@@ -1759,7 +1764,7 @@ bool sampleInput(uint32_t now) {
   }
   return adcPressed != cfg.inInvert;
 #else
-  if (cfg.inFilter == "dc") { inPulse = false; return ((GPI >> PIN_INPUT) & 1) == inActiveLevel; }
+  if (cfg.inFilter == "dc") { inPulse = false; return pinLevel(PIN_INPUT) == inActiveLevel; }
   if (inPulse || (((GPI >> PIN_INPUT) & 1) == inActiveLevel)) { inPulse = false; inLastActiveMs = now; }
   return (now - inLastActiveMs) < 35;   // haelt bei 50-Hz-Halbwellen durch
 #endif
@@ -2015,7 +2020,7 @@ void handleAddon() {}
 #endif
 
 // ======================= Leistungsmessung / Temperatur =======================
-#if HAS_PM && !PM_STM && !PM_ADE
+#if HAS_PM && !PM_STM && !PM_ADE && !PM_CSE
 IRAM_ATTR void cfIsr() {
   uint32_t now = micros();
   if (cfLastUs) { cfSumUs += now - cfLastUs; cfCnt++; }
@@ -2050,6 +2055,8 @@ void handleCf1() {
 
 #if PM_ADE
 bool pmOk() { return ade::ok; }
+#elif PM_CSE
+bool pmOk() { return cse::ok(); }
 #else
 bool pmOk() { return true; }
 #endif
@@ -2058,6 +2065,9 @@ float& pcalOf(int c) { return c ? cfg.pwrCal1 : cfg.pwrCal; }
 float& icalOf(int c) { return c ? cfg.iCal1 : cfg.iCal; }
 
 void handlePm() {
+#if PM_CSE
+  cse::loop();
+#endif
 #if HAS_CF1
   handleCf1();
 #endif
@@ -2086,6 +2096,12 @@ void handlePm() {
       CH[c].freq = isnan(v[c].hz) ? NAN : roundf(v[c].hz * 10) / 10;
     }
   }
+#elif PM_CSE
+  if (cse::ok()) {
+    if (CH[0].on) p[0] = cse::watt * cfg.pwrCal;
+    CH[0].avolt = isnan(cse::volt) ? NAN : r1(cse::volt * cfg.vCal);
+    CH[0].acurr = p[0] > 0.5f ? roundf(cse::amp * cfg.iCal * 1000) / 1000 : 0;
+  } else { CH[0].avolt = NAN; CH[0].acurr = NAN; }
 #else
   noInterrupts();
   uint32_t sum = cfSumUs, cnt = cfCnt, last = cfLastUs;
@@ -2569,7 +2585,7 @@ void switchStatus(JsonObject o, int c = 0) {
   }
 #if HAS_PM
   o["apower"] = r1(k.apower);
-#if HAS_CF1 || PM_ADE
+#if HAS_CF1 || PM_ADE || PM_CSE
   if (!isnan(k.avolt)) o["voltage"] = k.avolt;
   if (!isnan(k.acurr)) o["current"] = k.acurr;
   if (!isnan(k.avolt) && !isnan(k.acurr) && k.avolt * k.acurr > 1) {
@@ -2589,11 +2605,11 @@ void switchStatus(JsonObject o, int c = 0) {
     t["tC"] = r1(tempC); t["tF"] = r1(tempC * 1.8f + 32);
   }
 #endif
-  if (overtemp || k.overpower || (PM_ADE && !pmOk())) {
+  if (overtemp || k.overpower || ((PM_ADE || PM_CSE) && !pmOk())) {
     JsonArray er = o["errors"].to<JsonArray>();
     if (overtemp) er.add("overtemp");
     if (k.overpower) er.add("overpower");
-    if (PM_ADE && !pmOk()) er.add("pm_no_response");
+    if ((PM_ADE || PM_CSE) && !pmOk()) er.add("pm_no_response");
   }
 }
 
@@ -2611,7 +2627,7 @@ void switchConfig(JsonObject o, int c = 0) {
   o["power_limit"] = kc.powerLimit;
   JsonObject pc = o["pm_calibration"].to<JsonObject>();
   pc["factor"] = pcalOf(c); pc["source"] = cfg.calSrc; pc["default"] = PWR_CAL_DEFAULT;
-#if HAS_CF1 || PM_ADE
+#if HAS_CF1 || PM_ADE || PM_CSE
   pc["voltage_factor"] = cfg.vCal; pc["current_factor"] = icalOf(c);
 #endif
 #endif
@@ -4011,7 +4027,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     //   {"tasmota_powercal": 12530} Wert von Tasmota "PowerCal" (BL0937 bzw. HLW8012 beim Plug) uebernehmen
     //   {"factor": 1.7066}          Faktor in W/Hz direkt setzen
     //   {"reset": true}             zurueck auf Standard
-#if HAS_CF1 || PM_ADE
+#if HAS_CF1 || PM_ADE || PM_CSE
     //   {"voltage": 231.5} / {"current": 4.35}   Spannung bzw. Strom mit Messgeraet (Plug S)
     if (p["voltage"].is<float>() || p["current"].is<float>()) {
       if (p["voltage"].is<float>()) {
@@ -4033,7 +4049,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
       pcalOf(pid) = PWR_CAL_DEFAULT; cfg.calSrc = "default";
       cfg.vCal = V_CAL_DEFAULT; icalOf(pid) = I_CAL_DEFAULT;
     } else if (p["tasmota_powercal"].is<float>()) {
-      if (PM_STM || PM_ADE) ERR(-103, "Hier nicht möglich – apower (Referenzlast) oder factor verwenden");
+      if (PM_STM || PM_ADE || PM_CSE) ERR(-103, "Hier nicht möglich – apower (Referenzlast) oder factor verwenden");
       float pc = p["tasmota_powercal"];
       if (pc < 1000 || pc > 100000) ERR(-103, "tasmota_powercal unplausibel (typ. 8000–20000)");
       pcalOf(pid) = PWR_TASMOTA_PREF * pc / 1e7f; cfg.calSrc = "tasmota";
@@ -4268,10 +4284,10 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 #else
     const int dpin = PIN_INPUT;
 #endif
-    int last = (GPI >> dpin) & 1;
+    int last = pinLevel(dpin);
     uint32_t t0 = micros();
     while (micros() - t0 < 200000UL) {
-      int v = (GPI >> dpin) & 1;
+      int v = pinLevel(dpin);
       if (v != last) { edges++; last = v; }
       hi += v; n++;
       delayMicroseconds(100);
@@ -4901,6 +4917,8 @@ void setup() {
   Serial.begin(115200, SERIAL_8N1, SERIAL_TX_ONLY);   // RX (GPIO3) gehoert dem Add-on
 #elif HAS_RF
   Serial.begin(19200);                                 // UART0 gehoert dem EFM8 (Portisch)
+#elif PM_CSE
+  cse::begin();
 #elif !UART_AS_GPIO
   Serial.begin(115200);
 #endif
@@ -5021,8 +5039,10 @@ void setup() {
 #if INPUT_ADC
   { long a = 0; for (int i = 0; i < 8; i++) { a += adcRead(); delay(2); } adcIdle = a / 8; }
 #else
-  pinMode(PIN_INPUT, INPUT_ACTIVE_LOW ? INPUT_PULLUP : INPUT);
+  pinMode(PIN_INPUT, INPUT_ACTIVE_LOW && PIN_INPUT != 16 ? INPUT_PULLUP : INPUT);   // GPIO16 kennt keinen Pull-up
+#if PIN_INPUT != 16
   attachInterrupt(digitalPinToInterrupt(PIN_INPUT), inIsr, CHANGE);
+#endif
 #endif
   inLastActiveMs = millis() - 1000;
   uint32_t t0 = millis();
@@ -5118,7 +5138,7 @@ void setup() {
   }
 #endif
 
-#if HAS_PM && !PM_STM && !PM_ADE
+#if HAS_PM && !PM_STM && !PM_ADE && !PM_CSE
   pinMode(PIN_CF, INPUT);
   attachInterrupt(digitalPinToInterrupt(PIN_CF), cfIsr, RISING);
 #if HAS_CF1

@@ -404,3 +404,21 @@ GPIO1/GPIO3 sind zugleich die serielle Schnittstelle: Die Firmware gibt dort nic
 Abgespeckt wie die SP112 (keine Aktionen im Gerät, kein Alexa).
 
 **Aufspielen:** Mit Tasmota erkennt der Flasher das Gerät am Vorlagennamen („Gosund SP1 v23“), sonst `--variant pagurus-sp1`.
+
+## Gosund SP112, ältere Ausführung (wie BlitzWolf SHP5)
+
+Außen gleich wie die v3.4, innen anders belegt und mit CSE7766 als Messchip. Unterscheiden: Die Tasmota-Vorlage heißt meist
+„SHP5“ und hat an GPIO1/GPIO3 „CSE7766 Tx/Rx“. Die Firmware der v3.4 (`pagurus-sp112`) passt hier nicht.
+
+| | |
+|---|---|
+| Firmware | `pagurus-sp112-cse` (1 MB, Update über `pagurus-loader-1m-sp112-cse`) |
+| Pagurus-Modell | `PAGURUS-SP112-CSE` |
+| Gen2-Komponenten | `switch:0` = Steckdose, `switch:1` = USB-Anschlüsse, `input:0` = Taste |
+| Relais | Steckdose GPIO14, USB GPIO5 |
+| Taste | GPIO16 (gedrückt = LOW) |
+| LED | GPIO0 = Relais, GPIO2 = WLAN (beide invertiert) |
+| Messchip | CSE7766 seriell an GPIO3 (4800 Baud, 8E1), Werkskalibrierung aus dem Chip |
+| Abschaltleistung ab Werk | 2500 W (10 A) |
+
+Meldet der Messchip nichts, steht `pm_no_response` unter `errors`.
