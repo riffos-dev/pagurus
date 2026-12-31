@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus OS 1.40.1 – neue Variante pagurus-sp1 (BETA)
+
+- Neues Gerät: **Gosund SP1 v2.3/2.4** (`pagurus-sp1`, ESP8285 mit 1 MB, 16 A) – Steckdose als `switch:0` mit Leistung,
+  Spannung, Strom und Energie, Taste und beide LEDs. Wechsel von Tasmota und Updates über den eigenen 1-MB-Loader
+  `pagurus-loader-1m-sp1`. Der Flasher erkennt die SP1 an der Tasmota-Vorlage.
+- Abgespeckt wie die SP112: keine Aktionen im Gerät und kein Alexa, Regeln und Zeitpläne kommen aus der Cloud.
+- Alle anderen Varianten sind unverändert.
+
 ## Pagurus Cloud 1.147.1 (BETA)
 
 - Einstellungen: Die Überschriften im Menü (Allgemein, Geräte, Anzeigen, Dienste, Netzwerk) sind größer, farbig und mit einer
