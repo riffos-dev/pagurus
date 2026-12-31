@@ -147,6 +147,7 @@ PRODUKTE = [  # (Name, Regex auf einen Teil der Überschrift)
     ("RiffOS-Firmware (Pagurus OS)", r"^(?:(?:pagurus|hermit|shelly gen1) os |firmware )?(\d+\.\d+(?:\.\d+)?)\b"),
     ("Pagurus Cloud", r"^(?:pagurus|hermit) cloud (\d+\.\d+(?:\.\d+)?)"),
     ("Pagurus Portal", r"^pagurus portal (\d+\.\d+(?:\.\d+)?)"),
+    ("RiffOS Minicloud", r"^riffos minicloud (\d+\.\d+(?:\.\d+)?)"),
     ("Pagurus App (Android)", r"^pagurus app (\d+\.\d+(?:\.\d+)?)"),
     ("RiffControl (Fernseher)", r"^(?:riffcontrol|pagurus tv) (\d+\.\d+(?:\.\d+)?)"),
     ("RiffBeat (Fernseher)", r"^riffbeat (\d+\.\d+(?:\.\d+)?)"),
