@@ -261,6 +261,36 @@
   #define DEF_IN_FILTER "dc"
   #define DEF_POWER_LIMIT 2500     // 10 A
   #define HAS_MGOS     0      // Tuya-Firmware als Vorgaenger, kein Shelly
+#elif defined(DEVICE_SP112CSE)
+  // Gosund SP112, aeltere Ausfuehrung (baugleich BlitzWolf SHP5): Steckdose mit 2 USB-Anschluessen, ESP8285 mit 1 MB,
+  // Messchip CSE7766 an der seriellen Schnittstelle statt BL0937.
+  // Tasmota-Template {"NAME":"SHP5","GPIO":[57,145,56,146,0,22,0,0,0,0,21,0,17],"FLAG":0,"BASE":18}
+  #define DEV_PREFIX   "pagurus-sp112-cse"
+  #define DEV_MODEL    "PAGURUS-SP112-CSE"
+  #define DEV_APP      "SP112"
+  #define LITE         1      // abgespeckt wie SP112
+  #define GEN1_TYPE    "SP112"
+  #define FLASH_1M     1
+  #define UART_AS_GPIO 1      // UART0 (GPIO1/3, 4800 8E1) gehoert dem CSE7766
+  #define NCH          2
+  #define PIN_RELAY    14     // Steckdose
+  #define PIN_RELAY2   5      // USB-Anschluesse
+  #define PIN_INPUT    16     // Taste (gedrueckt = LOW, Pull-up auf der Platine, kein Interrupt an GPIO16)
+  #define PIN_LED      0      // Relais, invertiert
+  #define PIN_LED_LINK 2      // WLAN, invertiert
+  #define HAS_PM       1
+  #define PM_CSE       1
+  #define PWR_CAL_DEFAULT 1.0f     // Korrekturfaktoren auf die CSE7766-Werte
+  #define V_CAL_DEFAULT   1.0f
+  #define I_CAL_DEFAULT   1.0f
+  #define HAS_TEMP     0
+  #define HAS_LED      1
+  #define INPUT_ACTIVE_LOW 1
+  #define DEF_IN_TYPE   "button"
+  #define DEF_IN_MODE   "momentary"
+  #define DEF_IN_FILTER "dc"
+  #define DEF_POWER_LIMIT 2500     // 10 A
+  #define HAS_MGOS     0      // Tuya-Firmware als Vorgaenger, kein Shelly
 #elif defined(DEVICE_SP1)
   // Gosund SP1 (v2.3/v2.4, baugleich u. a. BlitzWolf SHP2 v2.3): Steckdose 16 A, ESP8285 mit 1 MB, BL0937.
   // Tasmota-Modul 55 {"NAME":"Gosund SP1 v23","GPIO":[0,321,0,32,2720,2656,0,0,2624,320,224,0,0,0],"FLAG":0,"BASE":55}
@@ -452,6 +482,9 @@
 #endif
 #ifndef I_CAL_DEFAULT
   #define I_CAL_DEFAULT 0.01155f    // Tasmota BL0937: 3300 * 3500 / 1000 / T_us -> A pro Hz
+#endif
+#ifndef PM_CSE
+  #define PM_CSE 0
 #endif
 #ifndef PM_ADE
   #define PM_ADE 0

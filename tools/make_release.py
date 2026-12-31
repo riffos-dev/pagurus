@@ -31,10 +31,12 @@ VARIANTS = {               # PlatformIO-Env -> Name in bin/ und Schluessel in up
     "plug1m": "pagurus-plug1m",
     "sp112": "pagurus-sp112",
     "sp1": "pagurus-sp1",
+    "sp112cse": "pagurus-sp112-cse",
 }
 # 1 MB Flash: Update ueber den passenden 1-MB-Loader, Datei gepackt
 ONE_MB = {"pagurus-rfbridge": "pagurus-loader-1m", "pagurus-plug1m": "pagurus-loader-1m-plug1m",
-          "pagurus-sp112": "pagurus-loader-1m-sp112", "pagurus-sp1": "pagurus-loader-1m-sp1"}
+          "pagurus-sp112": "pagurus-loader-1m-sp112", "pagurus-sp1": "pagurus-loader-1m-sp1",
+          "pagurus-sp112-cse": "pagurus-loader-1m-sp112-cse"}
 
 ini = (ROOT / "platformio.ini").read_text()
 version = re.search(r'FW_VERSION=\\"([0-9.]+)\\"', ini).group(1)
@@ -98,7 +100,8 @@ for env, (name, chip, boot, *fsize) in ESP32.items():
 
 # Pagurus Loader – fuer den Wechsel von Tasmota; der 1-MB-Loader zusaetzlich als Zwischenstufe beim Update
 for env, name in (("loader", "pagurus-loader"), ("loader_1m", "pagurus-loader-1m"), ("loader_1m_plug1m", "pagurus-loader-1m-plug1m"),
-                  ("loader_1m_sp112", "pagurus-loader-1m-sp112"), ("loader_1m_sp1", "pagurus-loader-1m-sp1")):
+                  ("loader_1m_sp112", "pagurus-loader-1m-sp112"), ("loader_1m_sp1", "pagurus-loader-1m-sp1"),
+                  ("loader_1m_sp112cse", "pagurus-loader-1m-sp112-cse")):
     shutil.copy(ROOT / ".pio" / "build" / env / "firmware.bin", bindir / f"{name}.bin")
     with gzip.open(bindir / f"{name}.bin.gz", "wb", compresslevel=9) as g:
         g.write((bindir / f"{name}.bin").read_bytes())
@@ -121,8 +124,8 @@ for name, lname in ONE_MB.items():
 # Uebergang: bis 1.21 hiessen die Varianten hermit-… (AZ-Touch bis 1.19.4). Alte Firmware fragt in update.json
 # und update/<variante>.json nach ihrem alten Namen – der zeigt auf die neue Datei. Dazu bin/hermit-*.bin als
 # Kopie fuer aeltere Flash-Tools (gleicher Inhalt, kostet im Repo keinen Platz). Siehe docs/UMBENENNUNG.md.
-NEU_SEIT_PAGURUS = ("pagurus-ir-", "pagurus-tuyable-", "pagurus-ble-", "pagurus-bwwp-", "pagurus-gast-", "pagurus-tuer-", "pagurus-musik-", "pagurus-wetter-", "pagurus-sp1", "pagurus-sprech-", "pagurus-sat-")       # gab es nie als hermit-…
-for name in [n for n in files if n.startswith("pagurus-") and not n.startswith(NEU_SEIT_PAGURUS)]:
+NEU_SEIT_PAGURUS = ("pagurus-ir-", "pagurus-tuyable-", "pagurus-ble-", "pagurus-bwwp-", "pagurus-gast-", "pagurus-tuer-", "pagurus-musik-", "pagurus-wetter-", "pagurus-sp1.", "pagurus-loader-1m-sp1.", "pagurus-sp112-cse", "pagurus-loader-1m-sp112-cse", "pagurus-sprech-", "pagurus-sat-")       # gab es nie als hermit-…
+for name in [n for n in files if n.startswith("pagurus-") and not (n + ".").startswith(NEU_SEIT_PAGURUS)]:
     files["hermit-" + name[len("pagurus-"):]] = dict(files[name])
 for f in sorted(bindir.glob("pagurus-*.bin*")):
     if not f.name.startswith(NEU_SEIT_PAGURUS):
@@ -165,7 +168,7 @@ MODELS = {
     "Shelly-HT":     ["pagurus-ht"],
     "Sonoff-RF-Bridge": ["pagurus-rfbridge"],
     "Steckdose-1MB-ESP8285": ["pagurus-plug1m"],
-    "Gosund-SP112": ["pagurus-sp112"],
+    "Gosund-SP112": ["pagurus-sp112", "pagurus-sp112-cse"],
     "Gosund-SP1": ["pagurus-sp1"],
 }
 EXTRA = {"Klima-TCL-ESP32": ["pagurus-tclac-esp32.bin", "pagurus-tclac-esp32-factory.bin"],
