@@ -69,6 +69,7 @@ USB_VARIANTS = [
     ("pagurus-rfbridge", "ESP8266", "pagurus-rfbridge.bin", "Sonoff RF Bridge (ESP8285, 1 MB)", 1),
     ("pagurus-plug1m", "ESP8266", "pagurus-plug1m.bin", "1-MB-Steckdose (ESP8285)", 1),
     ("pagurus-sp112", "ESP8266", "pagurus-sp112.bin", "Gosund SP112 (ESP8285, 1 MB)", 1),
+    ("pagurus-sp1", "ESP8266", "pagurus-sp1.bin", "Gosund SP1 (ESP8285, 1 MB)", 1),
     ("pagurus-ir-d1mini", "ESP8266", "pagurus-ir-d1mini.bin", "IR-Sender D1 mini", 4),
     ("pagurus-tclac-esp32", "ESP32", "pagurus-tclac-esp32-factory.bin", "Klima TCL (ESP32)", None),
     ("pagurus-aztouch-esp32", "ESP32", "pagurus-aztouch-esp32-factory.bin", "AZ-Touch Display (ESP32)", None),
@@ -312,7 +313,7 @@ def update_device(ip, mode="auto", password="", port=PORT, status=lambda s: None
     if vtuple(d["ver"]) >= vtuple(target):
         res["way"] = "aktuell"
         return res
-    slow = d["variant"].split("-", 1)[-1] in ("rfbridge", "plug1m", "sp112")      # 1 MB: Umweg über den Loader (hermit-/pagurus-)
+    slow = d["variant"].split("-", 1)[-1] in ("rfbridge", "plug1m", "sp112", "sp1")      # 1 MB: Umweg über den Loader (hermit-/pagurus-)
     wait = 420 if slow else 240
     err = ""
     if mode in ("auto", "github"):

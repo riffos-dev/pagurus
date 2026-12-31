@@ -57,7 +57,7 @@ USB_ONLY = {"SHHT-1": "Shelly H&T (SHHT-1): Umstieg auf Pagurus nur per USB-Seri
 MG2X_APP = {"SHEM-3": "shellyem3"}
 BACKUPS = (ROOT if getattr(sys, "frozen", False) else ROOT / "tools") / "backups"
 ONE_MB = {"pagurus-rfbridge": "pagurus-loader-1m", "pagurus-plug1m": "pagurus-loader-1m-plug1m",
-          "pagurus-sp112": "pagurus-loader-1m-sp112"}   # 1 MB: .bin.gz, Umweg ueber den 1-MB-Loader
+          "pagurus-sp112": "pagurus-loader-1m-sp112", "pagurus-sp1": "pagurus-loader-1m-sp1"}   # 1 MB: .bin.gz, Umweg ueber den 1-MB-Loader
 TASMOTA_MINIMAL = "http://ota.tasmota.com/tasmota/release/tasmota-minimal.bin.gz"
 RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"   # fehlende Firmware von hier nachladen
 _MANIFEST = {}
@@ -254,6 +254,8 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
         name = str(t.get("NAME", "")).lower()
         if "gosund" in name and "112" in name or "sp112" in name:
             v = "pagurus-sp112"                   # Gosund SP112 v3.4 (1 MB, Steckdose + USB)
+        elif "gosund sp1" in name and "sp11" not in name:
+            v = "pagurus-sp1"                     # Gosund SP1 v2.3/2.4 (Tasmota-Modul 55)
         elif "plug s" in name:
             v = "pagurus-plugs"
         elif "plug" in name and "us" not in name.split():
@@ -283,7 +285,7 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
         elif "bridge" in n:
             v = "pagurus-rfbridge"
     if v and addon:
-        if v in ("pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-rgbw2", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112", "pagurus-i3", "pagurus-3em"):
+        if v in ("pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-rgbw2", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112", "pagurus-sp1", "pagurus-i3", "pagurus-3em"):
             die("Plug / Plug S / Duo / Dimmer 2 / Shelly 2.5 / i3 / 3EM / RF Bridge / 1-MB-Steckdosen haben keinen Add-on-Anschluss")
         v += "-addon"
     if v and cover is not None and v.startswith("pagurus-25"):
