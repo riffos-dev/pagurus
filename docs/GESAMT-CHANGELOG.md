@@ -3588,6 +3588,8 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Abgespeckt wie die SP112: keine Aktionen im Gerät und kein Alexa, Regeln und Zeitpläne kommen aus der Cloud.
 - Neues Gerät: **Gosund SP112, ältere Ausführung** (`pagurus-sp112-cse`, baugleich BlitzWolf SHP5) mit Messchip CSE7766 –
   Steckdose als `switch:0`, USB-Anschlüsse als `switch:1`. Die bisherige Firmware `pagurus-sp112` ist nur für die v3.4.
+- **Gosund SP112 v3.4** (`pagurus-sp112`): Spannung und Strom waren vertauscht, das ist behoben. Spannung und Leistung
+  sind ab Werk auf den Spannungsteiler dieser Ausführung abgestimmt.
 - Release-Skript: SP1 wird beim nächsten Release mitgebaut, die SP112 behält ihren alten Update-Namen.
 - Alle anderen Varianten sind unverändert.
 
