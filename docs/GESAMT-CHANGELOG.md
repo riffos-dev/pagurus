@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 31. Dezember 2026 · 418 Einträge · 40 Tage (20. November 2026 bis 31. Dezember 2026)
+Stand: 31. Dezember 2026 · 420 Einträge · 40 Tage (20. November 2026 bis 31. Dezember 2026)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 31. Dezember 2026 · 418 Einträge · 40 Tage (20. November 2026 bis 31. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.146.0 | 30. Dezember 2026 |
+| Pagurus Cloud | 1.147.0 | 31. Dezember 2026 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3565,8 +3565,25 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 
 ### 31. Dezember 2026
 
+#### Pagurus Cloud 1.147.0 (BETA)
+
+- **RiffCloud, Benutzer ohne Adminrechte**: Benutzer lassen sich direkt unter **Einstellungen → RiffCloud** anlegen, die
+  Auswahl zeigt die Rechte (Administrator, Benutzer, Betrachter), und ein gekoppeltes Gerät kann nachträglich einem anderen
+  Benutzer zugeordnet werden. Das gilt sofort, ohne neu zu koppeln.
+- **Rechte gelten auch über das Portal**: Bisher hatte die App unterwegs über das Portal immer Adminrechte. Ab App 2.1.2 gelten
+  die des gekoppelten Benutzers. Ältere Apps können über das Portal weiter schalten, aber nichts mehr einstellen. Am Portal
+  selbst ist nichts zu ändern.
+- Der erste angelegte Benutzer muss Administrator sein, sonst käme niemand mehr an die Einstellungen.
+
 #### RiffCloud 2.1.1 (Handy, BETA)
 
 - **Fehler behoben:** Mit einem falschen Portal-Passwort probierte die App unterwegs von allein immer weiter und löste so die
   15-Minuten-Sperre des Portals selbst aus. Jetzt schickt sie ein abgelehntes Passwort nicht noch einmal, sondern zeigt den Fehler,
   bis unter *Mehr* ein neues gespeichert ist. Das Portal bleibt unverändert.
+
+#### RiffCloud 2.1.2 (Handy, BETA)
+
+- **Rechte gelten auch unterwegs über das Portal**: Ein Handy, das als *Benutzer* oder *Betrachter* gekoppelt ist, hat dort jetzt
+  dieselben Rechte wie zu Hause. Vorher waren es über das Portal immer Adminrechte.
+- Beim Sperren der App endet die Sitzung in der Cloud auch über das Portal sofort.
+- Braucht Cloud 1.147.0
