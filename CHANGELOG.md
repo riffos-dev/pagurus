@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.147.1 (BETA)
+
+- Einstellungen: Die Überschriften im Menü (Allgemein, Geräte, Anzeigen, Dienste, Netzwerk) sind größer, farbig und mit einer
+  Linie abgesetzt und damit klar von den Menüpunkten zu unterscheiden.
+
 ## Pagurus Cloud 1.147.0 (BETA)
 
 - **RiffCloud, Benutzer ohne Adminrechte**: Benutzer lassen sich direkt unter **Einstellungen → RiffCloud** anlegen, die
