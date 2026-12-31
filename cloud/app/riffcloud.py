@@ -299,11 +299,17 @@ def api_code(d: dict, request: Request):
 
 @router.post("/api/riffcloud/devices/{did}")
 def api_dev(did: int, d: dict, request: Request):
-    """Umbenennen, sperren/freigeben, neue PIN setzen."""
+    """Umbenennen, sperren/freigeben, neue PIN setzen, anderem Benutzer (= anderen Rechten) zuordnen."""
     _admin(request)
     if not q("SELECT 1 FROM rc_devices WHERE id=?", (did,), one=True):
         raise HTTPException(404, "Gerät unbekannt")
     pin = _pin(d["pin"]) if d.get("pin") else None
+    user = str(d.get("user") or "")
+    if user:
+        if not _user_ok(user):
+            raise HTTPException(400, "Benutzer unbekannt")
+        q("UPDATE rc_devices SET user=? WHERE id=?", (user, did))
+        q("UPDATE sessions SET name=? WHERE rc=?", (user, did))        # gilt sofort, auch fuer offene Sitzungen
     if str(d.get("name") or "").strip():
         q("UPDATE rc_devices SET name=? WHERE id=?", (str(d["name"]).strip()[:40], did))
     if pin:

@@ -34,8 +34,9 @@ Einrichten, Regeln, Energieverlauf usw. bleiben in der Cloud zu Hause.
 **Update des Portals:** neue Dateien hochladen und überschreiben – `config.php` und `data/` bleiben.
 
 Die **Android-App** (separat) nutzt das Portal unterwegs ebenfalls: Es reicht ihre Anfragen an die Cloud
-durch, dadurch kann die App auch unterwegs alles, was die Cloud kann. Das Portal-Passwort gibt damit volle
-Rechte – bei `READ_ONLY = true` kann die App unterwegs nur anzeigen.
+durch. Ist in der Cloud das Plugin RiffCloud an und sind Benutzer angelegt, gelten unterwegs die Rechte des gekoppelten
+Benutzers (App ab 2.1.2, Cloud ab 1.147.0); ohne PIN-Sitzung oder mit älterer App lässt sich nur schalten, nichts einstellen.
+Ohne das Plugin gibt das Portal-Passwort volle Rechte. Bei `READ_ONLY = true` kann die App unterwegs nur anzeigen.
 
 ## Wie es läuft
 

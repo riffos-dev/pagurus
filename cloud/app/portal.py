@@ -10,6 +10,7 @@ auf einen Befehl oder einen Besucher (Long-Polling) – Befehle kommen so ohne V
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 import urllib.error
@@ -19,6 +20,7 @@ from core import q, setting
 
 PORT = int(os.environ.get("PORT", "8080"))
 FAST, WAIT, RETRY, FULL_EVERY = 2, 20, 15, 60
+SESS_RE = re.compile(r";\s*riffcloud-session=([\w-]+)")
 STATE = {"ok": None, "err": "", "last": 0, "active": False}
 
 
@@ -130,21 +132,34 @@ def _run(c):
         return {"id": c["id"], "error": str(e)}
 
 
+def _relay_auth(role, ctype):
+    """Wer fragt? Die App (RiffCloud ab 2.1.2) haengt ihre Sitzung an den Content-Type, denn mehr reicht das Portal nicht
+    durch. Damit gelten die Rechte ihres Benutzers. Ohne Sitzung (aeltere App) gibt es hoechstens „Benutzer“, sobald das
+    Plugin RiffCloud laeuft und Benutzer angelegt sind. Liefert (Kopfzeilen, Content-Type ohne Sitzung)."""
+    import pagurus_cloud
+    import riffcloud
+    m = SESS_RE.search(ctype)
+    ctype = SESS_RE.sub("", ctype) or "application/json"
+    if m and role != "viewer":                     # viewer = Portal ist schreibgeschuetzt, das bleibt
+        return {"Cookie": "hc=" + m.group(1)}, ctype
+    if role == "admin" and riffcloud.ENABLED and pagurus_cloud.users_exist():
+        role = "user"
+    return {"X-Pagurus-Internal": pagurus_cloud.INTERNAL_KEY, "X-Pagurus-Role": role}, ctype
+
+
 def _relay_one(url, tok, r):
     """Vom Portal durchgereichte Anfrage (App unterwegs) an die eigene Schnittstelle stellen."""
     import base64
-    import pagurus_cloud
     path = str(r.get("path") or "/")
     out = {"id": r["id"], "status": 502, "ctype": "text/plain", "body": ""}
     if not path.startswith("/") or path.startswith("//"):
         out["body"] = base64.b64encode(b"Pfad ungueltig").decode()
     else:
         body = r.get("body")
+        head, ctype = _relay_auth(r.get("role") or "viewer", r.get("ctype") or "")
         req = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", method=r.get("method") or "GET",
                                      data=body.encode() if body else None,
-                                     headers={"Content-Type": r.get("ctype") or "application/json",
-                                              "X-Pagurus-Internal": pagurus_cloud.INTERNAL_KEY,
-                                              "X-Pagurus-Role": r.get("role") or "viewer"})
+                                     headers={"Content-Type": ctype, **head})
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
                 out.update(status=resp.status, ctype=resp.headers.get("Content-Type", ""),
