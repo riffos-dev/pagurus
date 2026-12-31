@@ -249,8 +249,8 @@
   #define PIN_LED_LINK 2      // blau = WLAN, invertiert
   #define PIN_CF       5      // BL0937 CF  (Wirkleistung)
   #define PIN_CF1      4      // BL0937 CF1 (Spannung/Strom)
-  #define PIN_SEL      12     // BL0937 SEL, invertiert angeschlossen
-  #define SEL_VOLT_LEVEL LOW  // SELi: LOW = Spannung (ggf. per Kalibrierung pruefen)
+  #define PIN_SEL      12     // BL0937 SEL
+  #define SEL_VOLT_LEVEL HIGH // HIGH = Spannung, LOW = Strom (am Geraet gemessen)
   #define PWR_CAL_DEFAULT 1.706586f
   #define HAS_PM       1
   #define HAS_CF1      1
