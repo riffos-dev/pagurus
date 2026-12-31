@@ -2108,17 +2108,11 @@ void handlePm() {
   uint32_t sum = cfSumUs, cnt = cfCnt, last = cfLastUs;
   cfSumUs = 0; cfCnt = 0;
   interrupts();
-#if PM_SHARED
-  // Ein Messchip fuer beide Kanaele: Steckdose an -> Summe an Kanal 0, sonst gehoert alles dem USB-Anschluss
-  int pc = CH[0].on ? 0 : CH[1].on ? 1 : -1;
-#else
-  int pc = CH[0].on ? 0 : -1;
-#endif
-  if (pc >= 0) {
-    if (cnt > 0 && sum > 0) p[pc] = cfg.pwrCal * (cnt * 1e6f / sum);
+  if (CH[0].on) {
+    if (cnt > 0 && sum > 0) p[0] = cfg.pwrCal * (cnt * 1e6f / sum);
     else if (last) {
       uint32_t since = micros() - last;
-      if (since < 10000000UL) { float ub = cfg.pwrCal * 1e6f / since; p[pc] = CH[pc].apower < ub ? CH[pc].apower : ub; }
+      if (since < 10000000UL) { float ub = cfg.pwrCal * 1e6f / since; p[0] = CH[0].apower < ub ? CH[0].apower : ub; }
     }
   }
 #endif
@@ -2591,6 +2585,7 @@ void switchStatus(JsonObject o, int c = 0) {
     o["timer_duration"] = k.tDurMs / 1000.0;
   }
 #if HAS_PM
+  if (c < PM_CHANNELS) {
   o["apower"] = r1(k.apower);
 #if HAS_CF1 || PM_ADE || PM_CSE
   if (!isnan(k.avolt)) o["voltage"] = k.avolt;
@@ -2605,6 +2600,7 @@ void switchStatus(JsonObject o, int c = 0) {
   JsonArray bm = e["by_minute"].to<JsonArray>();
   for (int i = 0; i < 3; i++) bm.add(r3(k.byMinute[i]));
   e["minute_ts"] = (long)minuteTs;
+  }
 #endif
 #if HAS_TEMP
   if (!isnan(tempC)) {
