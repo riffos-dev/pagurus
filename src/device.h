@@ -251,7 +251,8 @@
   #define PIN_CF1      4      // BL0937 CF1 (Spannung/Strom)
   #define PIN_SEL      12     // BL0937 SEL
   #define SEL_VOLT_LEVEL HIGH // HIGH = Spannung, LOW = Strom (am Geraet gemessen)
-  #define PWR_CAL_DEFAULT 1.706586f
+  #define PWR_CAL_DEFAULT 1.342f    // anderer Spannungsteiler als beim Plug S: Spannung und Leistung mal 0,786
+  #define V_CAL_DEFAULT   0.126f    // (am Geraet gegen 227 V und eine 20-W-Lampe ermittelt)
   #define HAS_PM       1
   #define HAS_CF1      1
   #define HAS_TEMP     0
