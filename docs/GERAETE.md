@@ -379,6 +379,8 @@ nur die Ausführung mit ESP8266/ESP8285 (1 MB) passt.
 | Taste | am ADC (A0) – gedrückt = deutliche Abweichung vom Ruhewert |
 | LED | GPIO0 rot = Relais, GPIO2 blau = WLAN (beide invertiert) |
 | Messchip | BL0937: CF GPIO5, CF1 GPIO4, SEL GPIO12 (HIGH = Spannung) – Leistung kalibrieren |
+| Leistung | nur Steckdose (`switch:0`), das USB-Netzteil hängt vor dem Messchip und wird nicht erfasst |
+| Updates | über den HTTP-Spiegel der Cloud (`http://<cloud>/fw/update.json`), für HTTPS reicht der RAM nicht |
 | Abschaltleistung ab Werk | 2500 W (10 A) |
 
 **Aufspielen:** Mit Tasmota: Flasher erkennt das Gerät am Vorlagennamen („Gosund 112v3.4“ / „SP112new“),

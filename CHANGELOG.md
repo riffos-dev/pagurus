@@ -10,6 +10,9 @@
   Steckdose als `switch:0`, USB-Anschlüsse als `switch:1`. Die bisherige Firmware `pagurus-sp112` ist nur für die v3.4.
 - **Gosund SP112 v3.4** (`pagurus-sp112`): Spannung und Strom waren vertauscht, das ist behoben. Spannung und Leistung
   sind ab Werk auf den Spannungsteiler dieser Ausführung abgestimmt.
+  Gemessen wird nur die Steckdose: `switch:1` (USB) zeigt keine Leistung mehr statt immer 0 W.
+  Die Update-Prüfung über HTTPS führte wegen zu wenig RAM zum Neustart, sie wird jetzt mit einer Meldung abgelehnt.
+  Updates laufen über den HTTP-Spiegel der Cloud.
 - Release-Skript: SP1 wird beim nächsten Release mitgebaut, die SP112 behält ihren alten Update-Namen.
 - Alle anderen Varianten sind unverändert.
 

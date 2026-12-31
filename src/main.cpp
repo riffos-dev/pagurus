@@ -2371,7 +2371,7 @@ bool updOpen(HTTPClient& http, std::unique_ptr<WiFiClient>& cl, const String& ur
     // nicht – eine fehlgeschlagene Reservierung endete in einem Absturz (StoreProhibited). Darum vorher MQTT
     // trennen (Puffer + TCP) und abbrechen statt abstuerzen, wenn es trotzdem nicht reicht.
     tlsFreeRam();
-    if (ESP.getFreeHeap() < 27000 || ESP.getMaxFreeBlockSize() < 17500) return false;
+    if (ESP.getFreeHeap() < TLS_MIN_HEAP || ESP.getMaxFreeBlockSize() < 17500) return false;
     auto* sc = new BearSSL::WiFiClientSecure();
     sc->setInsecure();            // Zertifikat wird nicht geprueft – Integritaet ueber SHA-256
     sc->setBufferSizes(16384, 512);
@@ -2398,7 +2398,7 @@ bool updCheck() {
   JsonDocument d;
   for (int attempt = 1; ; attempt++) {
     HTTPClient http; std::unique_ptr<WiFiClient> cl;
-    if (!updOpen(http, cl, cfg.updUrl)) { updLastErr = "URL ungültig oder zu wenig RAM für HTTPS"; return false; }
+    if (!updOpen(http, cl, cfg.updUrl)) { updLastErr = "URL ungültig oder zu wenig RAM für HTTPS (" + String(ESP.getFreeHeap()) + " B)"; return false; }
     http.useHTTP10(true);                       // kein Chunked-Encoding im Datenstrom
     int code = http.GET();
     if (code == 200) {
@@ -2585,6 +2585,7 @@ void switchStatus(JsonObject o, int c = 0) {
     o["timer_duration"] = k.tDurMs / 1000.0;
   }
 #if HAS_PM
+  if (c < PM_CHANNELS) {
   o["apower"] = r1(k.apower);
 #if HAS_CF1 || PM_ADE || PM_CSE
   if (!isnan(k.avolt)) o["voltage"] = k.avolt;
@@ -2599,6 +2600,7 @@ void switchStatus(JsonObject o, int c = 0) {
   JsonArray bm = e["by_minute"].to<JsonArray>();
   for (int i = 0; i < 3; i++) bm.add(r3(k.byMinute[i]));
   e["minute_ts"] = (long)minuteTs;
+  }
 #endif
 #if HAS_TEMP
   if (!isnan(tempC)) {
