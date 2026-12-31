@@ -104,6 +104,10 @@ hochgeladen wurde; von Hand wird `pagurus-rfbridge.bin.gz` hochgeladen (hier die
 Tasmota-Vorlage „Sonoff Bridge“. Hat Tasmota zu wenig Platz, spielt der Flasher erst `tasmota-minimal` auf
 (Tasmota lädt es selbst von ota.tasmota.com) und danach den Loader. Der Funkchip (EFM8) bleibt, wie er ist.
 
+**1-MB-Geräte mit neuerem Tasmota (gesehen bei 10.0 und 12.1):** Das Hochladen des Loaders endet mit „Not enough space“, auch mit
+`tasmota-minimal`. Dann lädt Tasmota den Loader selbst von der Cloud, in der Tasmota-Konsole:
+`OtaUrl http://<Cloud>:8080/fw/bin/pagurus-loader-1m-sp1.bin.gz`, danach `Upgrade 1` (Dateiname je Gerät). Der Rest wie oben.
+
 ## 3b. Von ESPHome (1-MB-Steckdose mit ESP8285, „RowiSteckdose“)
 
 Der Flasher erkennt ESPHome nicht – von Hand:
