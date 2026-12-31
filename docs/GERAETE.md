@@ -19,7 +19,7 @@
 | Abschaltleistung ab Werk | – | 3500 W | 2500 W | 3500 W | – | 250 W |
 | Nach Stromausfall ab Werk | aus | aus | aus | aus | **an** | letzter Zustand |
 
-Alle Shellys: ESP8266, 2 MB Flash. Die Sonoff RF Bridge und die Gosund SP112 haben 1 MB (siehe unten). Die Oberfläche zeigt unter
+Alle Shellys: ESP8266, 2 MB Flash. Die Sonoff RF Bridge und die Gosund SP112/SP1 haben 1 MB (siehe unten). Die Oberfläche zeigt unter
 Status → Flash die echte Chipgröße.
 
 ---
@@ -383,3 +383,24 @@ nur die Ausführung mit ESP8266/ESP8285 (1 MB) passt.
 
 **Aufspielen:** Mit Tasmota: Flasher erkennt das Gerät am Vorlagennamen („Gosund 112v3.4“ / „SP112new“),
 sonst `--variant pagurus-sp112`. Mit Tuya-Original-Firmware nur per Kabel (RX/TX/GND/3,3 V, GPIO0 beim Start an GND).
+
+## Gosund SP1 (v2.3/v2.4, EU)
+
+Steckdose 16 A mit Leistungsmessung. Neuere SP1 kommen mit einem Tuya-Modul ohne ESP – nur die Ausführung mit
+ESP8285 (1 MB) passt.
+
+| | |
+|---|---|
+| Firmware | `pagurus-sp1` (1 MB, Update über `pagurus-loader-1m-sp1`, siehe RF Bridge) |
+| Pagurus-Modell | `PAGURUS-SP1` |
+| Gen2-Komponenten | `switch:0` = Steckdose, `input:0` = Taste |
+| Relais | GPIO14 |
+| Taste | GPIO3 (gedrückt = LOW) |
+| LED | GPIO1 = Relais, GPIO13 = WLAN (beide invertiert) |
+| Messchip | BL0937: CF GPIO4, CF1 GPIO5, SEL GPIO12 (HIGH = Spannung) – Leistung kalibrieren |
+| Abschaltleistung ab Werk | 3500 W (16 A) |
+
+GPIO1/GPIO3 sind zugleich die serielle Schnittstelle: Die Firmware gibt dort nichts aus, die Taste beim Einschalten nicht drücken.
+Abgespeckt wie die SP112 (keine Aktionen im Gerät, kein Alexa).
+
+**Aufspielen:** Mit Tasmota erkennt der Flasher das Gerät am Vorlagennamen („Gosund SP1 v23“), sonst `--variant pagurus-sp1`.

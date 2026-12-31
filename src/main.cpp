@@ -4901,7 +4901,7 @@ void setup() {
   Serial.begin(115200, SERIAL_8N1, SERIAL_TX_ONLY);   // RX (GPIO3) gehoert dem Add-on
 #elif HAS_RF
   Serial.begin(19200);                                 // UART0 gehoert dem EFM8 (Portisch)
-#else
+#elif !UART_AS_GPIO
   Serial.begin(115200);
 #endif
 #if HAS_HT

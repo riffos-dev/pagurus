@@ -261,6 +261,36 @@
   #define DEF_IN_FILTER "dc"
   #define DEF_POWER_LIMIT 2500     // 10 A
   #define HAS_MGOS     0      // Tuya-Firmware als Vorgaenger, kein Shelly
+#elif defined(DEVICE_SP1)
+  // Gosund SP1 (v2.3/v2.4, baugleich u. a. BlitzWolf SHP2 v2.3): Steckdose 16 A, ESP8285 mit 1 MB, BL0937.
+  // Tasmota-Modul 55 {"NAME":"Gosund SP1 v23","GPIO":[0,321,0,32,2720,2656,0,0,2624,320,224,0,0,0],"FLAG":0,"BASE":55}
+  // LED und Taste liegen auf den UART0-Leitungen (GPIO1/3) – keine Ausgaben ueber Serial!
+  #define DEV_PREFIX   "pagurus-sp1"
+  #define DEV_MODEL    "PAGURUS-SP1"
+  #define DEV_APP      "SP1"
+  #define LITE         1      // abgespeckt wie SP112 (Platz fuer das Update ueber den Loader)
+  #define GEN1_TYPE    "SP1"
+  #define FLASH_1M     1
+  #define UART_AS_GPIO 1
+  #define PIN_RELAY    14
+  #define PIN_INPUT    3      // Taste am Geraet, nach GND, Pull-up
+  #define PIN_LED      1      // Relais-LED, invertiert
+  #define PIN_LED_LINK 13     // WLAN-LED, invertiert
+  #define PIN_CF       4      // BL0937 CF  (Wirkleistung)
+  #define PIN_CF1      5      // BL0937 CF1 (Spannung/Strom)
+  #define PIN_SEL      12     // BL0937 SEL (Tasmota „SELi“ wie beim Plug S)
+  #define SEL_VOLT_LEVEL HIGH // HIGH = Spannung, LOW = Strom (am Geraet gemessen)
+  #define PWR_CAL_DEFAULT 1.706586f
+  #define HAS_PM       1
+  #define HAS_CF1      1
+  #define HAS_TEMP     0
+  #define HAS_LED      1
+  #define INPUT_ACTIVE_LOW 1
+  #define DEF_IN_TYPE   "button"
+  #define DEF_IN_MODE   "momentary"
+  #define DEF_IN_FILTER "dc"
+  #define DEF_POWER_LIMIT 3500     // 16 A
+  #define HAS_MGOS     0      // Tuya-Firmware als Vorgaenger, kein Shelly
 #elif defined(DEVICE_I3)
   // Shelly i3 (SHIX3-1): drei Eingaenge fuer Wandtaster/-schalter (230 V), kein Relais.
   // Wie Shelly Plus i4 nur Eingaenge input:0…2 mit Ereignissen, Aktionen und MQTT.
@@ -459,7 +489,10 @@
 #ifndef HAS_EM
   #define HAS_EM 0
 #endif
-#define SERIAL_BUSY (HAS_DIM || HAS_RF)   // UART0 gehoert einem Koprozessor
+#ifndef UART_AS_GPIO
+  #define UART_AS_GPIO 0      // 1 = GPIO1/GPIO3 sind LED/Taste, UART0 bleibt aus (Gosund SP1)
+#endif
+#define SERIAL_BUSY (HAS_DIM || HAS_RF || UART_AS_GPIO)   // UART0 gehoert einem Koprozessor oder LED/Taste
 #if IS_COVER
   #define COMP     "cover"      // Gen2-Komponente wie Shelly Plus 2PM im Rollladenbetrieb
   #define EV_ON    "cover.open"

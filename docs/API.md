@@ -236,7 +236,7 @@ Gen1-Kompat-API `/status`: `ext_temperature{"0":{hwID, tC, tF}}`, `ext_humidity`
 
 ## Webhook (Aktionen)
 
-Nicht auf der Gosund SP112 (abgespeckt, Abläufe kommen aus der Cloud).
+Nicht auf Gosund SP112 und SP1 (abgespeckt, Abläufe kommen aus der Cloud).
 
 | Methode | Parameter |
 |---|---|
@@ -306,7 +306,7 @@ danach „Alexa, suche Geräte“. Nicht in der Rollladen- und der Messfirmware 
 | `wemo` | je Kanal eine Belkin-WeMo-Steckdose (An/Aus) | Kanal 1 auf Port 80, weitere auf 49153, 49154 … (max. 8) |
 | `hue` | Hue Bridge (API v1) auf Port 80, je Kanal eine Lampe | Dimmer 2: Helligkeit, Duo: Helligkeit + Farbtemperatur |
 
-Auf der 1-MB-Steckdose gibt es nur `hue` (Flash), auf SP112 und RF Bridge kein Alexa. Name in Alexa = Kanalname, sonst Gerätename (Shelly 2.5: „Name 1“/„Name 2“). Nach einer Namensänderung erneut suchen lassen.
+Auf der 1-MB-Steckdose gibt es nur `hue` (Flash), auf SP112, SP1 und RF Bridge kein Alexa. Name in Alexa = Kanalname, sonst Gerätename (Shelly 2.5: „Name 1“/„Name 2“). Nach einer Namensänderung erneut suchen lassen.
 Geschaltet wird mit Quelle `alexa` (Webhooks, MQTT und Cloud sehen das wie jede andere Schaltung).
 
 | Methode | Parameter | |

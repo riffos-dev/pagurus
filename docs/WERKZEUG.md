@@ -23,7 +23,7 @@ SHA-256 aus `update.json` geprüft und in `tools/.cache/fw/<Version>/` abgelegt.
    ESP32-Boards: BOOT halten, kurz RESET (viele Boards mit USB machen das selbst).
 2. **Verbinden & Chip erkennen** – zeigt Chip (ESP8266/ESP8285, ESP32, ESP32-C3, ESP32-S3), Flashgröße und MAC.
 3. Das Werkzeug bietet nur die Varianten an, die zum Chip und zur Flashgröße passen
-   (1 MB → RF Bridge, 1-MB-Steckdose, SP112; 2 MB → Shelly Gen1; 4 MB → D1 mini). Andere stehen unter
+   (1 MB → RF Bridge, 1-MB-Steckdose, SP112, SP1; 2 MB → Shelly Gen1; 4 MB → D1 mini). Andere stehen unter
    „Andere Varianten“.
 4. **Flashen**. „Flash vorher komplett löschen“ ist für Neuinstallationen gedacht; für ein reines Neuschreiben
    ohne Verlust der Einstellungen abschalten.
