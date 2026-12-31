@@ -378,7 +378,7 @@ nur die Ausführung mit ESP8266/ESP8285 (1 MB) passt.
 | Relais | Steckdose GPIO14, USB GPIO13 (invertiert) |
 | Taste | am ADC (A0) – gedrückt = deutliche Abweichung vom Ruhewert |
 | LED | GPIO0 rot = Relais, GPIO2 blau = WLAN (beide invertiert) |
-| Messchip | BL0937: CF GPIO5, CF1 GPIO4, SEL GPIO12 (invertiert) – Leistung kalibrieren |
+| Messchip | BL0937: CF GPIO5, CF1 GPIO4, SEL GPIO12 (HIGH = Spannung) – Leistung kalibrieren |
 | Abschaltleistung ab Werk | 2500 W (10 A) |
 
 **Aufspielen:** Mit Tasmota: Flasher erkennt das Gerät am Vorlagennamen („Gosund 112v3.4“ / „SP112new“),
@@ -408,7 +408,8 @@ Abgespeckt wie die SP112 (keine Aktionen im Gerät, kein Alexa).
 ## Gosund SP112, ältere Ausführung (wie BlitzWolf SHP5)
 
 Außen gleich wie die v3.4, innen anders belegt und mit CSE7766 als Messchip. Unterscheiden: Die Tasmota-Vorlage heißt meist
-„SHP5“ und hat an GPIO1/GPIO3 „CSE7766 Tx/Rx“. Die Firmware der v3.4 (`pagurus-sp112`) passt hier nicht.
+„SHP5“ und hat an GPIO1/GPIO3 „CSE7766 Tx/Rx“. Auf den Namen allein ist kein Verlass: Zeigt Tasmota mit der
+Vorlage „SHP5“ bei eingeschalteter Steckdose 0 V, ist es wahrscheinlich eine v3.4 mit falscher Vorlage. Die Firmware der v3.4 (`pagurus-sp112`) passt hier nicht.
 
 | | |
 |---|---|
