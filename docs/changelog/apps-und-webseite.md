@@ -107,3 +107,10 @@ Neue Einträge einfach unten anhängen; `tools/gesamt_changelog.py` sortiert nac
 - **Fehler behoben:** Mit einem falschen Portal-Passwort probierte die App unterwegs von allein immer weiter und löste so die
   15-Minuten-Sperre des Portals selbst aus. Jetzt schickt sie ein abgelehntes Passwort nicht noch einmal, sondern zeigt den Fehler,
   bis unter *Mehr* ein neues gespeichert ist. Das Portal bleibt unverändert.
+
+## RiffCloud 2.1.2 (Handy, BETA)
+<!-- datum: 2026-12-31 -->
+- **Rechte gelten auch unterwegs über das Portal**: Ein Handy, das als *Benutzer* oder *Betrachter* gekoppelt ist, hat dort jetzt
+  dieselben Rechte wie zu Hause. Vorher waren es über das Portal immer Adminrechte.
+- Beim Sperren der App endet die Sitzung in der Cloud auch über das Portal sofort.
+- Braucht Cloud 1.147.0

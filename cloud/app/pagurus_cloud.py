@@ -138,7 +138,7 @@ def ensure_admin():
 
 
 # Interner Zugang fuer Anfragen, die das Fernzugang-Portal durchreicht (nur von diesem Rechner aus,
-# Schluessel wechselt bei jedem Start). Rolle legt das Portal fest (schreibgeschuetzt = viewer).
+# Schluessel wechselt bei jedem Start). Rolle: portal._relay_auth.
 INTERNAL_KEY = secrets.token_hex(24)
 
 
@@ -232,6 +232,8 @@ async def user_save(request: Request):
     if not r:
         if len(pw) < 6:
             raise HTTPException(400, "Passwort mindestens 6 Zeichen")
+        if role != "admin" and not users_exist():              # sonst kommt niemand mehr an die Einstellungen
+            raise HTTPException(400, "Zuerst einen Administrator anlegen")
         q("INSERT INTO users(name, pw, role, created) VALUES(?,?,?,?)", (name, pw_hash(pw), role, time.time()))
     else:
         if name == "admin" and role != "admin":

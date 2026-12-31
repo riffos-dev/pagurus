@@ -1,5 +1,15 @@
 # Änderungen
 
+## Pagurus Cloud 1.147.0 (BETA)
+
+- **RiffCloud, Benutzer ohne Adminrechte**: Benutzer lassen sich direkt unter **Einstellungen → RiffCloud** anlegen, die
+  Auswahl zeigt die Rechte (Administrator, Benutzer, Betrachter), und ein gekoppeltes Gerät kann nachträglich einem anderen
+  Benutzer zugeordnet werden. Das gilt sofort, ohne neu zu koppeln.
+- **Rechte gelten auch über das Portal**: Bisher hatte die App unterwegs über das Portal immer Adminrechte. Ab App 2.1.2 gelten
+  die des gekoppelten Benutzers. Ältere Apps können über das Portal weiter schalten, aber nichts mehr einstellen. Am Portal
+  selbst ist nichts zu ändern.
+- Der erste angelegte Benutzer muss Administrator sein, sonst käme niemand mehr an die Einstellungen.
+
 ## Pagurus Cloud 1.146.0 (BETA)
 
 - **Wetterstation auf dem 7"-Display** (neue Firmware `pagurus-wetter-8048s070` für das ESP32-8048S070): große Uhr mit
