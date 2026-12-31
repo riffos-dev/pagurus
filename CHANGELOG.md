@@ -1,5 +1,13 @@
 # Änderungen
 
+## RiffOS Minicloud 0.1.0 (BETA)
+
+- Neu: **kleine Zentrale auf einem ESP32** (`minicloud/`), ohne Server, für Ferienwohnungen und kleine Haushalte. Sie findet
+  RiffOS-Geräte im WLAN, schaltet sie über eine eigene Webseite mit Leistung und Energie und stellt sie per **Matter** für
+  Alexa, Google Home und Apple Home bereit. Damit sind auch Stecker mit 1 MB (Gosund SP1, SP112) per Sprache steuerbar.
+- Steckdosen, Relais, Dimmer und Lampen mit Helligkeit. Klassischer ESP32 mit 4 MB: 18 Plätze in Matter, ESP32-S3: 62.
+- Zeitpläne, Regeln, Rollos und Lichtfarben fehlen noch.
+
 ## Pagurus OS 1.40.1 – neue Variante pagurus-sp1 (BETA)
 
 - Neues Gerät: **Gosund SP1 v2.3/2.4** (`pagurus-sp1`, ESP8285 mit 1 MB, 16 A) – Steckdose als `switch:0` mit Leistung,
