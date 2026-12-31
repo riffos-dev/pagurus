@@ -280,8 +280,8 @@
   #define PIN_LED_LINK 2      // WLAN, invertiert
   #define HAS_PM       1
   #define PM_CSE       1
-  #define PWR_CAL_DEFAULT 1.0f     // Korrekturfaktoren auf die CSE7766-Werte
-  #define V_CAL_DEFAULT   1.0f
+  #define PWR_CAL_DEFAULT 1.905f   // Spannungsteiler halb so gross wie im Datenblatt: Spannung und Leistung mal 1,905
+  #define V_CAL_DEFAULT   1.905f   // (am Geraet gegen die Tasmota-Kalibrierung ermittelt)
   #define I_CAL_DEFAULT   1.0f
   #define HAS_TEMP     0
   #define HAS_LED      1

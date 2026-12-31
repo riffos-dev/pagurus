@@ -2098,7 +2098,8 @@ void handlePm() {
   }
 #elif PM_CSE
   if (cse::ok()) {
-    if (CH[0].on) p[0] = cse::watt * cfg.pwrCal;
+    // Unter 5 W misst der Chip unbrauchbar und zeigt auch bei offenem Relais rund 2 W an -> 0
+    if (CH[0].on) { p[0] = cse::watt * cfg.pwrCal; if (p[0] < 5) p[0] = 0; }
     CH[0].avolt = isnan(cse::volt) ? NAN : r1(cse::volt * cfg.vCal);
     CH[0].acurr = p[0] > 0.5f ? roundf(cse::amp * cfg.iCal * 1000) / 1000 : 0;
   } else { CH[0].avolt = NAN; CH[0].acurr = NAN; }
@@ -3844,6 +3845,9 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     if (p["reinit"] | false) ade::init(PIN_SDA, PIN_SCL);
     ade::diag(out.to<JsonObject>()); return 0;
   }
+#endif
+#if PM_CSE
+  if (m == "pagurus.cse") { cse::diag(out.to<JsonObject>()); return 0; }
 #endif
 #if HAS_DIM
   if (m == "pagurus.stmsend") {            // Diagnose: {cmd, data:"hex"} roh an den STM32, {tables}, {log_polls}

@@ -418,7 +418,7 @@ Außen gleich wie die v3.4, innen anders belegt und mit CSE7766 als Messchip. Un
 | Relais | Steckdose GPIO14, USB GPIO5 |
 | Taste | GPIO16 (gedrückt = LOW) |
 | LED | GPIO0 = Relais, GPIO2 = WLAN (beide invertiert) |
-| Messchip | CSE7766 seriell an GPIO3 (4800 Baud, 8E1), Werkskalibrierung aus dem Chip |
+| Messchip | CSE7766 seriell an GPIO3 (4800 Baud, 8E1), Leistung unter 5 W wird als 0 angezeigt |
 | Abschaltleistung ab Werk | 2500 W (10 A) |
 
 Meldet der Messchip nichts, steht `pm_no_response` unter `errors`.
