@@ -254,6 +254,8 @@
   #define PWR_CAL_DEFAULT 1.342f    // anderer Spannungsteiler als beim Plug S: Spannung und Leistung mal 0,786
   #define V_CAL_DEFAULT   0.126f    // (am Geraet gegen 227 V und eine 20-W-Lampe ermittelt)
   #define HAS_PM       1
+  #define PM_SHARED    1      // BL0937 misst Steckdose und USB-Anschluesse zusammen
+  #define TLS_MIN_HEAP 34000  // frei sind rund 32,6 KB, das reicht nicht: HTTPS endete im Absturz. Updates per HTTP ueber die Cloud
   #define HAS_CF1      1
   #define HAS_TEMP     0
   #define HAS_LED      1
@@ -483,6 +485,12 @@
 #endif
 #ifndef I_CAL_DEFAULT
   #define I_CAL_DEFAULT 0.01155f    // Tasmota BL0937: 3300 * 3500 / 1000 / T_us -> A pro Hz
+#endif
+#ifndef PM_SHARED
+  #define PM_SHARED 0         // 1 = ein Messchip fuer beide Kanaele
+#endif
+#ifndef TLS_MIN_HEAP
+  #define TLS_MIN_HEAP 27000  // freier Heap, ab dem HTTPS (Update-Pruefung) versucht wird
 #endif
 #ifndef PM_CSE
   #define PM_CSE 0
