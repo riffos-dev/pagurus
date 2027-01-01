@@ -114,3 +114,10 @@ Neue Einträge einfach unten anhängen; `tools/gesamt_changelog.py` sortiert nac
   dieselben Rechte wie zu Hause. Vorher waren es über das Portal immer Adminrechte.
 - Beim Sperren der App endet die Sitzung in der Cloud auch über das Portal sofort.
 - Braucht Cloud 1.147.0
+
+## Webseite und RiffCloud: „RiffOS, die lokale Hauszentrale“
+<!-- datum: 2027-01-01 -->
+- Webseite (riffos-dev/riffos): RiffOS heißt in Seitentitel, Kopfbereich und Suchmaschinentext jetzt „die lokale Hauszentrale“
+  statt „lokale IoT- und Steuerungsplattform“; README ebenso
+- RiffCloud (Handy und TV): dieselbe Zeile bei PIN-Eingabe, Kopplung, TV-Menü und in den Einstellungen (ab der nächsten
+  App-Version)
