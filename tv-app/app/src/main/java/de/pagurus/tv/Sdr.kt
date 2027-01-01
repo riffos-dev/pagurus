@@ -63,18 +63,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /*
- * RiffSDR: Kurzwelle (0–30 MHz) ueber oeffentliche KiwiSDR-Empfaenger. Empfangen wird in der Cloud (Plugin RIFFSDR,
+ * RiffSDR: Kurzwelle (KiwiSDR, 0–30 MHz) und UKW/VHF/UHF (OpenWebRX) ueber oeffentliche Empfaenger. Empfangen wird in der Cloud (Plugin RIFFSDR,
  * riffsdr.py): Sie liefert Ton als MP3, Wasserfall-Zeilen, S-Meter und Stationsnamen. Die App bedient und zeigt an.
  * Beim Verlassen der App wird der Platz am Empfaenger sofort frei.
  */
 
-private val MODE_NAMES = linkedMapOf("am" to "AM", "amn" to "AM schmal", "sam" to "AM synchron", "lsb" to "LSB", "usb" to "USB", "cw" to "CW", "nbfm" to "FM")
-/** Sonderfall unter den Empfaengern: der WebSDR der Universitaet Twente als Originalseite im Fernseher (TwenteView) */
-private const val TWENTE = "twente"
-private const val TWENTE_URL = "http://websdr.ewi.utwente.nl:8901/"
-private const val TWENTE_SPAN = 29160.0
-private val TWENTE_MODES = mapOf("am" to "AM", "amn" to "AMN", "sam" to "AMSYNC", "lsb" to "LSB", "usb" to "USB", "cw" to "CW", "nbfm" to "FM")
-private val STEPS = listOf(0.01, 0.1, 0.5, 1.0, 5.0, 9.0, 10.0, 100.0)
+private val MODE_NAMES = linkedMapOf("am" to "AM", "amn" to "AM schmal", "sam" to "AM synchron", "lsb" to "LSB", "usb" to "USB", "cw" to "CW", "nbfm" to "FM", "wfm" to "FM Rundfunk")
+private val STEPS = listOf(0.01, 0.1, 0.5, 1.0, 5.0, 9.0, 10.0, 12.5, 25.0, 100.0)
 private val SDR_BG = Color(0xFF070B14)
 private const val WF_W = 1024
 private const val WF_H = 240
@@ -84,14 +79,25 @@ internal fun khz(f: Double): String {
     return if (s.endsWith("0") && !s.endsWith(",00")) s.dropLast(1) else s.removeSuffix(",00")
 }
 
-private fun stepName(s: Double) = if (s < 1) "${(s * 1000).roundToInt()} Hz" else "${s.roundToInt()} kHz"
+/** ab 30 MHz in MHz, mindestens drei Stellen: 145,500 · 446,00625 */
+internal fun freqNum(f: Double): String {
+    if (f < 30000) return khz(f)
+    val s = String.format(Locale.GERMANY, "%.6f", f / 1000)
+    return s.trimEnd('0').let { it + "0".repeat(maxOf(0, 3 - (it.length - it.indexOf(',') - 1))) }
+}
+internal fun freqUnit(f: Double) = if (f < 30000) "kHz" else "MHz"
+internal fun freq(f: Double) = "${freqNum(f)} ${freqUnit(f)}"
+private const val HF_TOP = 32000.0
+
+private fun stepName(s: Double) = if (s < 1) "${(s * 1000).roundToInt()} Hz" else "${khz(s)} kHz"
 
 /** dBm -> S-Stufe (Kurzwelle: S9 = -73 dBm, 6 dB je Stufe) */
 private fun sUnits(dbm: Double): String =
     if (dbm >= -73) "S9" + (((dbm + 73) / 10).roundToInt() * 10).let { if (it > 0) "+$it" else "" }
     else "S" + (9 + (dbm + 73) / 6).roundToInt().coerceIn(0, 9)
 
-class Station(val f: Double, val name: String, val lang: String, val land: String, val rank: Int)
+/** mark = Lesezeichen des Empfaengers (statt Sendeplan), mode = Betriebsart dazu */
+class Station(val f: Double, val name: String, val lang: String, val land: String, val rank: Int, val mode: String = "", val mark: Boolean = false)
 
 /** Farbverlauf des Wasserfalls: dunkelblau – blau – cyan – gelb – weiss */
 private val LUT = IntArray(256) { i ->
@@ -157,9 +163,29 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     var mode by mutableStateOf(sp.getString("m", "am")!!)
     var step by mutableDoubleStateOf(sp.getFloat("step", 5f).toDouble().let { s -> STEPS.minBy { abs(it - s) } })
     var zoom by mutableIntStateOf(sp.getInt("z", 7))
+    /** Zoom der jeweils anderen Empfaengerart (KiwiSDR zeigt 30 MHz, OpenWebRX nur 1–10 MHz) */
+    private var zoomKiwi = zoom
+    private var zoomOw = sp.getInt("zo", 1)
     var cf by mutableDoubleStateOf(f)
     /** "" = automatisch, sonst Adresse des Empfaengers */
-    var host by mutableStateOf(sp.getString("h", "")!!)
+    var host by mutableStateOf(sp.getString("h", "")!!.let { if (it == "twente") "" else it })
+    /** laufender Empfaenger ist ein OpenWebRX: empfaengt nur lo..hi, Pegel nur relativ zum Rauschen */
+    var ow by mutableStateOf(false)
+    var lo by mutableDoubleStateOf(0.0)
+    var hi by mutableDoubleStateOf(0.0)
+    var zoomMax by mutableIntStateOf(12)
+    var over by mutableStateOf<Double?>(null)
+    var squelch by mutableStateOf(sp.getBoolean("sq", true))
+    var squelchOpen by mutableStateOf(true)
+    var note by mutableStateOf("")
+    var rxId by mutableStateOf("")
+    private var jump = 0
+    /** Empfaengerliste zum Weiterschalten und wofuer sie geladen wurde */
+    private var ring: List<JSONObject> = emptyList()
+    private var ringF = 0.0
+    private var ringAt = 0L
+    /** zuletzt gehoerte, fest gewaehlte Empfaenger: {u, n, f, m} */
+    var recent by mutableStateOf<List<JSONObject>>(runCatching { list(JSONArray(sp.getString("recent", "[]"))) }.getOrDefault(emptyList()))
 
     var state by mutableStateOf("start")
     var err by mutableStateOf("")
@@ -175,12 +201,10 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     var paused by mutableStateOf(false)
     /** App ist sichtbar und nicht angehalten */
     var running by mutableStateOf(false)
-    val twente get() = host == TWENTE
     private var lastRow = 0L
     var problem by mutableStateOf<String?>(null)
     private var n = 0
     private var url = ""
-    private var nextRx = false
     private var again by mutableIntStateOf(0)
     private var player: ExoPlayer? = null
 
@@ -189,17 +213,36 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     fun viewSpan() = if (wf.span > 0) wf.span else span
     val station: Station? get() = stations.filter { abs(it.f - f) <= if (mode.startsWith("am") || mode == "sam") 1.5 else 0.6 }.maxByOrNull { it.rank * 10 - abs(it.f - f) }
 
-    private data class Req(val f: Double, val m: String, val h: String, val z: Int, val cf: Double, val again: Int)
+    private data class Req(val f: Double, val m: String, val h: String, val z: Int, val cf: Double, val sq: Boolean, val again: Int)
 
     fun set(nf: Double, nm: String = mode, nz: Int = zoom, center: Boolean = false) {
-        f = ((nf * 1000).roundToInt() / 1000.0).coerceIn(5.0, 32000.0)
+        val x = Math.round(nf * 1000) / 1000.0
+        val ranged = ow && hi > 0                                        // 0 = Verbindung wird gerade aufgebaut
+        f = if (ranged) x.coerceIn(lo, hi) else x.coerceIn(5.0, if (f > HF_TOP) 2_400_000.0 else HF_TOP)
         mode = nm
-        zoom = nz.coerceIn(0, 12)
+        zoom = nz.coerceIn(0, zoomMax)
+        if (ow) zoomOw = zoom else zoomKiwi = zoom
         val s = span
         if (center || f < cf - s * 0.4 || f > cf + s * 0.4) cf = f
-        cf = cf.coerceIn(s / 2, maxOf(s / 2, fullSpan - s / 2))
+        val base = if (ranged) lo else 0.0
+        if (ranged || f <= HF_TOP) cf = cf.coerceIn(base + s / 2, base + maxOf(s / 2, fullSpan - s / 2))
         save()
     }
+    /** Beliebige Frequenz (eingetippt, Favorit, Band): passt der laufende Empfaenger nicht, sucht die Cloud einen anderen. */
+    fun go(nf: Double, nm: String, nz: Int = zoom) {
+        val fits = if (ow) nf in lo..hi else nf <= HF_TOP
+        if (fits) { set(nf, nm, nz, true); return }
+        if (host.isNotEmpty()) { host = "" }
+        connecting()
+        f = Math.round(nf * 1000) / 1000.0; mode = nm; cf = f
+        fitStep()
+        save(); again++
+    }
+    private fun fitStep() {
+        if (f > HF_TOP) { if (step < 12.5 || mode == "wfm") step = when (mode) { "wfm" -> 100.0; "am" -> 25.0; else -> 12.5 } }
+        else if (step > 10) step = if (mode == "lsb" || mode == "usb" || mode == "cw") 0.5 else 5.0
+    }
+    private fun connecting(name: String = "") { wf.reset(); rssi = null; over = null; state = "start"; err = ""; note = ""; rxName = name; rxInfo = ""; rxId = ""; lo = 0.0; hi = 0.0 }
     fun move(dir: Int, repeat: Int = 0) {
         val s = step * if (repeat < 12) 1 else if (repeat < 40) 3 else 10
         val x = f / step
@@ -209,9 +252,33 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
         set(from + dir * s)
     }
     fun pickStep(s: Double) { step = s; save() }
-    fun receiver(h: String) { if (h != host) { wf.reset(); rssi = null; state = "start"; err = ""; rxName = ""; rxInfo = "" }; host = h; if (h.isEmpty()) nextRx = false; save(); again++ }
-    fun otherReceiver() { if (twente) receiver(""); host = ""; nextRx = true; save(); again++ }
-    private fun save() = sp.edit().putFloat("f", f.toFloat()).putString("m", mode).putFloat("step", step.toFloat()).putInt("z", zoom).putString("h", host).apply()
+    fun receiver(h: String, name: String = "") {
+        if (h != host || state == "fehler") connecting(name)
+        host = h
+        if (h.isEmpty() && ow && f <= HF_TOP) cf = f
+        save(); again++
+    }
+    fun again(o: JSONObject) { f = o.optDouble("f", f); mode = o.optString("m", mode); cf = f; fitStep(); receiver(o.optString("u"), o.optString("n")) }
+    /** einen Empfaenger weiter/zurueck in der Liste fuer diese Frequenz */
+    fun stepReceiver(dir: Int) = scope.launch {
+        try {
+            val now = System.currentTimeMillis()
+            if (ring.isEmpty() || abs(ringF - f) > 300 || now - ringAt > 900_000) { ring = receivers(); ringF = f; ringAt = now }
+            if (ring.isEmpty()) { problem = "Kein weiterer Empfänger für ${freq(f)}"; delay(4000); problem = null; return@launch }
+            val i = ring.indexOfFirst { it.optString("u") == host.ifEmpty { rxId } }
+            val o = ring[if (i < 0) (if (dir > 0) 0 else ring.size - 1) else (i + dir + ring.size) % ring.size]
+            receiver(o.optString("u"), o.optString("n"))
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { problem = e.message }
+    }
+    fun refreshed() { ring = emptyList() }
+    fun toggleSquelch() { squelch = !squelch; save() }
+    private fun remember(u: String, n: String) {
+        val a = recent.firstOrNull()
+        if (a?.optString("u") == u && a.optDouble("f") == f && a.optString("m") == mode) return
+        recent = (listOf(JSONObject().put("u", u).put("n", n).put("f", f).put("m", mode)) + recent.filter { it.optString("u") != u }).take(6)
+        sp.edit().putString("recent", JSONArray(recent).toString()).apply()
+    }
+    private fun save() = sp.edit().putFloat("f", f.toFloat()).putString("m", mode).putFloat("step", step.toFloat()).putInt("z", zoomKiwi).putInt("zo", zoomOw).putBoolean("sq", squelch).putString("h", host).apply()
 
     fun start(ctx: Context) {
         if (player != null) return
@@ -238,22 +305,15 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
 
     /** Aenderungen an die Cloud schicken (beim Drehen nur den neuesten Stand) */
     suspend fun sender() {
-        snapshotFlow { Req(f, mode, host, zoom, cf, again) }.conflate().collect { r ->
+        snapshotFlow { Req(f, mode, host, zoom, cf, squelch, again) }.conflate().collect { r ->
             if (player == null) return@collect
-            if (r.h == TWENTE) {                                   // laeuft ohne die Cloud: dort alles freigeben
-                fullSpan = TWENTE_SPAN
-                if (url.isNotEmpty()) { url = ""; player?.stop(); runCatching { m.api().sdrStop(id) } }
-                problem = null
-                return@collect
-            }
             try {
-                val b = JSONObject().put("id", id).put("f", r.f).put("m", r.m).put("h", r.h).put("z", r.z).put("cf", r.cf)
-                if (nextRx) { b.put("next", true); nextRx = false }
+                val b = JSONObject().put("id", id).put("f", r.f).put("m", r.m).put("h", r.h).put("z", r.z).put("cf", r.cf).put("sq", r.sq)
                 val o = m.api().sdrTune(b)
                 problem = null
                 val u = o.optString("url")
                 if (u.isNotEmpty() && u != url) {
-                    url = u; n = 0; wf.reset()
+                    url = u; n = 0; jump = 0; wf.reset()
                     player?.run { setMediaItem(MediaItem.fromUri(Uri.parse(m.api().full(u)))); prepare(); play() }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -271,17 +331,30 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
             if (player == null || url.isEmpty()) { delay(300); continue }
             try {
                 val o = m.api().sdrLive(id, n)
-                if (twente) continue
+                if (url.isEmpty()) continue
                 val st = o.optString("state")
                 if (st == "aus") { url = ""; again++; delay(1000); continue }           // Cloud neu gestartet
                 if (o.optInt("n") < n) n = 0 else n = o.optInt("n")
-                state = st; err = o.optString("err")
+                if (o.optString("h") != host) continue                                   // noch der Stand vor dem Umschalten
+                state = st; err = o.optString("err"); note = o.optString("note")
+                over = if (o.isNull("over")) null else o.optDouble("over")
+                squelchOpen = o.optBoolean("sq_open", true)
                 rssi = if (o.isNull("rssi")) null else o.optDouble("rssi")
                 hasWf = if (o.isNull("wf")) null else o.optBoolean("wf")
                 val rx = o.optJSONObject("rx")
-                rxName = rx?.optString("n") ?: ""
+                if (rx != null) { rxName = rx.optString("n"); rxId = rx.optString("u") }
+                val isOw = o.optBoolean("ow")
+                val server = o.optDouble("span", span) * (1 shl o.optInt("z", zoom))
+                if (rx != null && st == "hoert") {
+                    lo = o.optDouble("lo", 0.0); hi = o.optDouble("hi", HF_TOP); zoomMax = o.optInt("zmax", 12)
+                    if (isOw != ow) { ow = isOw; fullSpan = server; zoom = (if (ow) zoomOw else zoomKiwi).coerceIn(0, zoomMax); cf = f }
+                }
+                if (o.optInt("jump") > jump) {                                          // Frequenz gibt der Empfaenger vor
+                    jump = o.optInt("jump"); f = o.optDouble("f", f); mode = o.optString("m", mode); cf = f; fitStep(); save()
+                }
+                if (st == "hoert" && host.isNotEmpty() && host == rxId) remember(host, rxName)
                 rxInfo = rx?.let { listOf(it.optString("loc"), it.optInt("km").let { k -> if (k < 90000) "$k km" else "" }, it.optString("ant")).filter { s -> s.isNotEmpty() }.joinToString(" · ") } ?: ""
-                fullSpan = o.optDouble("span", span) * (1 shl o.optInt("z", zoom))
+                fullSpan = server
                 val a = o.optJSONArray("rows")
                 val now = System.currentTimeMillis()
                 if (a != null && a.length() > 0) lastRow = now
@@ -310,14 +383,17 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
         }
     }
     suspend fun stations(lo: Double, hi: Double): List<Station> =
-        list(m.api().sdrStations(lo, hi).optJSONArray("list")).map { Station(it.optDouble("f"), it.optString("n"), it.optString("l"), it.optString("c"), it.optInt("k")) }
-    suspend fun receivers(land: String = "", kont: String = ""): List<JSONObject> = list(m.api().sdrReceivers(f, land, kont).optJSONArray("list"))
+        list(m.api().sdrStations(id, lo, hi).optJSONArray("list")).map { Station(it.optDouble("f"), it.optString("n"), it.optString("l"), it.optString("c"), it.optInt("k"), it.optString("m"), it.optBoolean("mark")) }
+    /** Stand der Verzeichnisse: {at, kiwi, ow, todo} */
+    var stand by mutableStateOf<JSONObject?>(null)
+    suspend fun receivers(land: String = "", kont: String = ""): List<JSONObject> = m.api().sdrReceivers(f, land, kont).let { stand = it; list(it.optJSONArray("list")) }
+    suspend fun refresh() { stand = m.api().sdrRefresh(); refreshed() }
     suspend fun places(): List<JSONObject> = list(m.api().sdrPlaces(f)?.optJSONArray("list"))
 
     fun isFav() = favs.any { it.optDouble("f") == f && it.optString("m") == mode }
     fun toggleFav() = scope.launch {
         try {
-            val b = JSONObject().put("op", if (isFav()) "del" else "add").put("f", f).put("m", mode).put("n", station?.name ?: "${khz(f)} kHz")
+            val b = JSONObject().put("op", if (isFav()) "del" else "add").put("f", f).put("m", mode).put("n", station?.name ?: freq(f))
             favs = list(m.api().sdrFav(b).optJSONArray("fav"))
         } catch (e: Exception) { problem = e.message }
     }
@@ -329,7 +405,7 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
             tuneTo(if (dir > 0) l.first() else l.last())
         } catch (e: Exception) { problem = e.message }
     }
-    fun tuneTo(s: Station) = set(s.f, modeFor(s))
+    fun tuneTo(s: Station) = set(s.f, s.mode.ifEmpty { if (s.mark) mode else modeFor(s) })
     private fun modeFor(s: Station) = when {
         s.lang.startsWith("Morse") || s.lang.startsWith("Zeitzeichen") -> "cw"
         s.name.contains("Volmet", true) || s.lang.contains("HFDL") || s.lang.startsWith("Fernschreiben") -> "usb"
@@ -400,20 +476,36 @@ fun SdrScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Scope(s, Modifier.fillMaxSize(), first)
-            if (s.twente && s.running) TwenteView(s, Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(10.dp)))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
+        // Empfaenger: ein Druck auf ◀ oder ▶ nimmt den vorigen/naechsten, die Mitte oeffnet die Liste
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Btn("", icon = Icons.Rounded.SkipPrevious) { s.stepReceiver(-1) }
+            Surface(onClick = { pane = Pane.RX }, modifier = Modifier.weight(1f).height(40.dp), shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(20.dp)),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF101823), focusedContainerColor = CARD_F, contentColor = TXT, focusedContentColor = TXT),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f), border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, ACCENT)))) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.SettingsInputAntenna, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(listOf(s.rxName.ifEmpty { "Empfänger" }, s.rxInfo.removeSuffix("OpenWebRX").removeSuffix(" · ")).filter { it.isNotEmpty() }.joinToString(" · "),
+                        fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Btn("", icon = Icons.Rounded.SkipNext) { s.stepReceiver(1) }
+            Btn("Automatisch", icon = if (s.host.isEmpty()) Icons.Rounded.Check else null) { s.receiver("") }
+            if (s.ow && s.mode == "nbfm") Btn("Rauschsperre", icon = if (s.squelch) Icons.Rounded.Check else null) { s.toggleSquelch() }
+        }
+        Spacer(Modifier.height(7.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             Btn("Frequenz") { typed = ""; pane = Pane.FREQ }
-            Btn(when (s.mode) { "amn" -> "AM-N"; "sam" -> "SAM"; else -> MODE_NAMES[s.mode] ?: s.mode }) { pane = Pane.MODE }
+            Btn(when (s.mode) { "amn" -> "AM-N"; "sam" -> "SAM"; "wfm" -> "UKW"; else -> MODE_NAMES[s.mode] ?: s.mode }) { pane = Pane.MODE }
             Btn(stepName(s.step)) { pane = Pane.STEP }
             Btn("", icon = Icons.Rounded.ZoomOut, enabled = s.zoom > 0) { s.set(s.f, nz = s.zoom - 1, center = true) }
-            Btn("", icon = Icons.Rounded.ZoomIn, enabled = s.zoom < 12) { s.set(s.f, nz = s.zoom + 1, center = true) }
+            Btn("", icon = Icons.Rounded.ZoomIn, enabled = s.zoom < s.zoomMax) { s.set(s.f, nz = s.zoom + 1, center = true) }
             Btn("", icon = if (s.isFav()) Icons.Rounded.Star else Icons.Rounded.StarBorder) { s.toggleFav() }
             Btn("Favoriten") { pane = Pane.FAV }
             Btn("Sender") { pane = Pane.STATIONS }
             Btn("Bänder") { pane = Pane.BAND }
-            Btn("", icon = Icons.Rounded.SettingsInputAntenna) { pane = Pane.RX }
             Btn("", icon = if (s.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause) { togglePause(s, ctx) }
         }
     }
@@ -421,14 +513,18 @@ fun SdrScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
     val close = { pane = Pane.NONE; scope.launch { delay(60); runCatching { first.requestFocus() } }; Unit }
     when (pane) {
         Pane.NONE -> {}
-        Pane.FREQ -> FreqDialog(typed, close) { f -> s.set(f, guessMode(f, s), center = true); close() }
-        Pane.MODE -> ListDialog("Betriebsart", MODE_NAMES.map { (k, v) -> Entry(v, modeHint(k), k == s.mode) }, close) { s.set(s.f, MODE_NAMES.keys.elementAt(it)); close() }
+        Pane.FREQ -> FreqDialog(typed, close) { f -> s.go(f, guessMode(f, s)); close() }
+        Pane.MODE -> {
+            val l = MODE_NAMES.filter { it.key != "wfm" || s.ow }.toList()
+            ListDialog("Betriebsart", l.map { (k, v) -> Entry(v, modeHint(k), k == s.mode) }, close) { s.set(s.f, l[it].first); close() }
+        }
         Pane.STEP -> ListDialog("Schrittweite", STEPS.map { Entry(stepName(it), "", it == s.step) }, close) { s.pickStep(STEPS[it]); close() }
-        Pane.FAV -> ListDialog("Favoriten", s.favs.map { Entry(it.optString("n"), "${khz(it.optDouble("f"))} kHz · ${MODE_NAMES[it.optString("m")]}", it.optDouble("f") == s.f) }, close,
-            hint = "Eintrag löschen: einstellen und ☆ drücken") { val x = s.favs[it]; s.set(x.optDouble("f"), x.optString("m"), center = true); close() }
-        Pane.BAND -> ListDialog("Bänder", s.bands.map { Entry(it.getString(0), "${khz(it.getDouble(1))} – ${khz(it.getDouble(2))} kHz", s.f in it.getDouble(1)..it.getDouble(2)) }, close) {
+        Pane.FAV -> ListDialog("Favoriten", s.favs.map { Entry(it.optString("n"), "${freq(it.optDouble("f"))} · ${MODE_NAMES[it.optString("m")]}", it.optDouble("f") == s.f) }, close,
+            hint = "Eintrag löschen: einstellen und ☆ drücken") { val x = s.favs[it]; s.go(x.optDouble("f"), x.optString("m")); close() }
+        Pane.BAND -> ListDialog("Bänder", s.bands.map { Entry(it.getString(0), "${freqNum(it.getDouble(1))} – ${freq(it.getDouble(2))}", s.f in it.getDouble(1)..it.getDouble(2)) }, close) {
             val b = s.bands[it]
             s.pickStep(b.getDouble(5))
+            if (s.ow || b.getDouble(3) > HF_TOP) { s.go(b.getDouble(3), b.getString(4)); close(); return@ListDialog }
             // so weit zoomen, dass das Band gut ins Bild passt
             var z = 0; while (z < 12 && s.fullSpan / (1 shl (z + 1)) > (b.getDouble(2) - b.getDouble(1)) * 1.05) z++
             s.set(b.getDouble(3), b.getString(4), z, true); s.cf = ((b.getDouble(1) + b.getDouble(2)) / 2).coerceAtLeast(s.span / 2)
@@ -443,13 +539,13 @@ private fun togglePause(s: SdrModel, ctx: Context) { if (s.paused) s.start(ctx) 
 
 private fun modeHint(k: String) = when (k) {
     "am" -> "Rundfunk"; "amn" -> "bei Störungen vom Nachbarsender"; "sam" -> "weniger Schwund"; "lsb" -> "Amateurfunk unter 10 MHz"
-    "usb" -> "Amateurfunk über 10 MHz, Flug- und Seefunk"; "cw" -> "Morse"; else -> "CB, 10 m"
+    "usb" -> "Amateurfunk über 10 MHz, Flug- und Seefunk"; "cw" -> "Morse"; "wfm" -> "UKW 87,5–108 MHz"; else -> "CB, 2 m, 70 cm, PMR"
 }
 
 /** Bei Direkteingabe passende Betriebsart: im Amateurband SSB, sonst bleibt AM bzw. die gewaehlte */
 private fun guessMode(f: Double, s: SdrModel): String {
     val b = s.bands.firstOrNull { f in it.getDouble(1)..it.getDouble(2) }
-    return b?.getString(4) ?: s.mode
+    return b?.getString(4) ?: if (f > HF_TOP) "nbfm" else if (s.f > HF_TOP) "am" else s.mode
 }
 
 // ======================= Kopf: Frequenz, Station, S-Meter =======================
@@ -464,27 +560,28 @@ private fun Head(s: SdrModel, onSettings: () -> Unit) {
         }
         Column(Modifier.width(252.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(khz(s.f), fontSize = 46.sp, fontWeight = FontWeight.Bold, color = LAMP, maxLines = 1)
-                Text(" kHz", fontSize = 18.sp, color = DIM, modifier = Modifier.padding(bottom = 8.dp))
+                Text(freqNum(s.f), fontSize = if (freqNum(s.f).length > 7) 38.sp else 46.sp, fontWeight = FontWeight.Bold, color = LAMP, maxLines = 1)
+                Text(" " + freqUnit(s.f), fontSize = 18.sp, color = DIM, modifier = Modifier.padding(bottom = 8.dp))
             }
         }
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
             val st = s.station
             Text(st?.name ?: (s.bands.firstOrNull { s.f in it.getDouble(1)..it.getDouble(2) }?.getString(0) ?: " "), fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
                 color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(st?.let { listOf(it.lang, it.land, "laut Sendeplan").filter { x -> x.isNotEmpty() }.joinToString(" · ") } ?: (MODE_NAMES[s.mode] ?: ""),
+            Text(st?.let { listOf(it.lang, it.land, if (it.mark) "Lesezeichen des Empfängers" else "laut Sendeplan").filter { x -> x.isNotEmpty() }.joinToString(" · ") } ?: (MODE_NAMES[s.mode] ?: ""),
                 fontSize = 13.sp, color = DIM, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val p = s.problem
             val (txt, col) = when {
                 s.paused -> "Angehalten – der Empfänger ist freigegeben" to DIM
                 p != null -> "⚠ $p" to RED
                 s.state == "fehler" -> "⚠ ${s.err}" to RED
-                s.state == "hoert" -> s.rxName to GREEN
+                s.note.isNotEmpty() -> s.note to YELLOW
+                s.state == "hoert" -> (s.rxName + if (!s.squelchOpen) " · Rauschsperre zu" else "") to GREEN
                 else -> ("Verbinde mit " + s.rxName.ifEmpty { "Empfänger" } + " …") to YELLOW
             }
             Text(txt, fontSize = 13.sp, color = col, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        SMeter(s.rssi)
+        SMeter(s.rssi, s.over)
         Spacer(Modifier.width(16.dp))
         Updater.available?.let { u -> Btn("Update ${u.version}", icon = Icons.Rounded.SystemUpdate, primary = true, onClick = onSettings); Spacer(Modifier.width(8.dp)) }
         Text(java.text.SimpleDateFormat("HH:mm", Locale.GERMANY).format(java.util.Date(now)), fontSize = 24.sp, color = TXT)
@@ -494,14 +591,14 @@ private fun Head(s: SdrModel, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun SMeter(dbm: Double?) {
+private fun SMeter(dbm: Double?, over: Double?) {
     // S0 (-127 dBm) bis S9+60 (-13 dBm), S9 bei 47 %
-    val x = dbm?.let { ((it + 127) / 114).toFloat().coerceIn(0f, 1f) } ?: 0f
+    val x = dbm?.let { ((it + 127) / 114).toFloat().coerceIn(0f, 1f) } ?: over?.let { (it / 60).toFloat().coerceIn(0f, 1f) } ?: 0f       // OpenWebRX: dB ueber dem Rauschen
     Column(Modifier.width(150.dp)) {
         Row {
-            Text(dbm?.let { sUnits(it) } ?: "S –", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TXT)
+            Text(dbm?.let { sUnits(it) } ?: over?.let { "${maxOf(0, it.roundToInt())} dB" } ?: "S –", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TXT)
             Spacer(Modifier.weight(1f))
-            Text(dbm?.let { "${it.roundToInt()} dBm" } ?: "", fontSize = 13.sp, color = DIM)
+            Text(dbm?.let { "${it.roundToInt()} dBm" } ?: if (over != null) "über Rauschen" else "", fontSize = 13.sp, color = DIM)
         }
         Spacer(Modifier.height(4.dp))
         Canvas(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF1A2430))) {
@@ -528,7 +625,6 @@ private fun Scope(s: SdrModel, modifier: Modifier, fr: FocusRequester) {
             else false
         }.focusable()) {
         // Zwei Ebenen: Der Wasserfall laeuft 12-mal je Sekunde, Schrift und Skala nur bei Aenderungen
-        if (s.twente) return@Box                                    // darueber liegt die Seite von Twente
         Canvas(Modifier.fillMaxSize().graphicsLayer { }) {
             val top = s.wf.top                                     // liest den Zustand: neue Zeile -> neu zeichnen
             val w = size.width
@@ -566,7 +662,7 @@ private fun Scope(s: SdrModel, modifier: Modifier, fr: FocusRequester) {
             while (t < lo + sp) {
                 val px = x(t)
                 drawLine(Color(0x33FFFFFF), Offset(px, labelH), Offset(px, base + 5.dp.toPx()), 1f)
-                val l = tm.measure(khz(t), TextStyle(fontSize = 11.sp, color = DIM))
+                val l = tm.measure(freqNum(t), TextStyle(fontSize = 11.sp, color = DIM))
                 if (px - l.size.width / 2 > 0 && px + l.size.width / 2 < w) drawText(l, topLeft = Offset(px - l.size.width / 2, base + 4.dp.toPx()))
                 t += step
             }
@@ -583,7 +679,7 @@ private fun Scope(s: SdrModel, modifier: Modifier, fr: FocusRequester) {
                 drawLine(Color(0x66ECEFF1), Offset(px, (row + 1) * 16.dp.toPx()), Offset(px, labelH + 6.dp.toPx()), 1.5f)
             }
             // eingestellte Frequenz mit Filterbreite
-            val (fa, fb) = when (s.mode) { "lsb" -> -2.7 to -0.3; "usb" -> 0.3 to 2.7; "cw" -> -0.2 to 0.2; "amn" -> -2.5 to 2.5; "nbfm" -> -6.0 to 6.0; else -> -4.9 to 4.9 }
+            val (fa, fb) = when (s.mode) { "lsb" -> -2.7 to -0.3; "usb" -> 0.3 to 2.7; "cw" -> -0.2 to 0.2; "amn" -> -2.5 to 2.5; "nbfm" -> -6.0 to 6.0; "wfm" -> -75.0 to 75.0; else -> -4.9 to 4.9 }
             drawRect(LAMP.copy(alpha = 0.16f), Offset(x(s.f + fa), labelH), Size((x(s.f + fb) - x(s.f + fa)).coerceAtLeast(2f), size.height - labelH))
             drawLine(LAMP, Offset(x(s.f), labelH), Offset(x(s.f), size.height), 2.5f)
         }
@@ -594,91 +690,6 @@ private fun Scope(s: SdrModel, modifier: Modifier, fr: FocusRequester) {
             modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color(0xAA070B14), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
     }
 }
-
-// ======================= WebSDR Twente =======================
-/** Die Originalseite im Fernseher. Sie bleibt, wie sie ist; die App stellt nur Frequenz, Betriebsart und Zoom ein,
- *  schiebt den Wasserfall ins Bild und liest das S-Meter. */
-@android.annotation.SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun TwenteView(s: SdrModel, modifier: Modifier) {
-    var web by remember { mutableStateOf<android.webkit.WebView?>(null) }
-    var ready by remember { mutableStateOf(false) }
-    androidx.compose.ui.viewinterop.AndroidView(modifier = modifier, factory = { c ->
-        android.webkit.WebView(c).apply {
-            isFocusable = false; isFocusableInTouchMode = false
-            descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-            isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
-            setBackgroundColor(0xFF070B14.toInt())
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            webViewClient = object : android.webkit.WebViewClient() {
-                // nur Twente selbst laden, das spart Speicher
-                override fun shouldInterceptRequest(v: android.webkit.WebView, q: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? =
-                    if (q.url.host?.endsWith("utwente.nl") != false) null
-                    else android.webkit.WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
-                override fun shouldOverrideUrlLoading(v: android.webkit.WebView, q: android.webkit.WebResourceRequest) = q.url.host?.endsWith("utwente.nl") != true
-                override fun onReceivedError(v: android.webkit.WebView, q: android.webkit.WebResourceRequest, e: android.webkit.WebResourceError) {
-                    if (q.isForMainFrame) { s.state = "fehler"; s.err = "Twente nicht erreichbar"; v.postDelayed({ v.loadUrl(TWENTE_URL) }, 15_000) }
-                }
-                override fun onRenderProcessGone(v: android.webkit.WebView, d: android.webkit.RenderProcessGoneDetail): Boolean {
-                    web = null
-                    s.receiver("")                                  // zu wenig Speicher: zurueck zur Automatik
-                    return true
-                }
-            }
-            loadUrl(TWENTE_URL)
-            web = this
-        }
-    }, onRelease = { web = null; it.stopLoading(); it.loadUrl("about:blank"); it.destroy() })
-
-    LaunchedEffect(web) {
-        ready = false
-        while (web != null) {
-            web?.evaluateJavascript(TWENTE_POLL) { v ->
-                // "bereit|dBm|Pufferwerte der Seite" (alle 20 s ins Protokoll: Sprünge stehen als erste Zahl nach dem zweiten "/")
-                val a = v.trim('"').split("|")
-                if (a.size == 3 && a[0] == "1") {
-                    if (a[2].isNotEmpty()) android.util.Log.i("RiffSDR", "Twente Ton: ${a[2]}")
-                    ready = true
-                    s.rxName = "WebSDR Twente"; s.rxInfo = "Enschede · Mini-Whip auf 20 m Höhe"
-                    s.rssi = a[1].toDoubleOrNull()?.takeIf { it.isFinite() }     // solange das Feld leer ist: "NaN"
-                    if (s.f > TWENTE_SPAN) { s.state = "fehler"; s.err = "Twente empfängt nur bis 29160 kHz" }
-                    else { s.state = "hoert"; s.err = "" }
-                } else if (s.state != "fehler") { s.state = "verbinde"; s.rxName = "WebSDR Twente" }
-            }
-            delay(500)
-        }
-    }
-    LaunchedEffect(web, ready) {
-        if (!ready) return@LaunchedEffect
-        snapshotFlow { listOf(s.f, TWENTE_MODES[s.mode] ?: "AM", s.zoom.coerceAtMost(10), s.cf) }.conflate().collect { (f, m, z, cf) ->
-            web?.evaluateJavascript("(function(){try{if(window.rsM!='$m'){set_mode('$m');rsM='$m'};setfreqb($f);" +
-                "var v='$z/$cf';if(window.rsV!=v){rsV=v;wfset_freq(0,$z,$cf)}}catch(e){}})()", null)
-            delay(130)
-        }
-    }
-}
-
-/** Seite einrichten (einmal), Wasserfall auf Rahmenhoehe und im Bild halten, S-Meter lesen.
- *  waterfallheight() wirkt erst, wenn die Seite ihre Wasserfaelle geladen hat (waitingforwaterfalls), darum bei jeder Abfrage pruefen. */
-private const val TWENTE_POLL = "(function(){try{" +
-    "if(typeof setfreqb!='function'||!window.waterfallapplet||!waterfallapplet[0]||!waterfallapplet[0].setzoom||window.waitingforwaterfalls>0)return '0||';" +
-    "var g=function(i){return document.getElementById(i)},z=innerWidth/1026;" +
-    "if(!window.rsI){rsI=1;document.documentElement.style.zoom=z;document.body.style.margin='0';document.documentElement.style.overflow='hidden';" +
-    "document.documentElement.style.background=document.body.style.background='#000';if(g('wf-speed-med'))g('wf-speed-med').click()}" +
-    "var b=g('audiostartbutton');if(b&&getComputedStyle(b).display!='none'){var k=b.querySelector('input');if(k)k.click()}" +
-    "var w=g('waterfalls'),c=g('wfcdiv0');" +
-    "if(w&&c&&c.offsetHeight>0){var h=Math.ceil(innerHeight/z)-(w.offsetHeight-c.offsetHeight);" +
-    "if(h>50&&Math.abs(h-c.offsetHeight)>2)waterfallheight(h);c.style.background='#000'}" +
-    "if(w)w.scrollIntoView({block:'end',inline:'start'});" +
-    // Grosser Tonpuffer der Seite (0,5 statt 0,125 s): Bluetooth und Fernseher holen den Ton stossweise, mit dem kleinen
-    // springt die Seite sonst staendig zurueck und spielt Stuecke doppelt, das klingt wie Echo
-    "if(window.soundapplet&&soundapplet.setdelay1&&window.rsB!==soundapplet&&typeof set_buffer1=='function'){set_buffer1(true);rsB=soundapplet}" +
-    // Sendernamen unter der Skala nachladen, falls die Seite sie nicht geholt hat
-    "window.rsN=(window.rsN||0)+1;if(rsN<60&&rsN%20==10&&window.labelsavailable&&window.labels&&!labels.length&&typeof fetchlabels=='function')fetchlabels(0);" +
-    "var d=g('soundappletdebug');" +
-    "return '1|'+parseFloat(g('numericalsmeter').textContent)+'|'+(d&&rsN%40==20?d.innerHTML.replace(/<br>/g,' / ').replace(/[^0-9a-zA-Z .,\\/-]/g,''):'')}catch(e){return '0||'}})()"
 
 // ======================= Fenster =======================
 private class Entry(val t: String, val sub: String = "", val on: Boolean = false)
@@ -733,17 +744,18 @@ private fun StationsDialog(s: SdrModel, onClose: () -> Unit) {
     var list by remember { mutableStateOf<List<Station>?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        try { list = s.stations(maxOf(148.0, s.f - 1500), s.f + 1500).filter { it.rank >= 2 } } catch (e: Exception) { err = e.message }
+        try { list = s.stations(maxOf(148.0, if (s.ow && s.f > HF_TOP) s.lo else s.f - 1500), if (s.ow && s.f > HF_TOP) s.hi else s.f + 1500).filter { it.rank >= 2 } } catch (e: Exception) { err = e.message }
     }
-    Panel("Jetzt auf Sendung (laut Sendeplan)", onClose) {
+    val marks = s.f > HF_TOP
+    Panel(if (marks) "Lesezeichen des Empfängers" else "Jetzt auf Sendung (laut Sendeplan)", onClose) {
         val l = list
         if (l == null) Text(err ?: "Lade …", color = if (err != null) RED else DIM, fontSize = 16.sp)
         else {
-            if (l.isEmpty()) Text("In diesem Bereich steht gerade nichts im Sendeplan", color = DIM, fontSize = 16.sp)
+            if (l.isEmpty()) Text(if (marks) "Dieser Empfänger hat hier keine Lesezeichen" else "In diesem Bereich steht gerade nichts im Sendeplan", color = DIM, fontSize = 16.sp)
             val near = l.indices.minByOrNull { abs(l[it].f - s.f) } ?: 0
-            Entries(l.map { Entry(it.name, listOf("${khz(it.f)} kHz", it.lang, it.land).filter { x -> x.isNotEmpty() }.joinToString(" · "), abs(it.f - s.f) <= 1.5) }, near) { s.tuneTo(l[it]); onClose() }
+            Entries(l.map { Entry(it.name, listOf(freq(it.f), it.lang, it.land).filter { x -> x.isNotEmpty() }.joinToString(" · "), abs(it.f - s.f) <= 1.5) }, near) { s.tuneTo(l[it]); onClose() }
         }
-        Text("Quelle: EiBi, ±1500 kHz um die eingestellte Frequenz", color = DIM, fontSize = 12.sp)
+        if (!marks) Text("Quelle: EiBi, ±1500 kHz um die eingestellte Frequenz", color = DIM, fontSize = 12.sp)
     }
 }
 
@@ -755,8 +767,17 @@ private sealed interface Ort {
     data class Liste(val name: String, val land: String, val kont: String, val back: Ort) : Ort
 }
 
+private fun standText(o: JSONObject?): String {
+    if (o == null || o.optLong("at") == 0L) return "Verzeichnisse neu laden"
+    val t = java.text.SimpleDateFormat("HH:mm", Locale.GERMANY).format(java.util.Date(o.optLong("at") * 1000))
+    val todo = o.optInt("todo")
+    return "Stand $t Uhr · ${o.optInt("kiwi")} Kurzwelle, ${o.optInt("ow")} UKW/2 m/70 cm u. a." + if (todo > 0) " · frage noch $todo ab" else ""
+}
+
 private fun rxEntry(o: JSONObject, s: SdrModel) = Entry(o.optString("n"),
-    "${o.optString("land").let { if (it.isEmpty()) "" else "$it · " }}${o.optInt("km")} km · Rauschabstand ${o.optInt("snr")} dB · ${o.optInt("users")}/${o.optInt("max")} belegt",
+    "${o.optString("land").let { if (it.isEmpty()) "" else "$it · " }}${o.optInt("km").let { if (it < 90000) "$it km · " else "" }}" +
+        (o.optJSONArray("band")?.let { "${it.optString(0)} (${freqNum(it.optDouble(1))} – ${freq(it.optDouble(2))})" }
+            ?: "Rauschabstand ${o.optInt("snr")} dB · ${o.optInt("users")}/${o.optInt("max")} belegt"),
     o.optString("u") == s.host)
 
 @Composable
@@ -765,11 +786,21 @@ private fun ReceiverDialog(s: SdrModel, onClose: () -> Unit) {
     var list by remember { mutableStateOf<List<JSONObject>?>(null) }
     var places by remember { mutableStateOf<List<JSONObject>?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(ort) {
+    var reload by remember { mutableIntStateOf(0) }                     // „Liste aktualisieren“ gedrueckt
+    var done by remember { mutableIntStateOf(0) }
+    val fresh = done > 0
+    LaunchedEffect(ort, reload) {
         err = null
         try {
             when (val o = ort) {
-                Ort.Start -> { list = null; list = s.receivers() }
+                Ort.Start -> {
+                    list = null
+                    if (reload > done) { done = reload; s.refresh(); places = null }
+                    list = s.receivers()
+                    // neue Empfaenger fragt die Cloud im Hintergrund ab: Liste nachziehen, bis sie fertig ist
+                    var n = 0
+                    while ((s.stand?.optInt("todo") ?: 0) > 0 && n++ < 40) { delay(3000); val x = s.receivers(); if (x.size != list?.size) list = x }
+                }
                 Ort.Welt -> if (places == null) places = s.places()
                 is Ort.Liste -> { list = null; list = s.receivers(o.land, o.kont) }
                 else -> {}
@@ -783,26 +814,34 @@ private fun ReceiverDialog(s: SdrModel, onClose: () -> Unit) {
         androidx.compose.runtime.key(ort) {
             when (val o = ort) {
                 Ort.Start -> {
-                    if (s.rxInfo.isNotEmpty()) Text("Gerade: " + s.rxInfo, color = DIM, fontSize = 13.sp, maxLines = 2)
+                    Text("Für ${freq(s.f)}" + (if (s.rxInfo.isNotEmpty()) " · gerade: " + s.rxInfo else ""), color = DIM, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(6.dp))
                     val l = list
                     if (l == null) wait()
-                    else Entries(listOf(Entry("Automatisch", "bester freier Empfänger in der Nähe, bei Ausfall der nächste", s.host.isEmpty()),
-                        Entry("Nach Land oder Kontinent …", "Empfänger weltweit, z. B. USA, Japan oder Australien"),
-                        Entry("WebSDR Twente", "Universität Twente, Enschede · Originalseite, bis 29160 kHz, Ton direkt am Fernseher", s.twente),
-                        Entry("Anderen automatisch wählen", "den jetzigen eine halbe Stunde auslassen")) + l.map { rxEntry(it, s) }) {
-                        when (it) {
-                            0 -> s.receiver(""); 1 -> { ort = Ort.Welt; return@Entries }
-                            2 -> s.receiver(TWENTE); 3 -> s.otherReceiver(); else -> s.receiver(l[it - 4].optString("u"))
+                    else {
+                        val rec = s.recent.filter { it.optString("u") != s.host }.take(4)
+                        val top = listOf(Entry("Automatisch", "bester freier Empfänger in der Nähe, bei Ausfall der nächste", s.host.isEmpty()),
+                            Entry("Liste aktualisieren", standText(s.stand)),
+                            Entry("Nach Land oder Kontinent …", "Empfänger weltweit, z. B. USA, Japan oder Australien")) +
+                            rec.map { Entry("↺ " + it.optString("n"), "zuletzt gehört: ${freq(it.optDouble("f"))} · ${MODE_NAMES[it.optString("m")]}") }
+                        val all = top + l.map { rxEntry(it, s) }
+                        Entries(all, if (fresh) 1 else all.indexOfFirst { it.on }) {
+                            when {
+                                it == 0 -> s.receiver("")
+                                it == 1 -> { reload++; return@Entries }
+                                it == 2 -> { ort = Ort.Welt; return@Entries }
+                                it < top.size -> s.again(rec[it - 3])
+                                else -> l[it - top.size].let { o -> s.receiver(o.optString("u"), o.optString("n")) }
+                            }
+                            onClose()
                         }
-                        onClose()
                     }
                 }
                 Ort.Welt -> {
                     val p = places
                     if (p == null) wait()
-                    else if (p.isEmpty()) Text("Kein freier Empfänger für ${khz(s.f)} kHz, oder die Cloud ist älter als 1.129.0.", color = DIM, fontSize = 16.sp)
-                    else Entries(p.map { Entry(it.optString("n"), "${it.optInt("count")} frei für ${khz(s.f)} kHz · ${it.optJSONArray("lands")?.length() ?: 0} Länder") }) { ort = Ort.Kontinent(p[it]) }
+                    else if (p.isEmpty()) Text("Kein freier Empfänger für ${freq(s.f)}.", color = DIM, fontSize = 16.sp)
+                    else Entries(p.map { Entry(it.optString("n"), "${it.optInt("count")} frei für ${freq(s.f)} · ${it.optJSONArray("lands")?.length() ?: 0} Länder") }) { ort = Ort.Kontinent(p[it]) }
                 }
                 is Ort.Kontinent -> {
                     val ls = o.k.optJSONArray("lands").let { a -> (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) } }
@@ -816,7 +855,7 @@ private fun ReceiverDialog(s: SdrModel, onClose: () -> Unit) {
                     val l = list
                     if (l == null) wait()
                     else if (l.isEmpty()) Text("Gerade ist hier kein Empfänger frei.", color = DIM, fontSize = 16.sp)
-                    else Entries(l.map { rxEntry(it, s) }) { s.receiver(l[it].optString("u")); onClose() }
+                    else Entries(l.map { rxEntry(it, s) }) { s.receiver(l[it].optString("u"), l[it].optString("n")); onClose() }
                 }
             }
         }
@@ -830,11 +869,12 @@ private fun FreqDialog(start: String, onClose: () -> Unit, onDone: (Double) -> U
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() } }
     val v = t.replace(',', '.').toDoubleOrNull()
-    val ok = v != null && v in 5.0..32000.0
-    fun put(c: Char) { if (c == ',' && (t.contains(',') || t.isEmpty())) return; if (t.length < 8) t += c }
-    Panel("Frequenz in kHz", onClose, 360) {
-        Text(t.ifEmpty { "–" } + " kHz", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = if (ok || t.isEmpty()) LAMP else RED)
-        Text("5 bis 32000 kHz, z. B. 6070 oder 7130,5", fontSize = 13.sp, color = DIM)
+    val asKhz = v?.takeIf { it in 5.0..2_400_000.0 }
+    val asMhz = v?.times(1000)?.takeIf { it in 100.0..2_400_000.0 }
+    fun put(c: Char) { if (c == ',' && (t.contains(',') || t.isEmpty())) return; if (t.length < 9) t += c }
+    Panel("Frequenz", onClose, 360) {
+        Text(t.ifEmpty { "–" }, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = LAMP)
+        Text("z. B. 6070 kHz, 7130,5 kHz oder 145,5 MHz", fontSize = 13.sp, color = DIM)
         Spacer(Modifier.height(14.dp))
         Column(Modifier.onKeyEvent { e ->
             val n = e.nativeKeyEvent
@@ -846,8 +886,11 @@ private fun FreqDialog(start: String, onClose: () -> Unit, onDone: (Double) -> U
                     Text(if (c == '<') "⌫" else "$c", fontSize = 20.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
-            Button(onClick = { if (ok) onDone(v!!) }, modifier = Modifier.width(292.dp).height(46.dp).then(if (start.isNotEmpty()) Modifier.focusRequester(fr) else Modifier)) {
-                Text("Einstellen", fontSize = 18.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((name, x) in listOf("kHz" to asKhz, "MHz" to asMhz)) Button(onClick = { if (x != null) onDone(x) }, modifier = Modifier.width(142.dp).height(46.dp)
+                    .then(if (start.isNotEmpty() && name == "kHz") Modifier.focusRequester(fr) else Modifier)) {
+                    Text(name, fontSize = 18.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
             }
         }
     }

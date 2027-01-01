@@ -69,14 +69,16 @@ class Api(base: String, private val token: String?) {
 
     // ---------- RiffSDR (Cloud-Plugin riffsdr.py) ----------
     fun full(path: String) = base + path
-    suspend fun sdrInfo() = JSONObject(call("/api/riffsdr"))
+    suspend fun sdrInfo() = JSONObject(call("/api/riffsdr?v=2"))
     suspend fun sdrTune(b: JSONObject) = JSONObject(call("/api/riffsdr/tune", "POST", b, 30000))
     suspend fun sdrLive(id: String, n: Int) = JSONObject(call("/api/riffsdr/live/$id?n=$n"))
-    suspend fun sdrStations(lo: Double, hi: Double) = JSONObject(call("/api/riffsdr/stations?lo=$lo&hi=$hi", readMs = 30000))
+    suspend fun sdrStations(id: String, lo: Double, hi: Double) = JSONObject(call("/api/riffsdr/stations?id=$id&lo=$lo&hi=$hi", readMs = 30000))
     suspend fun sdrReceivers(f: Double, land: String = "", kont: String = "") =
-        JSONObject(call("/api/riffsdr/receivers?f=$f&land=$land&kont=$kont", readMs = 30000))
+        JSONObject(call("/api/riffsdr/receivers?v=2&f=$f&land=$land&kont=$kont", readMs = 30000))
     /** Kontinente und Länder mit freien Empfängern; null bei Cloud vor 1.129.0 */
-    suspend fun sdrPlaces(f: Double) = callOrNull("/api/riffsdr/places?f=$f")?.let { JSONObject(it) }
+    suspend fun sdrPlaces(f: Double) = callOrNull("/api/riffsdr/places?v=2&f=$f")?.let { JSONObject(it) }
+    /** Verzeichnisse neu laden; null = Cloud zu alt */
+    suspend fun sdrRefresh() = JSONObject(call("/api/riffsdr/refresh", "POST", JSONObject(), 60000))
     suspend fun sdrFav(b: JSONObject) = JSONObject(call("/api/riffsdr/fav", "POST", b))
     suspend fun sdrStop(id: String) { call("/api/riffsdr/stop", "POST", JSONObject().put("id", id)) }
 

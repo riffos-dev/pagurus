@@ -1,5 +1,22 @@
 # Änderungen
 
+## Pagurus Cloud 1.149.0 / RiffSDR 1.2.0 (BETA)
+
+- **Mehr Empfänger:** Neben KiwiSDR (0–30 MHz) gibt es jetzt **OpenWebRX-Empfänger** aus dem Verzeichnis receiverbook.de,
+  je nach Standort mit UKW-Rundfunk, Flugfunk, 2 m, Seefunk, 70 cm und PMR. Dazu kommen KiwiSDR, die im bisherigen
+  Verzeichnis fehlen. Die Liste zeigt bis zu 300 statt 80 Empfänger je Frequenz.
+- **Liste aktualisieren:** neuer Eintrag im Empfängerfenster, mit Uhrzeit des letzten Stands und Anzahl. Ohne Druck lädt
+  die Cloud die Verzeichnisse stündlich bzw. täglich.
+- **Empfänger umschalten mit einem Druck:** neue Zeile unter dem Wasserfall mit ⏮ voriger, Name (öffnet die Liste),
+  ⏭ nächster und „Automatisch“. Die zuletzt gehörten Empfänger stehen oben in der Liste. Ein langsamer Empfänger hält das
+  Weiterschalten nicht mehr auf.
+- Neue Betriebsart **FM Rundfunk**, neue Bänder über 30 MHz, Rauschsperre für FM, Anzeige in MHz, Eingabe in kHz oder MHz.
+  Über 32 MHz sucht „Automatisch“ einen passenden Empfänger in der Nähe. Der Pegel steht dort in dB über dem Rauschen,
+  Stationsnamen sind die Lesezeichen des Empfängers.
+- OpenWebRX-Empfänger hören immer nur einen Ausschnitt, und den teilen sich alle Hörer. RiffSDR stellt ihn nur um, wenn
+  dort sonst niemand zuhört.
+- **WebSDR Twente ist entfernt.** War er gewählt, gilt „Automatisch“.
+
 ## Pagurus Cloud 1.148.0 (BETA)
 
 - Klima, Ebene: Eine **von Hand gestellte Temperatur gilt mindestens 4 Stunden**, auch wenn der Zeitplan dazwischen
