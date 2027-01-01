@@ -347,7 +347,8 @@ object Radio {
     /** Stationsnamen fuer den Ausschnitt; laeuft auch ohne Oberflaeche fuer Anzeige im Auto und Sperrbildschirm */
     private suspend fun names() {
         snapshotFlow { if (on || visible) Triple((cf / span * 4).roundToInt(), zoom, if (ow) rxId + (state == "hoert") else "") else null }.collectLatest {
-            if (it == null || !Prefs.ready) return@collectLatest
+            if (it == null) return@collectLatest
+            while (!Prefs.ready) delay(1000)                                             // Ersteinrichtung
             delay(350)
             while (true) {
                 try { stations = stationsIn((cf - span).coerceAtLeast(5.0), cf + span) }
