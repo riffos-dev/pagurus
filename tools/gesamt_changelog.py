@@ -151,6 +151,8 @@ PRODUKTE = [  # (Name, Regex auf einen Teil der Überschrift)
     ("RiffControl (Fernseher)", r"^(?:riffcontrol|pagurus tv) (\d+\.\d+(?:\.\d+)?)"),
     ("RiffBeat (Fernseher)", r"^riffbeat (\d+\.\d+(?:\.\d+)?)"),
     ("RiffBeat (Handy)", r"^riffbeat fürs handy (\d+\.\d+(?:\.\d+)?)"),
+    ("RiffSDR (Fernseher)", r"^riffsdr (\d+\.\d+(?:\.\d+)?)"),
+    ("RiffSDR (Handy)", r"^riffsdr fürs handy (\d+\.\d+(?:\.\d+)?)"),
     ("Türspion-App", r"^türspion-app (\d+\.\d+(?:\.\d+)?)"),
     ("Pagurus Werkzeug", r"^pagurus werkzeug (\d+\.\d+(?:\.\d+)?)"),
     ("Scanner", r"^(?:pagurus|hermit) scanner (\d+\.\d+(?:\.\d+)?)"),
