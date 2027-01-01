@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.150.1 (BETA)
+
+- RiffSDR: „Automatisch“ wechselt jetzt auch dann zum nächsten Empfänger, wenn einer zwar Ton liefert und sich beim
+  Wasserfall meldet, aber kein Bild schickt. Bisher blieb es bei „Wasserfall wird verbunden“.
+
 ## Pagurus Cloud 1.150.0 / RiffSDR fürs Handy 1.0.0 (BETA)
 
 - **Neue App RiffSDR fürs Handy** (Android ab 8.0) für das Plugin RiffSDR: Spektrum und Wasserfall, mit dem Finger ziehen zum
