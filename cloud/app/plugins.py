@@ -104,10 +104,10 @@ CATALOG = [
      "desc": "Begrüßungsbild für Fernseher (Fire TV mit Fully Kiosk, Google TV): Uhr, Wetter, Termine, Geburtstage, "
              "Müllabfuhr, Feiertage, WLAN-QR und Diashow – TVs per ADB ein-/ausschalten.",
      "note": "Einrichten unter Einstellungen → TV-Begrüßung. TV-Steuerung braucht adb (im Docker-Image enthalten)."},
-    {"id": "riffsdr", "data_hint": "Favoriten und zwischengespeicherte Listen", "name": "RiffSDR (Kurzwelle am Fernseher)",
+    {"id": "riffsdr", "data_hint": "Favoriten und zwischengespeicherte Listen", "name": "RiffSDR (Funkempfänger am Fernseher)",
      "group": "Geräte und Hersteller", "kind": "paket", "flag": "RIFFSDR", "default": "0", "size": "≈ 5 MB",
      "ram": "≈ 15 MB", "platforms": ["docker", "native"], "data": ["riffsdr"],
-     "desc": "Kurz-, Mittel- und Langwelle, Amateurfunk und CB über öffentliche KiwiSDR-Empfänger (0–30 MHz) hören – "
+     "desc": "Kurz-, Mittel- und Langwelle, UKW, Flugfunk, Amateurfunk und CB über öffentliche Empfänger (KiwiSDR, OpenWebRX) hören – "
              "mit Wasserfall, S-Meter und Stationsnamen in der Google-TV-App RiffSDR.",
      "note": "Braucht Internet (je Fernseher rund 0,2 Mbit/s) und die TV-App RiffSDR mit Anmeldung an dieser Cloud."},
     {"id": "riffstream", "data_hint": "Programm und Laufzeiten – die Videos bleiben", "name": "RiffTV (eigenes Fernsehprogramm)",

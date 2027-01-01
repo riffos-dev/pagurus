@@ -10,7 +10,7 @@ Apps aus einem Code (Gradle-Flavors):
 |---|---|---|---|
 | RiffControl | `de.pagurus.tv` | `tv-<Version>` | Haus anzeigen und schalten: Licht, Rollos, Klima, Kameras, Klingel |
 | RiffBeat | `de.pagurus.tv.riffbeat` | `tv-riffbeat-<Version>` | Musik-Player (Navidrome über die Cloud) |
-| RiffSDR | `de.pagurus.tv.riffsdr` | `tv-riffsdr-<Version>` | Kurzwelle 0–30 MHz über öffentliche KiwiSDR-Empfänger |
+| RiffSDR | `de.pagurus.tv.riffsdr` | `tv-riffsdr-<Version>` | Kurzwelle, UKW, 2 m, 70 cm und Flugfunk über öffentliche Empfänger (KiwiSDR, OpenWebRX) |
 | RiffTV | `de.pagurus.tv.riffstream` | `tv-riffstream-<Version>` | eigenes Fernsehprogramm aus einem Videoordner |
 
 ## RiffControl (ab 2.0.0)
@@ -41,10 +41,12 @@ RiffControl ist aus den beiden Apps „Pagurus“ (Anzeige) und „Pagurus Licht
 - **Empfänger:** *Automatisch* nimmt einen freien mit gutem Rauschabstand in der Nähe und wechselt bei Ausfall. Beim
   Anhalten oder Verlassen der App wird der Platz freigegeben, Ton im Hintergrund gibt es deshalb nicht.
 - **Nach Land oder Kontinent** (ab 1.1.0, Cloud ab 1.129.0): freie Empfänger weltweit für die eingestellte Frequenz.
-- **WebSDR Twente** (ab 1.1.0) steht in der Empfängerliste: die Originalseite http://websdr.ewi.utwente.nl:8901/ in einem
-  WebView, bedient über die Funktionen der Seite (`setfreqb`, `set_mode`, `wfset_freq`). Ton und Bild laufen direkt am
-  Fernseher, die Cloud liefert nur Stationsnamen und Bänder. Ändert Twente die Seite, betrifft das `TwenteView` in `Sdr.kt`.
-- Stationsnamen kommen aus dem EiBi-Sendeplan, nicht aus dem Signal.
+- **Umschalten** (ab 1.2.0): Zeile unter dem Wasserfall mit voriger/nächster Empfänger, Name (öffnet die Liste) und
+  *Automatisch*. In der Liste oben: *Liste aktualisieren* und die zuletzt gehörten Empfänger.
+- **Über 30 MHz** (ab 1.2.0, Cloud ab 1.149.0): OpenWebRX-Empfänger aus receiverbook.de. Jeder hört nur einen Ausschnitt
+  (1–10 MHz), den sich alle Hörer teilen. Die Cloud stellt ihn nur um, wenn dort sonst niemand zuhört. Pegel in dB über dem
+  Rauschen, FM mit Rauschsperre.
+- Stationsnamen kommen aus dem EiBi-Sendeplan, nicht aus dem Signal. Über 32 MHz sind es die Lesezeichen des Empfängers.
 
 ## RiffTV (bis 1.0.0 „RiffStream“)
 

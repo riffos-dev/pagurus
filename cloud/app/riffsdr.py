@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later · Copyright (C) 2026 D.Koch – RiffOS / Pagurus Cloud
-"""RiffSDR (Plugin, RIFFSDR=1): Kurzwelle hoeren ueber oeffentliche KiwiSDR-Empfaenger (0–30 MHz) – fuer die TV-App RiffSDR.
+"""RiffSDR (Plugin, RIFFSDR=1): Kurzwelle und UKW/VHF/UHF hoeren ueber oeffentliche Empfaenger (KiwiSDR 0–30 MHz,
+OpenWebRX je nach Empfaenger bis ueber 1 GHz) – fuer die TV-App RiffSDR.
 
 Die Cloud ist der Empfangsteil: Sie sucht einen Empfaenger, stellt Frequenz und Betriebsart ein, wandelt den Ton in MP3
 und reicht Wasserfall und S-Meter weiter. Die App spielt nur /riffsdr/<Schluessel>.mp3 ab.
@@ -7,6 +8,10 @@ und reicht Wasserfall und S-Meter weiter. Die App spielt nur /riffsdr/<Schluesse
 - Empfaenger: Verzeichnis http://rx.linkfanel.net (Auszug von kiwisdr.com/public, stuendlich). Genommen werden nur
   Empfaenger, die Fremdprogramme zulassen (ext_api > 0) und noch einen Platz frei haben. „Automatisch“ waehlt nach
   Rauschabstand und Entfernung und nimmt bei Ausfall den naechsten.
+- Dazu das Verzeichnis https://www.receiverbook.de (taeglich): OpenWebRX-Empfaenger und KiwiSDR, die bei linkfanel
+  fehlen. Was sie empfangen, sagen sie selbst (/status.json bzw. /status), hoechstens woechentlich gefragt.
+- OpenWebRX empfaengt immer nur einen Ausschnitt („Profil“), und den hoeren alle dort gemeinsam. Umgestellt wird er
+  deshalb nur, wenn sonst niemand zuhoert.
 - Protokoll wie kiwiclient (github.com/jks-prv/kiwiclient): je Hoerer zwei WebSockets /<ts>/SND und /<ts>/W/F.
 - Stationsnamen: EiBi-Sendeplan (eibispace.de, frei verwendbar), taeglich geprueft.
 - Ein Platz beim Empfaenger ist belegt, solange jemand hoert – ohne Hoerer wird nach IDLE Sekunden getrennt.
@@ -17,15 +22,19 @@ import asyncio
 import base64
 import collections
 import datetime as dt
+import html
 import json
 import math
 import os
 import re
 import secrets
+import struct
 import threading
 import time
+import unicodedata
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
@@ -46,6 +55,7 @@ router = APIRouter()
 DIR = DATA / "riffsdr"
 UA = "RiffOS-Cloud/1.0 (RiffSDR)"
 LIST_URL = "http://rx.linkfanel.net/kiwisdr_com.js"
+BOOK_URL = "https://www.receiverbook.de/map"
 EIBI_URL = "http://www.eibispace.de/dx/sked-%s.csv"
 PROXY = None                                   # Empfaenger immer direkt ansprechen
 
@@ -53,10 +63,15 @@ IDLE = 20                                      # s ohne Hoerer -> Empfaenger fre
 MAX_RX = 4                                     # hoechstens so viele Empfaenger gleichzeitig
 OUT_RATE, OUT_KBPS = 24000, 64
 WF_BINS, WF_MAXZOOM = 1024, 14
-FMAX = 32000.0
+FMAX = 32000.0                                 # Kurzwelle (KiwiSDR), darueber nur OpenWebRX
+FTOP = 2400000.0
 # Betriebsart -> (untere, obere Filtergrenze Hz, Versatz der Traegerfrequenz kHz)
 MODES = {"am": (-4900, 4900, 0), "amn": (-2500, 2500, 0), "sam": (-4900, 4900, 0), "lsb": (-2700, -300, 0),
-         "usb": (300, 2700, 0), "cw": (300, 700, -0.5), "nbfm": (-6000, 6000, 0)}
+         "usb": (300, 2700, 0), "cw": (300, 700, -0.5), "nbfm": (-6000, 6000, 0), "wfm": (-75000, 75000, 0)}
+# dasselbe fuer OpenWebRX: Name dort, Filtergrenzen, Versatz kHz
+OW_MODES = {"am": ("am", -4000, 4000, 0), "amn": ("am", -2500, 2500, 0), "sam": ("sam", -4000, 4000, 0),
+            "lsb": ("lsb", -3000, -300, 0), "usb": ("usb", 300, 3000, 0), "cw": ("cw", 700, 900, -0.8),
+            "nbfm": ("nfm", -4000, 4000, 0), "wfm": ("wfm", -75000, 75000, 0)}
 BANDS = [                                      # Name, von, bis (kHz), Startfrequenz, Betriebsart, Raster
     ["Langwelle", 148, 284, 198, "am", 9], ["Mittelwelle", 526, 1607, 1008, "am", 9],
     ["80 m Amateurfunk", 3500, 3800, 3700, "lsb", 0.5], ["75 m Rundfunk", 3900, 4000, 3955, "am", 5],
@@ -67,11 +82,15 @@ BANDS = [                                      # Name, von, bis (kHz), Startfreq
     ["19 m Rundfunk", 15100, 15800, 15400, "am", 5], ["16 m Rundfunk", 17480, 17900, 17700, "am", 5],
     ["15 m Amateurfunk", 21000, 21450, 21250, "usb", 0.5], ["CB-Funk", 26965, 27405, 27205, "am", 10],
     ["10 m Amateurfunk", 28000, 29700, 28500, "usb", 0.5]]
+BANDS_UKW = [["UKW-Rundfunk", 87500, 108000, 98000, "wfm", 100], ["Flugfunk", 118000, 137000, 121500, "am", 25],
+             ["2 m Amateurfunk", 144000, 146000, 145500, "nbfm", 12.5], ["Seefunk", 156000, 162050, 156800, "nbfm", 25],
+             ["70 cm Amateurfunk", 430000, 440000, 438800, "nbfm", 12.5], ["PMR-Funk", 446000, 446200, 446006.25, "nbfm", 12.5]]
 DEFAULT_FAV = [{"n": "Channel 292", "f": 6070, "m": "am"}, {"n": "Shannon Volmet", "f": 5505, "m": "usb"},
                {"n": "DCF77 Zeitzeichen", "f": 77.5, "m": "cw"}, {"n": "80 m Funkrunden", "f": 3700, "m": "lsb"},
                {"n": "40 m Amateurfunk", "f": 7130, "m": "lsb"}, {"n": "20 m Amateurfunk", "f": 14200, "m": "usb"},
                {"n": "CB-Funk Kanal 20", "f": 27205, "m": "am"}]
-_lock = threading.RLock()
+_lock = threading.RLock()                     # Sitzungen, Favoriten: nie waehrend eines Netzzugriffs halten
+_dlock, _mlock, _elock = threading.Lock(), threading.Lock(), threading.Lock()   # Verzeichnis laden, mischen, Sendeplan
 
 
 class Refused(Exception):
@@ -124,8 +143,36 @@ class Adpcm:
         return out
 
 
+class SyncAdpcm(Adpcm):
+    """Ton von OpenWebRX: nach je 1001 Bytes steht „SYNC“ mit dem Stand des Decoders (Einstieg mitten im Strom)."""
+
+    def __init__(self):
+        super().__init__()
+        self.buf, self.left = b"", 0
+
+    def decode(self, data):
+        self.buf += data
+        out = array.array("h")
+        while self.buf:
+            if self.left <= 0:
+                k = self.buf.find(b"SYNC")
+                if k < 0:
+                    self.buf = self.buf[-3:]
+                    break
+                if len(self.buf) < k + 8:
+                    self.buf = self.buf[k:]
+                    break
+                i, self.p = struct.unpack("<hh", self.buf[k + 4:k + 8])
+                self.i = max(0, min(len(_STEP) - 1, i))
+                self.buf, self.left = self.buf[k + 8:], 1001
+            part, self.buf = self.buf[:self.left], self.buf[self.left:]
+            self.left -= len(part)
+            out.extend(super().decode(part))
+        return out
+
+
 # ======================= Empfaenger-Verzeichnis =======================
-_dir = {"at": 0.0, "try": 0.0, "list": []}
+_dir = {"at": 0.0, "try": 0.0, "list": [], "force": 0.0}
 _bad = {}                                      # Adresse -> gesperrt bis
 
 
@@ -238,62 +285,241 @@ def land(la, lo):
     return _ort[key]
 
 
+def _addr(url):
+    """Adresse zerlegen -> (host, port, tls, Pfad mit / am Ende) oder None"""
+    u = urllib.parse.urlsplit(str(url or "").strip())
+    if u.scheme not in ("http", "https") or not u.hostname or "@" in u.netloc:
+        return None
+    port = u.port or (8073 if u.hostname.endswith(".proxy.kiwisdr.com") else 443 if u.scheme == "https" else 80)
+    return u.hostname, port, u.scheme == "https", u.path.rstrip("/") + "/"
+
+
+def _plain(t, n):
+    """Betreiber schreiben gern HTML, Flaggen und Pfeile in Namen: nur lesbaren Text behalten"""
+    t = re.sub(r"<[^>]*>?", " ", html.unescape(str(t or "")))
+    t = "".join(c if c.isascii() or unicodedata.category(c)[0] in "LMNP" or c == "°" else " " for c in t)
+    return " ".join(t.split()).strip("|-–_*~ ")[:n].strip()
+
+
+def _kiwi(x, here):
+    """Angaben eines KiwiSDR (Verzeichnis oder dessen /status) -> Eintrag, None = nicht brauchbar"""
+    a = _addr(x.get("url"))
+    if not a or x.get("offline") == "yes" or x.get("status") not in ("active", "private", None):
+        return None
+    g = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", x.get("gps") or "")]
+    lo, _, hi = str(x.get("bands") or "0-30000000").split(",")[0].partition("-")
+    off = _num(x.get("freq_offset"))
+    snr = [_num(v) for v in str(x.get("snr") or "0").split(",")]
+    key = f"{a[0]}:{a[1]}"
+    n, loc = _plain(x.get("name"), 90), _plain(x.get("loc"), 60)
+    kurz = re.sub(r"^0\s*-\s*3[02]\s*MHz\s*(Kiwi\s*SDR|SDR)?[\s|,@:-]*", "", n, flags=re.I)   # steht bei fast allen davor
+    n = kurz if len(kurz) > 3 else n
+    return {"u": key, "host": a[0], "port": a[1], "tls": a[2], "ow": False,
+            "n": n or key, "loc": "" if loc and loc in n else loc,
+            "users": int(_num(x.get("users"))), "max": int(_num(x.get("users_max"))),
+            "api": int(_num(x.get("ext_api"))), "snr": int(snr[-1]), "off": off,
+            "lo": _num(lo) / 1000 + off, "hi": min(_num(hi, 3e7) / 1000, FMAX) + off,
+            "ant": str(x.get("antenna") or "")[:100],
+            "km": int(_dist(here, g[:2])) if len(g) >= 2 else 99999,
+            "pos": g[:2] if len(g) >= 2 else None}
+
+
 def parse_list(txt):
     """kiwisdr_com.js -> [{u, host, port, n, loc, users, max, api, snr, lo, hi, off, ant, km, pos}]"""
     a, b = txt.find("["), txt.rfind("]")
-    data = json.loads(re.sub(r",\s*([\]}])", r"\1", txt[a:b + 1]))
     here, out, seen = home(), [], set()
-    for x in data:
+    for x in json.loads(re.sub(r",\s*([\]}])", r"\1", txt[a:b + 1])):
         try:
-            u = urllib.parse.urlsplit(str(x.get("url") or ""))
-            if u.scheme not in ("http", "https") or not u.hostname or x.get("offline") == "yes" \
-                    or x.get("status") not in ("active", None):
-                continue
-            port = u.port or (8073 if u.hostname.endswith(".proxy.kiwisdr.com") else 443 if u.scheme == "https" else 80)
-            key = f"{u.hostname}:{port}"
-            if key in seen:
-                continue
-            seen.add(key)
-            g = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", x.get("gps") or "")]
-            lo, _, hi = str(x.get("bands") or "0-30000000").split(",")[0].partition("-")
-            off = _num(x.get("freq_offset"))
-            snr = [_num(v) for v in str(x.get("snr") or "0").split(",")]
-            out.append({"u": key, "host": u.hostname, "port": port, "tls": u.scheme == "https",
-                        "n": " ".join(str(x.get("name") or key).split())[:90], "loc": str(x.get("loc") or "")[:60],
-                        "users": int(_num(x.get("users"))), "max": int(_num(x.get("users_max"))),
-                        "api": int(_num(x.get("ext_api"))), "snr": int(snr[-1]), "off": off,
-                        "lo": _num(lo) / 1000 + off, "hi": min(_num(hi, 3e7) / 1000, FMAX) + off,
-                        "ant": str(x.get("antenna") or "")[:100],
-                        "km": int(_dist(here, g[:2])) if len(g) >= 2 else 99999,
-                        "pos": g[:2] if len(g) >= 2 else None})
+            r = _kiwi(x, here)
         except (ValueError, TypeError):
             continue
+        if r and r["u"] not in seen:
+            seen.add(r["u"])
+            out.append(r)
     return out
 
 
-def receivers():
-    with _lock:
-        now = time.time()
-        if now - _dir["at"] > 3600 and now - _dir["try"] > 60:
-            _dir["try"] = now
+# ---------- receiverbook.de: OpenWebRX und weitere KiwiSDR ----------
+INFO_AGE, INFO_RETRY = 7 * 86400, 86400
+_info = {"d": None, "busy": False, "todo": 0}            # d: Adresse -> {at, ok, …} (Auskunft des Empfaengers)
+
+
+def parse_book(txt):
+    """Kartenseite -> [{t: ow|kiwi, url, n, loc, pos}]"""
+    m = re.search(r"var receivers\s*=\s*(\[.*?\]);\s*\n", txt, re.S)
+    if not m:
+        raise ValueError("receiverbook.de: Liste nicht gefunden")
+    out = []
+    for s in json.loads(m[1]):
+        c = (s.get("location") or {}).get("coordinates") or []
+        pos = [float(c[1]), float(c[0])] if len(c) >= 2 else None
+        for r in s.get("receivers") or []:
+            t = {"OpenWebRX": "ow", "KiwiSDR": "kiwi"}.get(r.get("type"))
+            if t and _addr(r.get("url")):
+                out.append({"t": t, "url": r["url"], "n": _plain(r.get("label"), 90), "pos": pos})
+    return out
+
+
+def _slug(n):
+    return re.sub(r"\W", "", n.lower())[:25]
+
+
+def extra(book, kiwis):
+    """Aus receiverbook nur, was noch fehlt. Viele KiwiSDR stehen dort unter zweitem Namen: Name und Ort vergleichen."""
+    us, ns = {r["u"] for r in kiwis}, {_slug(r["n"]) for r in kiwis}
+    ps = {(round(r["pos"][0], 1), round(r["pos"][1], 1)) for r in kiwis if r["pos"]}
+    out, seen = [], set()
+    for b in book:
+        host, port, tls, path = _addr(b["url"])
+        key = ("ow:" if b["t"] == "ow" else "") + f"{host}:{port}" + (path.rstrip("/") if b["t"] == "ow" else "")
+        if key in seen or key in us:
+            continue
+        if b["t"] == "kiwi" and (_slug(b["n"]) in ns or (b["pos"] and (round(b["pos"][0], 1), round(b["pos"][1], 1)) in ps)):
+            continue
+        seen.add(key)
+        out.append({**b, "u": key, "host": host, "port": port, "tls": tls, "path": path})
+    return out
+
+
+def _ask(b):
+    """Empfaenger fragen, was er kann (oeffentliche Auskunft, /status.json bzw. /status)."""
+    base = f"{'https' if b['tls'] else 'http'}://{b['host']}:{b['port']}{b['path']}"
+    now = int(time.time())
+    try:
+        if b["t"] == "kiwi":
+            t = _get(base + "status", 7).decode("utf-8", "replace")
+            x = dict(z.split("=", 1) for z in t.splitlines() if "=" in z)
+            keep = ("status", "offline", "name", "users_max", "ext_api", "bands", "freq_offset", "gps", "loc", "antenna", "snr")
+            return {"at": now, "ok": "users_max" in x, "x": {k: x[k][:120] for k in keep if k in x}}
+        j = json.loads(_get(base + "status.json", 7))
+        bands = []
+        for s in j["sdrs"]:
+            for p in s["profiles"]:
+                c, w = _num(p.get("center_freq")) / 1000, _num(p.get("sample_rate")) / 2000
+                if c > 0 and w > 0:
+                    bands.append([f"{s['name']} {p['name']}", round(max(0, c - w), 3), round(c + w, 3), _plain(p["name"], 30) or _plain(s["name"], 30)])
+        return {"at": now, "ok": bool(bands), "bands": bands[:80], "max": int(_num(j.get("max_clients"))),
+                "loc": _plain((j.get("receiver") or {}).get("location"), 60)}
+    except Exception:
+        return {"at": now, "ok": False}
+
+
+def _info_load():
+    if _info["d"] is None:
+        try:
+            _info["d"] = json.loads((DIR / "auskunft.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            _info["d"] = {}
+    return _info["d"]
+
+
+def _info_save():
+    DIR.mkdir(parents=True, exist_ok=True)
+    t = DIR / "auskunft.neu"
+    t.write_text(json.dumps(_info["d"], ensure_ascii=False), "utf-8")
+    t.replace(DIR / "auskunft.json")
+
+
+def _info_run(items):
+    """Fehlende Auskuenfte im Hintergrund holen, die naechsten Empfaenger zuerst."""
+    try:
+        def one(b):
+            _info["d"][b["u"]] = {**_ask(b)}
+            _info["todo"] -= 1
+            if _info["todo"] % 40 == 0:
+                _merge()
+        with ThreadPoolExecutor(16) as ex:
+            list(ex.map(one, items))
+        _merge()
+        _info_save()
+    except Exception:
+        pass
+    finally:
+        _info.update(busy=False, todo=0)
+
+
+def _merge():
+    """Gesamtliste aus Verzeichnis und Auskuenften bauen."""
+    with _mlock:
+        here, d, out = home(), _info_load(), list(_dir.get("kiwi") or [])
+        for b in _dir.get("extra") or []:
+            i = d.get(b["u"])
+            if not i or not i.get("ok"):
+                continue
             try:
-                _dir["list"] = parse_list(_cached("empfaenger.js", LIST_URL, 3500).decode("utf-8", "replace"))
-                _dir["at"] = now
-            except Exception as e:
-                if not _dir["list"]:
-                    raise RuntimeError(f"Empfängerliste nicht erreichbar: {e}")
+                if b["t"] == "kiwi":
+                    r = _kiwi({**i["x"], "url": b["url"], "users": 0}, here)
+                    if r and r["max"]:
+                        if not r["pos"] and b["pos"]:
+                            r.update(pos=b["pos"], km=int(_dist(here, b["pos"])))
+                        out.append(r)
+                    continue
+                out.append({"u": b["u"], "host": b["host"], "port": b["port"], "tls": b["tls"], "path": b["path"], "ow": True,
+                            "n": b["n"] or b["host"], "loc": i.get("loc", ""), "users": 0, "max": i.get("max") or 1, "api": 1,
+                            "snr": None, "off": 0.0, "lo": min(x[1] for x in i["bands"]), "hi": max(x[2] for x in i["bands"]),
+                            "bands": i["bands"], "ant": "OpenWebRX", "pos": b["pos"],
+                            "km": int(_dist(here, b["pos"])) if b["pos"] else 99999})
+            except (ValueError, TypeError, KeyError):
+                continue
+        _dir["list"] = out
+
+
+def _load_dir(now, force):
+    _dir["try"] = now
+    try:
+        _dir["kiwi"] = parse_list(_cached("empfaenger.js", LIST_URL, 0 if force else 3500).decode("utf-8", "replace"))
+        _dir["at"] = now
+    except Exception as e:
+        if not _dir["list"]:
+            raise RuntimeError(f"Empfängerliste nicht erreichbar: {e}")
+    try:
+        book = parse_book(_cached("receiverbook.html", BOOK_URL, 0 if force else 86000).decode("utf-8", "replace"))
+        _dir["extra"] = extra(book, _dir.get("kiwi") or [])
+    except Exception:                                    # dann eben nur das erste Verzeichnis
+        pass
+    d, items = _info_load(), _dir.get("extra") or []
+    _merge()
+    alt = [b for b in items if b["u"] not in d or now - d[b["u"]]["at"] >
+           (INFO_AGE if d[b["u"]].get("ok") else 3600 if force else INFO_RETRY)]
+    if alt and not _info["busy"]:
+        here = home()
+        alt.sort(key=lambda b: _dist(here, b["pos"]) if b["pos"] else 99999)
+        _info.update(busy=True, todo=len(alt))
+        threading.Thread(target=_info_run, args=(alt,), daemon=True).start()
+
+
+def receivers(force=False):
+    with _dlock:
+        now = time.time()
+        if force and now - _dir["force"] > 60:
+            _dir["force"] = now
+            _load_dir(now, True)
+        elif now - _dir["at"] > 3600 and now - _dir["try"] > 60:
+            _load_dir(now, False)
         return _dir["list"]
 
 
+def band_of(r, f):
+    """Ausschnitt (Profil) eines OpenWebRX-Empfaengers, in dem f liegt: [Name, von, bis, kurz]"""
+    hit = [b for b in r.get("bands") or [] if b[1] <= f <= b[2]]
+    return min(hit, key=lambda b: abs((b[1] + b[2]) / 2 - f), default=None)
+
+
 def usable(r, f):
-    return r["api"] > 0 and r["lo"] <= f <= r["hi"] and r["users"] < r["max"]
+    return r["api"] > 0 and r["lo"] <= f <= r["hi"] and r["users"] < r["max"] and (not r["ow"] or band_of(r, f) is not None)
+
+
+def score(r, far=False):
+    """Guete fuer die Reihenfolge: Rauschabstand (OpenWebRX nennt keinen: mittlerer Wert) und Entfernung"""
+    return (15 if r["snr"] is None else r["snr"]) - (0 if far else r["km"] / (60 if r["lo"] < FMAX else 15))
 
 
 def candidates(f):
-    """Beste Empfaenger fuer „Automatisch“: guter Rauschabstand, nicht zu weit weg, Platz frei."""
+    """Beste Empfaenger fuer „Automatisch“: guter Rauschabstand, nicht zu weit weg, Platz frei. Auf Kurzwelle nur
+    KiwiSDR (immer frei abstimmbar), darueber OpenWebRX."""
     now = time.time()
-    lst = [r for r in receivers() if usable(r, f) and r["km"] < 2500 and _bad.get(r["u"], 0) < now]
-    return sorted(lst, key=lambda r: r["snr"] - r["km"] / 60, reverse=True)
+    lst = [r for r in receivers() if usable(r, f) and r["ow"] == (f > FMAX) and r["km"] < 2500 and _bad.get(r["u"], 0) < now]
+    return sorted(lst, key=score, reverse=True)
 
 
 # ======================= Stationsnamen (EiBi) =======================
@@ -374,7 +600,7 @@ def parse_eibi(b):
 
 
 def eibi():
-    with _lock:
+    with _elock:
         now = time.time()
         s = season(dt.datetime.now(dt.timezone.utc).date())
         if now - _eibi["at"] > 86400 or s != _eibi["season"]:
@@ -501,19 +727,33 @@ class Rx:
         self.rx = None                                  # Eintrag aus dem Verzeichnis
         self.no_wf = 0                                  # Automatik: so oft wegen fehlendem Wasserfall gewechselt
         self.wf_ok = None                               # None = noch offen, False = Empfaenger ohne freien Wasserfall
+        self.jump = 0                                   # so oft hat der Empfaenger Frequenz/Betriebsart vorgegeben
+        self.note = ""
+        self.sq, self.sq_open, self.over = True, True, None   # Rauschsperre (FM bei OpenWebRX), Pegel ueber Rauschen in dB
+        self.sig = 0.0
+        self.marks = []                                 # Lesezeichen des Empfaengers: Stationsnamen
         self.listeners = 0
         self.want = time.time()
         self.closed = False
         self.snd = self.wfs = None
         self.kick = threading.Event()                   # neuer Empfaenger gewuenscht bzw. erneut versuchen
-        threading.Thread(target=self._run, daemon=True).start()
-        threading.Thread(target=self._ticker, daemon=True).start()
+        self.started = False                            # verbunden wird erst mit dem ersten tune()
 
     # --- von aussen ---
-    def tune(self, f, m, h=None, z=None, cf=None):
+    def tune(self, f, m, h=None, z=None, cf=None, sq=None):
         switch = h is not None and h != self.h
         retune = (f, m) != (self.f, self.m)
+        if sq is not None:
+            self.sq = sq
+        r = self.rx
+        if r and r["ow"] and not switch and self.state == "hoert" and not r["lo"] <= f <= r["hi"] and self.h and not band_of(r, f):
+            self.jump += 1                              # kann dieser Empfaenger nicht: App auf den alten Stand zuruecksetzen
+            self.note = "Frequenz hier nicht empfangbar"
+            self.want = time.time()
+            return
         self.f, self.m = f, m
+        if retune or switch:
+            self.note = ""
         if h is not None:
             self.h = h
         view = (self.z, self.cf)
@@ -521,6 +761,11 @@ class Rx:
             self.z = z
         self.cf = cf if cf is not None else self.cf
         self.want = time.time()
+        if not self.started:
+            self.started = True
+            for fn in (self._run, self._ticker):
+                threading.Thread(target=fn, daemon=True).start()
+            return
         if self.rx and not self.rx["lo"] <= f <= self.rx["hi"]:
             switch = True
         if switch or self.state == "fehler":
@@ -528,7 +773,7 @@ class Rx:
             self._drop()
         else:
             if retune:
-                self._cmd(self.snd, self._mod())
+                self._cmd(self.snd, self._ow_mod() if r and r["ow"] else self._mod())
             if view != (self.z, self.cf):
                 self._cmd(self.wfs, self._zoom())
 
@@ -551,6 +796,8 @@ class Rx:
         r = self.rx or {}
         return {"state": self.state, "err": self.err, "f": self.f, "m": self.m, "h": self.h, "z": self.z, "cf": self.cf,
                 "span": FMAX_SPAN(r) / 2 ** self.z, "rssi": self.rssi, "wf": self.wf_ok,
+                "jump": self.jump, "note": self.note, "over": self.over, "sq": self.sq, "sq_open": self.sq_open,
+                "ow": bool(r.get("ow")), "lo": r["lo"] if r.get("ow") else 0, "hi": r["hi"] if r else 0, "zmax": r.get("zmax", 12),
                 "rx": {"u": r["u"], "n": r["n"], "loc": r["loc"], "km": r["km"], "ant": r["ant"]} if r else None}
 
     # --- Verbindung ---
@@ -595,14 +842,14 @@ class Rx:
         fails = 0
         while not self.closed:
             self.kick.clear()
-            self.rssi, self.wf_ok = None, None
+            self.rssi, self.wf_ok, self.over, self.sq_open, self.marks = None, None, None, True, []
             self.state = "verbinde"
             try:
                 if self.h:
                     r = next((x for x in receivers() if x["u"] == self.h), None)
                     if not r:
                         raise Refused("Der Empfänger steht nicht mehr im Verzeichnis")
-                    if not r["lo"] <= self.f <= r["hi"]:
+                    if not r["ow"] and not r["lo"] <= self.f <= r["hi"]:
                         raise Refused("Frequenz außerhalb des Bereichs dieses Empfängers")
                 else:
                     r = next(iter(candidates(self.f)), None)
@@ -613,10 +860,10 @@ class Rx:
                 self._failed(str(e))
                 fails = 0
                 continue
-            self.rx = r
+            self.rx = r = dict(r)
             t0, why = time.time(), ""
             try:
-                self._listen(r)
+                (self._listen_ow if r["ow"] else self._listen)(r)
             except Refused as e:
                 why = str(e)
             except Exception as e:
@@ -631,7 +878,7 @@ class Rx:
             fails = 0 if time.time() - t0 > 60 else fails + 1
             if not self.h:
                 _bad[r["u"]] = time.time() + 900
-            if fails >= (2 if self.h else 6):
+            if fails >= (2 if self.h else 12 if r["ow"] else 6):
                 fails = 0
                 self._failed(self.err)
             else:
@@ -643,12 +890,37 @@ class Rx:
         while not self.closed and not self.kick.wait(1):
             pass
 
+    def _connect(self, uri, size=1 << 20):
+        """Verbinden, aber sofort aufhoeren, sobald ein anderer Empfaenger gewuenscht ist (schnelles Weiterschalten)."""
+        box, gone = {}, threading.Event()
+
+        def run():
+            try:
+                ws = ws_connect(uri, open_timeout=8, close_timeout=1, ping_interval=None, compression=None, max_size=size,
+                                user_agent_header=UA, proxy=PROXY)
+                box["ws"] = ws
+                if gone.is_set():
+                    ws.close()
+            except Exception as e:
+                box["e"] = e
+        th = threading.Thread(target=run, daemon=True)
+        th.start()
+        while th.is_alive() and not box:
+            if self.kick.is_set() or self.closed:
+                gone.set()
+                if "ws" in box:
+                    box["ws"].close()
+                raise Refused("abgebrochen")
+            th.join(0.05)
+        if "e" in box:
+            raise box["e"]
+        return box["ws"]
+
     def _open(self, r, ts, kind):
         uri = f"{'wss' if r['tls'] else 'ws'}://{r['host']}:{r['port']}/{ts}/{kind}"
         for _ in range(3):
             try:
-                ws = ws_connect(uri, open_timeout=8, close_timeout=1, ping_interval=None, compression=None,
-                                max_size=1 << 20, user_agent_header=UA, proxy=PROXY)
+                ws = self._connect(uri)
                 ws.send("SET auth t=kiwi p=")
                 return ws
             except InvalidStatus as e:
@@ -721,6 +993,157 @@ class Rx:
                 ka = time.time()
                 ws.send("SET keepalive")
 
+    # --- OpenWebRX ---
+    def _ow_mod(self):
+        m, lo, hi, d = OW_MODES[self.m]
+        c = self.rx.get("center", self.f)
+        return json.dumps({"type": "dspcontrol", "params": {
+            "low_cut": lo, "high_cut": hi, "offset_freq": int(round((self.f + d - c) * 1000)), "mod": m,
+            "dmr_filter": 3, "audio_service_id": 0, "squelch_level": -150, "secondary_mod": False}})
+
+    def _ow_start(self, cfg, r):
+        """Startfrequenz und Betriebsart des Empfaengers, wenn die gewuenschte nicht in seinem Ausschnitt liegt"""
+        f = _num(cfg.get("start_freq")) / 1000
+        if not r["lo"] <= f <= r["hi"]:
+            f = f * 1000 if r["lo"] <= f * 1000 <= r["hi"] else r["center"]       # manche tragen kHz statt Hz ein
+        m = {"nfm": "nbfm", "wfm": "wfm", "am": "am", "sam": "sam", "lsb": "lsb", "usb": "usb", "cw": "cw"}.get(
+            cfg.get("start_mod"), "nbfm" if f > FMAX else "am")
+        return round(f, 3), m
+
+    def _listen_ow(self, r):
+        """Ein WebSocket fuer alles: JSON-Nachrichten, 1 = Spektrum, 2 = Ton 12 kHz, 4 = Ton 48 kHz (UKW-Rundfunk)."""
+        uri = f"{'wss' if r['tls'] else 'ws'}://{r['host']}:{r['port']}{r['path']}ws/"
+        ws = self.snd = self._connect(uri, 1 << 22)
+        ws.send("SERVER DE CLIENT client=riffsdr type=receiver")
+        ws.send(json.dumps({"type": "connectionproperties", "params": {"output_rate": 12000, "hd_output_rate": 48000}}))
+        wish, cfg, prof, clients = self.f, {}, {}, None
+        dec = {2: SyncAdpcm(), 4: SyncAdpcm()}
+        t0, t_wf, t_snd, t_open, asked, ready = time.time(), 0.0, time.time(), 0.0, set(), False
+        moved = 0.0                                             # Zeitpunkt der letzten Umstellung durch uns
+        while not self.closed and not self.kick.is_set():
+            try:
+                b = ws.recv(timeout=5)
+            except TimeoutError:
+                raise Refused("antwortet nicht")
+            except ConnectionClosed:
+                raise Refused("hat die Verbindung beendet")
+            now = time.time()
+            if isinstance(b, str):
+                if not b.startswith("{"):
+                    continue
+                j = json.loads(b)
+                t, v = j.get("type"), j.get("value")
+                if t == "backoff":
+                    raise Refused("alle Plätze belegt")
+                if t in ("sdr_error", "demodulator_error") and not ready:
+                    raise Refused("Empfangsteil dort gestört")
+                if t == "clients":
+                    clients = int(_num(v))
+                elif t == "profiles":
+                    prof = {str(p.get("name")): str(p.get("id")) for p in v or []}
+                elif t in ("bookmarks", "dial_frequencies") and isinstance(v, list):
+                    k = "b" if t == "bookmarks" else "d"
+                    self.marks = [x for x in self.marks if x["src"] != k] + [
+                        {"src": k, "f": round(_num(x.get("frequency")) / 1000, 3), "n": str(x.get("name") or x.get("mode") or "")[:40],
+                         "m": {"nfm": "nbfm", "wfm": "wfm", "am": "am", "usb": "usb", "lsb": "lsb", "cw": "cw"}.get(x.get("modulation"), "")}
+                        for x in v[:300] if k == "b" and isinstance(x, dict)]
+                elif t == "config" and isinstance(v, dict):
+                    cfg.update(v)
+                    if cfg.get("center_freq") and cfg.get("samp_rate") and {"center_freq", "samp_rate", "profile_id"} & set(v):
+                        c, w = cfg["center_freq"] / 1000, cfg["samp_rate"] / 2000
+                        was = (r.get("lo"), r.get("hi"))
+                        r.update(center=c, lo=max(0.0, c - w), hi=c + w, left=c - w, full=2 * w,
+                                 zmax=max(0, min(8, int(math.log2(max(1, _num(cfg.get("fft_size"), 4096) / 128))))))
+                        if ready and was != (r["lo"], r["hi"]):
+                            ready, t0 = False, now              # jemand hat dort den Ausschnitt gewechselt
+                            self.note = "Bereich wurde dort gewechselt"
+                            self.rows.clear()
+                if not ready and r.get("center") and prof and clients is not None and now > moved:
+                    if not r["lo"] <= wish <= r["hi"]:
+                        p = next((prof[x[0]] for x in r["bands"] if x[1] <= wish <= x[2] and x[0] in prof and prof[x[0]] not in asked), None)
+                        if p:
+                            sdr = p.split("|")[0]
+                            if sdr != str(cfg.get("sdr_id")) and "s" + sdr not in asked:
+                                asked.add("s" + sdr)            # anderes Empfangsteil desselben Standorts: stoert niemanden
+                                ws.send(json.dumps({"type": "setsdr", "params": {"sdr": sdr}}))
+                                moved = now + 1.5
+                                continue
+                            asked.add(p)
+                            if clients <= 1:                    # Ausschnitt wechseln nur, wenn sonst niemand zuhoert
+                                ws.send(json.dumps({"type": "selectprofile", "params": {"profile": p}}))
+                                moved = now + 2.5
+                                continue
+                        if not self.h:
+                            raise Refused("dort läuft gerade ein anderer Frequenzbereich")
+                        self.note = ("Bereich belegt: andere hören mit" if clients > 1
+                                     else "Gewünschter Bereich fehlt hier")
+                        self.f, self.m = self._ow_start(cfg, r)
+                        self.cf = self.f
+                        self.jump += 1
+                    elif now - t0 < 30:
+                        self.note = ""
+                    ready, wish, t_snd = True, self.f, now
+                    dec = {2: SyncAdpcm(), 4: SyncAdpcm()}
+                    ws.send(json.dumps({"type": "dspcontrol", "action": "start"}))
+                    ws.send(self._ow_mod())
+            elif b and ready:
+                k, d = b[0], b[1:]
+                if k == 1 and now - t_wf > 0.07:
+                    t_wf = now
+                    row = self._ow_row(d, cfg, r)
+                    if row:
+                        self.wf_ok = True
+                        self.wn += 1
+                        self.rows.append((self.wn, *row))
+                    if self.over is not None:
+                        if self.sig > 5:
+                            t_open = now
+                        self.sq_open = not (self.sq and self.m == "nbfm") or now - t_open < 1.2
+                elif k in dec:
+                    pcm = dec[k].decode(d) if cfg.get("audio_compression") == "adpcm" else array.array("h", d[:len(d) & ~1])
+                    if not len(pcm):
+                        continue
+                    t_snd = now
+                    self.audio.feed(pcm.tobytes() if self.sq_open else bytes(2 * len(pcm)), 48000 if k == 4 else 12000)
+                    if self.state != "hoert":
+                        self.state, self.err = "hoert", ""
+            if now - t_snd > 12 and (ready or now - t0 > 12):
+                raise Refused("schickt keinen Ton")
+            wish = self.f
+
+    def _ow_row(self, d, cfg, r):
+        """Spektrum (ganzer Ausschnitt, dB) -> Zeile wie beim KiwiSDR: 1024 Werte des gewaehlten Zooms. Nebenbei: wie weit
+        liegt das Signal ueber dem Rauschen?"""
+        if cfg.get("fft_compression") == "adpcm":
+            v = Adpcm().decode(d)[10:]
+            k = 0.01
+        else:
+            v, k = array.array("f", d[:len(d) & ~3]), 1.0
+        n = len(v)
+        if n < 64:
+            return None
+        per = n / r["full"]                                     # Werte je kHz
+        lo, hi = MODES[self.m][:2]
+        a = int((self.f + max(lo, -4000 if self.m == "nbfm" else lo) / 1000 - r["left"]) * per)
+        e = int((self.f + min(hi, 4000 if self.m == "nbfm" else hi) / 1000 - r["left"]) * per) + 1
+        a, e = max(0, a), min(n, e)
+        if e > a:
+            near = sorted(v[max(0, a - n // 16):min(n, e + n // 16)])
+            floor = near[len(near) // 3] * k
+            sig = sum(v[a:e]) * k / (e - a) - floor
+            self.sig = sig if self.over is None else self.sig + (sig - self.sig) * 0.5
+            top = max(v[a:e]) * k - floor
+            self.over = round(top if self.over is None else self.over + (top - self.over) * 0.3, 1)
+        z = min(self.z, r["zmax"])
+        w = n >> z
+        s = max(0, min(n - w, int(round((self.cf - r["left"]) * per - w / 2))))
+        q = w / WF_BINS
+        if q >= 2:
+            vals = [max(v[s + int(i * q):s + int((i + 1) * q)]) for i in range(WF_BINS)]
+        else:
+            vals = [v[s + int(i * q)] for i in range(WF_BINS)]
+        return round(r["left"] + s / per, 3), z, bytes(0 if x < 0 else 255 if x > 255 else int(x) for x in (x * k + 190 for x in vals))
+
     def _waterfall(self, r, ts, snd):
         """Wasserfall neben dem Ton. Bricht er ab, wird er neu aufgebaut, solange der Ton vom selben Empfaenger laeuft."""
         wait = 1
@@ -774,7 +1197,9 @@ class Rx:
 
 
 def FMAX_SPAN(r):
-    """Gesamtbreite des Empfaengers in kHz (30 MHz, manche 32 MHz)."""
+    """Gesamtbreite des Empfaengers in kHz (30 MHz, manche 32 MHz; OpenWebRX: sein Ausschnitt)."""
+    if r and r.get("ow"):
+        return r.get("full", 2048.0)
     return 32000.0 if r and r.get("hi", 0) - r.get("off", 0) > 30500 else 30000.0
 
 
@@ -852,8 +1277,8 @@ def fav_edit(d):
 def check(f, m):
     f = round(float(f if f is not None else "x"), 3)
     m = str(m or "am").lower()
-    if not 5 <= f <= FMAX:
-        raise ValueError("Frequenz muss zwischen 5 und 32000 kHz liegen")
+    if not 5 <= f <= FTOP:
+        raise ValueError("Frequenz muss zwischen 5 kHz und 2400 MHz liegen")
     if m not in MODES:
         raise ValueError("Unbekannte Betriebsart")
     return f, m
@@ -886,10 +1311,27 @@ def _cid(v):
 
 
 @router.get("/api/riffsdr")
-async def api_info(request: Request):
-    """Fuer den Start der App: Favoriten, Baender, Betriebsarten."""
+async def api_info(request: Request, v: int = 1):
+    """Fuer den Start der App: Favoriten, Baender, Betriebsarten. v=2: App kann auch ueber 32 MHz (ab 1.2.0)."""
     _on(request)
-    return {"fav": await _do(favs), "bands": BANDS, "modes": list(MODES)}
+    fav = await _do(favs)
+    if v < 2:
+        return {"fav": [x for x in fav if x["f"] <= FMAX], "bands": BANDS, "modes": [m for m in MODES if m != "wfm"]}
+    return {"fav": fav, "bands": BANDS + BANDS_UKW, "modes": list(MODES)}
+
+
+def _stand():
+    l = _dir["list"]
+    return {"at": int(_dir["at"]), "kiwi": sum(1 for r in l if not r["ow"] and r["api"] > 0), "ow": sum(1 for r in l if r["ow"]),
+            "todo": max(0, _info["todo"])}
+
+
+@router.post("/api/riffsdr/refresh")
+async def api_refresh(request: Request):
+    """Verzeichnisse sofort neu laden (hoechstens einmal je Minute) -> {at, kiwi, ow, todo: noch gefragte Empfaenger}"""
+    _on(request)
+    await _do(receivers, True)
+    return _stand()
 
 
 def _wo(r):
@@ -897,29 +1339,33 @@ def _wo(r):
 
 
 @router.get("/api/riffsdr/receivers")
-async def api_receivers(request: Request, f: float = 6070, q: str = "", land: str = "", kont: str = ""):
+async def api_receivers(request: Request, f: float = 6070, q: str = "", land: str = "", kont: str = "", v: int = 1):
     """Empfaenger, die f (kHz) koennen und Fremdprogramme zulassen – beste zuerst.
     Mit land (z. B. JP) oder kont (z. B. AS) zaehlt nur der Rauschabstand, sonst auch die Entfernung."""
     _on(request)
 
     def run():
         t, wahl = q.strip().lower(), land or kont
-        lst = [r for r in receivers() if usable(r, f) and (not t or t in (r["n"] + " " + r["loc"]).lower())]
+        lst = [r for r in receivers() if usable(r, f) and (v > 1 or not r["ow"]) and (not t or t in (r["n"] + " " + r["loc"]).lower())]
         if wahl:
             lst = [r for r in lst if _wo(r)[0 if land else 2] == wahl]
-        lst.sort(key=lambda r: r["snr"] - (0 if wahl else r["km"] / 60), reverse=True)
-        return [{**{k: r[k] for k in ("u", "n", "loc", "km", "snr", "users", "max", "ant")}, "land": _wo(r)[1]}
-                for r in lst[:120 if wahl else 80]]
-    return {"list": await _do(run)}
+        lst.sort(key=lambda r: score(r, bool(wahl)), reverse=True)
+        out = []
+        for r in lst[:300]:
+            b = band_of(r, f)
+            out.append({**{k: r[k] for k in ("u", "n", "loc", "km", "snr", "users", "max", "ant", "ow")}, "land": _wo(r)[1],
+                        "band": [b[3], b[1], b[2]] if b else None})
+        return out
+    return {"list": await _do(run), **_stand()}
 
 
 @router.get("/api/riffsdr/places")
-async def api_places(request: Request, f: float = 6070):
+async def api_places(request: Request, f: float = 6070, v: int = 1):
     """Kontinente und Laender mit Zahl der freien Empfaenger fuer f (kHz)."""
     _on(request)
 
     def run():
-        c = collections.Counter(_wo(r) for r in receivers() if usable(r, f))
+        c = collections.Counter(_wo(r) for r in receivers() if usable(r, f) and (v > 1 or not r["ow"]))
         out = []
         for k, name in KONT.items():
             ls = [{"id": a, "n": n, "count": z} for (a, n, kk), z in c.items() if kk == k]
@@ -931,16 +1377,21 @@ async def api_places(request: Request, f: float = 6070):
 
 
 @router.get("/api/riffsdr/stations")
-async def api_stations(request: Request, lo: float, hi: float):
-    """Laut Sendeplan (EiBi) gerade auf Sendung zwischen lo und hi kHz."""
+async def api_stations(request: Request, lo: float, hi: float, id: str = ""):
+    """Laut Sendeplan (EiBi) gerade auf Sendung zwischen lo und hi kHz. Ueber 32 MHz: Lesezeichen des laufenden
+    Empfaengers der App id (mark = true, m = Betriebsart)."""
     _on(request)
+    if lo > FMAX:
+        x = _session(_cid(id), False) if id else None
+        return {"list": [{"f": y["f"], "n": y["n"], "l": "", "c": "", "k": 3, "m": y["m"], "mark": True}
+                         for y in sorted(x.marks if x else [], key=lambda y: y["f"]) if lo <= y["f"] <= hi and y["n"]][:400]}
     return {"list": (await _do(stations, lo, hi))[:400]}
 
 
 @router.post("/api/riffsdr/tune")
 async def api_tune(request: Request):
     """Einstellen {id, f, m, h?: Empfaenger oder "" = automatisch, z?: Zoom 0–14, cf?: Mitte des Wasserfalls,
-    next?: true = anderen Empfaenger nehmen}. Startet den Empfang, wenn er noch nicht laeuft."""
+    next?: true = anderen Empfaenger nehmen, sq?: Rauschsperre}. Startet den Empfang, wenn er noch nicht laeuft."""
     _on(request)
     d = await request.json()
     cid = _cid(d.get("id"))
@@ -948,9 +1399,9 @@ async def api_tune(request: Request):
     def run():
         f, m = check(d.get("f"), d.get("m"))
         z = max(0, min(WF_MAXZOOM, int(d["z"]))) if d.get("z") is not None else None
-        cf = max(0.0, min(FMAX, float(d["cf"]))) if d.get("cf") is not None else None
+        cf = max(0.0, min(FTOP, float(d["cf"]))) if d.get("cf") is not None else None
         x = _session(cid)
-        x.tune(f, m, str(d["h"] or "") if "h" in d else None, z, cf)
+        x.tune(f, m, str(d["h"] or "") if "h" in d else None, z, cf, bool(d["sq"]) if "sq" in d else None)
         if d.get("next"):
             x.next()
         return {"url": f"/riffsdr/{x.key}.mp3", **x.status()}
