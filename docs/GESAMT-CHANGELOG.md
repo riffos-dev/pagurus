@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 1. Januar 2027 · 424 Einträge · 41 Tage (20. November 2026 bis 1. Januar 2027)
+Stand: 1. Januar 2027 · 425 Einträge · 41 Tage (20. November 2026 bis 1. Januar 2027)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -3636,3 +3636,10 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - OpenWebRX-Empfänger hören immer nur einen Ausschnitt, und den teilen sich alle Hörer. RiffSDR stellt ihn nur um, wenn
   dort sonst niemand zuhört.
 - **WebSDR Twente ist entfernt.** War er gewählt, gilt „Automatisch“.
+
+#### Webseite und RiffCloud: „RiffOS, die lokale Hauszentrale“
+
+- Webseite (riffos-dev/riffos): RiffOS heißt in Seitentitel, Kopfbereich und Suchmaschinentext jetzt „die lokale Hauszentrale“
+  statt „lokale IoT- und Steuerungsplattform“; README ebenso
+- RiffCloud (Handy und TV): dieselbe Zeile bei PIN-Eingabe, Kopplung, TV-Menü und in den Einstellungen (ab der nächsten
+  App-Version)
