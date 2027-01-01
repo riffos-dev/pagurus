@@ -1160,9 +1160,11 @@ class Rx:
         ws = None
         try:
             ws = self.wfs = self._open(r, ts, "W/F")
-            ka, n = 0.0, self.wn
+            ka, n, t0 = 0.0, self.wn, time.time()
             while not self.closed and not self.kick.is_set() and self.snd is snd:
                 b = ws.recv(timeout=12 if self.wn > n else 5)
+                if self.wn == n and time.time() - t0 > 8:       # meldet sich, schickt aber kein Bild
+                    raise Refused("schickt keinen Wasserfall")
                 if isinstance(b, str):
                     b = b.encode()
                 if b[:3] == b"MSG":
