@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 31. Dezember 2026 · 422 Einträge · 40 Tage (20. November 2026 bis 31. Dezember 2026)
+Stand: 1. Januar 2027 · 423 Einträge · 41 Tage (20. November 2026 bis 1. Januar 2027)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 31. Dezember 2026 · 422 Einträge · 40 Tage (20. November 2026 bis 31. 
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.147.1 | 31. Dezember 2026 |
+| Pagurus Cloud | 1.148.0 | 1. Januar 2027 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3608,3 +3608,14 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   dieselben Rechte wie zu Hause. Vorher waren es über das Portal immer Adminrechte.
 - Beim Sperren der App endet die Sitzung in der Cloud auch über das Portal sofort.
 - Braucht Cloud 1.147.0
+
+## Januar 2027
+
+### 1. Januar 2027
+
+#### Pagurus Cloud 1.148.0 (BETA)
+
+- Klima, Ebene: Eine **von Hand gestellte Temperatur gilt mindestens 4 Stunden**, auch wenn der Zeitplan dazwischen
+  umstellen würde. Danach gilt der Wert, der laut Zeitplan inzwischen dran ist.
+- Karte der Ebene und Tablets zeigen, bis wann der Wert gilt, mit Timer **+1 h** und „Zum Zeitplan“ (beendet ihn sofort).
+- Die 4 Stunden sind je Ebene einstellbar (Klima → Ebene … → „Handwert halten“, 0 = aus).
