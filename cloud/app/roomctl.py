@@ -20,6 +20,10 @@ Wird am Geraet (Fernbedienung) eine andere Temperatur eingestellt, gilt sie als 
 Ebene (Zone): Anlagen mit gleichem Ebenen-Namen teilen sich einen Wunsch. Jede Aenderung an einer Anlage (Karte,
 Zeitplan, Fernbedienung) gilt fuer alle. Ein virtueller Zahlenregler auf einem Shelly Wall Display (number:200) wird in
 beide Richtungen abgeglichen.
+
+Handwert: Wird der Wunsch einer Ebene von Hand gestellt (Cloud, Tablet, App, Sprache, Fernbedienung), gilt er mindestens
+hold_h Stunden (je Ebene einstellbar, Vorgabe 4; Verlaengern per Timer). Zeitplaene der Klimageraete verstellen die
+Temperatur so lange nicht. Faellige Zeitpunkte werden gemerkt (pend) und nach Ablauf nachgeholt (climate.hold_step).
 """
 import json
 import threading
@@ -31,6 +35,7 @@ BUS = None
 DEFAULT = {"on": False, "srcs": [], "kp": 1.0, "ki": 2.0, "cut": 0.5, "up": 5.0, "down": 8.0, "zone": ""}
 WD_COMP = "number:200"
 WISH_MIN, WISH_MAX = 16.0, 26.0   # Bereich des Ebenen-Wunschs an Karte und Tablets
+HOLD_H, HOLD_MAX_H = 4.0, 24     # Handwert einer Ebene gilt mindestens so lange (Stunden)
 MAX_AGE = 1800              # Fuehlerwert gilt 30 min
 MIN_GAP = 240               # Geraet hoechstens alle 4 min verstellen (ausser bei grossem Sprung)
 RESEND = 1800               # denselben Wert erst nach 30 min erneut senden
@@ -45,6 +50,10 @@ def init_db():
     q("""CREATE TABLE IF NOT EXISTS climate_rc(dev TEXT PRIMARY KEY, cfg TEXT, wish REAL, off REAL DEFAULT 0,
          mode TEXT, last_set REAL, last_tgt REAL, room REAL, info TEXT)""")
     q("CREATE TABLE IF NOT EXISTS climate_zone(name TEXT PRIMARY KEY, wish REAL, wd TEXT, wd_comp TEXT)")
+    cols = [r["name"] for r in q("PRAGMA table_info(climate_zone)")]
+    for c, t in (("hold_until", "REAL"), ("hold_h", "REAL"), ("pend", "TEXT")):
+        if c not in cols:
+            q(f"ALTER TABLE climate_zone ADD COLUMN {c} {t}")
 
 
 # ======================= Ebenen =======================
@@ -58,6 +67,56 @@ def zone_get(name):
         return q("SELECT * FROM climate_zone WHERE name=?", (name,), one=True)
     except Exception:
         return None
+
+
+def hold_hours(z):
+    return HOLD_H if z["hold_h"] is None else z["hold_h"]
+
+
+def zone_hold(name):
+    """Bis wann gilt der Handwert der Ebene? None = kein Handwert, der Zeitplan darf stellen."""
+    z = zone_get(name) if name else None
+    return z["hold_until"] if z and z["hold_until"] and z["hold_until"] > time.time() else None
+
+
+def hold_set(name, add_h):
+    """Timer am Handwert: Stunden dazu, 0 = Handwert beenden (zurueck zum Zeitplan)."""
+    add_h = float(add_h)
+    if not 0 <= add_h <= HOLD_MAX_H:
+        raise ValueError(f"Timer: 0 bis {HOLD_MAX_H} Stunden")
+    with _lock:
+        z = zone_get(name)
+        if not z or not zone_members(name):
+            raise ValueError("Ebene nicht gefunden")
+        now = time.time()
+        if add_h:
+            t = min(now + HOLD_MAX_H * 3600, max(now, z["hold_until"] or 0) + add_h * 3600)
+        elif z["hold_until"]:
+            t = now
+        else:
+            return
+        q("UPDATE climate_zone SET hold_until=? WHERE name=?", (t, name))
+    if not add_h:
+        import climate
+        climate.hold_step()
+
+
+def hold_defer(name, sid):
+    """Faelliger Zeitpunkt waehrend des Handwerts: merken, der juengste zuletzt."""
+    with _lock:
+        z = zone_get(name)
+        p = [x for x in json.loads(z["pend"] or "[]") if x != sid] + [sid]
+        q("UPDATE climate_zone SET pend=? WHERE name=?", (json.dumps(p[-20:]), name))
+
+
+def hold_expired():
+    """Abgelaufene Handwerte aufraeumen -> gemerkte Zeitpunkte (IDs) in der Reihenfolge ihrer Faelligkeit."""
+    out = []
+    with _lock:
+        for z in q("SELECT * FROM climate_zone WHERE hold_until IS NOT NULL AND hold_until<=?", (time.time(),)):
+            out += json.loads(z["pend"] or "[]")
+            q("UPDATE climate_zone SET hold_until=NULL, pend=NULL WHERE name=?", (z["name"],))
+    return out
 
 
 def zone_members(name):
@@ -78,6 +137,7 @@ def zones():
         rooms = [x["room"] for x in (q("SELECT room FROM climate_rc WHERE dev=?", (d,), one=True) for d in mem)
                  if x and x["room"] is not None]
         out.append({"name": z["name"], "wish": z["wish"], "wd": z["wd"], "members": mem,
+                    "hold_until": zone_hold(z["name"]), "hold_h": hold_hours(z),
                     "room": round(sum(rooms) / len(rooms), 1) if rooms else None, **zone_sensors(mem)})
     return out
 
@@ -113,7 +173,8 @@ def _wd_push(z, w):
 
 
 def set_wish(dev, w, src="cloud", sent=False):
-    """Wunsch setzen – bei einer Ebene fuer alle Anlagen der Ebene. src: cloud | remote | wd."""
+    """Wunsch setzen – bei einer Ebene fuer alle Anlagen der Ebene. src: cloud | remote | wd = von Hand (startet die Haltezeit),
+    sched = Zeitplan, init = erster Wert vom Geraet."""
     r = get(dev)
     z = zone_of(r["cfg"]) if r else None
     devs = zone_members(z) if z else [dev]
@@ -126,6 +187,11 @@ def set_wish(dev, w, src="cloud", sent=False):
                 q("INSERT INTO climate_zone(name, wish) VALUES(?,?)", (z, w))
             else:
                 q("UPDATE climate_zone SET wish=? WHERE name=?", (w, z))
+            if src in ("cloud", "remote", "wd"):
+                h = hold_hours(zone_get(z))
+                if h > 0:                                # ein laenger gestellter Timer bleibt
+                    q("UPDATE climate_zone SET hold_until=MAX(COALESCE(hold_until, 0), ?) WHERE name=?",
+                      (time.time() + h * 3600, z))
         for d in devs:
             _pending.pop(d, None)                        # der neue Wunsch geht vor
             q("UPDATE climate_rc SET wish=? WHERE dev=?", (w, d))
@@ -159,6 +225,13 @@ def zone_save(name, d):
             z = zone_get(name)
             if z["wish"] is not None:
                 _wd_push(z, z["wish"])
+    if d.get("hold_h") not in (None, ""):
+        h = float(d["hold_h"])
+        if not 0 <= h <= HOLD_MAX_H:
+            raise ValueError(f"Handwert halten: 0 bis {HOLD_MAX_H} Stunden")
+        q("UPDATE climate_zone SET hold_h=? WHERE name=?", (h, name))
+    if d.get("hold") is not None:
+        hold_set(name, d["hold"])
     if d.get("wish") is not None:
         mem = zone_members(name)
         if not mem:
@@ -306,7 +379,7 @@ def _target(r, st, room):
     return round(t / stp) * stp
 
 
-def filter_set(dev, p):
+def filter_set(dev, p, src="cloud"):
     """Vor jedem Climate.Set: target_C ist bei aktiver Raumregelung der Wunsch fuer den Raum."""
     if "target_C" not in p and "mode" not in p:
         return p
@@ -323,7 +396,7 @@ def filter_set(dev, p):
                 w = float(p["target_C"])
             except (TypeError, ValueError):
                 return p
-            set_wish(dev, w, sent=True)
+            set_wish(dev, w, src=src, sent=True)
             r["wish"] = w
             if "mode" in p:
                 st = {**st, "mode": p["mode"]}
@@ -367,7 +440,7 @@ def step():
                 alert(dev, "rule", f"{dev_name(dev)}: Raumregelung übernimmt {cur:g} °C von der Fernbedienung",
                       push=False)
             if r["wish"] is None:
-                set_wish(dev, cur)
+                set_wish(dev, cur, src="init")
                 r["wish"] = cur
             room, bad = room_temp(cfg)
             info = "" if room is not None else "Raumfühler: " + ", ".join(sorted(set(bad)))
