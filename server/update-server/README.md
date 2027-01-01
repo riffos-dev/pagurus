@@ -8,7 +8,7 @@ Schlägt ein Abgleich fehl, bleibt der bisherige Stand stehen.
 | --- | --- | --- |
 | `/riffos/update.json`, `/riffos/update/<variante>.json`, `/riffos/bin/` | Firmware | Cloud, Geräte |
 | `/riffos/cloud/app/version.json`, `/riffos/cloud.tar.gz` | Pagurus Cloud | Cloud |
-| `/release/app.json`, `/release/riffbeat.json`, `/release/tv/*.json` + APKs | Apps | Handy, Fernseher |
+| `/release/app.json`, `/release/riffbeat.json`, `/release/riffsdr.json`, `/release/tv/*.json` + APKs | Apps | Handy, Fernseher |
 | `/riffos/status.json` | letzter Abgleich, Versionen | Überwachung |
 | `git://<server>/pagurus.git` | Repo, Branch main | Cloud als git-Klon |
 

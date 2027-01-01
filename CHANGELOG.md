@@ -1,5 +1,18 @@
 # Änderungen
 
+## Pagurus Cloud 1.150.0 / RiffSDR fürs Handy 1.0.0 (BETA)
+
+- **Neue App RiffSDR fürs Handy** (Android ab 8.0) für das Plugin RiffSDR: Spektrum und Wasserfall, mit dem Finger ziehen zum
+  Abstimmen, antippen für einen Sender, mit zwei Fingern zoomen. Dazu S-Meter, Stationsnamen, Betriebsarten, Raster,
+  Rauschsperre, Bänder, Empfängerwahl (Automatisch, weiter/zurück, nach Land, Liste aktualisieren) und Sendersuche.
+  Die Favoriten sind dieselben wie am Fernseher.
+- **Android Auto:** Favoriten, Bänder, „Auf Sendung“ nach Sprache und Empfänger; ⏮ ⏭ schalten in der gewählten Liste weiter.
+  Knöpfe für den nächsten Sender auf dem Band, einen anderen Empfänger und Favorit. Sprachbefehl mit Sendername oder Frequenz.
+- Der Ton läuft bei gesperrtem Bildschirm weiter. Pause gibt den Platz am Empfänger frei.
+- Zu Hause direkt, unterwegs über die https-Adresse der Cloud, ohne VPN. Unterwegs kommt der Wasserfall sparsam
+  (halbe Breite, weniger Zeilen), abschaltbar.
+- Cloud: Suche über Favoriten, Bänder und Sendeplan, Wasserfall in halber Breite, 6 statt 4 Hörer gleichzeitig.
+
 ## Pagurus Cloud 1.149.0 / RiffSDR 1.2.0 (BETA)
 
 - **Mehr Empfänger:** Neben KiwiSDR (0–30 MHz) gibt es jetzt **OpenWebRX-Empfänger** aus dem Verzeichnis receiverbook.de,

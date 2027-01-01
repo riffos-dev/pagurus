@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spektrum mit Wasserfall, wie die TV-App -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#2F9BE0" android:strokeWidth="4.2" android:strokeLineCap="round" android:pathData="M28,53 V58" />
+    <path android:strokeColor="#2F9BE0" android:strokeWidth="4.2" android:strokeLineCap="round" android:pathData="M34.5,50 V58" />
+    <path android:strokeColor="#2F9BE0" android:strokeWidth="4.2" android:strokeLineCap="round" android:pathData="M41,52 V58" />
+    <path android:strokeColor="#2F9BE0" android:strokeWidth="4.2" android:strokeLineCap="round" android:pathData="M47.5,42 V58" />
+    <path android:strokeColor="#FFC94D" android:strokeWidth="4.2" android:strokeLineCap="round" android:pathData="M54,31 V58" />
+    <path android:strokeColor="#2F9BE0" android:strokeWidth="4.2" android:strokeLineCap="round" android:pathData="M60.5,40 V58" />
+    <path android:strokeColor="#2F9BE0" android:strokeWidth="4.2" android:strokeLineCap="round" android:pathData="M67,51 V58" />
+    <path android:strokeColor="#2F9BE0" android:strokeWidth="4.2" android:strokeLineCap="round" android:pathData="M73.5,47 V58" />
+    <path android:strokeColor="#2F9BE0" android:strokeWidth="4.2" android:strokeLineCap="round" android:pathData="M80,53 V58" />
+    <path android:fillColor="#772F9BE0" android:pathData="M25.9,64.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#772F9BE0" android:pathData="M32.4,64.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#772F9BE0" android:pathData="M38.9,64.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#CC2F9BE0" android:pathData="M45.4,64.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#CCFFC94D" android:pathData="M51.9,64.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#CC2F9BE0" android:pathData="M58.4,64.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#772F9BE0" android:pathData="M64.9,64.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#CC2F9BE0" android:pathData="M71.4,64.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#772F9BE0" android:pathData="M77.9,64.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#4D2F9BE0" android:pathData="M25.9,70.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#4D2F9BE0" android:pathData="M32.4,70.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#4D2F9BE0" android:pathData="M38.9,70.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#882F9BE0" android:pathData="M45.4,70.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#88FFC94D" android:pathData="M51.9,70.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#882F9BE0" android:pathData="M58.4,70.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#4D2F9BE0" android:pathData="M64.9,70.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#882F9BE0" android:pathData="M71.4,70.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#4D2F9BE0" android:pathData="M77.9,70.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#262F9BE0" android:pathData="M25.9,76.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#262F9BE0" android:pathData="M32.4,76.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#262F9BE0" android:pathData="M38.9,76.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#442F9BE0" android:pathData="M45.4,76.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#44FFC94D" android:pathData="M51.9,76.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#442F9BE0" android:pathData="M58.4,76.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#262F9BE0" android:pathData="M64.9,76.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#442F9BE0" android:pathData="M71.4,76.2 h4.2 v3.6 h-4.2 z" />
+    <path android:fillColor="#262F9BE0" android:pathData="M77.9,76.2 h4.2 v3.6 h-4.2 z" />
+</vector>

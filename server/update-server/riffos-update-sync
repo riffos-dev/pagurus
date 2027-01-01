@@ -47,6 +47,7 @@ APPS = {
     "tv/riffsdr": ("tv-riffsdr-", "tv-app/version.properties", "SDR_CODE"),
     "tv/riffstream": ("tv-riffstream-", "tv-app/version.properties", "RS_CODE"),
     "riffbeat": ("riffbeat-app-", "riffbeat-app/version.properties", "APP_CODE"),
+    "riffsdr": ("riffsdr-app-", "riffsdr-app/version.properties", "APP_CODE"),
 }
 
 

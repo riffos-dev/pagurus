@@ -60,7 +60,7 @@ EIBI_URL = "http://www.eibispace.de/dx/sked-%s.csv"
 PROXY = None                                   # Empfaenger immer direkt ansprechen
 
 IDLE = 20                                      # s ohne Hoerer -> Empfaenger freigeben
-MAX_RX = 4                                     # hoechstens so viele Empfaenger gleichzeitig
+MAX_RX = 6                                     # hoechstens so viele Empfaenger gleichzeitig
 OUT_RATE, OUT_KBPS = 24000, 64
 WF_BINS, WF_MAXZOOM = 1024, 14
 FMAX = 32000.0                                 # Kurzwelle (KiwiSDR), darueber nur OpenWebRX
@@ -713,7 +713,7 @@ def _dur(f):
 
 
 class Rx:
-    """Ein Hoerer (= eine TV-App): haelt Empfaenger, Ton und Wasserfall."""
+    """Ein Hoerer (= eine App am Fernseher oder Handy): haelt Empfaenger, Ton und Wasserfall."""
 
     def __init__(self, key):
         self.key = key
@@ -1284,6 +1284,44 @@ def check(f, m):
     return f, m
 
 
+def halve(b):
+    """Wasserfall-Zeile auf halbe Breite: je zwei Werte der staerkere, damit schmale Traeger sichtbar bleiben."""
+    return bytes(map(max, b[::2], b[1::2]))
+
+
+def _words(t):
+    return re.sub(r"[^a-z0-9äöüß]+", " ", str(t).lower()).split()
+
+
+def search(q):
+    t = " ".join(str(q).lower().split())
+    w = _words(t)
+    if not w:
+        return []
+    bands = BANDS + BANDS_UKW
+    x = re.fullmatch(r"(\d+(?:[.,]\d+)?) ?(?:(k|m)(?:hz|ilohertz|egahertz))?", t)
+    if x:
+        v = float(x[1].replace(",", "."))
+        mhz = x[2] == "m" or (not x[2] and ("," in x[1] or "." in x[1] or v < 148) and 87.5 <= v <= 1300)
+        f = round(v * 1000 if mhz else v, 3)
+        if 5 <= f <= FTOP:
+            b = next((b for b in bands if b[1] <= f <= b[2]), None)
+            return [{"f": f, "n": b[0] if b else "", "m": b[4] if b else "am" if f <= FMAX else "nbfm", "l": "", "c": "", "k": 4}]
+    out = [{"f": y["f"], "n": y["n"], "m": y["m"], "l": "", "c": "", "k": 5} for y in favs()]
+    out += [{"f": b[3], "n": b[0], "m": b[4], "l": "", "c": "", "k": 4} for b in bands]
+    out += [{**y, "m": ""} for y in stations(5, FMAX)]
+    hit = []
+    for y in out:
+        n = _words(y["n"])
+        if all(any(k.startswith(a) for k in n) for a in w) or "".join(w) in "".join(n):
+            hit.append((n != w, -y["k"], y["f"], y))
+    hit.sort(key=lambda h: h[:3])
+    one = {}
+    for h in hit:
+        one.setdefault((h[3]["f"], h[3]["n"]), h[3])
+    return list(one.values())[:60]
+
+
 # ======================= Schnittstelle =======================
 def _on(request, role=None):
     if not ENABLED:
@@ -1388,6 +1426,14 @@ async def api_stations(request: Request, lo: float, hi: float, id: str = ""):
     return {"list": (await _do(stations, lo, hi))[:400]}
 
 
+@router.get("/api/riffsdr/search")
+async def api_search(request: Request, q: str = ""):
+    """Suche ueber alles (Sprachbefehl im Auto): Frequenz („6070“, „145,5 MHz“), Favoriten, Baender, Sendeplan jetzt.
+    -> {list: [{f, n, m, l, c, k}]}, m leer = nach Art des Senders"""
+    _on(request)
+    return {"list": await _do(search, q)}
+
+
 @router.post("/api/riffsdr/tune")
 async def api_tune(request: Request):
     """Einstellen {id, f, m, h?: Empfaenger oder "" = automatisch, z?: Zoom 0–14, cf?: Mitte des Wasserfalls,
@@ -1418,17 +1464,21 @@ async def api_stop(request: Request):
 
 
 @router.get("/api/riffsdr/live/{cid}")
-async def api_live(cid: str, request: Request, n: int = 0):
+async def api_live(cid: str, request: Request, n: int = 0, w: int = 1024):
     """Zustand + neue Wasserfall-Zeilen seit Nr. n (wartet bis 0,6 s darauf). Zeile: {lo: kHz links, z: Zoom, d: Base64
-    mit 1024 Werten, dBm = Wert − 255}."""
+    mit 1024 Werten, dBm = Wert − 255}. Fuer unterwegs: w=512 halbe Breite und jede zweite Zeile, w=0 nur der Zustand."""
     _on(request)
     x = _session(_cid(cid), False)
     if not x:
         return {"n": 0, "state": "aus", "rows": []}
+    if w <= 0:
+        return {"n": x.wn, **x.status(), "rows": []}
     end = time.monotonic() + 0.6
     while x.wn - n < 3 and time.monotonic() < end and not x.closed:
         await asyncio.sleep(0.05)
     rows = [r for r in list(x.rows) if r[0] > n] if n <= x.wn else list(x.rows)
+    if w <= 512:
+        rows = [(*r[:3], halve(r[3])) for r in rows[::2]]
     return {"n": x.wn, **x.status(),
             "rows": [{"lo": r[1], "z": r[2], "d": base64.b64encode(r[3]).decode()} for r in rows[-40:]]}
 
