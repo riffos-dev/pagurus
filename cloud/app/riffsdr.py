@@ -748,7 +748,7 @@ class Rx:
         r = self.rx
         if r and r["ow"] and not switch and self.state == "hoert" and not r["lo"] <= f <= r["hi"] and self.h and not band_of(r, f):
             self.jump += 1                              # kann dieser Empfaenger nicht: App auf den alten Stand zuruecksetzen
-            self.note = "Diese Frequenz empfängt der gewählte Empfänger nicht"
+            self.note = "Frequenz hier nicht empfangbar"
             self.want = time.time()
             return
         self.f, self.m = f, m
@@ -1056,7 +1056,7 @@ class Rx:
                                  zmax=max(0, min(8, int(math.log2(max(1, _num(cfg.get("fft_size"), 4096) / 128))))))
                         if ready and was != (r["lo"], r["hi"]):
                             ready, t0 = False, now              # jemand hat dort den Ausschnitt gewechselt
-                            self.note = "Am Empfänger wurde der Frequenzbereich gewechselt"
+                            self.note = "Bereich wurde dort gewechselt"
                             self.rows.clear()
                 if not ready and r.get("center") and prof and clients is not None and now > moved:
                     if not r["lo"] <= wish <= r["hi"]:
@@ -1075,8 +1075,8 @@ class Rx:
                                 continue
                         if not self.h:
                             raise Refused("dort läuft gerade ein anderer Frequenzbereich")
-                        self.note = ("Dort hören gerade andere, der Frequenzbereich bleibt deshalb wie er ist" if clients > 1
-                                     else "Der Empfänger bietet den gewünschten Bereich gerade nicht an")
+                        self.note = ("Bereich belegt: andere hören mit" if clients > 1
+                                     else "Gewünschter Bereich fehlt hier")
                         self.f, self.m = self._ow_start(cfg, r)
                         self.cf = self.f
                         self.jump += 1

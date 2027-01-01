@@ -239,7 +239,7 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
         save(); again++
     }
     private fun fitStep() {
-        if (f > HF_TOP) { if (step < 12.5 || mode == "wfm") step = when (mode) { "wfm" -> 100.0; "am" -> 25.0; else -> 12.5 } }
+        if (f > HF_TOP) step = when (mode) { "wfm" -> 100.0; "am" -> 25.0; "nbfm" -> 12.5; else -> 0.5 }
         else if (step > 10) step = if (mode == "lsb" || mode == "usb" || mode == "cw") 0.5 else 5.0
     }
     private fun connecting(name: String = "") { wf.reset(); rssi = null; over = null; state = "start"; err = ""; note = ""; rxName = name; rxInfo = ""; rxId = ""; lo = 0.0; hi = 0.0 }
