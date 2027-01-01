@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 1. Januar 2027 · 423 Einträge · 41 Tage (20. November 2026 bis 1. Januar 2027)
+Stand: 1. Januar 2027 · 424 Einträge · 41 Tage (20. November 2026 bis 1. Januar 2027)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 1. Januar 2027 · 423 Einträge · 41 Tage (20. November 2026 bis 1. Janu
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.148.0 | 1. Januar 2027 |
+| Pagurus Cloud | 1.149.0 | 1. Januar 2027 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3619,3 +3619,20 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   umstellen würde. Danach gilt der Wert, der laut Zeitplan inzwischen dran ist.
 - Karte der Ebene und Tablets zeigen, bis wann der Wert gilt, mit Timer **+1 h** und „Zum Zeitplan“ (beendet ihn sofort).
 - Die 4 Stunden sind je Ebene einstellbar (Klima → Ebene … → „Handwert halten“, 0 = aus).
+
+#### Pagurus Cloud 1.149.0 / RiffSDR 1.2.0 (BETA)
+
+- **Mehr Empfänger:** Neben KiwiSDR (0–30 MHz) gibt es jetzt **OpenWebRX-Empfänger** aus dem Verzeichnis receiverbook.de,
+  je nach Standort mit UKW-Rundfunk, Flugfunk, 2 m, Seefunk, 70 cm und PMR. Dazu kommen KiwiSDR, die im bisherigen
+  Verzeichnis fehlen. Die Liste zeigt bis zu 300 statt 80 Empfänger je Frequenz.
+- **Liste aktualisieren:** neuer Eintrag im Empfängerfenster, mit Uhrzeit des letzten Stands und Anzahl. Ohne Druck lädt
+  die Cloud die Verzeichnisse stündlich bzw. täglich.
+- **Empfänger umschalten mit einem Druck:** neue Zeile unter dem Wasserfall mit ⏮ voriger, Name (öffnet die Liste),
+  ⏭ nächster und „Automatisch“. Die zuletzt gehörten Empfänger stehen oben in der Liste. Ein langsamer Empfänger hält das
+  Weiterschalten nicht mehr auf.
+- Neue Betriebsart **FM Rundfunk**, neue Bänder über 30 MHz, Rauschsperre für FM, Anzeige in MHz, Eingabe in kHz oder MHz.
+  Über 32 MHz sucht „Automatisch“ einen passenden Empfänger in der Nähe. Der Pegel steht dort in dB über dem Rauschen,
+  Stationsnamen sind die Lesezeichen des Empfängers.
+- OpenWebRX-Empfänger hören immer nur einen Ausschnitt, und den teilen sich alle Hörer. RiffSDR stellt ihn nur um, wenn
+  dort sonst niemand zuhört.
+- **WebSDR Twente ist entfernt.** War er gewählt, gilt „Automatisch“.
