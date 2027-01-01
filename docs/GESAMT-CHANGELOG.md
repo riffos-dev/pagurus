@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 1. Januar 2027 · 425 Einträge · 41 Tage (20. November 2026 bis 1. Januar 2027)
+Stand: 1. Januar 2027 · 426 Einträge · 41 Tage (20. November 2026 bis 1. Januar 2027)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,12 +11,14 @@ Stand: 1. Januar 2027 · 425 Einträge · 41 Tage (20. November 2026 bis 1. Janu
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.149.0 | 1. Januar 2027 |
+| Pagurus Cloud | 1.150.0 | 1. Januar 2027 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
 | RiffBeat (Fernseher) | 1.1.8 | 23. Dezember 2026 |
 | RiffBeat (Handy) | 1.0.2 | 27. Dezember 2026 |
+| RiffSDR (Fernseher) | 1.2.0 | 1. Januar 2027 |
+| RiffSDR (Handy) | 1.0.0 | 1. Januar 2027 |
 | Türspion-App | 1.3.1 | 16. Dezember 2026 |
 | Pagurus Werkzeug | 1.0.12 | 15. Dezember 2026 |
 | Scanner | 1.1.0 | 26. November 2026 |
@@ -3636,6 +3638,19 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - OpenWebRX-Empfänger hören immer nur einen Ausschnitt, und den teilen sich alle Hörer. RiffSDR stellt ihn nur um, wenn
   dort sonst niemand zuhört.
 - **WebSDR Twente ist entfernt.** War er gewählt, gilt „Automatisch“.
+
+#### Pagurus Cloud 1.150.0 / RiffSDR fürs Handy 1.0.0 (BETA)
+
+- **Neue App RiffSDR fürs Handy** (Android ab 8.0) für das Plugin RiffSDR: Spektrum und Wasserfall, mit dem Finger ziehen zum
+  Abstimmen, antippen für einen Sender, mit zwei Fingern zoomen. Dazu S-Meter, Stationsnamen, Betriebsarten, Raster,
+  Rauschsperre, Bänder, Empfängerwahl (Automatisch, weiter/zurück, nach Land, Liste aktualisieren) und Sendersuche.
+  Die Favoriten sind dieselben wie am Fernseher.
+- **Android Auto:** Favoriten, Bänder, „Auf Sendung“ nach Sprache und Empfänger; ⏮ ⏭ schalten in der gewählten Liste weiter.
+  Knöpfe für den nächsten Sender auf dem Band, einen anderen Empfänger und Favorit. Sprachbefehl mit Sendername oder Frequenz.
+- Der Ton läuft bei gesperrtem Bildschirm weiter. Pause gibt den Platz am Empfänger frei.
+- Zu Hause direkt, unterwegs über die https-Adresse der Cloud, ohne VPN. Unterwegs kommt der Wasserfall sparsam
+  (halbe Breite, weniger Zeilen), abschaltbar.
+- Cloud: Suche über Favoriten, Bänder und Sendeplan, Wasserfall in halber Breite, 6 statt 4 Hörer gleichzeitig.
 
 #### Webseite und RiffCloud: „RiffOS, die lokale Hauszentrale“
 
