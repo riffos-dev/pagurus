@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.148.0 (BETA)
+
+- Klima, Ebene: Eine **von Hand gestellte Temperatur gilt mindestens 4 Stunden**, auch wenn der Zeitplan dazwischen
+  umstellen würde. Danach gilt der Wert, der laut Zeitplan inzwischen dran ist.
+- Karte der Ebene und Tablets zeigen, bis wann der Wert gilt, mit Timer **+1 h** und „Zum Zeitplan“ (beendet ihn sofort).
+- Die 4 Stunden sind je Ebene einstellbar (Klima → Ebene … → „Handwert halten“, 0 = aus).
+
 ## Pagurus OS 1.40.1 – neue Varianten pagurus-sp1 und pagurus-sp112-cse (BETA)
 
 - Neues Gerät: **Gosund SP1 v2.3/2.4** (`pagurus-sp1`, ESP8285 mit 1 MB, 16 A) – Steckdose als `switch:0` mit Leistung,

@@ -116,6 +116,7 @@ body.hm.nav1 #nav{display:none}body.hm.nav1 #hs{bottom:0}
 .zn .zi{flex:1 1 15rem;min-width:0}.zn .zi h3{margin:0;font-size:1.35rem}.zn .zi b{font-size:2.3rem;line-height:1.2}.zn .zi small{display:block;color:var(--m);font-size:.9rem;line-height:1.4}
 .zn .zs{flex:1 1 19rem;display:grid;grid-template-columns:5.5rem 1fr 5.5rem;gap:.6rem;align-items:center}.zn .zs .b{font-size:2.4rem;padding:.7rem 0}
 .zn .zs .ct{text-align:center;font-size:3rem;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}.zn .zs .ct small{display:block;color:var(--m);font-size:.9rem;font-weight:400}
+.zn .zs .zh{grid-column:1/4;display:flex;gap:.5rem}.zn .zs .zh .b{flex:1;font-size:1rem;padding:.6rem .3rem}
 .zn .zm{flex:1 1 17rem;display:flex;flex-direction:column;gap:.45rem}.zn .zm .hz{margin:0;display:flex;align-items:center;gap:.6rem}.zn .zm .hn{flex:1;min-width:0}.zn .zm .b{padding:.55rem .9rem;font-size:1.2rem;background:#2f3b47}.zn .zm .b.red{background:#c93c34}
 .tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.7rem}
 .tt div{background:var(--c);border-radius:1rem;padding:.8rem 1rem;display:flex;flex-direction:column}.tt div.off{opacity:.45}
@@ -538,10 +539,14 @@ function heater(t){const id=esc(t.id),w=HW[t.id],cur=w?w.v:t.target,S=d=>`soll('
  <div class="${cls(t,'hz',t.heat?'heat':'')}"><div class="hn">${t.heat?'🔥 ':''}${t.err?'⚠ ':''}${esc((t.txt||'').replace(/^./,x=>x.toUpperCase()))}${t.online&&t.on&&zeit?`<small>Heizzeit ${esc(zeit)}</small>`:''}</div>
  ${t.online&&t.target!=null?`<div class="hc">${B('−',S(-t.step))}<div class="ct ${w?'pend':''}">${n1(cur,1)}°</div>${B('+',S(t.step))}</div>
  <div class="lk2">${B(t.on?'Aus':'Ein',`heatAct('${id}','set',${!t.on})`)}${B(t.boost?'Boost beenden':'Boost'+(t.bt!=null?' '+n1(t.bt,t.bt%1?1:0)+'°':''),`heatAct('${id}','boost',${!t.boost})`,t.boost?'boost':'')}</div>`:''}</div></div>`}
+async function zHold(id,h){if(!DIMMED)LAST=Date.now();
+ if(!HS||!HS.control){toast('Nur Anzeige – in der Cloud bei der Tafel „Schalten erlaubt“ einschalten',5000);return}
+ try{await hPost(id,'hold',h)}catch(e){toast(e.message,5000)}hLoad()}
 function zone(z){const id=esc(String(z.id).replace(/[\\']/g,'\\$&')),w=HW[z.id],cur=w?w.v:z.target??20,S=d=>`soll('${id}','target',${cur},${d},${z.min},${z.max})`;
  return `<div class="zn"><div class="zi"><h3>${esc(z.name)}</h3>${z.room_C!=null?`<b style="color:${tcol(z.room_C)}">${n1(z.room_C,1)} °C</b>`:''}
  <small>${z.sensors.map(s=>esc(s.n)+' '+(s.v!=null?n1(s.v,1)+'°':'–')).join(' · ')}</small>${z.sched.length?`<small>Zeitplan ${z.sched.map(s=>esc(s.t)+' → '+n1(s.v,s.v%1?1:0)+'°').join(' · ')}</small>`:''}</div>
- <div class="zs">${B('−',S(-z.step))}<div class="ct ${w?'pend':''}">${w||z.target!=null?n1(cur,1)+'°':'–'}<small>Soll für die Ebene</small></div>${B('+',S(z.step))}</div>
+ <div class="zs">${B('−',S(-z.step))}<div class="ct ${w?'pend':''}">${w||z.target!=null?n1(cur,1)+'°':'–'}<small>${z.hold?'gilt bis '+hm(z.hold):'Soll für die Ebene'}</small></div>${B('+',S(z.step))}
+ ${z.hold?`<div class="zh">${B('Timer +1 h',`zHold('${id}',1)`)}${B('Zum Zeitplan',`zHold('${id}',0)`)}</div>`:''}</div>
  <div class="zm">${z.members.map(t=>`<div class="${cls(t,'hz',t.on?(t.mode=='heat'?'heat':'cool'):'')}"><div class="hn">${esc(t.name)}<small>${!t.online?'offline':!t.link?'antwortet nicht':t.paused?'pausiert – '+esc(t.paused):t.on?esc(MODE[t.mode]||t.mode):'aus'}</small></div>${t.act?B('⏻',`hAct('${esc(t.id)}','climate',{on:${!t.on}})`,t.on?'red':''):''}</div>`).join('')}</div></div>`}
 function hRender(){if(!HAUS||PAGE=='tuer')return;if(PAGE=='radio')return rRender();
  const key=JSON.stringify([PAGE,PAGE=='bad'?[BS,BERR,BBUSY,BSOLL,new Date().getDate()]:PAGE=='temp'?[HS,HERR,BS&&BS.ww]:PAGE=='heizung'?[HS,HERR,HBUSY,HT,Object.entries(HW).map(([k,w])=>[k,w.v])]:[HS,HERR,HBUSY]]);if(key==HKEY)return;HKEY=key;

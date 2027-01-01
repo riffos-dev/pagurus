@@ -575,7 +575,7 @@ def _zones(devices):
         out.append({"id": "zone:" + z["name"], "name": z["name"], "target": z["wish"],
                     "room_C": z["avg"] if z["avg"] is not None else z["room"],
                     "sensors": [{"n": s["label"].split(" · ")[0], "v": s["value"]} for s in z["sensors"]],
-                    "members": mem, "sched": [{"t": a, "v": b} for a, b in sched],
+                    "members": mem, "hold": round(z["hold_until"]) if z["hold_until"] else None, "sched": [{"t": a, "v": b} for a, b in sched],
                     "min": roomctl.WISH_MIN, "max": roomctl.WISH_MAX, "step": 0.5})
     return out
 

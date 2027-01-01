@@ -71,6 +71,41 @@ def sched_list(dev):
     return out
 
 
+def _hold(dev, act, sid):
+    """Gilt in der Ebene ein Handwert? Dann die Temperatur (bzw. das Ausschalten) auf dessen Ende verschieben.
+    -> was sofort auszufuehren ist, None = nichts."""
+    import roomctl
+    r = roomctl.active(dev)
+    until = roomctl.zone_hold(r["zone"]) if r else None
+    if not until or (act.get("on") and "target_C" not in act):
+        return act
+    roomctl.hold_defer(r["zone"], sid)
+    what = f"{act['target_C']:g} °C" if act.get("on") else "Ausschalten"
+    alert(dev, "rule", f"Klima-Zeitplan {dev_name(dev)}: {what} wartet, Handwert der Ebene {r['zone']} gilt bis "
+          + time.strftime("%H:%M", time.localtime(until)), push=False)
+    return {k: v for k, v in act.items() if k != "target_C"} if act.get("on") else None
+
+
+def hold_step():
+    """Handwert abgelaufen: die inzwischen faelligen Zeitpunkte nachholen (jetziger Stand des Zeitplans)."""
+    import roomctl
+    for sid in roomctl.hold_expired():
+        s = q("SELECT * FROM climate_sched WHERE id=? AND enabled=1", (sid,), one=True)
+        if not s:
+            continue
+        act = json.loads(s["action"] or "{}")
+        try:
+            if not act.get("on"):
+                _apply(s["dev"], act)
+            elif act.get("target_C") is not None:      # an/Modus/Luefter liefen schon zur Zeit des Zeitplans
+                if roomctl.active(s["dev"]):
+                    roomctl.set_wish(s["dev"], float(act["target_C"]), src="sched")
+                else:
+                    _apply(s["dev"], act)
+        except Exception as e:
+            alert(s["dev"], "rule", f"Klima-Zeitplan {dev_name(s['dev'])} {s['time']}: {e}")
+
+
 def _apply(dev, act):
     """Zeitplan ausfuehren. Steht die Anlage wegen offenem Fenster in Pause, wird nur der Wunsch fuer danach
     gemerkt (Einschalten) bzw. die Pause beendet (Ausschalten)."""
@@ -84,7 +119,7 @@ def _apply(dev, act):
             q("UPDATE winopen SET paused=NULL, until=NULL, saved=NULL, reason=NULL WHERE dev=?", (dev,))
         return
     import roomctl
-    BUS.rpc(dev, "Climate.Set", roomctl.filter_set(dev, {"id": 0, **act}))
+    BUS.rpc(dev, "Climate.Set", roomctl.filter_set(dev, {"id": 0, **act}, src="sched"))
 
 
 def run_schedules():
@@ -102,7 +137,9 @@ def run_schedules():
             continue
         q("UPDATE climate_sched SET last_run=? WHERE id=?", (key, s["id"]))
         try:
-            _apply(s["dev"], json.loads(s["action"] or "{}"))
+            act = _hold(s["dev"], json.loads(s["action"] or "{}"), s["id"])
+            if act:
+                _apply(s["dev"], act)
         except Exception as e:
             alert(s["dev"], "rule", f"Klima-Zeitplan {dev_name(s['dev'])} {s['time']}: {e}")
 
@@ -202,6 +239,7 @@ def loop():
     while True:
         try:
             record()
+            hold_step()
             run_schedules()
             n += 1
             if n % 360 == 0:

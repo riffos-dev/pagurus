@@ -855,6 +855,8 @@ async def _haus_heat(p, tid, a, v):
             await asyncio.to_thread(heizung.tab_act, ref, a, v)
         elif a == "target":
             await asyncio.to_thread(roomctl.zone_wish, ref, v)
+        elif a == "hold":                                 # Timer am Handwert: Stunden dazu, 0 = zurueck zum Zeitplan
+            await asyncio.to_thread(roomctl.hold_set, ref, v)
         else:
             raise HTTPException(400, "Unbekannte Aktion")
     except (ValueError, TypeError) as e:
@@ -1581,7 +1583,7 @@ def climate_zones(request: Request):
 async def climate_zone_save(name: str, request: Request):
     """Ebene: gemeinsamer Wunsch (user) bzw. Wall-Display-Regler (admin)."""
     d = await request.json()
-    need(request, "admin" if "wd" in d else "user")
+    need(request, "admin" if "wd" in d or "hold_h" in d else "user")
     try:
         z = await asyncio.to_thread(roomctl.zone_save, name, d)
     except (ValueError, TypeError) as e:
