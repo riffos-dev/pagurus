@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.154.0 (BETA)
+
+- Regeln: **Akkustand der Nuki als Auslöser.** Unter *Regeln → Messwert* steht das Schloss jetzt als Fühler „Akku“ zur Wahl.
+  Damit schaltet die Cloud z. B. eine Ladesteckdose bei 50 % ein und bei 95 % wieder aus.
+
 ## Pagurus Cloud 1.153.1 (BETA)
 
 - Telefon: **neues SIP-Konto ohne „Fehler 500“.** Beim Anlegen eines Kontos kam die Meldung, obwohl es gespeichert war. Der
