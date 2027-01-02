@@ -1,5 +1,19 @@
 # Änderungen
 
+## Pagurus Cloud 1.152.0 / RiffSDR 1.4.0 (TV) / RiffSDR fürs Handy 1.2.0 (BETA)
+
+- RiffSDR: **UKW über das ganze Band.** Die Empfänger übertragen immer nur einen Ausschnitt von meist 2 bis 10 MHz, bisher war am
+  Rand Schluss. Jetzt schaltet die Cloud beim Weiterdrehen auf den nächsten Ausschnitt desselben Empfängers, wenn dort niemand
+  sonst zuhört. Geht das nicht, sucht sie einen anderen Empfänger, auch hier im gewählten Land. Das gilt ebenso für 2 m, 70 cm usw.
+- **Stereo** auf UKW, wenn Empfänger und Sender es hergeben (OpenWebRX+ ab 1.2.129). Der Ton kommt dafür mit 128 statt 64 kbit/s.
+- **RDS:** Sendername und laufender Text (Titel, Interpret) stehen unter der Frequenz, am Handy auch auf dem Sperrbildschirm
+  und in Android Auto. Erkannte Sender werden im Spektrum beschriftet.
+- **DRM** (digitaler Rundfunk auf Kurzwelle) als neue Betriebsart an Empfängern, die es können. Was gerade in DRM sendet, steht mit
+  in der Senderliste (Sendeplan des DRM Reception Project, drmrx.org). Ohne lesbares Signal steht dort „noch kein Signal erkannt“.
+- „Automatisch“ fragt auf UKW, 2 m und 70 cm mehrere Empfänger gleichzeitig, was dort gerade läuft, und bevorzugt die, die viel
+  vom Band und Stereo können. Das spart beim Verbinden oft einige Sekunden.
+- Aufnahmen: Länge wird mitgeschrieben, auf UKW und DRM brauchen 90 Minuten rund 86 MB.
+
 ## Pagurus Cloud 1.151.0 / RiffSDR 1.3.0 (TV) / RiffSDR fürs Handy 1.1.0 (BETA)
 
 - RiffSDR: **Aufnehmen auf den Server.** Der neue Knopf ● am Fernseher und in der Handy-App (auch in Android Auto) speichert den

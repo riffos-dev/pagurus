@@ -34,7 +34,7 @@ import kotlin.math.roundToInt
  * Tonstrom laeuft weiter. Bei Pause wird der Platz am Empfaenger frei.
  */
 
-val MODE_NAMES = linkedMapOf("am" to "AM", "amn" to "AM schmal", "sam" to "AM synchron", "lsb" to "LSB", "usb" to "USB", "cw" to "CW", "nbfm" to "FM", "wfm" to "FM Rundfunk")
+val MODE_NAMES = linkedMapOf("am" to "AM", "amn" to "AM schmal", "sam" to "AM synchron", "lsb" to "LSB", "usb" to "USB", "cw" to "CW", "nbfm" to "FM", "wfm" to "FM Rundfunk", "drm" to "DRM digital")
 val STEPS = listOf(0.01, 0.1, 0.5, 1.0, 5.0, 9.0, 10.0, 12.5, 25.0, 100.0)
 const val HF_TOP = 32000.0
 const val WF_W = 1024
@@ -230,6 +230,32 @@ object Radio {
     var visible by mutableStateOf(false)
     /** Player neu laden, weil die Cloud einen neuen Strom aufgemacht hat; setzt der Dienst */
     var reload: (() -> Unit)? = null
+    /** die Cloud (ab 1.152.0) wechselt Ausschnitt oder Empfaenger selbst: nicht am Rand des Ausschnitts anhalten */
+    var free by mutableStateOf(false)
+        private set
+    /** Sendername und laufender Text aus RDS bzw. DRM */
+    var rdsName by mutableStateOf("")
+        private set
+    var rdsText by mutableStateOf("")
+        private set
+    var stereo by mutableStateOf(false)
+        private set
+    /** DRM: null = anderes Verfahren, sonst Rauschabstand in dB, NaN = noch kein Signal erkannt */
+    private var drm by mutableStateOf<Double?>(null)
+    /** zweite Zeile zum Sender: Titel, Stereo, DRM-Empfang; leer = nichts davon bekannt */
+    val rdsLine: String get() = when {
+        mode == "drm" -> listOf(drm?.takeIf { !it.isNaN() }?.let { "DRM · Rauschabstand ${it.roundToInt()} dB" } ?: "DRM · noch kein Signal erkannt", rdsText)
+        mode == "wfm" && state == "hoert" -> listOf(rdsText, if (stereo) "Stereo" else if (rdsText.isEmpty()) "" else "Mono")
+        else -> emptyList()
+    }.filter { it.isNotEmpty() }.joinToString(" · ")
+    private fun clearRds() { rdsName = ""; rdsText = ""; stereo = false; drm = null }
+    private fun takeRds(o: JSONObject) {
+        free = o.optBoolean("free")
+        if (abs(o.optDouble("f") - f) > 0.01 || o.optString("m") != mode) return               // noch der Sender davor
+        val r = o.optJSONObject("rds")
+        rdsName = r?.optString("ps") ?: ""; rdsText = r?.optString("rt") ?: ""; stereo = o.optBoolean("stereo")
+        drm = if (mode != "drm") null else if (r?.optBoolean("drm") == true) r.optDouble("snr") else Double.NaN
+    }
     private var jump = 0
     private var n = 0
     /** laufender Tonstrom; leer = der Player holt ihn sich gleich ueber open() */
@@ -246,7 +272,7 @@ object Radio {
     val viewLo get() = cf - span / 2
     val band: Band? get() = bands.firstOrNull { f in it.lo..it.hi }
     val station: Station? get() = stations.filter { it.name.isNotEmpty() && abs(it.f - f) <= if (mode.startsWith("am") || mode == "sam") 1.5 else 0.6 }.maxByOrNull { it.rank * 10 - abs(it.f - f) }
-    val title: String get() = station?.name ?: favs.firstOrNull { it.f == f && it.mode == mode }?.name ?: band?.name ?: freq(f)
+    val title: String get() = rdsName.ifEmpty { station?.name } ?: favs.firstOrNull { it.f == f && it.mode == mode }?.name ?: band?.name ?: freq(f)
     val status: String get() = when {
         problem != null -> problem!!
         !on -> "Angehalten, der Empfänger ist frei"
@@ -356,12 +382,16 @@ object Radio {
         val st = o.optString("state")
         if (st == "aus") { again++; delay(1500); return }                                // Cloud neu gestartet oder Platz verfallen
         val k = o.optInt("n"); n = if (k < n) 0 else k
+        val j = o.optInt("jump")
+        if (j > jump && o.optString("h").isEmpty() && host.isNotEmpty() && o.optString("wo", region) == region) {
+            jump = j; host = ""; rxRing = emptyList(); save()                                  // fester Empfaenger kann die Frequenz nicht: Cloud sucht selbst
+        }
         if (o.optString("h") != host || o.optString("wo", region) != region) return   // noch der Stand vor dem Umschalten
         state = st; err = o.optString("err"); note = o.optString("note")
         over = if (o.isNull("over")) null else o.optDouble("over")
         squelchOpen = o.optBoolean("sq_open", true)
         rssi = if (o.isNull("rssi")) null else o.optDouble("rssi")
-        takeRec(o.optJSONObject("rec"))
+        takeRec(o.optJSONObject("rec")); takeRds(o)
         hasWf = if (o.isNull("wf")) null else o.optBoolean("wf")
         val rx = o.optJSONObject("rx")
         if (rx != null) {
@@ -377,8 +407,10 @@ object Radio {
         val isOw = o.optBoolean("ow")
         val full = o.optDouble("span", span) * (1 shl o.optInt("z", zoom))
         if (rx != null && st == "hoert") {
+            val neu = isOw && ow && abs(o.optDouble("lo", 0.0) - lo) > 1                 // neuer Ausschnitt
             lo = o.optDouble("lo", 0.0); hi = o.optDouble("hi", HF_TOP); zoomMax = o.optInt("zmax", 12)
             if (isOw != ow) { ow = isOw; fullSpan = full; zoom = (if (ow) zoomOw else zoomKiwi).coerceIn(0, zoomMax); cf = f; clampView() }
+            else if (neu) { fullSpan = full; cf = f; clampView() }
             if (host.isNotEmpty() && host == rxId) remember(host, rxName)
         }
         if (o.optInt("jump") > jump) {                                                   // Frequenz gibt der Empfaenger vor
@@ -412,15 +444,18 @@ object Radio {
     // ======================= Bedienung =======================
     private fun save() = sp.edit().putFloat("f", f.toFloat()).putString("m", mode).putFloat("step", step.toFloat()).putInt("z", zoomKiwi).putInt("zo", zoomOw).putBoolean("sq", squelch).putString("h", host).putString("wo", region).putString("won", regionName).putInt("mw", mw).putInt("mwn", mwNow).apply()
 
-    private val ranged get() = ow && hi > 0                                              // 0 = Verbindung wird gerade aufgebaut
+    private val ranged get() = ow && hi > 0 && f in lo..hi                               // 0 = Verbindung wird gerade aufgebaut
+    /** einstellbarer Bereich: aeltere Clouds nur der Ausschnitt des Empfaengers */
+    private fun limit(x: Double) = if (ow && hi > 0 && !free) x.coerceIn(lo, hi) else x.coerceIn(5.0, if (f > HF_TOP) 2_400_000.0 else HF_TOP)
     private fun clampView() {
         val s = span; val base = if (ranged) lo else 0.0
-        if (ranged || f <= HF_TOP) cf = cf.coerceIn(base + s / 2, base + maxOf(s / 2, fullSpan - s / 2))
+        if (ranged || (!ow && f <= HF_TOP)) cf = cf.coerceIn(base + s / 2, base + maxOf(s / 2, fullSpan - s / 2))
     }
     fun set(nf: Double, nm: String = mode, nz: Int = zoom) {
         val x = Math.round(nf * 1000) / 1000.0
-        f = if (ranged) x.coerceIn(lo, hi) else x.coerceIn(5.0, if (f > HF_TOP) 2_400_000.0 else HF_TOP)
-        mode = nm
+        val was = f; val old = mode
+        f = limit(x); mode = nm
+        if (f != was || mode != old) clearRds()
         zoom = nz.coerceIn(0, zoomMax); fitMw()
         if (ow) zoomOw = zoom else zoomKiwi = zoom
         cf = f
@@ -430,10 +465,10 @@ object Radio {
     fun go(nf: Double, nm: String, from: List<Station> = emptyList()) {
         val m = nm.ifEmpty { modeAt(nf) }
         ring = from
-        if (if (ow) nf in lo..hi else nf <= HF_TOP) { set(nf, m); fitStep(); return }
+        if (if (ow) nf in lo..hi || (free && nf > HF_TOP && f > HF_TOP) else nf <= HF_TOP) { set(nf, m); fitStep(); return }
         host = ""
         connecting()
-        f = Math.round(nf * 1000) / 1000.0; mode = m; cf = f
+        f = Math.round(nf * 1000) / 1000.0; mode = m; cf = f; clearRds()
         fitStep(); save(); again++
     }
     fun go(s: Station, from: List<Station> = emptyList()) = go(s.f, s.mode.ifEmpty { if (s.mark) mode else modeFor(s) }, from)
@@ -469,8 +504,8 @@ object Radio {
     }
     /** Ziehen im Wasserfall: Mitte laeuft stufenlos mit, die Frequenz rastet auf das Raster */
     fun drag(center: Double) {
-        val c = if (ranged) center.coerceIn(lo, hi) else center.coerceIn(5.0, if (f > HF_TOP) 2_400_000.0 else HF_TOP)
-        f = Math.round(Math.rint(c / step) * step * 1000) / 1000.0; fitMw()
+        val c = limit(center); val was = f
+        f = Math.round(Math.rint(c / step) * step * 1000) / 1000.0; fitMw(); if (f != was) clearRds()
         cf = c; clampView()
     }
     /** Ende des Ziehens: sitzt fast auf einer Station, dann genau darauf */
@@ -491,7 +526,7 @@ object Radio {
         else -> "am"
     }
     /** Bei Direkteingabe passende Betriebsart: im Amateurband SSB, sonst bleibt AM bzw. die gewaehlte */
-    private fun modeAt(x: Double) = bands.firstOrNull { x in it.lo..it.hi }?.mode ?: if (x > HF_TOP) "nbfm" else if (f > HF_TOP) "am" else mode
+    private fun modeAt(x: Double) = bands.firstOrNull { x in it.lo..it.hi }?.mode ?: if (x > HF_TOP) "nbfm" else if (f > HF_TOP || mode == "drm") "am" else mode
 
     // ---------- Empfaenger ----------
     private var rxRing: List<JSONObject> = emptyList()

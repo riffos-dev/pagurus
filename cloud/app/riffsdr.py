@@ -11,9 +11,11 @@ und reicht Wasserfall und S-Meter weiter. Die App spielt nur /riffsdr/<Schluesse
 - Dazu das Verzeichnis https://www.receiverbook.de (taeglich): OpenWebRX-Empfaenger und KiwiSDR, die bei linkfanel
   fehlen. Was sie empfangen, sagen sie selbst (/status.json bzw. /status), hoechstens woechentlich gefragt.
 - OpenWebRX empfaengt immer nur einen Ausschnitt („Profil“), und den hoeren alle dort gemeinsam. Umgestellt wird er
-  deshalb nur, wenn sonst niemand zuhoert.
+  deshalb nur, wenn sonst niemand zuhoert. Reicht der Ausschnitt nicht, geht es beim naechsten Empfaenger weiter.
+- UKW-Rundfunk: Stereo („bcfm“) und RDS, DRM wo der Empfaenger es kann (sagt er in seiner Liste „modes“).
 - Protokoll wie kiwiclient (github.com/jks-prv/kiwiclient): je Hoerer zwei WebSockets /<ts>/SND und /<ts>/W/F.
-- Stationsnamen: EiBi-Sendeplan (eibispace.de, frei verwendbar), taeglich geprueft.
+- Stationsnamen: EiBi-Sendeplan (eibispace.de, frei verwendbar) und fuer DRM der Plan des DRM Reception Project
+  (drmrx.org), taeglich geprueft.
 - Aufnahme: derselbe Ton als MP3 in data/riffsdr/aufnahmen/, hoechstens REC_MAX Sekunden, auch wenn die App zu ist.
 - Ein Platz beim Empfaenger ist belegt, solange jemand hoert – ohne Hoerer wird nach IDLE Sekunden getrennt.
 Daten in data/riffsdr/ (Favoriten, zwischengespeicherte Listen).
@@ -58,12 +60,15 @@ DIR = DATA / "riffsdr"
 UA = "RiffOS-Cloud/1.0 (RiffSDR)"
 LIST_URL = "http://rx.linkfanel.net/kiwisdr_com.js"
 BOOK_URL = "https://www.receiverbook.de/map"
+DRM_URL = "https://www.drmrx.org/schedules/drmschedulessw.php"      # DRM Reception Project, fuer Programme wie dieses gedacht
 EIBI_URL = "http://www.eibispace.de/dx/sked-%s.csv"
 PROXY = None                                   # Empfaenger immer direkt ansprechen
 
 IDLE = 20                                      # s ohne Hoerer -> Empfaenger freigeben
 MAX_RX = 6                                     # hoechstens so viele Empfaenger gleichzeitig
-OUT_RATE, OUT_KBPS = 24000, 64
+OUT_RATE, OUT_KBPS, OUT_KBPS_HI = 32000, 64, 128     # immer Stereo-Strom; 128 fuer UKW-Rundfunk und DRM
+HIFI = ("wfm", "drm")
+UKW = (87500.0, 108000.0)
 REC_MAX = 90 * 60                               # s, dann endet eine Aufnahme von selbst
 REC_FREE = 1 << 30                              # so viel Platz (Byte) muss auf dem Server frei bleiben
 WF_BINS, WF_MAXZOOM = 1024, 14
@@ -71,11 +76,13 @@ FMAX = 32000.0                                 # Kurzwelle (KiwiSDR), darueber n
 FTOP = 2400000.0
 # Betriebsart -> (untere, obere Filtergrenze Hz, Versatz der Traegerfrequenz kHz)
 MODES = {"am": (-4900, 4900, 0), "amn": (-2500, 2500, 0), "sam": (-4900, 4900, 0), "lsb": (-2700, -300, 0),
-         "usb": (300, 2700, 0), "cw": (300, 700, -0.5), "nbfm": (-6000, 6000, 0), "wfm": (-75000, 75000, 0)}
+         "usb": (300, 2700, 0), "cw": (300, 700, -0.5), "nbfm": (-6000, 6000, 0), "wfm": (-75000, 75000, 0),
+         "drm": (-5000, 5000, 0)}
 # dasselbe fuer OpenWebRX: Name dort, Filtergrenzen, Versatz kHz
 OW_MODES = {"am": ("am", -4000, 4000, 0), "amn": ("am", -2500, 2500, 0), "sam": ("sam", -4000, 4000, 0),
             "lsb": ("lsb", -3000, -300, 0), "usb": ("usb", 300, 3000, 0), "cw": ("cw", 700, 900, -0.8),
-            "nbfm": ("nfm", -4000, 4000, 0), "wfm": ("wfm", -75000, 75000, 0)}
+            "nbfm": ("nfm", -4000, 4000, 0), "wfm": ("wfm", -75000, 75000, 0),
+            "drm": ("drm", -5000, 5000, 0)}
 BANDS = [                                      # Name, von, bis (kHz), Startfrequenz, Betriebsart, Raster
     ["Langwelle", 148, 284, 198, "am", 9], ["Mittelwelle", 526, 1710, 1008, "am", 9],
     ["80 m Amateurfunk", 3500, 3800, 3700, "lsb", 0.5], ["75 m Rundfunk", 3900, 4000, 3955, "am", 5],
@@ -99,6 +106,10 @@ _dlock, _mlock, _elock = threading.Lock(), threading.Lock(), threading.Lock()   
 
 class Refused(Exception):
     """Empfaenger nimmt uns gerade nicht (voll, Passwort, Zeitlimit …)."""
+
+
+class Busy(Refused):
+    """Ausschnitt dort gerade von anderen belegt (steht in _now), der Empfaenger selbst ist in Ordnung."""
 
 
 # ======================= IMA-ADPCM =======================
@@ -175,9 +186,46 @@ class SyncAdpcm(Adpcm):
         return out
 
 
+class SyncStereo:
+    """Stereo-Ton von OpenWebRX+: nach je 1001 Bytepaaren (links, rechts) steht „SYNC“ mit dem Stand beider Decoder."""
+
+    def __init__(self):
+        self.a, self.b, self.buf, self.left = Adpcm(), Adpcm(), b"", 0
+
+    def decode(self, data):
+        self.buf += data
+        out = array.array("h")
+        while len(self.buf) > 1:
+            if self.left <= 0:
+                k = self.buf.find(b"SYNC")
+                if k < 0:
+                    self.buf = self.buf[-3:]
+                    break
+                if len(self.buf) < k + 12:
+                    self.buf = self.buf[k:]
+                    break
+                i, self.a.p, j, self.b.p = struct.unpack("<4h", self.buf[k + 4:k + 12])
+                self.a.i, self.b.i = (max(0, min(len(_STEP) - 1, x)) for x in (i, j))
+                self.buf, self.left = self.buf[k + 12:], 2002
+            n = min(self.left, len(self.buf)) & ~1
+            if not n:
+                break
+            part, self.buf = self.buf[:n], self.buf[n:]
+            self.left -= n
+            both = array.array("h", bytes(n * 4))
+            both[0::2], both[1::2] = self.a.decode(part[0::2]), self.b.decode(part[1::2])
+            out.extend(both)
+        return out
+
+
 # ======================= Empfaenger-Verzeichnis =======================
 _dir = {"at": 0.0, "try": 0.0, "list": [], "force": 0.0}
 _bad = {}                                      # Adresse -> gesperrt bis
+_now = {}                                      # OpenWebRX-Adresse -> (Zeit, von, bis, Hoerer): zuletzt gesehener Ausschnitt
+_caps = {}                                     # OpenWebRX-Adresse -> Betriebsarten dort (drm, bcfm = UKW-Stereo …)
+_locked = {}                                   # OpenWebRX-Adresse -> seit wann bekannt: Betreiber laesst kein Umstellen zu
+_rds = {}                                      # OpenWebRX-Adresse -> kam dort bei gutem Empfang RDS? (10 / -10 Punkte)
+_ps = {}                                       # Adresse -> {Frequenz: Sendername aus RDS}
 
 
 def _get(url, timeout=20):
@@ -463,6 +511,8 @@ def _merge():
                             "snr": None, "off": 0.0, "lo": min(x[1] for x in i["bands"]), "hi": max(x[2] for x in i["bands"]),
                             "bands": i["bands"], "ant": "OpenWebRX", "pos": b["pos"],
                             "km": int(_dist(here, b["pos"])) if b["pos"] else 99999})
+                b = max((x[2] - x[1] for x in i["bands"] if x[2] > UKW[0] and x[1] < UKW[1]), default=0)
+                out[-1]["ukw"] = round(ukw_range(out[-1]) * (0.4 + 0.6 * min(1, b / 10000)), 2)      # breite Ausschnitte: seltener umstellen
             except (ValueError, TypeError, KeyError):
                 continue
         _dir["list"] = out
@@ -509,6 +559,59 @@ def band_of(r, f):
     return min(hit, key=lambda b: abs((b[1] + b[2]) / 2 - f), default=None)
 
 
+def ukw_range(r, f=None):
+    """Zusammenhaengender UKW-Bereich um f ueber alle Ausschnitte (von, bis) – ohne f: wie viel vom Band insgesamt (0–1)"""
+    lst, out = sorted([max(b[1], UKW[0]), min(b[2], UKW[1])] for b in r.get("bands") or [] if b[2] > UKW[0] and b[1] < UKW[1]), []
+    for a, e in lst:
+        if out and a <= out[-1][1] + 100:
+            out[-1][1] = max(out[-1][1], e)
+        else:
+            out.append([a, e])
+    if f is None:
+        return sum(e - a for a, e in out) / (UKW[1] - UKW[0])
+    return next(((a, e) for a, e in out if a <= f <= e), None)
+
+
+def elsewhere(r, f):
+    """Dort laeuft ein Ausschnitt ohne f, den andere hoeren (vor kurzem gesehen) oder der fest eingestellt ist?"""
+    now, (t, lo, hi, n) = time.time(), _now.get(r["u"], (0, 0, 0, 0))
+    fest = now - _locked.get(r["u"], 0) < 86400
+    return bool(t) and (fest or (now - t < 180 and n > 1)) and not lo <= f <= hi
+
+
+def on_air(r, f):
+    """f liegt in dem Ausschnitt, den der Empfaenger vor kurzem eingestellt hatte: kein Umstellen noetig"""
+    t, lo, hi, _ = _now.get(r["u"], (0, 0, 0, 0))
+    return time.time() - t < 180 and lo <= f <= hi
+
+
+def probe(r):
+    """OpenWebRX kurz fragen, welcher Ausschnitt gerade laeuft und wie viele hoeren (wir selbst zaehlen mit) -> _now"""
+    try:
+        with ws_connect(f"{'wss' if r['tls'] else 'ws'}://{r['host']}:{r['port']}{r['path']}ws/", open_timeout=4, close_timeout=1, ping_interval=None,
+                        compression=None, max_size=1 << 22, user_agent_header=UA, proxy=PROXY) as ws:
+            ws.send("SERVER DE CLIENT client=riffsdr type=receiver")
+            cfg, n, end = {}, None, time.time() + 4
+            while time.time() < end:
+                b = ws.recv(timeout=3)
+                j = json.loads(b) if isinstance(b, str) and b.startswith("{") else {}
+                if j.get("type") == "backoff":
+                    break
+                if j.get("type") == "modes":
+                    _caps[r["u"]] = {str(x.get("modulation")) for x in j.get("value") or [] if isinstance(x, dict)}
+                elif j.get("type") == "clients":
+                    n = int(_num(j.get("value")))
+                elif j.get("type") == "config" and isinstance(j.get("value"), dict):
+                    cfg.update(j["value"])
+                if n is not None and cfg.get("center_freq") and cfg.get("samp_rate"):
+                    c, w = cfg["center_freq"] / 1000, cfg["samp_rate"] / 2000
+                    _now[r["u"]] = (time.time(), c - w, c + w, n)
+                    return
+    except Exception:
+        pass
+    _bad[r["u"]] = time.time() + 600
+
+
 def usable(r, f):
     return r["api"] > 0 and r["lo"] <= f <= r["hi"] and r["users"] < r["max"] and (not r["ow"] or band_of(r, f) is not None)
 
@@ -540,17 +643,21 @@ def mw_raster(r):
     return 10 if c in ("NA", "SA") or k == "US" else 9
 
 
-def candidates(f, wo=""):
+def candidates(f, wo="", drm=False):
     """Beste Empfaenger fuer „Automatisch“: guter Rauschabstand, nicht zu weit weg, Platz frei. Auf Kurzwelle nur
     KiwiSDR (immer frei abstimmbar), darueber OpenWebRX.
     Mit wo nur aus diesem Land oder Kontinent, gleich wie weit: lieber einen OpenWebRX oder einen, der gerade nicht
     wollte, als einen anderswo."""
-    now = time.time()
+    now, ow = time.time(), drm or f > FMAX              # DRM gibt es nur an OpenWebRX
+    lst = [r for r in receivers() if usable(r, f) and not (r["ow"] and elsewhere(r, f)) and not (drm and (not r["ow"] or "drm" not in _caps.get(r["u"], ("drm",))))]
+
+    def rate(r, far):                                   # UKW: lieber einen, der viel vom Band kann (weniger Wechsel)
+        return score(r, far) + (15 if r["ow"] and on_air(r, f) else 0) + (30 * r.get("ukw", 0) + 10 * ("bcfm" in _caps.get(r["u"], ())) + _rds.get(r["u"], 0) if UKW[0] <= f <= UKW[1] else 0)
     if wo:
-        lst = [r for r in receivers() if usable(r, f) and in_region(r, wo)]
-        return sorted(lst, key=lambda r: (max(0, _bad.get(r["u"], 0) - now), r["ow"] != (f > FMAX), -score(r, True)))
-    lst = [r for r in receivers() if usable(r, f) and r["ow"] == (f > FMAX) and r["km"] < 2500 and _bad.get(r["u"], 0) < now]
-    return sorted(lst, key=score, reverse=True)
+        lst = [r for r in lst if in_region(r, wo)]
+        return sorted(lst, key=lambda r: (max(0, _bad.get(r["u"], 0) - now), r["ow"] != ow, -rate(r, True)))
+    lst = [r for r in lst if r["ow"] == ow and r["km"] < 2500 and _bad.get(r["u"], 0) < now]
+    return sorted(lst, key=lambda r: rate(r, False), reverse=True)
 
 
 # ======================= Stationsnamen (EiBi) =======================
@@ -644,6 +751,37 @@ def eibi():
         return _eibi
 
 
+_drm = {"at": 0.0, "rows": []}
+_DLANG = {"English": "Englisch", "German": "Deutsch", "French": "Französisch", "Spanish": "Spanisch", "Russian": "Russisch", "Chinese": "Chinesisch",
+          "Italian": "Italienisch", "Romanian": "Rumänisch", "Korean": "Koreanisch", "Arabic": "Arabisch", "Dutch": "Niederländisch", "Various": "verschiedene"}
+
+
+def parse_drm(b):
+    """Sendeplan im Format von Dream (DRMSchedule.ini) -> [(kHz, von, bis, Tage ab Sonntag „1111111“, Name, Sprache, Land, Rang)]"""
+    out = []
+    for c in re.split(r"\r?\n\s*\n", b.decode("utf-8", "replace")):
+        d = dict(z.split("=", 1) for z in c.splitlines() if "=" in z)
+        m = re.fullmatch(r"(\d{4})-(\d{4})", d.get("StartStopTimeUTC", "").strip())
+        f = _num(d.get("Frequency"))
+        if m and 100 < f <= FMAX:
+            z = d.get("Target", "").lower()
+            out.append((f, int(m[1]), int(m[2]), d.get("Days[SMTWTFS]", "1111111").strip(), _plain(d.get("Programme"), 40),
+                        _plain(d.get("Language"), 20), _plain(d.get("Country"), 20), 3 if "europe" in z else 2 if "various" in z else 0))
+    return out
+
+
+def drm_rows():
+    with _elock:
+        now = time.time()
+        if now - _drm["at"] > 86400:
+            _drm["at"] = now - 85800                             # bei Fehler in 10 min wieder
+            try:
+                _drm.update(rows=parse_drm(_cached("drm.ini", DRM_URL, 86400)), at=now)
+            except Exception:
+                pass
+        return _drm["rows"]
+
+
 def _rank(r):
     if r[4] in ("D", "AUT", "SUI"):
         return 4
@@ -675,11 +813,18 @@ def stations(lo, hi, t=None):
         k = _rank(r)
         if r[0] not in best or k > best[r[0]][0]:
             best[r[0]] = (k, r)
-    out = []
+    drm = {}
+    for f, a, b, days, n, lang, c, k in drm_rows():
+        d = t.date() - dt.timedelta(days=1 if b < a and hm < b else 0)
+        on = a <= hm < b if a < b else hm >= a or hm < b
+        if lo <= f <= hi and on and days[d.isoweekday() % 7:][:1] == "1" and (f not in best or k >= best[f][0]):
+            drm[f] = {"f": f, "n": n, "l": " · ".join(x for x in (_DLANG.get(lang, lang), "DRM") if x), "c": c, "k": k, "m": "drm"}
+            best.pop(f, None)
+    out = list(drm.values())
     for f, (k, r) in sorted(best.items()):
         lang = ", ".join(_LANG.get(x, x) for x in r[6].split(",") if x)
         out.append({"f": f, "n": r[5], "l": lang, "c": r[4], "k": k})
-    return out
+    return sorted(out, key=lambda x: x["f"])
 
 
 # ======================= Ton: Sprachdaten -> MP3 =======================
@@ -690,7 +835,8 @@ class Audio:
     def __init__(self):
         self.lock = threading.Lock()
         self.cond = threading.Condition(self.lock)
-        self.rate = 0
+        self.rate = self.kbps = 0
+        self.hifi = False                               # UKW-Rundfunk, DRM: mehr Bitrate
         self.enc = None
         self.ring = collections.deque(maxlen=60)        # (Nr., Daten)
         self.n = 0
@@ -698,13 +844,14 @@ class Audio:
         self.live = False                               # kommt gerade Ton vom Empfaenger?
 
     def _encoder(self, rate):
-        if rate != self.rate or not self.enc:
-            self.rate = rate
+        kbps = OUT_KBPS_HI if self.hifi else OUT_KBPS
+        if (rate, kbps) != (self.rate, self.kbps) or not self.enc:
+            self.rate, self.kbps = rate, kbps
             e = lameenc.Encoder()
-            e.set_bit_rate(OUT_KBPS)
+            e.set_bit_rate(kbps)
             e.set_in_sample_rate(rate)
             e.set_out_sample_rate(OUT_RATE)
-            e.set_channels(1)
+            e.set_channels(2)
             e.set_quality(5)
             try:
                 e.silence()
@@ -712,7 +859,13 @@ class Audio:
                 pass
             self.enc = e
 
-    def feed(self, pcm, rate, silence=False):
+    def feed(self, pcm, rate, silence=False, stereo=False):
+        """pcm: 16 Bit, mono oder (stereo) links und rechts abwechselnd"""
+        if not stereo:
+            m = array.array("h", pcm)
+            both = array.array("h", bytes(4 * len(m)))
+            both[0::2] = both[1::2] = m
+            pcm = both.tobytes()
         with self.cond:
             self._encoder(rate)
             b = bytes(self.enc.encode(pcm))
@@ -752,7 +905,7 @@ class Recording:
     def __init__(self, x, name=""):
         d = rec_dir()
         d.mkdir(parents=True, exist_ok=True)
-        if shutil.disk_usage(d).free < REC_FREE + REC_MAX * OUT_KBPS * 125:
+        if shutil.disk_usage(d).free < REC_FREE + REC_MAX * OUT_KBPS_HI * 125:
             raise ValueError("Auf dem Server ist zu wenig Platz für eine Aufnahme")
         self.x, self.at, self.t0, self.end = x, time.time(), time.monotonic(), threading.Event()
         name = " ".join(str(name or "").split())[:60]
@@ -767,11 +920,14 @@ class Recording:
             self.out = open(d / self.file, "xb")
             _rec[self.file] = self
         self.info = {"n": name, "f": x.f, "m": x.m, "rx": (x.rx or {}).get("n", ""), "at": int(self.at)}
+        self._note()
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _note(self):
         try:
-            (d / self.file).with_suffix(".json").write_text(json.dumps(self.info, ensure_ascii=False), "utf-8")
+            (rec_dir() / self.file).with_suffix(".json").write_text(json.dumps(self.info, ensure_ascii=False), "utf-8")
         except OSError:
             pass
-        threading.Thread(target=self._run, daemon=True).start()
 
     def sec(self):
         return int(time.monotonic() - self.t0)
@@ -791,6 +947,8 @@ class Recording:
         except OSError:                                         # Platte voll o. ae.: was da ist, bleibt
             pass
         finally:
+            self.info["sec"] = self.sec()
+            self._note()
             with _lock:
                 _rec.pop(self.file, None)
                 if x.rec is self:
@@ -813,7 +971,7 @@ def rec_list():
             r = _rec.get(p.name)
             out.append({"file": p.name, "n": str(i.get("n") or ""), "f": _num(i.get("f")), "m": str(i.get("m") or ""),
                         "rx": str(i.get("rx") or ""), "at": int(_num(i.get("at")) or p.stat().st_mtime), "size": size,
-                        "sec": r.sec() if r else size // (OUT_KBPS * 125), "run": bool(r)})
+                        "sec": r.sec() if r else int(_num(i.get("sec"))) or size // (OUT_KBPS * 125), "run": bool(r)})
         except OSError:                                         # gerade geloescht
             continue
     return sorted(out, key=lambda e: (e["at"], e["file"]), reverse=True)
@@ -850,6 +1008,8 @@ class Rx:
         self.note = ""
         self.sq, self.sq_open, self.over = True, True, None   # Rauschsperre (FM bei OpenWebRX), Pegel ueber Rauschen in dB
         self.sig = 0.0
+        self.rds, self.rds_t, self.ps_t = {}, 0.0, 0.0  # Sendername, Text (RDS bzw. DRM); gilt erst ab rds_t
+        self.stereo = False                             # kommen links und rechts verschieden an?
         self.marks = []                                 # Lesezeichen des Empfaengers: Stationsnamen
         self.listeners = 0
         self.rec = None                                 # laufende Aufnahme: haelt den Empfang auch ohne Hoerer
@@ -869,16 +1029,16 @@ class Rx:
         if sq is not None:
             self.sq = sq
         r = self.rx
-        if r and r["ow"] and not switch and self.state == "hoert" and not r["lo"] <= f <= r["hi"] and self.h and not band_of(r, f):
-            self.jump += 1                              # kann dieser Empfaenger nicht: App auf den alten Stand zuruecksetzen
-            self.note = "Frequenz hier nicht empfangbar"
-            self.want = time.time()
-            return
         self.f, self.m = f, m
         if retune or switch:
             self.note = ""
+            self.rds, self.rds_t, self.ps_t, self.stereo = {}, time.time() + 0.7, 0.0, False
         if h is not None:
             self.h = h
+        if r and not switch and ((r["ow"] and not r["lo"] <= f <= r["hi"] and not band_of(r, f)) or (m == "drm" and not r["ow"])):
+            switch = True                               # kann dieser Empfaenger nicht: die Automatik sucht einen anderen
+            if self.h:
+                self._auto("Anderer Empfänger, der vorige kann das nicht")
         view = (self.z, self.cf)
         if z is not None:
             self.z = z
@@ -889,8 +1049,8 @@ class Rx:
             for fn in (self._run, self._ticker):
                 threading.Thread(target=fn, daemon=True).start()
             return
-        if self.rx and not self.rx["lo"] <= f <= self.rx["hi"]:
-            switch = True
+        if r and not r["ow"] and not r["lo"] <= f <= r["hi"]:
+            switch = True                               # OpenWebRX wechselt seinen Ausschnitt ohne neue Verbindung
         if switch or self.state == "fehler":
             self.kick.set()
             self._drop()
@@ -899,6 +1059,11 @@ class Rx:
                 self._cmd(self.snd, self._ow_mod() if r and r["ow"] else self._mod())
             if view != (self.z, self.cf):
                 self._cmd(self.wfs, self._zoom())
+
+    def _auto(self, note):
+        """Vom fest gewaehlten Empfaenger auf Automatik umstellen; die App uebernimmt h mit dem naechsten „jump“."""
+        self.h, self.note = "", note
+        self.jump += 1
 
     def next(self):
         """Anderen Empfaenger nehmen (Automatik): den jetzigen eine Weile auslassen."""
@@ -921,6 +1086,7 @@ class Rx:
                 "span": FMAX_SPAN(r) / 2 ** self.z, "rssi": self.rssi, "wf": self.wf_ok,
                 "rec": {"sec": rec.sec(), "max": REC_MAX, "file": rec.file} if (rec := self.rec) else None,
                 "jump": self.jump, "note": self.note, "over": self.over, "sq": self.sq, "sq_open": self.sq_open,
+                "rds": self.rds, "stereo": self.stereo, "free": True,
                 "ow": bool(r.get("ow")), "lo": r["lo"] if r.get("ow") else 0, "hi": r["hi"] if r else 0, "zmax": r.get("zmax", 12),
                 "rx": {"u": r["u"], "n": r["n"], "loc": r["loc"], "km": r["km"], "ant": r["ant"],
                        "land": _wo(r)[0], "land_n": _wo(r)[1], "mw": mw_raster(r)} if r else None}
@@ -968,29 +1134,33 @@ class Rx:
         while not self.closed:
             self.kick.clear()
             self.rssi, self.wf_ok, self.over, self.sq_open, self.marks = None, None, None, True, []
+            self.rds, self.stereo = {}, False
             self.state = "verbinde"
             try:
                 if self.h:
                     r = next((x for x in receivers() if x["u"] == self.h), None)
                     if not r:
                         raise Refused("Der Empfänger steht nicht mehr im Verzeichnis")
+                    if not r["ow"] and self.m == "drm":
+                        self._auto("DRM geht nur an anderen Empfängern")
+                        continue
                     if not r["ow"] and not r["lo"] <= self.f <= r["hi"]:
                         raise Refused("Frequenz außerhalb des Bereichs dieses Empfängers")
                 else:
-                    r = next(iter(candidates(self.f, self.wo)), None)
+                    r = self._best()
                     if not r:
-                        raise Refused("Kein freier Empfänger für diese Frequenz" + (f" in {region_name(self.wo)}" if self.wo else ""))
+                        raise Refused(("Kein freier DRM-Empfänger" if self.m == "drm" else "Kein freier Empfänger") + " für diese Frequenz" + (f" in {region_name(self.wo)}" if self.wo else ""))
             except Exception as e:
                 self.rx = None
                 self._failed(str(e))
                 fails = 0
                 continue
             self.rx = r = dict(r)
-            t0, why = time.time(), ""
+            t0, why, busy = time.time(), "", False
             try:
                 (self._listen_ow if r["ow"] else self._listen)(r)
             except Refused as e:
-                why = str(e)
+                why, busy = str(e), isinstance(e, Busy)
             except Exception as e:
                 why = "Verbindung verloren" if self.state == "hoert" else f"nicht erreichbar ({type(e).__name__})"
             finally:
@@ -1001,13 +1171,30 @@ class Rx:
                 continue
             self.err = f"{r['n'][:40]}: {why}"
             fails = 0 if time.time() - t0 > 60 else fails + 1
-            if not self.h:
+            if not self.h and not busy:
                 _bad[r["u"]] = time.time() + 900
             if fails >= (2 if self.h else 12 if r["ow"] else 6):
                 fails = 0
                 self._failed(self.err)
             else:
                 self.kick.wait(1.5 if self.h else 0.3)
+
+    def _best(self):
+        """Bester freier Empfaenger. Bei OpenWebRX erst bei den ersten vier gleichzeitig nachsehen, was dort gerade laeuft:
+        sonst kostet jeder, an dem andere etwas anderes hoeren, ein paar Sekunden."""
+        def look():
+            return candidates(self.f, self.wo, self.m == "drm")
+        lst = look()
+        ask = [r for r in lst[:4] if r["ow"] and time.time() - _now.get(r["u"], (0,))[0] > 180]
+        if ask:
+            ths = [threading.Thread(target=probe, args=(r,), daemon=True) for r in ask]
+            for t in ths:
+                t.start()
+            end = time.time() + 3.5
+            while any(t.is_alive() for t in ths) and time.time() < end and not self.kick.is_set() and not self.closed:
+                time.sleep(0.05)
+            lst = look()
+        return next(iter(lst), None)
 
     def _failed(self, msg):
         """Aufgeben, bis neu eingestellt wird."""
@@ -1124,8 +1311,11 @@ class Rx:
     def _ow_mod(self):
         m, lo, hi, d = OW_MODES[self.m]
         c = self.rx.get("center", self.f)
+        cut = {"low_cut": lo, "high_cut": hi}
+        if m == "wfm" and "bcfm" in self.rx.get("modes", ()):
+            m, cut = "bcfm", {}                                 # Stereo, ab OpenWebRX+ 1.2.129
         return json.dumps({"type": "dspcontrol", "params": {
-            "low_cut": lo, "high_cut": hi, "offset_freq": int(round((self.f + d - c) * 1000)), "mod": m,
+            **cut, "offset_freq": int(round((self.f + d - c) * 1000)), "mod": m,
             "dmr_filter": 3, "audio_service_id": 0, "squelch_level": -150, "secondary_mod": False}})
 
     def _ow_start(self, cfg, r):
@@ -1133,28 +1323,40 @@ class Rx:
         f = _num(cfg.get("start_freq")) / 1000
         if not r["lo"] <= f <= r["hi"]:
             f = f * 1000 if r["lo"] <= f * 1000 <= r["hi"] else r["center"]       # manche tragen kHz statt Hz ein
-        m = {"nfm": "nbfm", "wfm": "wfm", "am": "am", "sam": "sam", "lsb": "lsb", "usb": "usb", "cw": "cw"}.get(
-            cfg.get("start_mod"), "nbfm" if f > FMAX else "am")
+        m = {"nfm": "nbfm", "wfm": "wfm", "bcfm": "wfm", "am": "am", "sam": "sam", "lsb": "lsb", "usb": "usb", "cw": "cw"}.get(
+            cfg.get("start_mod"), "wfm" if UKW[0] <= f <= UKW[1] else "nbfm" if f > FMAX else "am")
         return round(f, 3), m
 
     def _listen_ow(self, r):
-        """Ein WebSocket fuer alles: JSON-Nachrichten, 1 = Spektrum, 2 = Ton 12 kHz, 4 = Ton 48 kHz (UKW-Rundfunk)."""
+        """Ein WebSocket fuer alles: JSON-Nachrichten, 1 = Spektrum, 2 = Ton 12 kHz, 4 = Ton 48 kHz (UKW-Rundfunk),
+        6 = dasselbe in Stereo."""
         uri = f"{'wss' if r['tls'] else 'ws'}://{r['host']}:{r['port']}{r['path']}ws/"
         ws = self.snd = self._connect(uri, 1 << 22)
         ws.send("SERVER DE CLIENT client=riffsdr type=receiver")
         ws.send(json.dumps({"type": "connectionproperties", "params": {"output_rate": 12000, "hd_output_rate": 48000}}))
         wish, cfg, prof, clients = self.f, {}, {}, None
-        dec = {2: SyncAdpcm(), 4: SyncAdpcm()}
+        dec = {2: SyncAdpcm(), 4: SyncAdpcm(), 6: SyncStereo()}
         t0, t_wf, t_snd, t_open, asked, ready = time.time(), 0.0, time.time(), 0.0, set(), False
         moved = 0.0                                             # Zeitpunkt der letzten Umstellung durch uns
+        st = 0.0                                                # Anteil links-rechts, geglaettet
+        again = []                                              # Zeitpunkte, zu denen die Einstellung nochmals gesendet wird
+        been = False                                            # haben wir hier schon gehoert?
         while not self.closed and not self.kick.is_set():
             try:
-                b = ws.recv(timeout=5)
+                b = ws.recv(timeout=10 if moved and not ready else 5)    # Anlaufen nach dem Umstellen dauert bei manchen
             except TimeoutError:
                 raise Refused("antwortet nicht")
             except ConnectionClosed:
                 raise Refused("hat die Verbindung beendet")
             now = time.time()
+            if ready and not r["lo"] <= self.f <= r["hi"]:      # ueber den Rand gedreht: anderer Ausschnitt noetig
+                ready, t0, t_snd, asked, self.state = False, now, now, set(), "verbinde"
+                wish = self.f
+                self.rows.clear()
+            if self.m == "drm" and "modes" in r and "drm" not in r["modes"]:
+                if self.h:
+                    self._auto("DRM geht nur an anderen Empfängern")
+                raise Refused("kann kein DRM")
             if isinstance(b, str):
                 if not b.startswith("{"):
                     continue
@@ -1166,13 +1368,19 @@ class Rx:
                     raise Refused("Empfangsteil dort gestört")
                 if t == "clients":
                     clients = int(_num(v))
+                elif t == "modes":
+                    _caps[r["u"]] = r["modes"] = {str(x.get("modulation")) for x in v or [] if isinstance(x, dict)}
+                elif t == "log_message" and "locked" in str(v).lower():
+                    _locked[r["u"]], moved = now, 0.0
+                elif t == "metadata" and isinstance(v, dict):
+                    self._meta(v, r, now)
                 elif t == "profiles":
                     prof = {str(p.get("name")): str(p.get("id")) for p in v or []}
                 elif t in ("bookmarks", "dial_frequencies") and isinstance(v, list):
                     k = "b" if t == "bookmarks" else "d"
                     self.marks = [x for x in self.marks if x["src"] != k] + [
                         {"src": k, "f": round(_num(x.get("frequency")) / 1000, 3), "n": str(x.get("name") or x.get("mode") or "")[:40],
-                         "m": {"nfm": "nbfm", "wfm": "wfm", "am": "am", "usb": "usb", "lsb": "lsb", "cw": "cw"}.get(x.get("modulation"), "")}
+                         "m": {"nfm": "nbfm", "wfm": "wfm", "bcfm": "wfm", "drm": "drm", "am": "am", "usb": "usb", "lsb": "lsb", "cw": "cw"}.get(x.get("modulation"), "")}
                         for x in v[:300] if k == "b" and isinstance(x, dict)]
                 elif t == "config" and isinstance(v, dict):
                     cfg.update(v)
@@ -1185,6 +1393,10 @@ class Rx:
                             ready, t0 = False, now              # jemand hat dort den Ausschnitt gewechselt
                             self.note = "Bereich wurde dort gewechselt"
                             self.rows.clear()
+                        if moved > now:
+                            moved = now + 0.3                   # Umstellung ist angekommen
+                if r.get("center") and clients is not None and t in ("clients", "config"):
+                    _now[r["u"]] = (now, r["lo"], r["hi"], clients)
                 if not ready and r.get("center") and prof and clients is not None and now > moved:
                     if not r["lo"] <= wish <= r["hi"]:
                         p = next((prof[x[0]] for x in r["bands"] if x[1] <= wish <= x[2] and x[0] in prof and prof[x[0]] not in asked), None)
@@ -1200,19 +1412,23 @@ class Rx:
                                 ws.send(json.dumps({"type": "selectprofile", "params": {"profile": p}}))
                                 moved = now + 2.5
                                 continue
+                        if self.h and been:                     # hier gehoert und weitergedreht: woanders weiter
+                            self._auto("Anderer Empfänger, am vorigen hören andere mit" if clients > 1
+                                       else "Anderer Empfänger, der vorige kann das nicht")
                         if not self.h:
-                            raise Refused("dort läuft gerade ein anderer Frequenzbereich")
-                        self.note = ("Bereich belegt: andere hören mit" if clients > 1
+                            raise (Busy if clients > 1 else Refused)("dort läuft gerade ein anderer Frequenzbereich")
+                        self.note = ("Bereich ist dort fest eingestellt" if r["u"] in _locked else "Bereich belegt: andere hören mit" if clients > 1
                                      else "Gewünschter Bereich fehlt hier")
                         self.f, self.m = self._ow_start(cfg, r)
                         self.cf = self.f
                         self.jump += 1
-                    elif now - t0 < 30:
+                    elif now - t0 < 30 and not self.note.startswith("Anderer"):
                         self.note = ""
-                    ready, wish, t_snd = True, self.f, now
-                    dec = {2: SyncAdpcm(), 4: SyncAdpcm()}
+                    ready, been, wish, t_snd = True, True, self.f, now
+                    dec = {2: SyncAdpcm(), 4: SyncAdpcm(), 6: SyncStereo()}
                     ws.send(json.dumps({"type": "dspcontrol", "action": "start"}))
                     ws.send(self._ow_mod())
+                    again = [now + 1, now + 3]                  # der Wechsel dort kann die Betriebsart noch zuruecksetzen
             elif b and ready:
                 k, d = b[0], b[1:]
                 if k == 1 and now - t_wf > 0.07:
@@ -1223,6 +1439,8 @@ class Rx:
                         self.wn += 1
                         self.rows.append((self.wn, *row))
                     if self.over is not None:
+                        if self.m == "wfm" and not self.rds and self.over > 20 and min(now - self.rds_t, now - t0) > 20:
+                            _rds.setdefault(r["u"], -10)
                         if self.sig > 5:
                             t_open = now
                         self.sq_open = not (self.sq and self.m == "nbfm") or now - t_open < 1.2
@@ -1231,12 +1449,57 @@ class Rx:
                     if not len(pcm):
                         continue
                     t_snd = now
-                    self.audio.feed(pcm.tobytes() if self.sq_open else bytes(2 * len(pcm)), 48000 if k == 4 else 12000)
+                    self.audio.hifi = self.m in HIFI
+                    if k == 6:
+                        a, e = pcm[0::40], pcm[1::40]           # links und rechts verschieden = echtes Stereo
+                        mid, side = sum(abs(x + y) for x, y in zip(a, e)), sum(abs(x - y) for x, y in zip(a, e))
+                        st = 0.9 * st + 0.1 * (side / mid if mid else 0)
+                        self.stereo = (0.01 if self.stereo else 0.02) < st < 0.85     # darueber ist es nur Rauschen
+                    self.audio.feed(pcm.tobytes() if self.sq_open else bytes(2 * len(pcm)), 12000 if k == 2 else 48000, stereo=k == 6)
                     if self.state != "hoert":
                         self.state, self.err = "hoert", ""
+            if ready and again and now > again[0]:
+                again.pop(0)
+                ws.send(self._ow_mod())
+            if ready and self.m == "drm":                       # Ton kommt erst, wenn ein Signal entschluesselt ist
+                t_snd = now
+                if self.state != "hoert":
+                    self.state, self.err = "hoert", ""
             if now - t_snd > 12 and (ready or now - t0 > 12):
                 raise Refused("schickt keinen Ton")
             wish = self.f
+
+    def _meta(self, v, r, now):
+        """RDS (OpenWebRX „WFM“, OpenWebRX+ „RDS“) und DRM-Zustand -> self.rds {ps, rt, pi | drm, snr}"""
+        if now < self.rds_t:                                    # gehoert noch zur Frequenz davor
+            return
+        mode = v.get("mode")
+        if mode in ("RDS", "WFM") and self.m == "wfm":
+            _rds[r["u"]] = 10
+            old = self.rds if v.get("pi") in (None, self.rds.get("pi")) else {}
+            new = {"pi": v.get("pi") or old.get("pi") or ""}
+            ps = _plain(v.get("ps"), 12) or old.get("ps", "")
+            if not ps and _wo(r)[0] in ("US", "CA", "MX"):
+                ps = _plain(v.get("callsign"), 12)
+            plus = v.get("radiotext_plus") if isinstance(v.get("radiotext_plus"), dict) else {}
+            rt = _plain(v.get("radiotext"), 90) or old.get("rt", "")
+            tags = {x.get("content-type"): _plain(x.get("data"), 44) for x in plus.get("tags") or [] if isinstance(x, dict)}
+            if plus.get("item_running", True) and tags.get("item.artist") and tags.get("item.title"):
+                rt = f"{tags['item.artist']} – {tags['item.title']}"
+            if ps and ps == old.get("ps"):
+                if now - self.ps_t > 6:                         # steht fest (manche lassen hier Text durchlaufen)
+                    _ps.setdefault(r["u"], {})[self.f] = ps
+            else:
+                self.ps_t = now
+            self.rds = {**new, "ps": ps, "rt": rt}
+        elif mode == "DRM" and self.m == "drm":
+            sv = v.get("service_list") or []
+            sv = next((x for x in sv if isinstance(x, dict) and x.get("label")), {}) if isinstance(sv, list) else {}
+            st, sig = v.get("status") or {}, v.get("signal") or {}
+            # Dream meldet 0 = fehlerfrei, 1 = Prüfsumme falsch, −1 = nicht da; Ton gibt es nur bei msc 0
+            on = st.get("fac") == 0
+            self.rds = {"drm": on, "snr": round(_num(sig.get("snr_db")), 1), "ps": _plain(sv.get("label"), 30),
+                        "rt": _plain(sv.get("text"), 90) if st.get("msc") == 0 or not on else "Signal zu schwach für den Ton"}
 
     def _ow_row(self, d, cfg, r):
         """Spektrum (ganzer Ausschnitt, dB) -> Zeile wie beim KiwiSDR: 1024 Werte des gewaehlten Zooms. Nebenbei: wie weit
@@ -1517,6 +1780,8 @@ async def api_receivers(request: Request, f: float = 6070, q: str = "", land: st
         out = []
         for r in lst[:300]:
             b = band_of(r, f)
+            if b and (u := ukw_range(r, f)):                    # UKW: alles, was er nacheinander abdecken kann
+                b = ["", *u, "UKW"]
             out.append({**{k: r[k] for k in ("u", "n", "loc", "km", "snr", "users", "max", "ant", "ow")}, "land": _wo(r)[1],
                         "band": [b[3], b[1], b[2]] if b else None})
         return out
@@ -1547,8 +1812,11 @@ async def api_stations(request: Request, lo: float, hi: float, id: str = ""):
     _on(request)
     if lo > FMAX:
         x = _session(_cid(id), False) if id else None
+        rds = _ps.get((x.rx or {}).get("u"), {}) if x else {}
+        marks = [y for y in (x.marks if x else []) if not any(abs(y["f"] - f) < 60 for f in rds)]
+        marks += [{"f": f, "n": n, "m": "wfm"} for f, n in list(rds.items())]
         return {"list": [{"f": y["f"], "n": y["n"], "l": "", "c": "", "k": 3, "m": y["m"], "mark": True}
-                         for y in sorted(x.marks if x else [], key=lambda y: y["f"]) if lo <= y["f"] <= hi and y["n"]][:400]}
+                         for y in sorted(marks, key=lambda y: y["f"]) if lo <= y["f"] <= hi and y["n"]][:400]}
     return {"list": (await _do(stations, lo, hi))[:400]}
 
 

@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
  * Beim Verlassen der App wird der Platz am Empfaenger sofort frei.
  */
 
-private val MODE_NAMES = linkedMapOf("am" to "AM", "amn" to "AM schmal", "sam" to "AM synchron", "lsb" to "LSB", "usb" to "USB", "cw" to "CW", "nbfm" to "FM", "wfm" to "FM Rundfunk")
+private val MODE_NAMES = linkedMapOf("am" to "AM", "amn" to "AM schmal", "sam" to "AM synchron", "lsb" to "LSB", "usb" to "USB", "cw" to "CW", "nbfm" to "FM", "wfm" to "FM Rundfunk", "drm" to "DRM digital")
 private val STEPS = listOf(0.01, 0.1, 0.5, 1.0, 5.0, 9.0, 10.0, 12.5, 25.0, 100.0)
 private val SDR_BG = Color(0xFF070B14)
 private const val WF_W = 1024
@@ -192,6 +192,32 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     var note by mutableStateOf("")
     var rxId by mutableStateOf("")
     private var jump = 0
+    /** die Cloud (ab 1.152.0) wechselt Ausschnitt oder Empfaenger selbst: nicht am Rand des Ausschnitts anhalten */
+    var free by mutableStateOf(false)
+        private set
+    /** Sendername und laufender Text aus RDS bzw. DRM */
+    var rdsName by mutableStateOf("")
+        private set
+    var rdsText by mutableStateOf("")
+        private set
+    var stereo by mutableStateOf(false)
+        private set
+    /** DRM: null = anderes Verfahren, sonst Rauschabstand in dB, NaN = noch kein Signal erkannt */
+    private var drm by mutableStateOf<Double?>(null)
+    /** zweite Zeile zum Sender: Titel, Stereo, DRM-Empfang; leer = nichts davon bekannt */
+    val rdsLine: String get() = when {
+        mode == "drm" -> listOf(drm?.takeIf { !it.isNaN() }?.let { "DRM · Rauschabstand ${it.roundToInt()} dB" } ?: "DRM · noch kein Signal erkannt", rdsText)
+        mode == "wfm" && state == "hoert" -> listOf(rdsText, if (stereo) "Stereo" else if (rdsText.isEmpty()) "" else "Mono")
+        else -> emptyList()
+    }.filter { it.isNotEmpty() }.joinToString(" · ")
+    private fun clearRds() { rdsName = ""; rdsText = ""; stereo = false; drm = null }
+    private fun takeRds(o: JSONObject) {
+        free = o.optBoolean("free")
+        if (abs(o.optDouble("f") - f) > 0.01 || o.optString("m") != mode) return               // noch der Sender davor
+        val r = o.optJSONObject("rds")
+        rdsName = r?.optString("ps") ?: ""; rdsText = r?.optString("rt") ?: ""; stereo = o.optBoolean("stereo")
+        drm = if (mode != "drm") null else if (r?.optBoolean("drm") == true) r.optDouble("snr") else Double.NaN
+    }
     /** Empfaengerliste zum Weiterschalten und wofuer sie geladen wurde */
     private var ring: List<JSONObject> = emptyList()
     private var ringF = 0.0
@@ -229,24 +255,27 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
 
     fun set(nf: Double, nm: String = mode, nz: Int = zoom, center: Boolean = false) {
         val x = Math.round(nf * 1000) / 1000.0
-        val ranged = ow && hi > 0                                        // 0 = Verbindung wird gerade aufgebaut
-        f = if (ranged) x.coerceIn(lo, hi) else x.coerceIn(5.0, if (f > HF_TOP) 2_400_000.0 else HF_TOP)
+        val was = f; val old = mode
+        f = if (ow && hi > 0 && !free) x.coerceIn(lo, hi) else x.coerceIn(5.0, if (f > HF_TOP) 2_400_000.0 else HF_TOP)
         mode = nm
+        if (f != was || mode != old) clearRds()
+        val ranged = ow && hi > 0 && f in lo..hi                         // 0 = Verbindung wird gerade aufgebaut
+        if (ow && hi > 0 && !ranged) { wf.reset(); cf = f }              // ueber den Rand: neuer Ausschnitt kommt gleich
         zoom = nz.coerceIn(0, zoomMax); fitMw()
         if (ow) zoomOw = zoom else zoomKiwi = zoom
         val s = span
         if (center || f < cf - s * 0.4 || f > cf + s * 0.4) cf = f
         val base = if (ranged) lo else 0.0
-        if (ranged || f <= HF_TOP) cf = cf.coerceIn(base + s / 2, base + maxOf(s / 2, fullSpan - s / 2))
+        if (ranged || (!ow && f <= HF_TOP)) cf = cf.coerceIn(base + s / 2, base + maxOf(s / 2, fullSpan - s / 2))
         save()
     }
     /** Beliebige Frequenz (eingetippt, Favorit, Band): passt der laufende Empfaenger nicht, sucht die Cloud einen anderen. */
     fun go(nf: Double, nm: String, nz: Int = zoom) {
-        val fits = if (ow) nf in lo..hi else nf <= HF_TOP
-        if (fits) { set(nf, nm, nz, true); return }
+        val fits = if (ow) nf in lo..hi || (free && nf > HF_TOP && f > HF_TOP) else nf <= HF_TOP
+        if (fits) { set(nf, nm, nz, true); if (f > HF_TOP) fitStep(); return }
         if (host.isNotEmpty()) { host = "" }
         connecting()
-        f = Math.round(nf * 1000) / 1000.0; mode = nm; cf = f
+        f = Math.round(nf * 1000) / 1000.0; mode = nm; cf = f; clearRds()
         fitStep()
         save(); again++
     }
@@ -348,7 +377,7 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
             if (on && player == null) return@launch
             val now = android.os.SystemClock.elapsedRealtime()
             recHold = 0
-            val name = station?.name ?: favs.firstOrNull { it.optDouble("f") == f && it.optString("m") == mode }?.optString("n") ?: ""
+            val name = rdsName.ifEmpty { station?.name } ?: favs.firstOrNull { it.optDouble("f") == f && it.optString("m") == mode }?.optString("n") ?: ""
             takeRec(m.api().sdrRec(JSONObject().put("id", id).put("on", on).put("n", name)).optJSONObject("rec"))
             recHold = now + 2500
             problem = null
@@ -394,12 +423,16 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
                 val st = o.optString("state")
                 if (st == "aus") { url = ""; again++; delay(1000); continue }           // Cloud neu gestartet
                 if (o.optInt("n") < n) n = 0 else n = o.optInt("n")
+                val j = o.optInt("jump")
+                if (j > jump && o.optString("h").isEmpty() && host.isNotEmpty() && o.optString("wo", region) == region) {
+                    jump = j; host = ""; ring = emptyList(); save()                                  // fester Empfaenger kann die Frequenz nicht: Cloud sucht selbst
+                }
                 if (o.optString("h") != host || o.optString("wo", region) != region) continue   // noch der Stand vor dem Umschalten
                 state = st; err = o.optString("err"); note = o.optString("note")
                 over = if (o.isNull("over")) null else o.optDouble("over")
                 squelchOpen = o.optBoolean("sq_open", true)
                 rssi = if (o.isNull("rssi")) null else o.optDouble("rssi")
-                takeRec(o.optJSONObject("rec"))
+                takeRec(o.optJSONObject("rec")); takeRds(o)
                 hasWf = if (o.isNull("wf")) null else o.optBoolean("wf")
                 val rx = o.optJSONObject("rx")
                 if (rx != null) {
@@ -414,6 +447,7 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
                 val isOw = o.optBoolean("ow")
                 val server = o.optDouble("span", span) * (1 shl o.optInt("z", zoom))
                 if (rx != null && st == "hoert") {
+                    if (isOw && ow && abs(o.optDouble("lo", 0.0) - lo) > 1) cf = f               // neuer Ausschnitt
                     lo = o.optDouble("lo", 0.0); hi = o.optDouble("hi", HF_TOP); zoomMax = o.optInt("zmax", 12)
                     if (isOw != ow) { ow = isOw; fullSpan = server; zoom = (if (ow) zoomOw else zoomKiwi).coerceIn(0, zoomMax); cf = f }
                 }
@@ -463,7 +497,7 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     fun isFav() = favs.any { it.optDouble("f") == f && it.optString("m") == mode }
     fun toggleFav() = scope.launch {
         try {
-            val b = JSONObject().put("op", if (isFav()) "del" else "add").put("f", f).put("m", mode).put("n", station?.name ?: freq(f))
+            val b = JSONObject().put("op", if (isFav()) "del" else "add").put("f", f).put("m", mode).put("n", rdsName.ifEmpty { station?.name } ?: freq(f))
             favs = list(m.api().sdrFav(b).optJSONArray("fav"))
         } catch (e: Exception) { problem = e.message }
     }
@@ -570,7 +604,7 @@ fun SdrScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
         Spacer(Modifier.height(7.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             Btn("Frequenz") { typed = ""; pane = Pane.FREQ }
-            Btn(when (s.mode) { "amn" -> "AM-N"; "sam" -> "SAM"; "wfm" -> "UKW"; else -> MODE_NAMES[s.mode] ?: s.mode }) { pane = Pane.MODE }
+            Btn(when (s.mode) { "amn" -> "AM-N"; "sam" -> "SAM"; "wfm" -> "UKW"; "drm" -> "DRM"; else -> MODE_NAMES[s.mode] ?: s.mode }) { pane = Pane.MODE }
             Btn(stepName(s.step)) { pane = Pane.STEP }
             Btn("", icon = Icons.Rounded.ZoomOut, enabled = s.zoom > 0) { s.set(s.f, nz = s.zoom - 1, center = true) }
             Btn("", icon = Icons.Rounded.ZoomIn, enabled = s.zoom < s.zoomMax) { s.set(s.f, nz = s.zoom + 1, center = true) }
@@ -587,7 +621,7 @@ fun SdrScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
         Pane.NONE -> {}
         Pane.FREQ -> FreqDialog(typed, close) { f -> s.go(f, guessMode(f, s)); close() }
         Pane.MODE -> {
-            val l = MODE_NAMES.filter { it.key != "wfm" || s.ow }.toList()
+            val l = MODE_NAMES.filter { (it.key != "wfm" || s.ow) && (it.key != "drm" || s.free) }.toList()
             ListDialog("Betriebsart", l.map { (k, v) -> Entry(v, modeHint(k), k == s.mode) }, close) { s.set(s.f, l[it].first); close() }
         }
         Pane.STEP -> ListDialog("Schrittweite", STEPS.map { Entry(stepName(it), "", it == s.step) }, close) { s.pickStep(STEPS[it]); close() }
@@ -612,13 +646,13 @@ private fun togglePause(s: SdrModel, ctx: Context) { if (s.paused) s.start(ctx) 
 
 private fun modeHint(k: String) = when (k) {
     "am" -> "Rundfunk"; "amn" -> "bei Störungen vom Nachbarsender"; "sam" -> "weniger Schwund"; "lsb" -> "Amateurfunk unter 10 MHz"
-    "usb" -> "Amateurfunk über 10 MHz, Flug- und Seefunk"; "cw" -> "Morse"; "wfm" -> "UKW 87,5–108 MHz"; else -> "CB, 2 m, 70 cm, PMR"
+    "usb" -> "Amateurfunk über 10 MHz, Flug- und Seefunk"; "cw" -> "Morse"; "wfm" -> "UKW 87,5–108 MHz"; "drm" -> "digitaler Rundfunk auf Kurzwelle"; else -> "CB, 2 m, 70 cm, PMR"
 }
 
 /** Bei Direkteingabe passende Betriebsart: im Amateurband SSB, sonst bleibt AM bzw. die gewaehlte */
 private fun guessMode(f: Double, s: SdrModel): String {
     val b = s.bands.firstOrNull { f in it.getDouble(1)..it.getDouble(2) }
-    return b?.getString(4) ?: if (f > HF_TOP) "nbfm" else if (s.f > HF_TOP) "am" else s.mode
+    return b?.getString(4) ?: if (f > HF_TOP) "nbfm" else if (s.f > HF_TOP || s.mode == "drm") "am" else s.mode
 }
 
 // ======================= Kopf: Frequenz, Station, S-Meter =======================
@@ -639,9 +673,9 @@ private fun Head(s: SdrModel, onSettings: () -> Unit) {
         }
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
             val st = s.station
-            Text(st?.name ?: (s.bands.firstOrNull { s.f in it.getDouble(1)..it.getDouble(2) }?.getString(0) ?: " "), fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
+            Text(s.rdsName.ifEmpty { st?.name } ?: (s.bands.firstOrNull { s.f in it.getDouble(1)..it.getDouble(2) }?.getString(0) ?: " "), fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
                 color = TXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(st?.let { listOf(it.lang, it.land, if (it.mark) "Lesezeichen des Empfängers" else "laut Sendeplan").filter { x -> x.isNotEmpty() }.joinToString(" · ") } ?: (MODE_NAMES[s.mode] ?: ""),
+            Text(s.rdsLine.ifEmpty { null } ?: st?.let { listOf(it.lang, it.land, if (it.mark) "Lesezeichen des Empfängers" else "laut Sendeplan").filter { x -> x.isNotEmpty() }.joinToString(" · ") } ?: (MODE_NAMES[s.mode] ?: ""),
                 fontSize = 13.sp, color = DIM, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val p = s.problem
             val (txt, col) = when {
@@ -752,7 +786,7 @@ private fun Scope(s: SdrModel, modifier: Modifier, fr: FocusRequester) {
                 drawLine(Color(0x66ECEFF1), Offset(px, (row + 1) * 16.dp.toPx()), Offset(px, labelH + 6.dp.toPx()), 1.5f)
             }
             // eingestellte Frequenz mit Filterbreite
-            val (fa, fb) = when (s.mode) { "lsb" -> -2.7 to -0.3; "usb" -> 0.3 to 2.7; "cw" -> -0.2 to 0.2; "amn" -> -2.5 to 2.5; "nbfm" -> -6.0 to 6.0; "wfm" -> -75.0 to 75.0; else -> -4.9 to 4.9 }
+            val (fa, fb) = when (s.mode) { "lsb" -> -2.7 to -0.3; "usb" -> 0.3 to 2.7; "cw" -> -0.2 to 0.2; "amn" -> -2.5 to 2.5; "nbfm" -> -6.0 to 6.0; "wfm" -> -75.0 to 75.0; "drm" -> -5.0 to 5.0; else -> -4.9 to 4.9 }
             drawRect(LAMP.copy(alpha = 0.16f), Offset(x(s.f + fa), labelH), Size((x(s.f + fb) - x(s.f + fa)).coerceAtLeast(2f), size.height - labelH))
             drawLine(LAMP, Offset(x(s.f), labelH), Offset(x(s.f), size.height), 2.5f)
         }
