@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 1. Januar 2027 · 427 Einträge · 41 Tage (20. November 2026 bis 1. Januar 2027)
+Stand: 2. Januar 2027 · 428 Einträge · 42 Tage (20. November 2026 bis 2. Januar 2027)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,14 +11,14 @@ Stand: 1. Januar 2027 · 427 Einträge · 41 Tage (20. November 2026 bis 1. Janu
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.150.1 | 1. Januar 2027 |
+| Pagurus Cloud | 1.151.0 | 2. Januar 2027 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
 | RiffBeat (Fernseher) | 1.1.8 | 23. Dezember 2026 |
 | RiffBeat (Handy) | 1.0.2 | 27. Dezember 2026 |
-| RiffSDR (Fernseher) | 1.2.0 | 1. Januar 2027 |
-| RiffSDR (Handy) | 1.0.0 | 1. Januar 2027 |
+| RiffSDR (Fernseher) | 1.3.0 | 2. Januar 2027 |
+| RiffSDR (Handy) | 1.1.0 | 2. Januar 2027 |
 | Türspion-App | 1.3.1 | 16. Dezember 2026 |
 | Pagurus Werkzeug | 1.0.12 | 15. Dezember 2026 |
 | Scanner | 1.1.0 | 26. November 2026 |
@@ -3663,3 +3663,19 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   statt „lokale IoT- und Steuerungsplattform“; README ebenso
 - RiffCloud (Handy und TV): dieselbe Zeile bei PIN-Eingabe, Kopplung, TV-Menü und in den Einstellungen (ab der nächsten
   App-Version)
+
+### 2. Januar 2027
+
+#### Pagurus Cloud 1.151.0 / RiffSDR 1.3.0 (TV) / RiffSDR fürs Handy 1.1.0 (BETA)
+
+- RiffSDR: **Aufnehmen auf den Server.** Der neue Knopf ● am Fernseher und in der Handy-App (auch in Android Auto) speichert den
+  Ton als MP3 auf dem Rechner der Cloud, bis zum Stopp oder höchstens 90 Minuten (rund 43 MB), auch wenn die App geschlossen wird.
+  Aufgenommen wird, was zu hören ist, also auch nach dem Umstellen. Anhören und löschen in beiden Apps („Aufnahmen“) und in der
+  Cloud unter Multimedia → Funkaufnahmen, dort auch herunterladen. Ist auf dem Server weniger als 1 GB frei, wird nicht aufgenommen.
+- RiffSDR: **Das gewählte Land bleibt.** Wer unter „Nach Land oder Kontinent“ einen Empfänger wählt, bleibt danach auch mit
+  „Automatisch“, mit voriger/nächster Empfänger, bei einem Ausfall und beim Wechsel auf ein anderes Band in diesem Land oder
+  Kontinent. Bisher ging es dabei zurück zu einem Empfänger in der Nähe.
+- Neu in jeder Länderliste: „Automatisch in …“. Zurück geht es mit „Alle Länder“ im Empfängerfenster.
+- **Mittelwelle mit Empfänger in Nord- oder Südamerika:** Die Schrittweite stellt sich von selbst auf 10 kHz, zurück in Europa
+  wieder auf 9 kHz, auf anderen Bändern auf 5 kHz. Von Hand gewählte Schrittweiten bleiben bis zum nächsten Wechsel.
+  Das Band Mittelwelle reicht jetzt bis 1710 kHz.
