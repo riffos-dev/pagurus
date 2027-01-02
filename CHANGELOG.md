@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.153.1 (BETA)
+
+- Telefon: **neues SIP-Konto ohne „Fehler 500“.** Beim Anlegen eines Kontos kam die Meldung, obwohl es gespeichert war. Der
+  Telefondienst bekam das Konto dadurch erst bei der nächsten Änderung oder nach einem Neustart der Cloud. Jetzt meldet er es
+  sofort an. Betroffen war jedes neue Konto, nicht nur das erste.
+
 ## Pagurus Cloud 1.153.0 / RiffSDR 1.5.0 (TV) / RiffSDR fürs Handy 1.3.0 (BETA)
 
 - RiffSDR: **Empfänger wechseln, im Band bleiben.** Vorheriger/nächster Empfänger behält Frequenz und Betriebsart und geht nur
