@@ -1339,6 +1339,7 @@ class Rx:
         t0, t_wf, t_snd, t_open, asked, ready = time.time(), 0.0, time.time(), 0.0, set(), False
         moved = 0.0                                             # Zeitpunkt der letzten Umstellung durch uns
         st = 0.0                                                # Anteil links-rechts, geglaettet
+        again = []                                              # Zeitpunkte, zu denen die Einstellung nochmals gesendet wird
         been = False                                            # haben wir hier schon gehoert?
         while not self.closed and not self.kick.is_set():
             try:
@@ -1427,6 +1428,7 @@ class Rx:
                     dec = {2: SyncAdpcm(), 4: SyncAdpcm(), 6: SyncStereo()}
                     ws.send(json.dumps({"type": "dspcontrol", "action": "start"}))
                     ws.send(self._ow_mod())
+                    again = [now + 1, now + 3]                  # der Wechsel dort kann die Betriebsart noch zuruecksetzen
             elif b and ready:
                 k, d = b[0], b[1:]
                 if k == 1 and now - t_wf > 0.07:
@@ -1456,6 +1458,9 @@ class Rx:
                     self.audio.feed(pcm.tobytes() if self.sq_open else bytes(2 * len(pcm)), 12000 if k == 2 else 48000, stereo=k == 6)
                     if self.state != "hoert":
                         self.state, self.err = "hoert", ""
+            if ready and again and now > again[0]:
+                again.pop(0)
+                ws.send(self._ow_mod())
             if ready and self.m == "drm":                       # Ton kommt erst, wenn ein Signal entschluesselt ist
                 t_snd = now
                 if self.state != "hoert":
@@ -1491,7 +1496,7 @@ class Rx:
             sv = v.get("service_list") or []
             sv = next((x for x in sv if isinstance(x, dict) and x.get("label")), {}) if isinstance(sv, list) else {}
             st, sig = v.get("status") or {}, v.get("signal") or {}
-            self.rds = {"drm": st.get("msc") == 0, "snr": round(_num(sig.get("snr_db")), 1),
+            self.rds = {"drm": _num(st.get("msc")) > 0, "snr": round(_num(sig.get("snr_db")), 1),
                         "ps": _plain(sv.get("label"), 30), "rt": _plain(sv.get("text"), 90)}
 
     def _ow_row(self, d, cfg, r):
