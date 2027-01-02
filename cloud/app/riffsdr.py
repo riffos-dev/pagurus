@@ -1496,8 +1496,10 @@ class Rx:
             sv = v.get("service_list") or []
             sv = next((x for x in sv if isinstance(x, dict) and x.get("label")), {}) if isinstance(sv, list) else {}
             st, sig = v.get("status") or {}, v.get("signal") or {}
-            self.rds = {"drm": _num(st.get("msc")) > 0, "snr": round(_num(sig.get("snr_db")), 1),
-                        "ps": _plain(sv.get("label"), 30), "rt": _plain(sv.get("text"), 90)}
+            # Dream meldet 0 = fehlerfrei, 1 = Prüfsumme falsch, −1 = nicht da; Ton gibt es nur bei msc 0
+            on = st.get("fac") == 0
+            self.rds = {"drm": on, "snr": round(_num(sig.get("snr_db")), 1), "ps": _plain(sv.get("label"), 30),
+                        "rt": _plain(sv.get("text"), 90) if st.get("msc") == 0 or not on else "Signal zu schwach für den Ton"}
 
     def _ow_row(self, d, cfg, r):
         """Spektrum (ganzer Ausschnitt, dB) -> Zeile wie beim KiwiSDR: 1024 Werte des gewaehlten Zooms. Nebenbei: wie weit
