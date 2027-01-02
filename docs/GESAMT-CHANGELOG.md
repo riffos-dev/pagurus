@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 2. Januar 2027 · 431 Einträge · 42 Tage (20. November 2026 bis 2. Januar 2027)
+Stand: 2. Januar 2027 · 432 Einträge · 42 Tage (20. November 2026 bis 2. Januar 2027)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 2. Januar 2027 · 431 Einträge · 42 Tage (20. November 2026 bis 2. Janu
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.153.1 | 2. Januar 2027 |
+| Pagurus Cloud | 1.154.0 | 2. Januar 2027 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3715,3 +3715,8 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Telefon: **neues SIP-Konto ohne „Fehler 500“.** Beim Anlegen eines Kontos kam die Meldung, obwohl es gespeichert war. Der
   Telefondienst bekam das Konto dadurch erst bei der nächsten Änderung oder nach einem Neustart der Cloud. Jetzt meldet er es
   sofort an. Betroffen war jedes neue Konto, nicht nur das erste.
+
+#### Pagurus Cloud 1.154.0 (BETA)
+
+- Regeln: **Akkustand der Nuki als Auslöser.** Unter *Regeln → Messwert* steht das Schloss jetzt als Fühler „Akku“ zur Wahl.
+  Damit schaltet die Cloud z. B. eine Ladesteckdose bei 50 % ein und bei 95 % wieder aus.
