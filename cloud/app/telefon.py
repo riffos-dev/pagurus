@@ -109,7 +109,7 @@ def cfg():
 def save(c):
     with _lock:
         set_setting("telefon", c)
-        write_config(c)
+        write_config()          # neu lesen: ein neues Konto hat die Vorgaben (talk …) erst nach cfg()
 
 
 def tfile(text, t):
