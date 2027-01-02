@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 2. Januar 2027 · 429 Einträge · 42 Tage (20. November 2026 bis 2. Januar 2027)
+Stand: 2. Januar 2027 · 430 Einträge · 42 Tage (20. November 2026 bis 2. Januar 2027)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,14 +11,14 @@ Stand: 2. Januar 2027 · 429 Einträge · 42 Tage (20. November 2026 bis 2. Janu
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.152.0 | 2. Januar 2027 |
+| Pagurus Cloud | 1.153.0 | 2. Januar 2027 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
 | RiffBeat (Fernseher) | 1.1.8 | 23. Dezember 2026 |
 | RiffBeat (Handy) | 1.0.2 | 27. Dezember 2026 |
-| RiffSDR (Fernseher) | 1.4.0 | 2. Januar 2027 |
-| RiffSDR (Handy) | 1.2.0 | 2. Januar 2027 |
+| RiffSDR (Fernseher) | 1.5.0 | 2. Januar 2027 |
+| RiffSDR (Handy) | 1.3.0 | 2. Januar 2027 |
 | Türspion-App | 1.3.1 | 16. Dezember 2026 |
 | Pagurus Werkzeug | 1.0.12 | 15. Dezember 2026 |
 | Scanner | 1.1.0 | 26. November 2026 |
@@ -3693,3 +3693,19 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - „Automatisch“ fragt auf UKW, 2 m und 70 cm mehrere Empfänger gleichzeitig, was dort gerade läuft, und bevorzugt die, die viel
   vom Band und Stereo können. Das spart beim Verbinden oft einige Sekunden.
 - Aufnahmen: Länge wird mitgeschrieben, auf UKW und DRM brauchen 90 Minuten rund 86 MB.
+
+#### Pagurus Cloud 1.153.0 / RiffSDR 1.5.0 (TV) / RiffSDR fürs Handy 1.3.0 (BETA)
+
+- RiffSDR: **Empfänger wechseln, im Band bleiben.** Vorheriger/nächster Empfänger behält Frequenz und Betriebsart und geht nur
+  noch zu Empfängern, die diese Frequenz auch liefern. Belegte, nicht erreichbare und solche, an denen gerade andere etwas
+  anderes hören, werden übersprungen. Bisher gab ein solcher Empfänger seine eigene Frequenz vor und das Band sprang um.
+  Kann ein fest gewählter Empfänger die Frequenz nicht liefern, übernimmt ein passender anderer, mit Hinweis.
+- Die Empfängerlisten und „Zuletzt“ zeigen beim Wechseln nur Empfänger, die zur eingestellten Frequenz passen.
+- Liegt der Sender genau am Rand des Ausschnitts, den ein Empfänger überträgt, nimmt die Cloud diesen nicht mehr (dort ist er taub).
+- **Bandbreite einstellbar:** neuer Knopf „Breite“ am Fernseher und in der Handy-App, je Betriebsart gemerkt, zum Beispiel
+  3 bis 10 kHz bei AM, 1,2 bis 3,6 kHz bei SSB, 100 bis 800 Hz bei CW und 80 bis 200 kHz auf UKW. Der gewählte Bereich ist im
+  Spektrum markiert. „Standard“ stellt den alten Wert wieder her, bei DRM gibt der Sender die Breite vor.
+- **Aufnahmen mit Log:** Zu jeder Aufnahme wird mitgeschrieben, wann welcher Sender, welche Frequenz, Betriebsart und welcher
+  Empfänger liefen. In beiden Apps und in der Cloud (Multimedia → Funkaufnahmen) lässt sich das Log öffnen und ab jeder Stelle
+  abspielen. Die Liste zeigt Datum, Frequenz, Band, Empfänger und Länge, in der Cloud und am Handy mit Suchfeld.
+  Am Fernseher öffnet langes OK auf einer Aufnahme das Log. Ältere Aufnahmen haben nur die Angaben vom Start.
