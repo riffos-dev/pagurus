@@ -80,6 +80,11 @@ class Api(base: String, private val token: String?) {
     /** Verzeichnisse neu laden; null = Cloud zu alt */
     suspend fun sdrRefresh() = JSONObject(call("/api/riffsdr/refresh", "POST", JSONObject(), 60000))
     suspend fun sdrFav(b: JSONObject) = JSONObject(call("/api/riffsdr/fav", "POST", b))
+    /** Aufnahmen auf dem Server (ab Cloud 1.151.0) */
+    suspend fun sdrRecs() = JSONObject(call("/api/riffsdr/rec"))
+    suspend fun sdrRec(b: JSONObject) = JSONObject(call("/api/riffsdr/rec", "POST", b))
+    suspend fun sdrRecDel(file: String) = JSONObject(call("/api/riffsdr/rec/$file", "DELETE"))
+    fun auth(): Map<String, String> = if (token.isNullOrEmpty()) emptyMap() else mapOf("Authorization" to "Bearer $token")
     suspend fun sdrStop(id: String) { call("/api/riffsdr/stop", "POST", JSONObject().put("id", id)) }
 
     // ---------- RiffTV (Cloud-Plugin riffstream.py) ----------

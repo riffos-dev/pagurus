@@ -232,6 +232,7 @@ kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
 <p class="l" id="rs_i"></p></div>
 <div data-p="rs" id="rs_c"></div>
 <div class="card" data-p="rs" id="rs_bc"><h2>Nicht abspielbar</h2><div class="scroll"><table id="rs_b"></table></div></div>
+<div class="card" data-p="fa"><h2>Aufnahmen aus RiffSDR</h2><p class="l" id="fa_i"></p><audio id="fa_p" controls style="display:none;width:100%;margin:6px 0"></audio><div class="scroll"><table id="fa_t"></table></div></div>
 <div class="card" data-p="mms"><h2>Geräte</h2><p class="l">Gilt sofort auf dem Gerät. Dort lässt sich alles ebenso ändern (Seite Radio → ⚙, ＋ Sender, ✎ Bearbeiten), die Änderung steht dann hier.</p><div class="scroll"><table id="mm_d"></table></div></div>
 <div class="card" data-p="mms"><h2>Letzte Änderungen</h2><div class="scroll"><table id="mm_g"></table></div></div>
 <div class="card admin-only" data-p="mms" id="mu_card"><div class="row sp"><h2 style="margin:0">Musikquellen und Abspielgeräte</h2><span id="mu_st" class="l"></span></div>
@@ -872,15 +873,15 @@ const devName=id=>{const d=DEVS.find(x=>x.id==id);return d?(d.name||d.id):id};
 const devUrl=d=>d.web||`http://${d.ip}/`;   // hinter Shelly-Range-Extender: Portweiterleitung am Extender
 // Navigation: Hauptbereiche (Menü links, am Handy Leiste unten), darunter Unterseiten; Bereiche ohne Inhalt werden ausgeblendet.
 // Unterseiten sind Reiter (<section class="tab">) oder Teile davon: PART nennt den Reiter, data-p im HTML den Teil.
-const NAV=[{k:'dv',n:'Geräte',ts:['dv']},{k:'rl',n:'Rollos',ts:['rl','sh']},{k:'kl',n:'Klima',ts:['kl','hz']},{k:'en',n:'Energie',ts:['en','vl']},{k:'hh',n:'Haushalt',ts:['wa','kg']},{k:'km',n:'Kameras & Tür',ts:['km','vis']},{k:'mm',n:'Multimedia',ts:['mm','rs','mms']},{k:'tf',n:'Telefon',ts:['tf']},{k:'au',n:'Automatik',ts:['au','zp','sn','an','sc']},{sep:1},{k:'al',n:'Meldungen',ts:['al']},{k:'se',n:'Einstellungen',ts:['se']}];
-const TN={rl:'Rollos',sh:'Beschattung',kl:'Heizen/Kühlen',hz:'Warmwasser',en:'Verbrauch',vl:'Messwerte',wa:'Wäsche',kg:'Kühlgeräte',km:'Kameras & Klingel',vis:'Erkennung',mm:'Wiedergabe & Sender',rs:'RiffTV',mms:'Einrichtung',tf:'Anrufe',au:'Regeln',zp:'Zeitpläne',sn:'Szenen',an:'Anwesenheit',sc:'Scripte'};
-const PART={vis:'km',mms:'mm',rs:'mm',zp:'au',sn:'au'},NBAR=['dv','rl','kl','au','en','hh','km','mm'];
+const NAV=[{k:'dv',n:'Geräte',ts:['dv']},{k:'rl',n:'Rollos',ts:['rl','sh']},{k:'kl',n:'Klima',ts:['kl','hz']},{k:'en',n:'Energie',ts:['en','vl']},{k:'hh',n:'Haushalt',ts:['wa','kg']},{k:'km',n:'Kameras & Tür',ts:['km','vis']},{k:'mm',n:'Multimedia',ts:['mm','rs','fa','mms']},{k:'tf',n:'Telefon',ts:['tf']},{k:'au',n:'Automatik',ts:['au','zp','sn','an','sc']},{sep:1},{k:'al',n:'Meldungen',ts:['al']},{k:'se',n:'Einstellungen',ts:['se']}];
+const TN={rl:'Rollos',sh:'Beschattung',kl:'Heizen/Kühlen',hz:'Warmwasser',en:'Verbrauch',vl:'Messwerte',wa:'Wäsche',kg:'Kühlgeräte',km:'Kameras & Klingel',vis:'Erkennung',mm:'Wiedergabe & Sender',rs:'RiffTV',fa:'Funkaufnahmen',mms:'Einrichtung',tf:'Anrufe',au:'Regeln',zp:'Zeitpläne',sn:'Szenen',an:'Anwesenheit',sc:'Scripte'};
+const PART={vis:'km',mms:'mm',rs:'mm',fa:'mm',zp:'au',sn:'au'},NBAR=['dv','rl','kl','au','en','hh','km','mm'];
 const NIC={dv:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',rl:'M4 4h16M5 4v13h14V4M5 8h14M5 12h14M12 17v3',kl:'M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0z',hh:'M5 3h14v18H5zM5 8h14M12 18a4 4 0 100-8 4 4 0 000 8z',en:'M13 3L5 14h6l-1 7 8-11h-6z',km:'M3 7h11v10H3zM14 11l7-4v10l-7-4z',mm:'M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z',tf:'M6 3h4l2 5-2.5 1.5a11 11 0 005 5L16 12l5 2v4a3 3 0 01-3 3A15 15 0 013 6a3 3 0 013-3z',au:'M12 7v5l4 2M12 21a9 9 0 100-18 9 9 0 000 18z',al:'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4',se:'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5',mo:'M5 12h.01M12 12h.01M19 12h.01'};
 const nic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k=='mo'?3:1.7}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NIC[k]}"/></svg>`;
 if(/; wv\)/.test(navigator.userAgent))document.body.classList.add('inapp');   // Android-App hat unten schon eine eigene Leiste
 const NPH=matchMedia('(max-width:899px)');
 let USED=null,NAV_ALL=false,CV_IN_DEVS=true,NAVSIG='',GLAST={},SUB='dv';
-function tabOn(t){const b=PART[t]||t;if(t=='sc')return isAdmin();if(t=='vis'&&ADDONS.vision===false)return false;if(t=='rs'&&!ADDONS.riffstream)return false;if(t=='tf')return !!ADDONS.telefon;if(NAV_ALL||!USED||!(b in USED))return true;return !!USED[b]||b==TAB}
+function tabOn(t){const b=PART[t]||t;if(t=='sc')return isAdmin();if(t=='vis'&&ADDONS.vision===false)return false;if(t=='rs'&&!ADDONS.riffstream||t=='fa'&&!ADDONS.riffsdr)return false;if(t=='tf')return !!ADDONS.telefon;if(NAV_ALL||!USED||!(b in USED))return true;return !!USED[b]||b==TAB}
 function grpOf(t){return NAV.find(x=>x.ts&&x.ts.includes(t))}
 function navGo(k){const v=NAV.find(x=>x.k==k).ts.filter(tabOn);goTab(v.includes(GLAST[k])?GLAST[k]:v[0])}
 function navList(){return NAV.filter(x=>x.sep||x.ts.some(tabOn))}
@@ -2140,7 +2141,7 @@ $('hs').textContent=(i.mqtt?'Broker verbunden':'⚠ Broker nicht verbunden')+' �
 $('bk').textContent=(i.broker||location.hostname)+':1883';{const b=i.broker||location.hostname;if(!$('g2_br').value)$('g2_br').value=b;if(!$('g2_net').value&&/^\d+\.\d+\.\d+\.\d+$/.test(b))$('g2_net').value=b.replace(/\.\d+$/,'.0/24')}$('me').textContent=ME.open?'Ohne Anmeldung (keine Benutzer angelegt)':'Angemeldet als '+ME.name;$('lo').textContent=RCAPP?'Sperren':'Abmelden';$('lo').style.display=ME.open&&!RCAPP?'none':'';renderNav()}
 let busy=false;
 async function refresh(force){if(busy&&!force)return;busy=true;try{await loadInfo();await loadDevs();await loadAl();
-if(TAB=='km')await loadCams(force);if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='tf')await loadTf(force);if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='vl')await loadVl(force);if(TAB=='au'&&force)await loadAuto();if(TAB=='an')await loadAn(force);if(TAB=='sh')await loadShade();if(TAB=='rl')await loadRl(force);if(TAB=='mm')await(SUB=='rs'?loadRs(force):loadMm(force));if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
+if(TAB=='km')await loadCams(force);if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='tf')await loadTf(force);if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='vl')await loadVl(force);if(TAB=='au'&&force)await loadAuto();if(TAB=='an')await loadAn(force);if(TAB=='sh')await loadShade();if(TAB=='rl')await loadRl(force);if(TAB=='mm')await(SUB=='rs'?loadRs(force):SUB=='fa'?loadFa(force):loadMm(force));if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
 refresh(true);setInterval(()=>{if(!$('dlg').open&&!document.hidden)refresh()},5000);
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
@@ -3118,6 +3119,13 @@ function mmAdopt(id){const d=MM.devices.find(x=>x.id==id);if(!confirm(`Die Liste
 
 // ---------- RiffTV: Videos aus einem Ordner als Fernsehprogramm (riffstream.py) ----------
 let RS=null;
+let FA=null;
+async function loadFa(force){if(!ADDONS.riffsdr)return;FA=await api('riffsdr/rec');const k=f=>f>=1e5?String(Math.round(f)/1000).replace('.',',')+' MHz':String(f).replace('.',',')+' kHz',d=s=>{const z=n=>String(n).padStart(2,'0');return (s>=3600?Math.floor(s/3600)+':'+z(Math.floor(s/60)%60):Math.floor(s/60))+':'+z(s%60)};
+ mmPut('fa_i',`Aufgenommen wird mit ● in der App RiffSDR (Fernseher oder Handy), je Aufnahme höchstens ${FA.max/60} Minuten, rund ${Math.round(FA.max*8e3/1e6)} MB. Frei auf dem Server: ${Math.round(FA.free/1e9)} GB.`,force);
+ mmPut('fa_t',FA.list.length?FA.list.map((x,i)=>`<tr><td style="white-space:nowrap">${dt(x.at)}</td><td><b>${esc(x.n||k(x.f))}</b><div class="l">${esc([x.n?k(x.f):'',x.m.toUpperCase(),x.rx].filter(Boolean).join(' · '))}</div></td><td style="white-space:nowrap">${d(x.sec)}<div class="l">${Math.max(.1,x.size/1e6).toFixed(1).replace('.',',')} MB</div></td><td><div class="row" style="gap:6px;flex-wrap:nowrap">${x.run?`<span class="tag r">● läuft</span><button class="bt g s user-only" onclick="faStop(${i})">Stoppen</button>`:`<button class="bt g s" title="Anhören" onclick="faPlay(${i})">▶</button><a class="bt g s" title="Herunterladen" href="/api/riffsdr/rec/${encodeURIComponent(x.file)}?dl=1" download>⤓</a><button class="bt r s user-only" title="Löschen" onclick="faDel(${i})">🗑</button>`}</div></td></tr>`).join(''):'<tr><td class="empty">Noch keine Aufnahme.</td></tr>',force)}
+function faPlay(i){const p=$('fa_p');p.style.display='';p.src='/api/riffsdr/rec/'+encodeURIComponent(FA.list[i].file);p.play().catch(()=>{})}
+function faStop(i){const f=FA.list[i].file;run(async()=>{await api('riffsdr/rec',{method:'POST',body:{file:f,on:false}});await new Promise(r=>setTimeout(r,1300));await loadFa(true)},'Aufnahme beendet')}
+function faDel(i){const x=FA.list[i];if(!confirm(`Aufnahme vom ${dt(x.at)} löschen?`))return;run(async()=>{const p=$('fa_p');if(p.src.includes(encodeURIComponent(x.file))){p.pause();p.removeAttribute('src');p.style.display='none'}await api('riffsdr/rec/'+encodeURIComponent(x.file),{method:'DELETE'});await loadFa(true)},'Gelöscht')}
 async function loadRs(force){if(!ADDONS.riffstream)return;RS=await api('riffstream/overview');rsShow(force)}
 const rsHm=t=>new Date(t*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),rsDur=s=>{const m=Math.round(s/60);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
 function rsShow(force){const r=RS,ad=isAdmin()?'':'disabled';

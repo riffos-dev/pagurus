@@ -23,6 +23,7 @@ import androidx.media3.common.Player
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -60,7 +61,10 @@ import java.io.InterruptedIOException
 private const val FAV = "de.pagurus.riffsdr.FAV"
 private const val NEXT_RX = "de.pagurus.riffsdr.NEXT_RX"
 private const val SEEK = "de.pagurus.riffsdr.SEEK"
+private const val REC = "de.pagurus.riffsdr.REC"
 const val LIVE = "live"
+/** Aufnahme vom Server: a|<Datei> */
+val MediaItem?.isRec get() = this?.mediaId?.startsWith("a|") == true
 
 class PlayService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -86,6 +90,7 @@ class PlayService : MediaLibraryService() {
         scope.launch {
             while (true) {
                 delay(3000)
+                if (exo.currentMediaItem.isRec) continue
                 val b = exo.totalBufferedDuration
                 val v = if (b > 5000) 1.05f else if (b < 2500) 1f else exo.playbackParameters.speed
                 if (exo.isPlaying && v != exo.playbackParameters.speed) exo.setPlaybackSpeed(v)
@@ -93,14 +98,14 @@ class PlayService : MediaLibraryService() {
         }
         session = MediaLibrarySession.Builder(this, Steer(exo), Tree())
             .setSessionActivity(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-            .setCustomLayout(buttons(false))
+            .setCustomLayout(buttons(false, false))
             .build()
         Radio.reload = { if (exo.playWhenReady) fresh() }
         // Anzeige (Auto, Sperrbildschirm) folgt dem Abstimmen
         scope.launch {
             snapshotFlow { listOf(Radio.title, freq(Radio.f), Radio.mode, Radio.rxName, if (Radio.on && Radio.state != "hoert") Radio.status else "") }.collectLatest { delay(250); show() }
         }
-        scope.launch { snapshotFlow { Radio.isFav() }.collect { session?.setCustomLayout(buttons(it)) } }
+        scope.launch { snapshotFlow { Radio.isFav() to (Radio.recAt > 0) }.collect { (f, r) -> session?.setCustomLayout(buttons(f, r)) } }
         scope.launch { runCatching { if (Prefs.ready && Radio.favs.isEmpty()) Radio.load() } }
     }
 
@@ -121,6 +126,14 @@ class PlayService : MediaLibraryService() {
     private fun fresh() { exo.setMediaItem(item()); exo.prepare() }
 
     private fun item() = MediaItem.Builder().setMediaId(LIVE).setUri("riffsdr://live").setMediaMetadata(meta()).build()
+
+    private fun recItem(file: String): MediaItem {
+        val o = Radio.recs.firstOrNull { it.optString("file") == file }
+        val f = o?.optDouble("f") ?: 0.0
+        return MediaItem.Builder().setMediaId("a|$file").setUri("riffsdr://rec/$file").setMediaMetadata(MediaMetadata.Builder()
+            .setTitle(o?.optString("n")?.ifEmpty { null } ?: if (f > 0) freq(f) else file).setArtist(o?.let { recSub(it) } ?: "Aufnahme").setAlbumTitle("RiffSDR Aufnahmen")
+            .setIsPlayable(true).setIsBrowsable(false).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()).build()
+    }
 
     private fun meta(): MediaMetadata {
         val line = "${freq(Radio.f)} · ${MODE_NAMES[Radio.mode] ?: Radio.mode}"
@@ -160,6 +173,7 @@ class PlayService : MediaLibraryService() {
 
     private fun show() {
         val cur = exo.currentMediaItem ?: return
+        if (cur.isRec) return
         val m = meta()
         if (m != cur.mediaMetadata) exo.replaceMediaItem(exo.currentMediaItemIndex, cur.buildUpon().setMediaMetadata(m).build())
     }
@@ -167,21 +181,24 @@ class PlayService : MediaLibraryService() {
     private inner class Watcher : Player.Listener {
         var stale = false                       // angehalten und Empfaenger frei: beim Weiterhoeren neu laden
         private var quiet = 0L
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { stale = false }
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { stale = false; if (mediaItem.isRec) exo.setPlaybackSpeed(1f) }
         private var retry: Job? = null
 
         override fun onPlayWhenReadyChanged(play: Boolean, reason: Int) {
             retry?.cancel()
+            if (exo.currentMediaItem.isRec) return                                        // Aufnahme: einfach anhalten und weiterspielen
             if (play) { Radio.start(); if (stale) fresh(); stale = false } else { stale = true; Radio.stop() }
         }
         /** Navi-Ansage oder Anruf hat den Ton uebernommen: danach wieder live statt zeitversetzt */
         override fun onPlaybackSuppressionReasonChanged(reason: Int) {
             if (reason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) quiet = SystemClock.elapsedRealtime()
+            else if (exo.currentMediaItem.isRec) quiet = 0
             else if (quiet > 0) { if (SystemClock.elapsedRealtime() - quiet > 3000 && exo.playWhenReady) fresh(); quiet = 0 }
         }
-        override fun onPlaybackStateChanged(s: Int) { if (s == Player.STATE_ENDED && exo.playWhenReady) again(600) }
+        override fun onPlaybackStateChanged(s: Int) { if (s == Player.STATE_ENDED && exo.playWhenReady && !exo.currentMediaItem.isRec) again(600) }
         override fun onPlayerError(e: PlaybackException) {
             val c = generateSequence<Throwable>(e) { it.cause }.last()
+            if (exo.currentMediaItem.isRec) { Radio.toast = "Aufnahme: " + c.text(); return }
             Radio.problem = c.text()
             if (c !is AuthException && exo.playWhenReady) again(2500)
         }
@@ -189,11 +206,12 @@ class PlayService : MediaLibraryService() {
     }
 
     /** ⏮ ⏭ schalten die Station statt den Titel; spulen gibt es beim Direktempfang nicht. */
-    private class Steer(p: Player) : ForwardingSimpleBasePlayer(p) {
+    private class Steer(private val p: Player) : ForwardingSimpleBasePlayer(p) {
         private val skip = intArrayOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
         private val not = intArrayOf(Player.COMMAND_SEEK_FORWARD, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SET_SHUFFLE_MODE, Player.COMMAND_SET_REPEAT_MODE, Player.COMMAND_SET_SPEED_AND_PITCH)
-        override fun getState(): State = super.getState().let { it.buildUpon().setAvailableCommands(it.availableCommands.buildUpon().addAll(*skip).removeAll(*not).build()).build() }
+        override fun getState(): State = super.getState().let { if (p.currentMediaItem.isRec) it else it.buildUpon().setAvailableCommands(it.availableCommands.buildUpon().addAll(*skip).removeAll(*not).build()).build() }
         override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+            if (p.currentMediaItem.isRec) return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
             when (seekCommand) {
                 Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> Radio.skip(1)
                 Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> Radio.skip(-1)
@@ -204,16 +222,17 @@ class PlayService : MediaLibraryService() {
 
     // ======================= Bibliothek (Android Auto) und Startbefehle =======================
     private fun button(cmd: String, name: String, icon: Int) = CommandButton.Builder().setDisplayName(name).setIconResId(icon).setSessionCommand(SessionCommand(cmd, Bundle.EMPTY)).build()
-    private fun buttons(fav: Boolean) = ImmutableList.of(
+    private fun buttons(fav: Boolean, rec: Boolean) = ImmutableList.of(
         button(SEEK, "Nächster Sender auf dem Band", R.drawable.ic_onair),
         button(NEXT_RX, "Anderer Empfänger", R.drawable.ic_antenna),
+        button(REC, if (rec) "Aufnahme beenden" else "Aufnehmen", if (rec) R.drawable.ic_stop else R.drawable.ic_rec),
         button(FAV, if (fav) "Aus Favoriten entfernen" else "Zu Favoriten", if (fav) R.drawable.ic_star else R.drawable.ic_star_off))
 
     private inner class Tree : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             val d = super.onConnect(session, controller)
             val c = d.availableSessionCommands.buildUpon()
-            listOf(FAV, NEXT_RX, SEEK).forEach { c.add(SessionCommand(it, Bundle.EMPTY)) }
+            listOf(FAV, NEXT_RX, SEEK, REC).forEach { c.add(SessionCommand(it, Bundle.EMPTY)) }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(c.build()).setAvailablePlayerCommands(d.availablePlayerCommands).build()
         }
 
@@ -222,6 +241,7 @@ class PlayService : MediaLibraryService() {
                 FAV -> Radio.toggleFav()
                 NEXT_RX -> Radio.stepReceiver(1)
                 SEEK -> Radio.seek(1)
+                REC -> Radio.toggleRec()
                 else -> return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -237,7 +257,7 @@ class PlayService : MediaLibraryService() {
         }
 
         override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(if (mediaId.startsWith("p|") || mediaId.startsWith("r|")) playable(mediaId, "") else folder(mediaId, ""), null))
+            Futures.immediateFuture(LibraryResult.ofItem(if (mediaId.startsWith("p|") || mediaId.startsWith("r|") || mediaId.startsWith("a|")) playable(mediaId, "") else folder(mediaId, ""), null))
 
         override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
             scope.future {
@@ -256,13 +276,14 @@ class PlayService : MediaLibraryService() {
         override fun onSetMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
             scope.future {
                 val one = mediaItems.firstOrNull() ?: throw IOException("Nichts ausgewählt")
-                try { choose(one.mediaId, one.requestMetadata.searchQuery) } catch (e: Exception) { Radio.toast = e.text(); throw e }
+                val rec = try { choose(one.mediaId, one.requestMetadata.searchQuery) } catch (e: Exception) { Radio.toast = e.text(); throw e }
+                if (rec != null) { Radio.stop(); return@future MediaSession.MediaItemsWithStartPosition(listOf(rec), 0, C.TIME_UNSET) }
                 Radio.start()
                 MediaSession.MediaItemsWithStartPosition(listOf(item()), 0, C.TIME_UNSET)
             }
 
         override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> =
-            scope.future { mediaItems.firstOrNull()?.let { choose(it.mediaId, null) }; mutableListOf(item()) }
+            scope.future { mutableListOf(mediaItems.firstOrNull()?.let { choose(it.mediaId, null) } ?: item()) }
 
         /** „Fortsetzen“ (Auto, Kopfhoerer) nach einem Neustart: zuletzt Gehoertes */
         override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
@@ -282,13 +303,13 @@ class PlayService : MediaLibraryService() {
 
     private suspend fun need() { if (Radio.bands.isEmpty()) Radio.load() }
 
-    /** Ordner: root | fav | bands | band|<Name> | air | air|<Sprache> | rx */
+    /** Ordner: root | fav | bands | band|<Name> | air | air|<Sprache> | rx | rec (unter den Favoriten) */
     private suspend fun children(id: String): List<MediaItem> {
         val arg = id.substringAfter('|', "")
         return when (id.substringBefore('|')) {
             "root" -> listOf(folder("fav", "Favoriten", icon = R.drawable.ic_star), folder("bands", "Bänder", icon = R.drawable.ic_bands),
                 folder("air", "Auf Sendung", icon = R.drawable.ic_onair), folder("rx", "Empfänger", icon = R.drawable.ic_antenna))
-            "fav" -> { runCatching { Radio.load() }.onFailure { if (Radio.favs.isEmpty()) throw it }; lists["fav"] = Radio.favs; Radio.favs.map { playable(it, "fav") } }
+            "fav" -> { runCatching { Radio.load() }.onFailure { if (Radio.favs.isEmpty()) throw it }; lists["fav"] = Radio.favs; Radio.favs.map { playable(it, "fav") } + folder("rec", "Aufnahmen", "auf dem Server", R.drawable.ic_rec) }
             "bands" -> { need(); Radio.bands.map { b ->
                 if (b.start > HF_TOP) playable(Station(b.start, b.name, "", "", 0, b.mode), "") else folder("band|${b.name}", b.name, "${freqNum(b.lo)} – ${freq(b.hi)}") } }
             "band" -> {
@@ -305,7 +326,8 @@ class PlayService : MediaLibraryService() {
                     .map { folder("air|$it", it, by[it]!!.size.let { n -> if (n == 1) "1 Sender" else "$n Sender" }) }
                 else by[arg].orEmpty().also { lists[id] = it }.map { playable(it, id) }
             }
-            "rx" -> listOf(playable("r|", "Automatisch", "bester freier Empfänger in der Nähe")) + Radio.receivers().take(40).map { o ->
+            "rec" -> { Radio.loadRecs(); Radio.recs.filter { !it.optBoolean("run") }.take(60).map { playable("a|" + it.optString("file"), it.optString("n").ifEmpty { freq(it.optDouble("f")) }, recSub(it)) } }
+            "rx" -> listOf(playable("r|", "Automatisch", "bester freier Empfänger " + if (Radio.region.isEmpty()) "in der Nähe" else "in ${Radio.regionName}")) + Radio.regional().take(40).map { o ->
                 playable("r|${o.optString("u")}|${o.optString("n")}", o.optString("n"), listOf(o.optString("land"), o.optInt("km").let { if (it < 90000) "$it km" else "" }).filter { it.isNotEmpty() }.joinToString(" · ")) }
             else -> emptyList()
         }
@@ -325,17 +347,18 @@ class PlayService : MediaLibraryService() {
     private fun playable(s: Station, list: String) = playable("p|${s.f}|${s.mode}|$list", s.name.ifEmpty { freq(s.f) },
         if (s.lang.isEmpty() && s.mode.isNotEmpty()) "${freq(s.f)} · ${MODE_NAMES[s.mode] ?: s.mode}" else s.sub)
 
-    /** Eintrag oder Sprachbefehl einstellen: live | p|<kHz>|<Betriebsart>|<Liste> | r|<Empfaenger>|<Name> */
-    private suspend fun choose(id: String, spoken: String?) {
+    /** Eintrag oder Sprachbefehl einstellen: live | p|<kHz>|<Betriebsart>|<Liste> | r|<Empfaenger>|<Name>; a|<Datei> = Aufnahme, kommt als Eintrag zurueck */
+    private suspend fun choose(id: String, spoken: String?): MediaItem? {
         if (spoken != null) {
-            if (spoken.isBlank()) return                                                  // „Spiele RiffSDR“: zuletzt Gehoertes
+            if (spoken.isBlank()) return null                                                  // „Spiele RiffSDR“: zuletzt Gehoertes
             val l = Api.search(spoken).items().map { it.station() }
             Radio.go(l.firstOrNull() ?: throw IOException("„$spoken“ nicht gefunden"), l)
-            return
+            return null
         }
         val p = id.split("|", limit = 4)
         when (p[0]) {
             LIVE -> {}
+            "a" -> { if (Radio.recs.none { it.optString("file") == p[1] }) Radio.loadRecs(); return recItem(p[1]) }
             "r" -> Radio.receiver(p[1], p.getOrElse(2) { "" })
             "p" -> {
                 val f = p[1].toDouble(); val l = lists[p.getOrElse(3) { "" }].orEmpty()
@@ -344,6 +367,7 @@ class PlayService : MediaLibraryService() {
             }
             else -> throw IOException("Unbekannter Eintrag")
         }
+        return null
     }
 }
 
@@ -353,7 +377,7 @@ private object Patience : DefaultLoadErrorHandlingPolicy() {
     override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         if (generateSequence<Throwable>(info.exception) { it.cause }.any { it is AuthException }) return C.TIME_UNSET
         if (super.getRetryDelayMsFor(info) == C.TIME_UNSET) return C.TIME_UNSET
-        if (!Radio.on) return 15_000
+        if (!Radio.on) return if (info.exception is HttpDataSource.InvalidResponseCodeException || info.errorCount > 20) C.TIME_UNSET else 3000   // Aufnahme
         Conn.reset()
         val m = info.exception.text()
         Radio.scope.launch { if (Radio.on) Radio.problem = m }
@@ -365,6 +389,12 @@ private object Patience : DefaultLoadErrorHandlingPolicy() {
 private class LiveSource(private val http: DefaultHttpDataSource = DefaultHttpDataSource.Factory().setConnectTimeoutMs(8000).setReadTimeoutMs(12_000).createDataSource()) : DataSource by http {
     override fun getResponseHeaders(): Map<String, List<String>> = http.responseHeaders
     override fun open(spec: DataSpec): Long {
+        if (spec.uri.host == "rec") {
+            val b = Conn.base()
+            http.clearAllRequestProperties()
+            Conn.headers(b).forEach { (k, v) -> http.setRequestProperty(k, v) }
+            return http.open(spec.buildUpon().setUri(Uri.parse(b + "/api/riffsdr/rec/" + spec.uri.lastPathSegment)).build())
+        }
         val (base, path) = try { Radio.open() } catch (e: InterruptedException) { throw InterruptedIOException() }
         http.clearAllRequestProperties()
         Conn.headers(base).forEach { (k, v) -> http.setRequestProperty(k, v) }

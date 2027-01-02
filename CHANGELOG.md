@@ -1,5 +1,19 @@
 # Änderungen
 
+## Pagurus Cloud 1.151.0 / RiffSDR 1.3.0 (TV) / RiffSDR fürs Handy 1.1.0 (BETA)
+
+- RiffSDR: **Aufnehmen auf den Server.** Der neue Knopf ● am Fernseher und in der Handy-App (auch in Android Auto) speichert den
+  Ton als MP3 auf dem Rechner der Cloud, bis zum Stopp oder höchstens 90 Minuten (rund 43 MB), auch wenn die App geschlossen wird.
+  Aufgenommen wird, was zu hören ist, also auch nach dem Umstellen. Anhören und löschen in beiden Apps („Aufnahmen“) und in der
+  Cloud unter Multimedia → Funkaufnahmen, dort auch herunterladen. Ist auf dem Server weniger als 1 GB frei, wird nicht aufgenommen.
+- RiffSDR: **Das gewählte Land bleibt.** Wer unter „Nach Land oder Kontinent“ einen Empfänger wählt, bleibt danach auch mit
+  „Automatisch“, mit voriger/nächster Empfänger, bei einem Ausfall und beim Wechsel auf ein anderes Band in diesem Land oder
+  Kontinent. Bisher ging es dabei zurück zu einem Empfänger in der Nähe.
+- Neu in jeder Länderliste: „Automatisch in …“. Zurück geht es mit „Alle Länder“ im Empfängerfenster.
+- **Mittelwelle mit Empfänger in Nord- oder Südamerika:** Die Schrittweite stellt sich von selbst auf 10 kHz, zurück in Europa
+  wieder auf 9 kHz, auf anderen Bändern auf 5 kHz. Von Hand gewählte Schrittweiten bleiben bis zum nächsten Wechsel.
+  Das Band Mittelwelle reicht jetzt bis 1710 kHz.
+
 ## Pagurus Cloud 1.150.1 (BETA)
 
 - RiffSDR: „Automatisch“ wechselt jetzt auch dann zum nächsten Empfänger, wenn einer zwar Ton liefert und sich beim
