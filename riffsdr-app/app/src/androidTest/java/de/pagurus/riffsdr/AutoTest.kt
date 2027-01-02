@@ -179,6 +179,17 @@ class AutoTest {
         c.transportControls.playFromSearch("98 MHz", null)
         wait("UKW") { c.plays() && Radio.ow && Radio.state == "hoert" && Radio.mode == "wfm" && (c.playbackState?.position ?: 0) > 1000 }
         c.log("UKW")
+        // Empfaenger wechseln: Frequenz und Betriebsart bleiben, der neue ist auch wirklich eingestellt
+        val before = Radio.rxId
+        ins.runOnMainSync { Radio.stepReceiver(1) }
+        wait("anderer Empfänger") { Radio.state == "hoert" && Radio.rxId.isNotEmpty() && Radio.rxId != before && Radio.host == Radio.rxId }
+        assertEquals(98000.0, Radio.f, 0.01); assertEquals("wfm", Radio.mode)
+        assertTrue("98 MHz nicht im Bereich ${Radio.lo}–${Radio.hi}", 98000.0 in Radio.lo..Radio.hi)
+        // Bandbreite: Auswahl kommt von der Cloud, Filterkanten folgen
+        wait("Auswahl der Bandbreite") { Radio.widths.contains(100000) }
+        ins.runOnMainSync { Radio.pickWidth(100000) }
+        wait("Bandbreite 100 kHz") { Radio.cut == -50.0 to 50.0 }
+        ins.runOnMainSync { Radio.pickWidth(0) }
         c.transportControls.playFromMediaId(kids("fav")[0].mediaId, null)
         wait("zurück auf Kurzwelle") { c.plays() && !Radio.ow && Radio.state == "hoert" && Radio.f < 30000 }
         c.transportControls.pause()

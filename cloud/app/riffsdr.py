@@ -83,6 +83,11 @@ OW_MODES = {"am": ("am", -4000, 4000, 0), "amn": ("am", -2500, 2500, 0), "sam": 
             "lsb": ("lsb", -3000, -300, 0), "usb": ("usb", 300, 3000, 0), "cw": ("cw", 700, 900, -0.8),
             "nbfm": ("nfm", -4000, 4000, 0), "wfm": ("wfm", -75000, 75000, 0),
             "drm": ("drm", -5000, 5000, 0)}
+# waehlbare Bandbreiten in Hz (der Ton ist 12 kHz abgetastet, mehr als 10–12 kHz gibt es nur auf UKW); 0 = Standard
+_AM = [3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000]
+_SSB = [1200, 1500, 1800, 2100, 2400, 2700, 3000, 3600]
+WIDTHS = {"am": _AM, "amn": _AM, "sam": _AM, "lsb": _SSB, "usb": _SSB, "cw": [100, 200, 300, 400, 600, 800],
+          "nbfm": [5000, 6000, 8000, 10000, 12000], "wfm": [80000, 100000, 120000, 150000, 180000, 200000], "drm": []}
 BANDS = [                                      # Name, von, bis (kHz), Startfrequenz, Betriebsart, Raster
     ["Langwelle", 148, 284, 198, "am", 9], ["Mittelwelle", 526, 1710, 1008, "am", 9],
     ["80 m Amateurfunk", 3500, 3800, 3700, "lsb", 0.5], ["75 m Rundfunk", 3900, 4000, 3955, "am", 5],
@@ -102,6 +107,23 @@ DEFAULT_FAV = [{"n": "Channel 292", "f": 6070, "m": "am"}, {"n": "Shannon Volmet
                {"n": "CB-Funk Kanal 20", "f": 27205, "m": "am"}]
 _lock = threading.RLock()                     # Sitzungen, Favoriten: nie waehrend eines Netzzugriffs halten
 _dlock, _mlock, _elock = threading.Lock(), threading.Lock(), threading.Lock()   # Verzeichnis laden, mischen, Sendeplan
+
+
+def cuts(m, bw=0, ow=False):
+    """Filtergrenzen (Hz) fuer eine Bandbreite: bei SSB bleibt die Kante am Traeger, sonst gleich viel nach beiden Seiten"""
+    lo, hi = (OW_MODES[m][1:3] if ow else MODES[m][:2])
+    if not bw:
+        return lo, hi
+    if m == "lsb":
+        return hi - bw, hi
+    if m == "usb":
+        return lo, lo + bw
+    c = (lo + hi) // 2
+    return c - bw // 2, c + bw // 2
+
+
+def band_name(f):
+    return next((b[0] for b in BANDS + BANDS_UKW if b[1] <= f <= b[2]), "")
 
 
 class Refused(Exception):
@@ -612,8 +634,14 @@ def probe(r):
     _bad[r["u"]] = time.time() + 600
 
 
+def inside(r, f):
+    """Liegt f in einem Ausschnitt und nicht gerade an dessen Rand? Dort ist der Empfang taub."""
+    edge = 100 if UKW[0] <= f <= UKW[1] else 12 if f > FMAX else 5
+    return any(b[1] + min(edge, (b[2] - b[1]) / 20) <= f <= b[2] - min(edge, (b[2] - b[1]) / 20) for b in r.get("bands") or [])
+
+
 def usable(r, f):
-    return r["api"] > 0 and r["lo"] <= f <= r["hi"] and r["users"] < r["max"] and (not r["ow"] or band_of(r, f) is not None)
+    return r["api"] > 0 and r["lo"] <= f <= r["hi"] and r["users"] < r["max"] and (not r["ow"] or inside(r, f))
 
 
 def score(r, far=False):
@@ -643,13 +671,25 @@ def mw_raster(r):
     return 10 if c in ("NA", "SA") or k == "US" else 9
 
 
+def fits(r, f, m=""):
+    """Kann r jetzt die Frequenz f in Betriebsart m? (frei, im Bereich, kein anderer Ausschnitt belegt)"""
+    return usable(r, f) and not (r["ow"] and elsewhere(r, f)) and not (m == "drm" and (not r["ow"] or "drm" not in _caps.get(r["u"], ("drm",)))) \
+        and not (m == "wfm" and not r["ow"])
+
+
+def listing(f, wo="", m=""):
+    """Alle Empfaenger, die f koennen, beste zuerst: Reihenfolge der Liste in der App und fuer ⏮ ⏭"""
+    lst = [r for r in receivers() if fits(r, f, m) and (not wo or in_region(r, wo))]
+    return sorted(lst, key=lambda r: score(r, bool(wo)), reverse=True)
+
+
 def candidates(f, wo="", drm=False):
     """Beste Empfaenger fuer „Automatisch“: guter Rauschabstand, nicht zu weit weg, Platz frei. Auf Kurzwelle nur
     KiwiSDR (immer frei abstimmbar), darueber OpenWebRX.
     Mit wo nur aus diesem Land oder Kontinent, gleich wie weit: lieber einen OpenWebRX oder einen, der gerade nicht
     wollte, als einen anderswo."""
     now, ow = time.time(), drm or f > FMAX              # DRM gibt es nur an OpenWebRX
-    lst = [r for r in receivers() if usable(r, f) and not (r["ow"] and elsewhere(r, f)) and not (drm and (not r["ow"] or "drm" not in _caps.get(r["u"], ("drm",))))]
+    lst = [r for r in receivers() if fits(r, f, "drm" if drm else "")]
 
     def rate(r, far):                                   # UKW: lieber einen, der viel vom Band kann (weniger Wechsel)
         return score(r, far) + (15 if r["ow"] and on_air(r, f) else 0) + (30 * r.get("ukw", 0) + 10 * ("bcfm" in _caps.get(r["u"], ())) + _rds.get(r["u"], 0) if UKW[0] <= f <= UKW[1] else 0)
@@ -919,15 +959,55 @@ class Recording:
                 self.file = f"{base}_{n}.mp3"
             self.out = open(d / self.file, "xb")
             _rec[self.file] = self
-        self.info = {"n": name, "f": x.f, "m": x.m, "rx": (x.rx or {}).get("n", ""), "at": int(self.at)}
+        self.info = {"n": name, "f": x.f, "m": x.m, "rx": (x.rx or {}).get("n", ""), "at": int(self.at), "log": []}
+        self.nlock = threading.Lock()
         self._note()
-        threading.Thread(target=self._run, daemon=True).start()
+        for fn in (self._run, self._watch):
+            threading.Thread(target=fn, daemon=True).start()
 
     def _note(self):
         try:
-            (rec_dir() / self.file).with_suffix(".json").write_text(json.dumps(self.info, ensure_ascii=False), "utf-8")
+            with self.nlock:
+                p = (rec_dir() / self.file).with_suffix(".json")
+                t = p.with_suffix(".neu")
+                t.write_text(json.dumps(self.info, ensure_ascii=False), "utf-8")
+                t.replace(p)
         except OSError:
             pass
+
+    def _watch(self):
+        """Log zur Aufnahme: ab welcher Sekunde welcher Sender ueber welchen Empfaenger lief (nur, was mindestens 3 s stand)"""
+        x, log, seen, since, hint = self.x, self.info["log"], None, 0, self.info["n"]
+        while not self.end.is_set() and len(log) < 300:
+            rx = x.rx or {}
+            now = (x.f, x.m, rx.get("u"))
+            if now != seen:
+                seen, since = now, self.sec()
+            elif x.state == "hoert" and rx and self.sec() - since >= (3 if log else 1):
+                f, m, u = now
+                last = log[-1] if log else {}
+                if (last.get("f"), last.get("m"), last.get("u")) != now:
+                    log.append({"t": since if log else 0, "f": f, "m": m, "u": u, "rx": rx["n"][:60], "land": _wo(rx)[1],
+                                "n": self._name(f, m) or (hint if not log else "")})
+                    self._note()
+                elif not last["n"] or (x.rds.get("ps") and not last.get("rds")):
+                    n = _plain(x.rds.get("ps"), 30)             # RDS kommt erst nach ein paar Sekunden
+                    if n:
+                        last.update(n=n, rds=True)
+                        self._note()
+            self.end.wait(1)
+
+    def _name(self, f, m):
+        x = self.x
+        if x.rds.get("ps"):
+            return _plain(x.rds["ps"], 30)
+        try:
+            if f > FMAX:
+                return next((y["n"] for y in x.marks if y["n"] and abs(y["f"] - f) < (60 if m == "wfm" else 3)), "")
+            d = 1.5 if m in ("am", "amn", "sam", "drm") else 0.6
+            return max((y for y in stations(f - d, f + d) if y["n"]), key=lambda y: y["k"] * 10 - abs(y["f"] - f), default={"n": ""})["n"][:60]
+        except Exception:
+            return ""
 
     def sec(self):
         return int(time.monotonic() - self.t0)
@@ -942,11 +1022,14 @@ class Recording:
                     if time.monotonic() - look > 20:
                         look = time.monotonic()
                         o.flush()
+                        self.info["sec"] = self.sec()
+                        self._note()
                         if shutil.disk_usage(rec_dir()).free < REC_FREE:
                             break
         except OSError:                                         # Platte voll o. ae.: was da ist, bleibt
             pass
         finally:
+            self.end.set()
             self.info["sec"] = self.sec()
             self._note()
             with _lock:
@@ -969,8 +1052,10 @@ def rec_list():
             except (OSError, ValueError):
                 i = {}
             r = _rec.get(p.name)
-            out.append({"file": p.name, "n": str(i.get("n") or ""), "f": _num(i.get("f")), "m": str(i.get("m") or ""),
-                        "rx": str(i.get("rx") or ""), "at": int(_num(i.get("at")) or p.stat().st_mtime), "size": size,
+            log = [{k: e.get(k) for k in ("t", "f", "m", "n", "rx", "land")} for e in i.get("log") or [] if isinstance(e, dict)]
+            a = log[0] if log else {}
+            out.append({"file": p.name, "n": str(i.get("n") or a.get("n") or ""), "f": _num(i.get("f")), "m": str(i.get("m") or ""),
+                        "rx": str(a.get("rx") or i.get("rx") or ""), "land": str(a.get("land") or ""), "band": band_name(_num(i.get("f"))), "log": log, "at": int(_num(i.get("at")) or p.stat().st_mtime), "size": size,
                         "sec": r.sec() if r else int(_num(i.get("sec"))) or size // (OUT_KBPS * 125), "run": bool(r)})
         except OSError:                                         # gerade geloescht
             continue
@@ -1017,15 +1102,24 @@ class Rx:
         self.closed = False
         self.snd = self.wfs = None
         self.kick = threading.Event()                   # neuer Empfaenger gewuenscht bzw. erneut versuchen
+        self.bw = {}                                    # Betriebsart -> gewaehlte Bandbreite in Hz, 0 = Standard
+        self.way, self.tried, self.gone = 0, set(), {}  # ⏮ ⏭: Richtung und schon versuchte; gerade verlassene Empfaenger
         self.started = False                            # verbunden wird erst mit dem ersten tune()
 
     # --- von aussen ---
-    def tune(self, f, m, h=None, z=None, cf=None, sq=None, wo=None):
+    def tune(self, f, m, h=None, z=None, cf=None, sq=None, wo=None, bw=None):
+        if h and h != self.h and time.time() - self.gone.get(h, 0) < 4:
+            h = None                                    # die App weiss noch nicht, dass wir dort schon weitergeschaltet haben
         switch = h is not None and h != self.h
         if wo is not None and wo != self.wo:
             self.wo = wo
             switch = switch or not (self.h if h is None else h)
-        retune = (f, m) != (self.f, self.m)
+        retune, wide = (f, m) != (self.f, self.m), False
+        if switch:
+            self.way = 0
+        if bw is not None and bw != self.bw.get(m, 0):
+            self.bw[m] = bw
+            wide = True
         if sq is not None:
             self.sq = sq
         r = self.rx
@@ -1055,15 +1149,66 @@ class Rx:
             self.kick.set()
             self._drop()
         else:
-            if retune:
+            if retune or wide:
                 self._cmd(self.snd, self._ow_mod() if r and r["ow"] else self._mod())
             if view != (self.z, self.cf):
                 self._cmd(self.wfs, self._zoom())
 
     def _auto(self, note):
         """Vom fest gewaehlten Empfaenger auf Automatik umstellen; die App uebernimmt h mit dem naechsten „jump“."""
-        self.h, self.note = "", note
+        self._goto("", note)
+
+    def _goto(self, h, note=""):
+        if self.h:
+            self.gone[self.h] = time.time()
+        self.h, self.note = h, note
         self.jump += 1
+
+    def _following(self, u, n=1):
+        """Die naechsten n ab u in Richtung self.way, die diese Frequenz koennen; gestoerte nur, wenn sonst keiner da ist"""
+        lst, now = listing(self.f, self.wo, self.m), time.time()
+        i = next((k for k, r in enumerate(lst) if r["u"] == u), -1 if self.way > 0 else 0)
+        lst = [lst[(i + k * self.way) % len(lst)] for k in range(1, len(lst) + 1)]
+        lst = [r for r in lst if r["u"] not in self.tried and r["u"] != u]
+        return ([r for r in lst if _bad.get(r["u"], 0) < now] or lst)[:n]
+
+    def _ahead(self, r):
+        """⏮ ⏭: bei OpenWebRX erst bei r und den drei danach gleichzeitig nachsehen, dann den ersten nehmen, der passt"""
+        lst = [r] + self._following(r["u"], 3)
+        ths = {x["u"]: threading.Thread(target=probe, args=(x,), daemon=True) for x in lst if x["ow"] and time.time() - _now.get(x["u"], (0,))[0] > 180}
+        if r["u"] not in ths:
+            return r
+        for t in ths.values():
+            t.start()
+        end = time.time() + 5
+        while time.time() < end and not self.kick.is_set() and not self.closed:
+            for x in lst:
+                if x["u"] in ths and ths[x["u"]].is_alive():
+                    break
+                if _bad.get(x["u"], 0) < time.time() and fits(x, self.f, self.m):
+                    return x
+                self.tried.add(x["u"])
+            else:
+                break
+            time.sleep(0.05)
+        return r
+
+    def step(self, d):
+        """⏮ ⏭: voriger oder naechster Empfaenger der Liste. Frequenz und Betriebsart bleiben: wer sie gerade nicht
+        liefern kann, wird in _run uebersprungen."""
+        u = self.h or (self.rx or {}).get("u", "")
+        old, self.way, self.tried = self.way, d, {u}
+        r = next(iter(self._following(u)), None)
+        if not r:
+            self.way = old
+            raise ValueError("Kein weiterer Empfänger für diese Frequenz" + (f" in {region_name(self.wo)}" if self.wo else ""))
+        self._goto(r["u"])
+        self.gone.pop(r["u"], None)
+        self.rds, self.rds_t, self.ps_t, self.stereo = {}, time.time() + 0.7, 0.0, False
+        self.want = time.time()
+        self.kick.set()
+        self._drop()
+        return r["n"]
 
     def next(self):
         """Anderen Empfaenger nehmen (Automatik): den jetzigen eine Weile auslassen."""
@@ -1086,7 +1231,7 @@ class Rx:
                 "span": FMAX_SPAN(r) / 2 ** self.z, "rssi": self.rssi, "wf": self.wf_ok,
                 "rec": {"sec": rec.sec(), "max": REC_MAX, "file": rec.file} if (rec := self.rec) else None,
                 "jump": self.jump, "note": self.note, "over": self.over, "sq": self.sq, "sq_open": self.sq_open,
-                "rds": self.rds, "stereo": self.stereo, "free": True,
+                "rds": self.rds, "stereo": self.stereo, "free": True, "bw": self._bw(),
                 "ow": bool(r.get("ow")), "lo": r["lo"] if r.get("ow") else 0, "hi": r["hi"] if r else 0, "zmax": r.get("zmax", 12),
                 "rx": {"u": r["u"], "n": r["n"], "loc": r["loc"], "km": r["km"], "ant": r["ant"],
                        "land": _wo(r)[0], "land_n": _wo(r)[1], "mw": mw_raster(r)} if r else None}
@@ -1095,8 +1240,14 @@ class Rx:
     def _base(self, f):
         return f - (self.rx or {}).get("off", 0)
 
+    def _bw(self):
+        """Bandbreite fuer die App: eingestellt (0 = Standard), Standard, Auswahl und Filtergrenzen um die Anzeigefrequenz"""
+        m, ow = self.m, bool((self.rx or {}).get("ow"))
+        (a, b), (lo, hi), d = cuts(m, 0, ow), cuts(m, self.bw.get(m, 0), ow), (OW_MODES if ow else MODES)[m][-1] * 1000
+        return {"m": m, "v": self.bw.get(m, 0), "std": b - a, "opt": WIDTHS[m], "cut": [round(lo + d), round(hi + d)]}
+
     def _mod(self):
-        lo, hi, d = MODES[self.m]
+        (lo, hi), d = cuts(self.m, self.bw.get(self.m, 0)), MODES[self.m][2]
         return f"SET mod={self.m} low_cut={lo} high_cut={hi} freq={self._base(self.f) + d:.3f}"
 
     def _zoom(self):
@@ -1146,6 +1297,13 @@ class Rx:
                         continue
                     if not r["ow"] and not r["lo"] <= self.f <= r["hi"]:
                         raise Refused("Frequenz außerhalb des Bereichs dieses Empfängers")
+                    if self.way:
+                        n = self._ahead(r)
+                        if self.kick.is_set():
+                            continue
+                        if n["u"] != r["u"]:
+                            self._goto(n["u"])
+                            r = n
                 else:
                     r = self._best()
                     if not r:
@@ -1170,6 +1328,16 @@ class Rx:
                 fails = 0
                 continue
             self.err = f"{r['n'][:40]}: {why}"
+            if self.way and self.h and self.state != "hoert":   # ⏮ ⏭: gleich weiter zum uebernaechsten
+                self.tried.add(r["u"])
+                n = self._following(r["u"])
+                if n:
+                    self._goto(n[0]["u"])
+                else:
+                    self.way = 0
+                    self._auto("Anderer Empfänger, in der Liste ist gerade keiner frei")
+                fails = 0
+                continue
             fails = 0 if time.time() - t0 > 60 else fails + 1
             if not self.h and not busy:
                 _bad[r["u"]] = time.time() + 900
@@ -1309,23 +1477,16 @@ class Rx:
 
     # --- OpenWebRX ---
     def _ow_mod(self):
-        m, lo, hi, d = OW_MODES[self.m]
+        m, _, _, d = OW_MODES[self.m]
+        bw = self.bw.get(self.m, 0)
+        lo, hi = cuts(self.m, bw, True)
         c = self.rx.get("center", self.f)
         cut = {"low_cut": lo, "high_cut": hi}
         if m == "wfm" and "bcfm" in self.rx.get("modes", ()):
-            m, cut = "bcfm", {}                                 # Stereo, ab OpenWebRX+ 1.2.129
+            m, cut = "bcfm", cut if bw else {}                                 # Stereo, ab OpenWebRX+ 1.2.129
         return json.dumps({"type": "dspcontrol", "params": {
             **cut, "offset_freq": int(round((self.f + d - c) * 1000)), "mod": m,
             "dmr_filter": 3, "audio_service_id": 0, "squelch_level": -150, "secondary_mod": False}})
-
-    def _ow_start(self, cfg, r):
-        """Startfrequenz und Betriebsart des Empfaengers, wenn die gewuenschte nicht in seinem Ausschnitt liegt"""
-        f = _num(cfg.get("start_freq")) / 1000
-        if not r["lo"] <= f <= r["hi"]:
-            f = f * 1000 if r["lo"] <= f * 1000 <= r["hi"] else r["center"]       # manche tragen kHz statt Hz ein
-        m = {"nfm": "nbfm", "wfm": "wfm", "bcfm": "wfm", "am": "am", "sam": "sam", "lsb": "lsb", "usb": "usb", "cw": "cw"}.get(
-            cfg.get("start_mod"), "wfm" if UKW[0] <= f <= UKW[1] else "nbfm" if f > FMAX else "am")
-        return round(f, 3), m
 
     def _listen_ow(self, r):
         """Ein WebSocket fuer alles: JSON-Nachrichten, 1 = Spektrum, 2 = Ton 12 kHz, 4 = Ton 48 kHz (UKW-Rundfunk),
@@ -1340,7 +1501,6 @@ class Rx:
         moved = 0.0                                             # Zeitpunkt der letzten Umstellung durch uns
         st = 0.0                                                # Anteil links-rechts, geglaettet
         again = []                                              # Zeitpunkte, zu denen die Einstellung nochmals gesendet wird
-        been = False                                            # haben wir hier schon gehoert?
         while not self.closed and not self.kick.is_set():
             try:
                 b = ws.recv(timeout=10 if moved and not ready else 5)    # Anlaufen nach dem Umstellen dauert bei manchen
@@ -1399,7 +1559,7 @@ class Rx:
                     _now[r["u"]] = (now, r["lo"], r["hi"], clients)
                 if not ready and r.get("center") and prof and clients is not None and now > moved:
                     if not r["lo"] <= wish <= r["hi"]:
-                        p = next((prof[x[0]] for x in r["bands"] if x[1] <= wish <= x[2] and x[0] in prof and prof[x[0]] not in asked), None)
+                        p = next((prof[x[0]] for x in sorted(r["bands"], key=lambda x: abs(x[1] + x[2] - 2 * wish)) if x[1] <= wish <= x[2] and x[0] in prof and prof[x[0]] not in asked), None)
                         if p:
                             sdr = p.split("|")[0]
                             if sdr != str(cfg.get("sdr_id")) and "s" + sdr not in asked:
@@ -1412,19 +1572,12 @@ class Rx:
                                 ws.send(json.dumps({"type": "selectprofile", "params": {"profile": p}}))
                                 moved = now + 2.5
                                 continue
-                        if self.h and been:                     # hier gehoert und weitergedreht: woanders weiter
-                            self._auto("Anderer Empfänger, am vorigen hören andere mit" if clients > 1
-                                       else "Anderer Empfänger, der vorige kann das nicht")
-                        if not self.h:
-                            raise (Busy if clients > 1 else Refused)("dort läuft gerade ein anderer Frequenzbereich")
-                        self.note = ("Bereich ist dort fest eingestellt" if r["u"] in _locked else "Bereich belegt: andere hören mit" if clients > 1
-                                     else "Gewünschter Bereich fehlt hier")
-                        self.f, self.m = self._ow_start(cfg, r)
-                        self.cf = self.f
-                        self.jump += 1
+                        if self.h and not self.way:             # Frequenz und Band bleiben, der Empfaenger wechselt
+                            self._auto("Anderer Empfänger, am gewählten hören andere mit" if clients > 1 else "Anderer Empfänger, der gewählte kann das nicht")
+                        raise (Busy if clients > 1 else Refused)("dort läuft gerade ein anderer Frequenzbereich")
                     elif now - t0 < 30 and not self.note.startswith("Anderer"):
                         self.note = ""
-                    ready, been, wish, t_snd = True, True, self.f, now
+                    ready, wish, t_snd = True, self.f, now
                     dec = {2: SyncAdpcm(), 4: SyncAdpcm(), 6: SyncStereo()}
                     ws.send(json.dumps({"type": "dspcontrol", "action": "start"}))
                     ws.send(self._ow_mod())
@@ -1766,26 +1919,25 @@ async def api_refresh(request: Request):
 
 
 @router.get("/api/riffsdr/receivers")
-async def api_receivers(request: Request, f: float = 6070, q: str = "", land: str = "", kont: str = "", v: int = 1):
+async def api_receivers(request: Request, f: float = 6070, q: str = "", land: str = "", kont: str = "", v: int = 1, m: str = "", u: str = ""):
     """Empfaenger, die f (kHz) koennen und Fremdprogramme zulassen – beste zuerst.
-    Mit land (z. B. JP) oder kont (z. B. AS) zaehlt nur der Rauschabstand, sonst auch die Entfernung."""
+    Mit land (z. B. JP) oder kont (z. B. AS) zaehlt nur der Rauschabstand, sonst auch die Entfernung.
+    m: Betriebsart. u: Adressen mit Komma -> can: welche davon f auch koennen (fuer „zuletzt gehoert“)."""
     _on(request)
 
     def run():
-        t, wahl = q.strip().lower(), land or kont
-        lst = [r for r in receivers() if usable(r, f) and (v > 1 or not r["ow"]) and (not t or t in (r["n"] + " " + r["loc"]).lower())]
-        if wahl:
-            lst = [r for r in lst if _wo(r)[0 if land else 2] == wahl]
-        lst.sort(key=lambda r: score(r, bool(wahl)), reverse=True)
+        t = q.strip().lower()
+        lst = [r for r in listing(f, land or (f"k:{kont}" if kont else ""), m) if (v > 1 or not r["ow"]) and (not t or t in (r["n"] + " " + r["loc"]).lower())]
         out = []
         for r in lst[:300]:
             b = band_of(r, f)
-            if b and (u := ukw_range(r, f)):                    # UKW: alles, was er nacheinander abdecken kann
-                b = ["", *u, "UKW"]
+            if b and (w := ukw_range(r, f)):                    # UKW: alles, was er nacheinander abdecken kann
+                b = ["", *w, "UKW"]
             out.append({**{k: r[k] for k in ("u", "n", "loc", "km", "snr", "users", "max", "ant", "ow")}, "land": _wo(r)[1],
                         "band": [b[3], b[1], b[2]] if b else None})
-        return out
-    return {"list": await _do(run), **_stand()}
+        ask = set(u.split(",")) - {""}
+        return {"list": out, "can": [r["u"] for r in receivers() if r["u"] in ask and fits(r, f, m)] if ask else []}
+    return {**await _do(run), **_stand()}
 
 
 @router.get("/api/riffsdr/places")
@@ -1832,7 +1984,8 @@ async def api_search(request: Request, q: str = ""):
 async def api_tune(request: Request):
     """Einstellen {id, f, m, h?: Empfaenger oder "" = automatisch, wo?: Automatik nur in diesem Land
     („US“) oder Kontinent („k:NA“), "" = ueberall, z?: Zoom 0–14, cf?: Mitte des Wasserfalls,
-    next?: true = anderen Empfaenger nehmen, sq?: Rauschsperre}. Startet den Empfang, wenn er noch nicht laeuft."""
+    next?: true = anderen Empfaenger nehmen, step?: 1|-1 = naechster/voriger Empfaenger der Liste (dann hn = Name),
+    sq?: Rauschsperre, bw?: Bandbreite in Hz, 0 = Standard}. Startet den Empfang, wenn er noch nicht laeuft."""
     _on(request)
     d = await request.json()
     cid = _cid(d.get("id"))
@@ -1844,11 +1997,17 @@ async def api_tune(request: Request):
         wo = str(d["wo"] or "") if "wo" in d else None
         if wo and not re.fullmatch(r"(k:)?[A-Z]{2}", wo):
             raise ValueError("Unbekanntes Land")
+        bw = int(float(d["bw"] or 0)) if "bw" in d else None
+        if bw and bw not in WIDTHS[m]:
+            bw = min(WIDTHS[m], key=lambda w: abs(w - bw), default=0)
         x = _session(cid)
-        x.tune(f, m, str(d["h"] or "") if "h" in d else None, z, cf, bool(d["sq"]) if "sq" in d else None, wo)
-        if d.get("next"):
+        x.tune(f, m, str(d["h"] or "") if "h" in d else None, z, cf, bool(d["sq"]) if "sq" in d else None, wo, bw)
+        more = {}
+        if d.get("step"):
+            more = {"hn": x.step(1 if int(d["step"]) > 0 else -1)}
+        elif d.get("next"):
             x.next()
-        return {"url": f"/riffsdr/{x.key}.mp3", **x.status()}
+        return {"url": f"/riffsdr/{x.key}.mp3", **x.status(), **more}
     return await _do(run)
 
 
@@ -1863,7 +2022,8 @@ async def api_stop(request: Request):
 
 @router.get("/api/riffsdr/rec")
 async def api_recs(request: Request):
-    """Aufnahmen auf dem Server, neueste zuerst: {list: [{file, n, f, m, rx, at, size, sec, run}], free, max}"""
+    """Aufnahmen auf dem Server, neueste zuerst: {list: [{file, n, f, m, band, rx, land, at, size, sec, run,
+    log: [{t: Sekunde, f, m, n, rx, land}]}], free, max}"""
     _on(request)
 
     def run():
