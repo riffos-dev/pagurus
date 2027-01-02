@@ -149,16 +149,16 @@ object Api {
         val txt = runCatching { c.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull() ?: ""
         val msg = runCatching { JSONObject(txt).optString("detail") }.getOrNull() ?: ""
         if (code == 401) throw AuthException(if (msg.isEmpty()) "Vorschalt-Login für unterwegs stimmt nicht" else msg)
-        if (code == 404 && msg == "Not Found") throw IOException("Die Cloud ist zu alt, nötig ist Version 1.150.0 oder neuer")
+        if (code == 404 && msg == "Not Found") throw IOException("Die Cloud ist zu alt, nötig ist Version 1.151.0 oder neuer")
         throw IOException(msg.ifEmpty { "HTTP $code" })
     }
 
-    private fun once(base: String, path: String, body: JSONObject?, readMs: Int, token: String): JSONObject {
+    private fun once(base: String, path: String, body: JSONObject?, readMs: Int, token: String, verb: String = "POST"): JSONObject {
         val c = open(base, path, readMs, token)
         try {
             c.setRequestProperty("Accept", "application/json")
             if (body != null) {
-                c.requestMethod = "POST"; c.doOutput = true
+                c.requestMethod = verb; c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
                 c.outputStream.use { it.write(body.toString().toByteArray()) }
             }
@@ -167,9 +167,9 @@ object Api {
         } finally { c.disconnect() }
     }
 
-    private suspend fun call(path: String, body: JSONObject? = null, readMs: Int = 15_000): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun call(path: String, body: JSONObject? = null, readMs: Int = 15_000, verb: String = "POST"): JSONObject = withContext(Dispatchers.IO) {
         val b = Conn.base()
-        try { once(b, path, body, readMs, Prefs.token) }
+        try { once(b, path, body, readMs, Prefs.token, verb) }
         catch (e: AuthException) { throw e }
         catch (e: IOException) {
             // Netz gewechselt (WLAN verlassen o. ae.): Weg neu suchen. Befehle nicht doppelt schicken.
@@ -189,7 +189,10 @@ object Api {
     /** Pruefen, ob base mit dem Token funktioniert und das Plugin da ist. */
     suspend fun test(base: String, token: String) = withContext(Dispatchers.IO) { once(base, "/api/riffsdr/search?q=", null, 15_000, token) }
 
-    suspend fun info() = call("/api/riffsdr?v=2")
+    suspend fun info(id: String) = call("/api/riffsdr?v=2&id=$id")
+    suspend fun recs() = call("/api/riffsdr/rec")
+    suspend fun rec(b: JSONObject) = call("/api/riffsdr/rec", b)
+    suspend fun recDel(file: String) = call("/api/riffsdr/rec/$file", JSONObject(), verb = "DELETE")
     suspend fun live(id: String, n: Int, w: Int) = call("/api/riffsdr/live/$id?n=$n&w=$w")
     suspend fun stations(id: String, lo: Double, hi: Double) = call("/api/riffsdr/stations?id=$id&lo=$lo&hi=$hi")
     suspend fun search(q: String) = call("/api/riffsdr/search?q=${enc(q)}", readMs = 25_000)

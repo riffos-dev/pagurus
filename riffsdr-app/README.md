@@ -1,6 +1,6 @@
 # RiffSDR fürs Handy (Beta)
 
-Funkempfänger für Android ab 8.0, Paket `de.pagurus.riffsdr`, mit Android Auto. Braucht Pagurus Cloud **1.150.0** oder neuer mit
+Funkempfänger für Android ab 8.0, Paket `de.pagurus.riffsdr`, mit Android Auto. Braucht Pagurus Cloud **1.151.0** oder neuer mit
 dem Plugin **RiffSDR** (Einstellungen → Plugins). Empfangen wird über öffentliche Empfänger (KiwiSDR 0–30 MHz, OpenWebRX
 für UKW, Flugfunk, 2 m, 70 cm …), die Verbindung dorthin hält die Cloud.
 

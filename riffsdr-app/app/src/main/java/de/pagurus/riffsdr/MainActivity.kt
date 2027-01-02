@@ -86,6 +86,9 @@ val RED = Color(0xFFFF7A70)
 val LAMP = Color(0xFFFFC94D)
 val GREEN = Color(0xFF6FD08C)
 
+fun recSub(o: JSONObject): String = listOf(java.text.SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(java.util.Date(o.optLong("at") * 1000)), if (o.optBoolean("run")) "läuft" else clock(o.optLong("sec") * 1000),
+    if (o.optString("n").isEmpty()) "" else freq(o.optDouble("f")), o.optString("rx")).filter { it.isNotEmpty() }.joinToString(" · ")
+
 /** Verbindung der Oberflaeche zum Dienst: nur starten und anhalten, abgestimmt wird ueber Radio */
 object Deck {
     private var fut: ListenableFuture<MediaController>? = null
@@ -106,10 +109,18 @@ object Deck {
         if (c == null || !c.isConnected) { want = true; return }
         want = false
         if (Radio.on) return
-        if (c.mediaItemCount == 0 || c.playbackState == MediaController.STATE_IDLE) { c.setMediaItem(MediaItem.Builder().setMediaId(LIVE).build()); c.prepare() }
+        if (c.mediaItemCount == 0 || c.currentMediaItem.isRec || c.playbackState == MediaController.STATE_IDLE) { c.setMediaItem(MediaItem.Builder().setMediaId(LIVE).build()); c.prepare() }
         c.play()
     }
     fun toggle() { if (Radio.on) ctl?.pause() else play() }
+
+    // Aufnahmen vom Server: derselbe Player, der Direktempfang haelt dafuer an
+    val rec: MediaController? get() = ctl?.takeIf { it.isConnected && it.currentMediaItem.isRec }
+    fun playRec(file: String) {
+        val c = ctl?.takeIf { it.isConnected } ?: return
+        if (c.currentMediaItem?.mediaId == "a|$file") { if (c.playbackState == MediaController.STATE_ENDED) c.seekTo(0); if (c.playbackState == MediaController.STATE_IDLE) c.prepare(); if (c.isPlaying) c.pause() else c.play(); return }
+        c.setMediaItem(MediaItem.Builder().setMediaId("a|$file").build()); c.prepare(); c.play()
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -387,13 +398,61 @@ private fun modeHint(k: String) = when (k) {
 private fun Chips() {
     var sheet by remember { mutableStateOf("") }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
+        RecChip()
         AssistChip({ sheet = "mode" }, { Text(MODE_NAMES[Radio.mode] ?: Radio.mode) }, trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp)) })
         AssistChip({ sheet = "step" }, { Text("Raster " + stepName(Radio.step)) }, trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp)) })
         if (Radio.ow && Radio.mode == "nbfm") FilterChip(Radio.squelch, { Radio.toggleSquelch() }, { Text("Rauschsperre") })
+        AssistChip({ sheet = "rec" }, { Text("Aufnahmen") }, leadingIcon = { Icon(Icons.Rounded.LibraryMusic, null, Modifier.size(18.dp)) })
     }
+    if (sheet == "rec") { RecSheet { sheet = "" }; return }
     if (sheet.isNotEmpty()) Sheet(if (sheet == "mode") "Betriebsart" else "Raster", { sheet = "" }) {
         if (sheet == "mode") MODE_NAMES.filter { it.key != "wfm" || Radio.ow }.forEach { (k, v) -> Line(v, modeHint(k), k == Radio.mode) { Radio.pickMode(k); sheet = "" } }
         else STEPS.forEach { Line(stepName(it), "", it == Radio.step) { Radio.pickStep(it); sheet = "" } }
+    }
+}
+
+/** ● startet die Aufnahme auf dem Server; laeuft eine, zeigt der Knopf die Zeit und beendet sie */
+@Composable
+private fun RecChip() {
+    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(Radio.recAt) { while (Radio.recAt > 0) { now = android.os.SystemClock.elapsedRealtime(); if (now - Radio.recAt > REC_MAX_MS + 3000) Radio.recDone(); delay(500) } }
+    val on = Radio.recAt > 0
+    FilterChip(on, { Radio.toggleRec() }, { Text(if (on) "Stopp " + clock(now - Radio.recAt) else "Aufnehmen") },
+        leadingIcon = { Icon(if (on) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord, null, Modifier.size(18.dp), tint = RED) })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RecSheet(close: () -> Unit) {
+    var err by remember { mutableStateOf<String?>(null) }
+    var ready by remember { mutableStateOf(false) }
+    var kill by remember { mutableStateOf<JSONObject?>(null) }
+    var cur by remember { mutableStateOf("") }
+    var plays by remember { mutableStateOf(false) }
+    var pos by remember { mutableLongStateOf(0L) }
+    var dur by remember { mutableLongStateOf(0L) }
+    var drag by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(Unit) { try { Radio.loadRecs(); ready = true } catch (e: CancellationException) { throw e } catch (e: Exception) { err = e.text() } }
+    LaunchedEffect(Unit) { while (true) { val c = Deck.rec; cur = c?.currentMediaItem?.mediaId?.drop(2) ?: ""; plays = c?.isPlaying == true; pos = c?.currentPosition ?: 0; dur = (c?.duration ?: 0).coerceAtLeast(0); delay(300) } }
+    Sheet("Aufnahmen", close) {
+        err?.let { Info(it, true) }
+        if (ready && Radio.recs.isEmpty()) Info("Noch keine Aufnahme. „Aufnehmen“ speichert den Ton auf dem Server, höchstens 90 Minuten, auch wenn die App geschlossen wird.")
+        else if (!ready && err == null) Info("Lade …")
+        if (ready) Radio.recs.forEach { o ->
+            val file = o.optString("file"); val run = o.optBoolean("run")
+            Line(o.optString("n").ifEmpty { freq(o.optDouble("f")) }, recSub(o) + if (run) ", antippen beendet" else "", false, more = if (run) null else ({ kill = o }),
+                icon = if (run) Icons.Rounded.Stop else if (file == cur && plays) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) { if (run) Radio.recStop(file) else Deck.playRec(file) }
+            if (file == cur && dur > 0) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(clock(drag?.let { (it * dur).toLong() } ?: pos), fontSize = 13.sp, color = SOFT)
+                Slider(drag ?: (pos.toFloat() / dur).coerceIn(0f, 1f), { drag = it }, Modifier.weight(1f).padding(horizontal = 10.dp), onValueChangeFinished = { drag?.let { Deck.rec?.seekTo((it * dur).toLong()) }; drag = null })
+                Text(clock(dur), fontSize = 13.sp, color = SOFT)
+            }
+        }
+    }
+    kill?.let { o ->
+        AlertDialog({ kill = null }, containerColor = CARD, title = { Text("Aufnahme löschen?") }, text = { Text(o.optString("n").ifEmpty { freq(o.optDouble("f")) } + "\n" + recSub(o)) },
+            confirmButton = { TextButton({ val f = o.optString("file"); if (f == cur) Deck.rec?.run { stop(); clearMediaItems() }; Radio.recDel(f); kill = null }) { Text("Löschen", color = RED) } },
+            dismissButton = { TextButton({ kill = null }) { Text("Behalten") } })
     }
 }
 
@@ -403,7 +462,7 @@ private fun ReceiverRow(open: () -> Unit) {
         IconButton({ Radio.stepReceiver(-1); Deck.play() }) { Icon(Icons.Rounded.ChevronLeft, "Voriger Empfänger", tint = SOFT) }
         Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(CARD).clickable(onClick = open).padding(horizontal = 12.dp, vertical = 5.dp)) {
             Text(Radio.rxName.ifEmpty { "Empfänger wählen" }, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOf(if (Radio.host.isEmpty()) "Automatisch" else "", Radio.rxInfo).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { " " }, fontSize = 12.sp, color = SOFT, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOf(if (Radio.host.isEmpty()) "Automatisch" + (if (Radio.region.isEmpty()) "" else " in ${Radio.regionName}") else "", Radio.rxInfo).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { " " }, fontSize = 12.sp, color = SOFT, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton({ Radio.stepReceiver(1); Deck.play() }) { Icon(Icons.Rounded.ChevronRight, "Nächster Empfänger", tint = SOFT) }
     }
@@ -489,7 +548,7 @@ private sealed interface Ort {
     data object Start : Ort
     data object Welt : Ort
     data class Kontinent(val k: JSONObject) : Ort
-    data class Liste(val name: String, val land: String, val kont: String, val back: Ort) : Ort
+    data class Liste(val name: String, val land: String, val kont: String, val back: Ort) : Ort { val wo get() = land.ifEmpty { "k:$kont" } }
 }
 
 private fun standText(o: JSONObject?): String {
@@ -518,10 +577,10 @@ private fun ReceiverScreen(done: () -> Unit) {
                 Ort.Start -> {
                     list = null
                     if (reload > fresh) { fresh = reload; Radio.refresh(); places = null }
-                    list = Radio.receivers()
+                    list = Radio.regional()
                     // neue Empfaenger fragt die Cloud im Hintergrund ab: Liste nachziehen, bis sie fertig ist
                     var n = 0
-                    while ((Radio.stand?.optInt("todo") ?: 0) > 0 && n++ < 40) { delay(3000); val x = Radio.receivers(); if (x.size != list?.size) list = x }
+                    while ((Radio.stand?.optInt("todo") ?: 0) > 0 && n++ < 40) { delay(3000); val x = Radio.regional(); if (x.size != list?.size) list = x }
                 }
                 Ort.Welt -> if (places == null) places = Api.places(f).items()
                 is Ort.Liste -> { list = null; list = Radio.receivers(o.land, o.kont) }
@@ -543,8 +602,10 @@ private fun ReceiverScreen(done: () -> Unit) {
                 when (val o = ort) {
                     Ort.Start -> {
                         item { Info("Empfänger für ${freq(f)}") }
-                        item { Line("Automatisch", "bester freier Empfänger in der Nähe, bei Ausfall der nächste", Radio.host.isEmpty(), icon = Icons.Rounded.AutoAwesome) { Radio.receiver(""); done() } }
-                        item { Line("Nach Land oder Kontinent …", "Empfänger weltweit", icon = Icons.Rounded.Public) { ort = Ort.Welt } }
+                        val here = Radio.region.isNotEmpty()                              // auf ein Land oder einen Kontinent festgelegt
+                        item { Line(if (here) "Automatisch in ${Radio.regionName}" else "Automatisch", if (here) "bester freier Empfänger dort, bei Ausfall der nächste dort" else "bester freier Empfänger in der Nähe, bei Ausfall der nächste", Radio.host.isEmpty(), icon = Icons.Rounded.AutoAwesome) { Radio.receiver(""); done() } }
+                        item { Line("Nach Land oder Kontinent …", if (here) "jetzt: ${Radio.regionName}" else "Empfänger weltweit", icon = Icons.Rounded.Public) { ort = Ort.Welt } }
+                        if (here) item { Line("Alle Länder", "nicht mehr nur ${Radio.regionName}, sondern wieder in der Nähe", icon = Icons.Rounded.Close) { Radio.pickRegion("", ""); done() } }
                         item { Line("Liste aktualisieren", standText(Radio.stand), icon = Icons.Rounded.Refresh) { reload++ } }
                         itemsIndexed(Radio.recent.filter { it.optString("u") != Radio.host }.take(4)) { _, x ->
                             Line(x.optString("n"), "zuletzt gehört: ${freq(x.optDouble("f"))} · ${MODE_NAMES[x.optString("m")]}", icon = Icons.Rounded.History) { Radio.again(x); done() } }
@@ -564,7 +625,10 @@ private fun ReceiverScreen(done: () -> Unit) {
                     is Ort.Liste -> {
                         val l = list
                         if (l == null) { if (err == null) item { Info("Lade …") } } else if (l.isEmpty()) item { Info("Gerade ist hier kein Empfänger frei") }
-                        else itemsIndexed(l) { _, x -> Line(x.optString("n"), rxSub(x), x.optString("u") == Radio.host) { pick(x) } }
+                        else {
+                            item { Line("Automatisch in ${o.name}", "bester freier Empfänger dort, bei Ausfall der nächste dort", Radio.host.isEmpty() && Radio.region == o.wo, icon = Icons.Rounded.AutoAwesome) { Radio.pickRegion(o.wo, o.name); done() } }
+                            itemsIndexed(l) { _, x -> Line(x.optString("n"), rxSub(x), x.optString("u") == Radio.host) { Radio.receiverIn(o.wo, o.name, x); done() } }
+                        }
                     }
                 }
             }

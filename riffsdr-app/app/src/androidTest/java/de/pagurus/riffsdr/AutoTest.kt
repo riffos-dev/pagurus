@@ -75,8 +75,8 @@ class AutoTest {
 
     @Test fun browseAndPlay() {
         assertEquals(4, kids(b.root).size)
-        val fav = kids("fav")
-        assertTrue(fav.size > 1 && fav.all { it.isPlayable })
+        val fav = kids("fav").filter { it.isPlayable }
+        assertTrue(fav.size > 1)
         val bands = kids("bands")
         assertTrue(bands.any { it.isBrowsable } && bands.any { it.isPlayable })
         assertTrue(kids("air").first().description.title == "Deutsch")
@@ -93,7 +93,7 @@ class AutoTest {
         wait("Bild") { c.metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) != null || c.metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART) != null || c.metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON) != null }
         val a = c.playbackState!!.actions
         assertTrue("⏮ ⏭ fehlen", a and PlaybackState.ACTION_SKIP_TO_NEXT != 0L && a and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L)
-        assertEquals(3, c.playbackState!!.customActions.size)
+        assertEquals(4, c.playbackState!!.customActions.size)
 
         // Lenkrad: naechster Favorit, ohne dass der Ton neu anlaeuft
         val pos = c.playbackState!!.position
@@ -132,6 +132,43 @@ class AutoTest {
         // Medientaste (Lenkrad, Kopfhoerer) kommt vom System
         ins.uiAutomation.executeShellCommand("input keyevent KEYCODE_MEDIA_PAUSE").close()
         wait("Medientaste") { c.playbackState?.state == PlaybackState.STATE_PAUSED }
+        c.transportControls.stop()
+    }
+
+    /** Aufnehmen, nach Pause laeuft sie weiter, beenden, anhoeren mit Spulen, zurueck zum Direktempfang, loeschen */
+    @Test fun record() {
+        val c = MediaController(ctx, b.sessionToken)
+        c.transportControls.playFromMediaId(kids("fav").first { it.isPlayable }.mediaId, null)
+        wait("spielt") { c.plays() && Radio.state == "hoert" }
+        val knob = { c.playbackState!!.customActions.first { it.name.startsWith("Auf") && it.name != "Aus" && it.action.endsWith("REC") } }
+        assertEquals("Aufnehmen", knob().name.toString())
+        c.transportControls.sendCustomAction(knob(), null)
+        wait("Aufnahme läuft") { Radio.recAt > 0 && knob().name == "Aufnahme beenden" }
+        c.transportControls.pause()
+        wait("Pause") { !Radio.on }
+        Thread.sleep(6000)
+        runBlocking { Radio.loadRecs() }
+        val r = Radio.recs.first()
+        assertTrue("endet mit der Pause: $r", r.optBoolean("run") && r.optInt("sec") >= 5)
+        c.transportControls.sendCustomAction(knob(), null)
+        wait("beendet") { Radio.recAt == 0L }
+        Thread.sleep(1500)
+        val l = kids("rec")
+        assertEquals("a|" + r.optString("file"), l[0].mediaId)
+        c.transportControls.playFromMediaId(l[0].mediaId, null)
+        wait("Aufnahme spielt") { c.plays() && c.title() == l[0].description.title && (c.playbackState?.position ?: 0) > 700 && !Radio.on }
+        c.log("Aufnahme")
+        assertTrue("Spulen fehlt", c.playbackState!!.actions and PlaybackState.ACTION_SEEK_TO != 0L)
+        c.transportControls.pause()
+        wait("angehalten") { c.playbackState?.state == PlaybackState.STATE_PAUSED }
+        c.transportControls.seekTo(4000)
+        wait("gespult") { (c.playbackState?.position ?: 0) in 3500..5000 }
+        c.transportControls.play()
+        wait("bis zum Ende") { !c.plays() && !Radio.on && (c.playbackState?.position ?: 0) > 5000 }
+        c.transportControls.playFromMediaId(kids("fav").first { it.isPlayable }.mediaId, null)
+        wait("wieder live") { c.plays() && Radio.on && Radio.state == "hoert" }
+        ins.runOnMainSync { Radio.recDel(r.optString("file")) }
+        wait("gelöscht") { Radio.recs.none { it.optString("file") == r.optString("file") } }
         c.transportControls.stop()
     }
 

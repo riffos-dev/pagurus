@@ -14,6 +14,7 @@ und reicht Wasserfall und S-Meter weiter. Die App spielt nur /riffsdr/<Schluesse
   deshalb nur, wenn sonst niemand zuhoert.
 - Protokoll wie kiwiclient (github.com/jks-prv/kiwiclient): je Hoerer zwei WebSockets /<ts>/SND und /<ts>/W/F.
 - Stationsnamen: EiBi-Sendeplan (eibispace.de, frei verwendbar), taeglich geprueft.
+- Aufnahme: derselbe Ton als MP3 in data/riffsdr/aufnahmen/, hoechstens REC_MAX Sekunden, auch wenn die App zu ist.
 - Ein Platz beim Empfaenger ist belegt, solange jemand hoert – ohne Hoerer wird nach IDLE Sekunden getrennt.
 Daten in data/riffsdr/ (Favoriten, zwischengespeicherte Listen).
 """
@@ -28,6 +29,7 @@ import math
 import os
 import re
 import secrets
+import shutil
 import struct
 import threading
 import time
@@ -38,7 +40,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 
 from core import DATA, setting
 
@@ -62,6 +64,8 @@ PROXY = None                                   # Empfaenger immer direkt ansprec
 IDLE = 20                                      # s ohne Hoerer -> Empfaenger freigeben
 MAX_RX = 6                                     # hoechstens so viele Empfaenger gleichzeitig
 OUT_RATE, OUT_KBPS = 24000, 64
+REC_MAX = 90 * 60                               # s, dann endet eine Aufnahme von selbst
+REC_FREE = 1 << 30                              # so viel Platz (Byte) muss auf dem Server frei bleiben
 WF_BINS, WF_MAXZOOM = 1024, 14
 FMAX = 32000.0                                 # Kurzwelle (KiwiSDR), darueber nur OpenWebRX
 FTOP = 2400000.0
@@ -73,7 +77,7 @@ OW_MODES = {"am": ("am", -4000, 4000, 0), "amn": ("am", -2500, 2500, 0), "sam": 
             "lsb": ("lsb", -3000, -300, 0), "usb": ("usb", 300, 3000, 0), "cw": ("cw", 700, 900, -0.8),
             "nbfm": ("nfm", -4000, 4000, 0), "wfm": ("wfm", -75000, 75000, 0)}
 BANDS = [                                      # Name, von, bis (kHz), Startfrequenz, Betriebsart, Raster
-    ["Langwelle", 148, 284, 198, "am", 9], ["Mittelwelle", 526, 1607, 1008, "am", 9],
+    ["Langwelle", 148, 284, 198, "am", 9], ["Mittelwelle", 526, 1710, 1008, "am", 9],
     ["80 m Amateurfunk", 3500, 3800, 3700, "lsb", 0.5], ["75 m Rundfunk", 3900, 4000, 3955, "am", 5],
     ["60 m Rundfunk", 4750, 5060, 4885, "am", 5], ["49 m Rundfunk", 5900, 6200, 6070, "am", 5],
     ["40 m Amateurfunk", 7000, 7200, 7130, "lsb", 0.5], ["41 m Rundfunk", 7200, 7450, 7300, "am", 5],
@@ -514,10 +518,37 @@ def score(r, far=False):
     return (15 if r["snr"] is None else r["snr"]) - (0 if far else r["km"] / (60 if r["lo"] < FMAX else 15))
 
 
-def candidates(f):
+def _wo(r):
+    """(Land, Name, Kontinent) eines Empfaengers"""
+    return land(*r["pos"]) if r.get("pos") else ("", "", "")
+
+
+def in_region(r, wo):
+    """wo: Land („US“) oder Kontinent („k:NA“)"""
+    return _wo(r)[2] == wo[2:] if wo.startswith("k:") else _wo(r)[0] == wo
+
+
+def region_name(wo):
+    if wo.startswith("k:"):
+        return KONT.get(wo[2:], wo[2:])
+    return next((n for k, n, _, _ in _laender() if k == wo), wo)
+
+
+def mw_raster(r):
+    """Kanalraster auf Mittelwelle: in Amerika (ITU-Region 2) 10 kHz, sonst 9"""
+    k, _, c = _wo(r)
+    return 10 if c in ("NA", "SA") or k == "US" else 9
+
+
+def candidates(f, wo=""):
     """Beste Empfaenger fuer „Automatisch“: guter Rauschabstand, nicht zu weit weg, Platz frei. Auf Kurzwelle nur
-    KiwiSDR (immer frei abstimmbar), darueber OpenWebRX."""
+    KiwiSDR (immer frei abstimmbar), darueber OpenWebRX.
+    Mit wo nur aus diesem Land oder Kontinent, gleich wie weit: lieber einen OpenWebRX oder einen, der gerade nicht
+    wollte, als einen anderswo."""
     now = time.time()
+    if wo:
+        lst = [r for r in receivers() if usable(r, f) and in_region(r, wo)]
+        return sorted(lst, key=lambda r: (max(0, _bad.get(r["u"], 0) - now), r["ow"] != (f > FMAX), -score(r, True)))
     lst = [r for r in receivers() if usable(r, f) and r["ow"] == (f > FMAX) and r["km"] < 2500 and _bad.get(r["u"], 0) < now]
     return sorted(lst, key=score, reverse=True)
 
@@ -707,6 +738,93 @@ class Audio:
             return self.n, b"".join(got)
 
 
+# ======================= Aufnahme =======================
+_rec = {}                                               # Dateiname -> laufende Aufnahme
+
+
+def rec_dir():
+    return DIR / "aufnahmen"
+
+
+class Recording:
+    """Schreibt den Ton eines Hoerers mit, so wie er ihn hoert (auch ueber einen Empfaengerwechsel hinweg)."""
+
+    def __init__(self, x, name=""):
+        d = rec_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(d).free < REC_FREE + REC_MAX * OUT_KBPS * 125:
+            raise ValueError("Auf dem Server ist zu wenig Platz für eine Aufnahme")
+        self.x, self.at, self.t0, self.end = x, time.time(), time.monotonic(), threading.Event()
+        name = " ".join(str(name or "").split())[:60]
+        t = unicodedata.normalize("NFKD", name.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"})))
+        t = re.sub(r"[^A-Za-z0-9]+", "-", t.encode("ascii", "ignore").decode()).strip("-")[:40]
+        base = f"{dt.datetime.now():%Y-%m-%d_%H-%M-%S}_{_dur(x.f)}kHz_{x.m.upper()}" + (f"_{t}" if t else "")
+        with _lock:
+            n, self.file = 1, base + ".mp3"
+            while self.file in _rec or (d / self.file).exists():
+                n += 1
+                self.file = f"{base}_{n}.mp3"
+            self.out = open(d / self.file, "xb")
+            _rec[self.file] = self
+        self.info = {"n": name, "f": x.f, "m": x.m, "rx": (x.rx or {}).get("n", ""), "at": int(self.at)}
+        try:
+            (d / self.file).with_suffix(".json").write_text(json.dumps(self.info, ensure_ascii=False), "utf-8")
+        except OSError:
+            pass
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def sec(self):
+        return int(time.monotonic() - self.t0)
+
+    def _run(self):
+        x, n, look = self.x, self.x.audio.n, 0.0
+        try:
+            with self.out as o:
+                while not self.end.is_set() and not x.closed and time.monotonic() - self.t0 < REC_MAX:
+                    n, b = x.audio.read(n, 1.0)
+                    o.write(b)
+                    if time.monotonic() - look > 20:
+                        look = time.monotonic()
+                        o.flush()
+                        if shutil.disk_usage(rec_dir()).free < REC_FREE:
+                            break
+        except OSError:                                         # Platte voll o. ae.: was da ist, bleibt
+            pass
+        finally:
+            with _lock:
+                _rec.pop(self.file, None)
+                if x.rec is self:
+                    x.rec = None
+                    x.want = time.time()
+
+    def stop(self):
+        self.end.set()
+
+
+def rec_list():
+    out = []
+    for p in rec_dir().glob("*.mp3") if rec_dir().is_dir() else ():
+        try:
+            size = p.stat().st_size
+            try:
+                i = json.loads(p.with_suffix(".json").read_text("utf-8"))
+            except (OSError, ValueError):
+                i = {}
+            r = _rec.get(p.name)
+            out.append({"file": p.name, "n": str(i.get("n") or ""), "f": _num(i.get("f")), "m": str(i.get("m") or ""),
+                        "rx": str(i.get("rx") or ""), "at": int(_num(i.get("at")) or p.stat().st_mtime), "size": size,
+                        "sec": r.sec() if r else size // (OUT_KBPS * 125), "run": bool(r)})
+        except OSError:                                         # gerade geloescht
+            continue
+    return sorted(out, key=lambda e: (e["at"], e["file"]), reverse=True)
+
+
+def rec_path(name):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{5,160}\.mp3", name) or not (p := rec_dir() / name).is_file():
+        raise HTTPException(404, "Diese Aufnahme gibt es nicht mehr")
+    return p
+
+
 # ======================= Empfang =======================
 def _dur(f):
     return f"{f:.2f}".rstrip("0").rstrip(".")
@@ -718,6 +836,7 @@ class Rx:
     def __init__(self, key):
         self.key = key
         self.f, self.m, self.h = 6070.0, "am", ""
+        self.wo = ""                                    # Automatik nur in diesem Land („US“) oder Kontinent („k:NA“)
         self.z, self.cf = 8, 6070.0
         self.audio = Audio()
         self.rows = collections.deque(maxlen=80)
@@ -733,6 +852,7 @@ class Rx:
         self.sig = 0.0
         self.marks = []                                 # Lesezeichen des Empfaengers: Stationsnamen
         self.listeners = 0
+        self.rec = None                                 # laufende Aufnahme: haelt den Empfang auch ohne Hoerer
         self.want = time.time()
         self.closed = False
         self.snd = self.wfs = None
@@ -740,8 +860,11 @@ class Rx:
         self.started = False                            # verbunden wird erst mit dem ersten tune()
 
     # --- von aussen ---
-    def tune(self, f, m, h=None, z=None, cf=None, sq=None):
+    def tune(self, f, m, h=None, z=None, cf=None, sq=None, wo=None):
         switch = h is not None and h != self.h
+        if wo is not None and wo != self.wo:
+            self.wo = wo
+            switch = switch or not (self.h if h is None else h)
         retune = (f, m) != (self.f, self.m)
         if sq is not None:
             self.sq = sq
@@ -794,11 +917,13 @@ class Rx:
 
     def status(self):
         r = self.rx or {}
-        return {"state": self.state, "err": self.err, "f": self.f, "m": self.m, "h": self.h, "z": self.z, "cf": self.cf,
+        return {"state": self.state, "err": self.err, "f": self.f, "m": self.m, "h": self.h, "wo": self.wo, "z": self.z, "cf": self.cf,
                 "span": FMAX_SPAN(r) / 2 ** self.z, "rssi": self.rssi, "wf": self.wf_ok,
+                "rec": {"sec": rec.sec(), "max": REC_MAX, "file": rec.file} if (rec := self.rec) else None,
                 "jump": self.jump, "note": self.note, "over": self.over, "sq": self.sq, "sq_open": self.sq_open,
                 "ow": bool(r.get("ow")), "lo": r["lo"] if r.get("ow") else 0, "hi": r["hi"] if r else 0, "zmax": r.get("zmax", 12),
-                "rx": {"u": r["u"], "n": r["n"], "loc": r["loc"], "km": r["km"], "ant": r["ant"]} if r else None}
+                "rx": {"u": r["u"], "n": r["n"], "loc": r["loc"], "km": r["km"], "ant": r["ant"],
+                       "land": _wo(r)[0], "land_n": _wo(r)[1], "mw": mw_raster(r)} if r else None}
 
     # --- Verbindung ---
     def _base(self, f):
@@ -835,7 +960,7 @@ class Rx:
                 self.audio.tick()
             except Exception:
                 pass
-            if self.listeners <= 0 and time.time() - self.want > IDLE:
+            if self.listeners <= 0 and not self.rec and time.time() - self.want > IDLE:
                 self.close()
 
     def _run(self):
@@ -852,9 +977,9 @@ class Rx:
                     if not r["ow"] and not r["lo"] <= self.f <= r["hi"]:
                         raise Refused("Frequenz außerhalb des Bereichs dieses Empfängers")
                 else:
-                    r = next(iter(candidates(self.f)), None)
+                    r = next(iter(candidates(self.f, self.wo)), None)
                     if not r:
-                        raise Refused("Kein freier Empfänger für diese Frequenz")
+                        raise Refused("Kein freier Empfänger für diese Frequenz" + (f" in {region_name(self.wo)}" if self.wo else ""))
             except Exception as e:
                 self.rx = None
                 self._failed(str(e))
@@ -887,8 +1012,10 @@ class Rx:
     def _failed(self, msg):
         """Aufgeben, bis neu eingestellt wird."""
         self.state, self.err = "fehler", msg
+        t = time.time()
         while not self.closed and not self.kick.wait(1):
-            pass
+            if self.rec and time.time() - t > 60:       # Aufnahme laeuft: weiter versuchen
+                break
 
     def _connect(self, uri, size=1 << 20):
         """Verbinden, aber sofort aufhoeren, sobald ein anderer Empfaenger gewuenscht ist (schnelles Weiterschalten)."""
@@ -1351,13 +1478,14 @@ def _cid(v):
 
 
 @router.get("/api/riffsdr")
-async def api_info(request: Request, v: int = 1):
+async def api_info(request: Request, v: int = 1, id: str = ""):
     """Fuer den Start der App: Favoriten, Baender, Betriebsarten. v=2: App kann auch ueber 32 MHz (ab 1.2.0)."""
     _on(request)
     fav = await _do(favs)
     if v < 2:
         return {"fav": [x for x in fav if x["f"] <= FMAX], "bands": BANDS, "modes": [m for m in MODES if m != "wfm"]}
-    return {"fav": fav, "bands": BANDS + BANDS_UKW, "modes": list(MODES)}
+    x = _session(_cid(id), False) if id else None
+    return {"fav": fav, "bands": BANDS + BANDS_UKW, "modes": list(MODES), "rec": x.status()["rec"] if x else None}
 
 
 def _stand():
@@ -1372,10 +1500,6 @@ async def api_refresh(request: Request):
     _on(request)
     await _do(receivers, True)
     return _stand()
-
-
-def _wo(r):
-    return land(*r["pos"]) if r["pos"] else ("", "", "")
 
 
 @router.get("/api/riffsdr/receivers")
@@ -1438,7 +1562,8 @@ async def api_search(request: Request, q: str = ""):
 
 @router.post("/api/riffsdr/tune")
 async def api_tune(request: Request):
-    """Einstellen {id, f, m, h?: Empfaenger oder "" = automatisch, z?: Zoom 0–14, cf?: Mitte des Wasserfalls,
+    """Einstellen {id, f, m, h?: Empfaenger oder "" = automatisch, wo?: Automatik nur in diesem Land
+    („US“) oder Kontinent („k:NA“), "" = ueberall, z?: Zoom 0–14, cf?: Mitte des Wasserfalls,
     next?: true = anderen Empfaenger nehmen, sq?: Rauschsperre}. Startet den Empfang, wenn er noch nicht laeuft."""
     _on(request)
     d = await request.json()
@@ -1448,8 +1573,11 @@ async def api_tune(request: Request):
         f, m = check(d.get("f"), d.get("m"))
         z = max(0, min(WF_MAXZOOM, int(d["z"]))) if d.get("z") is not None else None
         cf = max(0.0, min(FTOP, float(d["cf"]))) if d.get("cf") is not None else None
+        wo = str(d["wo"] or "") if "wo" in d else None
+        if wo and not re.fullmatch(r"(k:)?[A-Z]{2}", wo):
+            raise ValueError("Unbekanntes Land")
         x = _session(cid)
-        x.tune(f, m, str(d["h"] or "") if "h" in d else None, z, cf, bool(d["sq"]) if "sq" in d else None)
+        x.tune(f, m, str(d["h"] or "") if "h" in d else None, z, cf, bool(d["sq"]) if "sq" in d else None, wo)
         if d.get("next"):
             x.next()
         return {"url": f"/riffsdr/{x.key}.mp3", **x.status()}
@@ -1460,9 +1588,65 @@ async def api_tune(request: Request):
 async def api_stop(request: Request):
     _on(request)
     x = _session(_cid((await request.json()).get("id")), False)
-    if x:
+    if x and not x.rec:                                 # sonst laeuft die Aufnahme weiter, danach wird der Platz frei
         await asyncio.to_thread(x.close)
     return {"ok": True}
+
+
+@router.get("/api/riffsdr/rec")
+async def api_recs(request: Request):
+    """Aufnahmen auf dem Server, neueste zuerst: {list: [{file, n, f, m, rx, at, size, sec, run}], free, max}"""
+    _on(request)
+
+    def run():
+        l = rec_list()
+        return {"list": l, "free": shutil.disk_usage(DIR if DIR.is_dir() else DATA).free, "max": REC_MAX}
+    return await _do(run)
+
+
+@router.post("/api/riffsdr/rec")
+async def api_rec(request: Request):
+    """Aufnahme {id, on, n?: Name} der laufenden App oder {file, on: false} (von woanders beenden) -> {rec}"""
+    _on(request, "user")
+    d = await request.json()
+    if d.get("file"):
+        if d.get("on"):
+            raise HTTPException(400, "Unbekannte Änderung")
+        r = _rec.get(str(d["file"]))
+        if r:
+            r.stop()
+        return {"rec": None}
+    x = _session(_cid(d.get("id")), False)
+    if not d.get("on"):
+        if x and x.rec:
+            x.rec.stop()
+        return {"rec": None}
+    if not x or not x.started:
+        raise HTTPException(400, "Erst einen Sender einstellen, dann aufnehmen")
+
+    def run():
+        with _lock:
+            if not x.rec:
+                x.rec = Recording(x, d.get("n"))
+        return {"rec": x.status()["rec"]}
+    return await _do(run)
+
+
+@router.get("/api/riffsdr/rec/{name}")
+async def api_rec_file(name: str, request: Request, dl: int = 0):
+    _on(request)
+    return FileResponse(rec_path(name), media_type="audio/mpeg", filename=name, content_disposition_type="attachment" if dl else "inline")
+
+
+@router.delete("/api/riffsdr/rec/{name}")
+async def api_rec_del(name: str, request: Request):
+    _on(request, "user")
+    p = rec_path(name)
+    if name in _rec:
+        raise HTTPException(400, "Diese Aufnahme läuft noch")
+    p.unlink(missing_ok=True)
+    p.with_suffix(".json").unlink(missing_ok=True)
+    return {"list": await _do(rec_list)}
 
 
 @router.get("/api/riffsdr/live/{cid}")
