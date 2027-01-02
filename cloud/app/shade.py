@@ -98,11 +98,12 @@ def fetch_weather():
 
 # ======================= Fuehler (aus MQTT) =======================
 UNITS = {"temperature": "°C", "humidity": "%", "illuminance": "lx", "wind": "km/h", "gust": "km/h", "rain": "mm",
-         "pressure": "hPa", "uv": "UV"}
+         "pressure": "hPa", "uv": "UV", "battery": "%"}
 FIELDS = {"temperature": "tC", "humidity": "rh", "illuminance": "lux", "wind": "kmh", "gust": "kmh", "rain": "mm",
-          "pressure": "hpa", "uv": "uvi"}
+          "pressure": "hpa", "uv": "uvi", "battery": "battery"}
 LABELS = {"temperature": "Temperatur", "humidity": "Feuchte", "illuminance": "Helligkeit", "wind": "Wind",
-          "gust": "Böen", "rain": "Regen heute", "pressure": "Luftdruck", "uv": "UV-Index"}
+          "gust": "Böen", "rain": "Regen heute", "pressure": "Luftdruck", "uv": "UV-Index",
+          "battery": "Akku"}
 
 
 def sensor(dev, comp, st, live=True):
@@ -120,7 +121,8 @@ def sensor(dev, comp, st, live=True):
     q("INSERT OR REPLACE INTO sensors(dev, comp, value, unit, ts) VALUES(?,?,?,?,?)",
       (dev, comp, v, UNITS.get(kind, ""), time.time()))
     if live:
-        history.on_sensor(dev, comp, v)          # Verlauf (nur frische Werte, nicht gespeicherte vom Broker)
+        if kind != "battery":                    # Akku schreibt history.on_status schon selbst mit
+            history.on_sensor(dev, comp, v)      # Verlauf (nur frische Werte, nicht gespeicherte vom Broker)
         try:
             import engine
             engine.on_value(dev, comp, v)        # Regel-Ausloeser „Messwert“

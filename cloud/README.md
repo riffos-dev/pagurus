@@ -1174,6 +1174,9 @@ verbindet sich selbst mit dem Broker der Cloud. Eine Nuki Bridge ist nicht nöti
 3. Das Schloss erscheint unter **Geräte** als `nuki-<ID>` mit Zustand, Tür, Batterie und Tasten.
    Aufschließen und Öffnen werden vor dem Senden bestätigt.
 
+**Akku automatisch laden:** Der Akkustand ist Regel-Auslöser **Messwert** („Haustür · Akku“). Zwei Regeln genügen:
+„Akku unter 51 → Ladesteckdose ein“ und „Akku über 94 → Ladesteckdose aus“ (lädt von 50 bis 95 %).
+
 Ereignisse für Regeln (Auslöser „Ereignis“): `locked`, `unlocked`, `unlatched`, `lockngo`, `motor_blocked`,
 `door_open`, `door_closed`, `door_tampered`, `battery_low`, `ring` (Opener).
 

@@ -183,6 +183,9 @@ def on_msg(topic, payload, retained):
             st.update({"cmd_delay_s": d, "cmd_slept": lc[2]})
             print(f"Nuki {dev}: Befehl {lc[0]} nach {d} s bestätigt (Antwort {v})", flush=True)
     bus.set_status(dev, COMP, st, merge=True, live=live)
+    if "battery" in st:                           # Akkustand als Fuehler: Regel-Ausloeser „Messwert“ (Ladesteckdose)
+        import shade
+        shade.sensor(dev, "battery:0", st, live)
     if not live:
         return
     if key == "state":
