@@ -87,7 +87,15 @@ val LAMP = Color(0xFFFFC94D)
 val GREEN = Color(0xFF6FD08C)
 
 fun recSub(o: JSONObject): String = listOf(java.text.SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(java.util.Date(o.optLong("at") * 1000)), if (o.optBoolean("run")) "läuft" else clock(o.optLong("sec") * 1000),
-    if (o.optString("n").isEmpty()) "" else freq(o.optDouble("f")), o.optString("rx")).filter { it.isNotEmpty() }.joinToString(" · ")
+    if (o.optString("n").isEmpty()) "" else freq(o.optDouble("f")), o.optString("band"), o.optString("rx")).filter { it.isNotEmpty() }.joinToString(" · ")
+fun recName(o: JSONObject): String = o.optString("n").ifEmpty { freq(o.optDouble("f")) }
+/** Log einer Aufnahme: {t: Sekunde, f, m, n, rx, land} */
+fun recLog(o: JSONObject): List<JSONObject> = o.optJSONArray("log").let { a -> (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) } }
+private fun logSub(o: JSONObject) = listOf(if (o.optString("n").isEmpty()) "" else freq(o.optDouble("f")), MODE_NAMES[o.optString("m")] ?: "", o.optString("rx"), o.optString("land")).filter { it.isNotEmpty() }.joinToString(" · ")
+private fun recHit(o: JSONObject, q: String): Boolean {
+    val t = (listOf(recName(o), recSub(o), freq(o.optDouble("f")), MODE_NAMES[o.optString("m")] ?: "", o.optString("land")) + recLog(o).map { recName(it) + " " + logSub(it) }).joinToString(" ").lowercase()
+    return q.lowercase().split(" ").all { it in t }
+}
 
 /** Verbindung der Oberflaeche zum Dienst: nur starten und anhalten, abgestimmt wird ueber Radio */
 object Deck {
@@ -116,8 +124,13 @@ object Deck {
 
     // Aufnahmen vom Server: derselbe Player, der Direktempfang haelt dafuer an
     val rec: MediaController? get() = ctl?.takeIf { it.isConnected && it.currentMediaItem.isRec }
-    fun playRec(file: String) {
+    fun playRec(file: String, at: Long = -1) {
         val c = ctl?.takeIf { it.isConnected } ?: return
+        if (at >= 0) {                                                                  // ab einer Stelle aus dem Log
+            if (c.currentMediaItem?.mediaId == "a|$file" && c.playbackState != MediaController.STATE_IDLE) c.seekTo(at)
+            else { c.setMediaItem(MediaItem.Builder().setMediaId("a|$file").build(), at); c.prepare() }
+            c.play(); return
+        }
         if (c.currentMediaItem?.mediaId == "a|$file") { if (c.playbackState == MediaController.STATE_ENDED) c.seekTo(0); if (c.playbackState == MediaController.STATE_IDLE) c.prepare(); if (c.isPlaying) c.pause() else c.play(); return }
         c.setMediaItem(MediaItem.Builder().setMediaId("a|$file").build()); c.prepare(); c.play()
     }
@@ -354,7 +367,7 @@ private fun Scope(modifier: Modifier) {
                 drawLine(Color(0x66ECEFF1), Offset(px, (row + 1) * 16.dp.toPx()), Offset(px, labelH + 6.dp.toPx()), 1.5f)
             }
             // eingestellte Frequenz mit Filterbreite
-            val (fa, fb) = when (s.mode) { "lsb" -> -2.7 to -0.3; "usb" -> 0.3 to 2.7; "cw" -> -0.2 to 0.2; "amn" -> -2.5 to 2.5; "nbfm" -> -6.0 to 6.0; "wfm" -> -75.0 to 75.0; "drm" -> -5.0 to 5.0; else -> -4.9 to 4.9 }
+            val (fa, fb) = s.cut ?: when (s.mode) { "lsb" -> -2.7 to -0.3; "usb" -> 0.3 to 2.7; "cw" -> -0.2 to 0.2; "amn" -> -2.5 to 2.5; "nbfm" -> -6.0 to 6.0; "wfm" -> -75.0 to 75.0; "drm" -> -5.0 to 5.0; else -> -4.9 to 4.9 }
             drawRect(LAMP.copy(alpha = 0.16f), Offset(x(s.f + fa), labelH), Size((x(s.f + fb) - x(s.f + fa)).coerceAtLeast(2f), size.height - labelH))
             drawLine(LAMP, Offset(x(s.f), labelH), Offset(x(s.f), size.height), 2.5f)
         }
@@ -401,12 +414,18 @@ private fun Chips() {
         RecChip()
         AssistChip({ sheet = "mode" }, { Text(MODE_NAMES[Radio.mode] ?: Radio.mode) }, trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp)) })
         AssistChip({ sheet = "step" }, { Text("Raster " + stepName(Radio.step)) }, trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp)) })
+        if (Radio.widths.isNotEmpty()) AssistChip({ sheet = "width" }, { Text("Breite " + widthName(if (Radio.width > 0) Radio.width else Radio.widthStd)) }, trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp)) })
         if (Radio.ow && Radio.mode == "nbfm") FilterChip(Radio.squelch, { Radio.toggleSquelch() }, { Text("Rauschsperre") })
         AssistChip({ sheet = "rec" }, { Text("Aufnahmen") }, leadingIcon = { Icon(Icons.Rounded.LibraryMusic, null, Modifier.size(18.dp)) })
     }
     if (sheet == "rec") { RecSheet { sheet = "" }; return }
-    if (sheet.isNotEmpty()) Sheet(if (sheet == "mode") "Betriebsart" else "Raster", { sheet = "" }) {
+    if (sheet.isNotEmpty()) Sheet(when (sheet) { "mode" -> "Betriebsart"; "width" -> "Bandbreite für ${MODE_NAMES[Radio.mode]}"; else -> "Raster" }, { sheet = "" }) {
         if (sheet == "mode") MODE_NAMES.filter { (it.key != "wfm" || Radio.ow) && (it.key != "drm" || Radio.free) }.forEach { (k, v) -> Line(v, modeHint(k), k == Radio.mode) { Radio.pickMode(k); sheet = "" } }
+        else if (sheet == "width") {
+            Info("Schmaler: weniger Störungen vom Nachbarsender. Breiter: vollerer Klang.")
+            Line("Standard", widthName(Radio.widthStd), Radio.width == 0) { Radio.pickWidth(0); sheet = "" }
+            Radio.widths.forEach { Line(widthName(it), "", it == Radio.width) { Radio.pickWidth(it); sheet = "" } }
+        }
         else STEPS.forEach { Line(stepName(it), "", it == Radio.step) { Radio.pickStep(it); sheet = "" } }
     }
 }
@@ -432,21 +451,35 @@ private fun RecSheet(close: () -> Unit) {
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var drag by remember { mutableStateOf<Float?>(null) }
+    var q by remember { mutableStateOf("") }
+    var open by remember { mutableStateOf<JSONObject?>(null) }                          // Aufnahme, deren Log offen ist
     LaunchedEffect(Unit) { try { Radio.loadRecs(); ready = true } catch (e: CancellationException) { throw e } catch (e: Exception) { err = e.text() } }
     LaunchedEffect(Unit) { while (true) { val c = Deck.rec; cur = c?.currentMediaItem?.mediaId?.drop(2) ?: ""; plays = c?.isPlaying == true; pos = c?.currentPosition ?: 0; dur = (c?.duration ?: 0).coerceAtLeast(0); delay(300) } }
     Sheet("Aufnahmen", close) {
         err?.let { Info(it, true) }
         if (ready && Radio.recs.isEmpty()) Info("Noch keine Aufnahme. „Aufnehmen“ speichert den Ton auf dem Server, höchstens 90 Minuten, auch wenn die App geschlossen wird.")
         else if (!ready && err == null) Info("Lade …")
-        if (ready) Radio.recs.forEach { o ->
+        if (ready && Radio.recs.size > 3) OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), singleLine = true, placeholder = { Text("Suchen: Sender, Frequenz, Band, Datum …") })
+        val hits = Radio.recs.filter { q.isBlank() || recHit(it, q.trim()) }
+        if (ready && hits.isEmpty() && q.isNotBlank()) Info("Nichts gefunden")
+        if (ready) hits.forEach { o ->
             val file = o.optString("file"); val run = o.optBoolean("run")
-            Line(o.optString("n").ifEmpty { freq(o.optDouble("f")) }, recSub(o) + if (run) ", antippen beendet" else "", false, more = if (run) null else ({ kill = o }),
+            Line(o.optString("n").ifEmpty { freq(o.optDouble("f")) }, recSub(o) + if (run) ", antippen beendet" else "", false, more = if (run) null else ({ open = o }),
                 icon = if (run) Icons.Rounded.Stop else if (file == cur && plays) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) { if (run) Radio.recStop(file) else Deck.playRec(file) }
             if (file == cur && dur > 0) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(clock(drag?.let { (it * dur).toLong() } ?: pos), fontSize = 13.sp, color = SOFT)
                 Slider(drag ?: (pos.toFloat() / dur).coerceIn(0f, 1f), { drag = it }, Modifier.weight(1f).padding(horizontal = 10.dp), onValueChangeFinished = { drag?.let { Deck.rec?.seekTo((it * dur).toLong()) }; drag = null })
                 Text(clock(dur), fontSize = 13.sp, color = SOFT)
             }
+        }
+    }
+    open?.let { o ->
+        Sheet(recName(o), { open = null }) {
+            val log = recLog(o)
+            Info(recSub(o))
+            if (log.isEmpty()) Info("Zu dieser Aufnahme gibt es kein Log.") else Info("Log, antippen spielt ab dieser Stelle:")
+            log.forEach { Line(clock(it.optLong("t") * 1000) + "  " + recName(it), logSub(it), icon = Icons.Rounded.PlayArrow) { Deck.playRec(o.optString("file"), it.optLong("t") * 1000); open = null } }
+            Line("Löschen", "endgültig vom Server", icon = Icons.Rounded.Delete) { open = null; kill = o }
         }
     }
     kill?.let { o ->
@@ -607,8 +640,8 @@ private fun ReceiverScreen(done: () -> Unit) {
                         item { Line("Nach Land oder Kontinent …", if (here) "jetzt: ${Radio.regionName}" else "Empfänger weltweit", icon = Icons.Rounded.Public) { ort = Ort.Welt } }
                         if (here) item { Line("Alle Länder", "nicht mehr nur ${Radio.regionName}, sondern wieder in der Nähe", icon = Icons.Rounded.Close) { Radio.pickRegion("", ""); done() } }
                         item { Line("Liste aktualisieren", standText(Radio.stand), icon = Icons.Rounded.Refresh) { reload++ } }
-                        itemsIndexed(Radio.recent.filter { it.optString("u") != Radio.host }.take(4)) { _, x ->
-                            Line(x.optString("n"), "zuletzt gehört: ${freq(x.optDouble("f"))} · ${MODE_NAMES[x.optString("m")]}", icon = Icons.Rounded.History) { Radio.again(x); done() } }
+                        itemsIndexed(Radio.recentOk.filter { it.optString("u") != Radio.host }.take(4)) { _, x ->
+                            Line(x.optString("n"), "zuletzt gehört, kann auch ${freq(f)}", icon = Icons.Rounded.History) { Radio.again(x); done() } }
                         val l = list
                         if (l == null) { if (err == null) item { Info("Lade …") } } else itemsIndexed(l) { _, x -> Line(x.optString("n"), rxSub(x), x.optString("u") == Radio.host) { pick(x) } }
                     }

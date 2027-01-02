@@ -196,7 +196,7 @@ object Api {
     suspend fun live(id: String, n: Int, w: Int) = call("/api/riffsdr/live/$id?n=$n&w=$w")
     suspend fun stations(id: String, lo: Double, hi: Double) = call("/api/riffsdr/stations?id=$id&lo=$lo&hi=$hi")
     suspend fun search(q: String) = call("/api/riffsdr/search?q=${enc(q)}", readMs = 25_000)
-    suspend fun receivers(f: Double, land: String, kont: String) = call("/api/riffsdr/receivers?v=2&f=$f&land=$land&kont=$kont", readMs = 40_000)
+    suspend fun receivers(f: Double, land: String, kont: String, m: String, u: List<String>) = call("/api/riffsdr/receivers?v=2&f=$f&land=$land&kont=$kont&m=$m&u=" + java.net.URLEncoder.encode(u.joinToString(","), "UTF-8"), readMs = 40_000)
     suspend fun places(f: Double) = call("/api/riffsdr/places?v=2&f=$f", readMs = 40_000)
     suspend fun refresh() = call("/api/riffsdr/refresh", JSONObject(), 60_000)
     suspend fun fav(b: JSONObject) = call("/api/riffsdr/fav", b)

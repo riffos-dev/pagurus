@@ -53,6 +53,8 @@ fun freqNum(f: Double): String {
 }
 fun freqUnit(f: Double) = if (f < 30000) "kHz" else "MHz"
 fun freq(f: Double) = "${freqNum(f)} ${freqUnit(f)}"
+/** Bandbreite: 500 Hz · 2,7 kHz · 150 kHz */
+fun widthName(hz: Int) = if (hz < 1000) "$hz Hz" else "${khz(hz / 1000.0)} kHz"
 fun stepName(s: Double) = if (s < 1) "${(s * 1000).roundToInt()} Hz" else "${khz(s)} kHz"
 
 /** mark = Lesezeichen des Empfaengers (statt Sendeplan), mode = Betriebsart dazu */
@@ -256,6 +258,24 @@ object Radio {
         rdsName = r?.optString("ps") ?: ""; rdsText = r?.optString("rt") ?: ""; stereo = o.optBoolean("stereo")
         drm = if (mode != "drm") null else if (r?.optBoolean("drm") == true) r.optDouble("snr") else Double.NaN
     }
+    /** gewaehlte Bandbreite in Hz, 0 = Standard; merkt sich die App je Betriebsart */
+    var width by mutableIntStateOf(sp.getInt("bw_$mode", 0))
+        private set
+    /** Auswahl der Cloud (ab 1.153.0), Standard in Hz und Filterkanten um die Frequenz in kHz; leer bzw. null = nicht bekannt */
+    var widths by mutableStateOf<List<Int>>(emptyList())
+        private set
+    var widthStd by mutableIntStateOf(0)
+        private set
+    var cut by mutableStateOf<Pair<Double, Double>?>(null)
+        private set
+    private fun takeWidth(o: JSONObject?) {
+        if (o == null || o.optString("m") != mode) { if (o == null) { widths = emptyList(); cut = null }; return }
+        val a = o.optJSONArray("opt"); widths = (0 until (a?.length() ?: 0)).map { a!!.optInt(it) }
+        widthStd = o.optInt("std")
+        cut = o.optJSONArray("cut")?.let { it.optDouble(0) / 1000 to it.optDouble(1) / 1000 }
+    }
+    private fun fitWidth(old: String) { if (mode != old) { width = sp.getInt("bw_$mode", 0); cut = null } }
+    fun pickWidth(hz: Int) { width = hz; sp.edit().putInt("bw_$mode", hz).apply() }
     private var jump = 0
     private var n = 0
     /** laufender Tonstrom; leer = der Player holt ihn sich gleich ueber open() */
@@ -311,9 +331,9 @@ object Radio {
         }
     }
 
-    private data class Req(val f: Double, val m: String, val h: String, val wo: String, val z: Int, val cf: Double, val sq: Boolean, val again: Int)
-    private fun req() = Req(f, mode, host, region, zoom, cf, squelch, again)
-    private fun body(r: Req = req()) = JSONObject().put("id", id).put("f", r.f).put("m", r.m).put("h", r.h).put("wo", r.wo).put("z", r.z).put("cf", r.cf).put("sq", r.sq)
+    private data class Req(val f: Double, val m: String, val h: String, val wo: String, val z: Int, val cf: Double, val sq: Boolean, val bw: Int, val again: Int)
+    private fun req() = Req(f, mode, host, region, zoom, cf, squelch, width, again)
+    private fun body(r: Req = req()) = JSONObject().put("id", id).put("f", r.f).put("m", r.m).put("h", r.h).put("wo", r.wo).put("z", r.z).put("cf", r.cf).put("sq", r.sq).put("bw", r.bw)
 
     /** Aenderungen an die Cloud schicken (beim Drehen nur den neuesten Stand) */
     private suspend fun sender() {
@@ -369,7 +389,7 @@ object Radio {
     fun toggleRec() = job {
         val start = recAt == 0L
         if (start && !on) throw IOException("Erst ▶ drücken, dann aufnehmen")
-        val name = station?.name ?: favs.firstOrNull { it.f == f && it.mode == mode }?.name ?: ""
+        val name = rdsName.ifEmpty { station?.name } ?: favs.firstOrNull { it.f == f && it.mode == mode }?.name ?: ""
         recHold = 0
         takeRec(Api.rec(JSONObject().put("id", id).put("on", start).put("n", name)).optJSONObject("rec"))
         recHold = android.os.SystemClock.elapsedRealtime() + 2500
@@ -383,15 +403,15 @@ object Radio {
         if (st == "aus") { again++; delay(1500); return }                                // Cloud neu gestartet oder Platz verfallen
         val k = o.optInt("n"); n = if (k < n) 0 else k
         val j = o.optInt("jump")
-        if (j > jump && o.optString("h").isEmpty() && host.isNotEmpty() && o.optString("wo", region) == region) {
-            jump = j; host = ""; rxRing = emptyList(); save()                                  // fester Empfaenger kann die Frequenz nicht: Cloud sucht selbst
+        if (j > jump && o.optString("h") != host && o.optString("wo", region) == region) {
+            jump = j; host = o.optString("h"); save()                      // der gewaehlte kann die Frequenz gerade nicht: die Cloud hat weitergeschaltet
         }
         if (o.optString("h") != host || o.optString("wo", region) != region) return   // noch der Stand vor dem Umschalten
         state = st; err = o.optString("err"); note = o.optString("note")
         over = if (o.isNull("over")) null else o.optDouble("over")
         squelchOpen = o.optBoolean("sq_open", true)
         rssi = if (o.isNull("rssi")) null else o.optDouble("rssi")
-        takeRec(o.optJSONObject("rec")); takeRds(o)
+        takeRec(o.optJSONObject("rec")); takeRds(o); takeWidth(o.optJSONObject("bw"))
         hasWf = if (o.isNull("wf")) null else o.optBoolean("wf")
         val rx = o.optJSONObject("rx")
         if (rx != null) {
@@ -399,7 +419,7 @@ object Radio {
             rx.optInt("mw").let { k -> if (k > 0 && st == "hoert") mw = k }
             // weit entfernten Empfaenger fest gewaehlt: dessen Land gilt auch fuer ⏮ ⏭ und spaetere Automatik
             if (host.isNotEmpty() && host == rxId && region.isEmpty() && rx.optInt("km") in 2501..89999 && rx.optString("land").isNotEmpty()) {
-                region = rx.optString("land"); regionName = rx.optString("land_n"); rxRing = emptyList(); save()
+                region = rx.optString("land"); regionName = rx.optString("land_n"); save()
             }
             if (st == "hoert") { val s = step; fitMw(); if (s != step) save() }
         }
@@ -456,6 +476,7 @@ object Radio {
         val was = f; val old = mode
         f = limit(x); mode = nm
         if (f != was || mode != old) clearRds()
+        fitWidth(old)
         zoom = nz.coerceIn(0, zoomMax); fitMw()
         if (ow) zoomOw = zoom else zoomKiwi = zoom
         cf = f
@@ -468,7 +489,8 @@ object Radio {
         if (if (ow) nf in lo..hi || (free && nf > HF_TOP && f > HF_TOP) else nf <= HF_TOP) { set(nf, m); fitStep(); return }
         host = ""
         connecting()
-        f = Math.round(nf * 1000) / 1000.0; mode = m; cf = f; clearRds()
+        val old = mode
+        f = Math.round(nf * 1000) / 1000.0; mode = m; cf = f; clearRds(); fitWidth(old)
         fitStep(); save(); again++
     }
     fun go(s: Station, from: List<Station> = emptyList()) = go(s.f, s.mode.ifEmpty { if (s.mark) mode else modeFor(s) }, from)
@@ -529,26 +551,22 @@ object Radio {
     private fun modeAt(x: Double) = bands.firstOrNull { x in it.lo..it.hi }?.mode ?: if (x > HF_TOP) "nbfm" else if (f > HF_TOP || mode == "drm") "am" else mode
 
     // ---------- Empfaenger ----------
-    private var rxRing: List<JSONObject> = emptyList()
-    private var rxRingF = 0.0
-    private var rxRingAt = 0L
     /** Land oder Kontinent festlegen und dort automatisch empfangen; "" = wieder ueberall */
-    fun pickRegion(wo: String, name: String) { region = wo; regionName = name; rxRing = emptyList(); connecting(); receiver("") }
+    fun pickRegion(wo: String, name: String) { region = wo; regionName = name; connecting(); receiver("") }
     /** fest gewaehlter Empfaenger aus der Liste eines Landes oder Kontinents */
-    fun receiverIn(wo: String, name: String, o: JSONObject) { region = wo; regionName = name; rxRing = emptyList(); receiver(o.optString("u"), o.optString("n")) }
+    fun receiverIn(wo: String, name: String, o: JSONObject) { region = wo; regionName = name; receiver(o.optString("u"), o.optString("n")) }
     fun receiver(h: String, name: String = "") {
         if (h != host || state == "fehler") connecting(name)
         host = h; save(); again++
     }
-    fun again(o: JSONObject) { region = o.optString("wo"); regionName = o.optString("won"); rxRing = emptyList(); f = o.optDouble("f", f); mode = o.optString("m", mode); cf = f; fitStep(); receiver(o.optString("u"), o.optString("n")) }
-    /** einen Empfaenger weiter/zurueck in der Liste fuer diese Frequenz */
+    /** zuletzt gehoerter Empfaenger mit seinem Land; Frequenz und Betriebsart bleiben */
+    fun again(o: JSONObject) { region = o.optString("wo"); regionName = o.optString("won"); receiver(o.optString("u"), o.optString("n")) }
+    /** voriger/naechster Empfaenger: die Cloud sucht den, der diese Frequenz jetzt auch liefert */
     fun stepReceiver(dir: Int) = job {
-        val now = System.currentTimeMillis()
-        if (rxRing.isEmpty() || abs(rxRingF - f) > 300 || now - rxRingAt > 900_000) { rxRing = regional(); rxRingF = f; rxRingAt = now }
-        if (rxRing.isEmpty()) throw IOException("Kein weiterer Empfänger für ${freq(f)}" + if (region.isEmpty()) "" else " in $regionName")
-        val i = rxRing.indexOfFirst { it.optString("u") == host.ifEmpty { rxId } }
-        val o = rxRing[if (i < 0) (if (dir > 0) 0 else rxRing.size - 1) else (i + dir + rxRing.size) % rxRing.size]
-        receiver(o.optString("u"), o.optString("n"))
+        val o = gate.withLock { Api.tune(body().put("step", dir)) }
+        if (o.optString("hn").isEmpty()) throw IOException("Dafür braucht es Cloud 1.153.0")
+        connecting(o.optString("hn"))
+        jump = o.optInt("jump"); host = o.optString("h"); save()
     }
     private fun remember(u: String, n: String) {
         val a = recent.firstOrNull()
@@ -558,8 +576,16 @@ object Radio {
     }
     /** Empfaengerliste im gewaehlten Land oder Kontinent, sonst alle */
     suspend fun regional() = receivers(if (region.startsWith("k:")) "" else region, if (region.startsWith("k:")) region.drop(2) else "")
-    suspend fun receivers(land: String = "", kont: String = ""): List<JSONObject> = Api.receivers(f, land, kont).let { stand = it; it.items() }
-    suspend fun refresh() { stand = Api.refresh(); rxRing = emptyList() }
+    suspend fun receivers(land: String = "", kont: String = ""): List<JSONObject> = Api.receivers(f, land, kont, mode, recent.map { it.optString("u") }).let {
+        stand = it
+        val a = it.optJSONArray("can"); val can = (0 until (a?.length() ?: 0)).map { i -> a!!.optString(i) }
+        recentOk = recent.filter { r -> r.optString("u") in can }
+        it.items()
+    }
+    /** davon die, die auch die eingestellte Frequenz koennen */
+    var recentOk by mutableStateOf<List<JSONObject>>(emptyList())
+        private set
+    suspend fun refresh() { stand = Api.refresh() }
 
     // ---------- Sender und Favoriten ----------
     private fun job(block: suspend () -> Unit) = scope.launch { try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { toast = e.text() } }

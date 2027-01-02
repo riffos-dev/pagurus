@@ -1,5 +1,21 @@
 # Änderungen
 
+## Pagurus Cloud 1.153.0 / RiffSDR 1.5.0 (TV) / RiffSDR fürs Handy 1.3.0 (BETA)
+
+- RiffSDR: **Empfänger wechseln, im Band bleiben.** Vorheriger/nächster Empfänger behält Frequenz und Betriebsart und geht nur
+  noch zu Empfängern, die diese Frequenz auch liefern. Belegte, nicht erreichbare und solche, an denen gerade andere etwas
+  anderes hören, werden übersprungen. Bisher gab ein solcher Empfänger seine eigene Frequenz vor und das Band sprang um.
+  Kann ein fest gewählter Empfänger die Frequenz nicht liefern, übernimmt ein passender anderer, mit Hinweis.
+- Die Empfängerlisten und „Zuletzt“ zeigen beim Wechseln nur Empfänger, die zur eingestellten Frequenz passen.
+- Liegt der Sender genau am Rand des Ausschnitts, den ein Empfänger überträgt, nimmt die Cloud diesen nicht mehr (dort ist er taub).
+- **Bandbreite einstellbar:** neuer Knopf „Breite“ am Fernseher und in der Handy-App, je Betriebsart gemerkt, zum Beispiel
+  3 bis 10 kHz bei AM, 1,2 bis 3,6 kHz bei SSB, 100 bis 800 Hz bei CW und 80 bis 200 kHz auf UKW. Der gewählte Bereich ist im
+  Spektrum markiert. „Standard“ stellt den alten Wert wieder her, bei DRM gibt der Sender die Breite vor.
+- **Aufnahmen mit Log:** Zu jeder Aufnahme wird mitgeschrieben, wann welcher Sender, welche Frequenz, Betriebsart und welcher
+  Empfänger liefen. In beiden Apps und in der Cloud (Multimedia → Funkaufnahmen) lässt sich das Log öffnen und ab jeder Stelle
+  abspielen. Die Liste zeigt Datum, Frequenz, Band, Empfänger und Länge, in der Cloud und am Handy mit Suchfeld.
+  Am Fernseher öffnet langes OK auf einer Aufnahme das Log. Ältere Aufnahmen haben nur die Angaben vom Start.
+
 ## Pagurus Cloud 1.152.0 / RiffSDR 1.4.0 (TV) / RiffSDR fürs Handy 1.2.0 (BETA)
 
 - RiffSDR: **UKW über das ganze Band.** Die Empfänger übertragen immer nur einen Ausschnitt von meist 2 bis 10 MHz, bisher war am

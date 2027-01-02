@@ -90,6 +90,9 @@ internal fun freqUnit(f: Double) = if (f < 30000) "kHz" else "MHz"
 internal fun freq(f: Double) = "${freqNum(f)} ${freqUnit(f)}"
 private const val HF_TOP = 32000.0
 
+/** Bandbreite: 500 Hz · 2,7 kHz · 150 kHz */
+private fun widthName(hz: Int) = if (hz < 1000) "$hz Hz" else "${khz(hz / 1000.0)} kHz"
+
 private fun stepName(s: Double) = if (s < 1) "${(s * 1000).roundToInt()} Hz" else "${khz(s)} kHz"
 
 /** dBm -> S-Stufe (Kurzwelle: S9 = -73 dBm, 6 dB je Stufe) */
@@ -218,10 +221,24 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
         rdsName = r?.optString("ps") ?: ""; rdsText = r?.optString("rt") ?: ""; stereo = o.optBoolean("stereo")
         drm = if (mode != "drm") null else if (r?.optBoolean("drm") == true) r.optDouble("snr") else Double.NaN
     }
-    /** Empfaengerliste zum Weiterschalten und wofuer sie geladen wurde */
-    private var ring: List<JSONObject> = emptyList()
-    private var ringF = 0.0
-    private var ringAt = 0L
+    /** gewaehlte Bandbreite in Hz, 0 = Standard; merkt sich die App je Betriebsart */
+    var width by mutableIntStateOf(sp.getInt("bw_$mode", 0))
+        private set
+    /** Auswahl der Cloud (ab 1.153.0), Standard in Hz und Filterkanten um die Frequenz in kHz; leer bzw. null = nicht bekannt */
+    var widths by mutableStateOf<List<Int>>(emptyList())
+        private set
+    var widthStd by mutableIntStateOf(0)
+        private set
+    var cut by mutableStateOf<Pair<Double, Double>?>(null)
+        private set
+    private fun takeWidth(o: JSONObject?) {
+        if (o == null || o.optString("m") != mode) { if (o == null) { widths = emptyList(); cut = null }; return }
+        val a = o.optJSONArray("opt"); widths = (0 until (a?.length() ?: 0)).map { a!!.optInt(it) }
+        widthStd = o.optInt("std")
+        cut = o.optJSONArray("cut")?.let { it.optDouble(0) / 1000 to it.optDouble(1) / 1000 }
+    }
+    private fun fitWidth(old: String) { if (mode != old) { width = sp.getInt("bw_$mode", 0); cut = null } }
+    fun pickWidth(hz: Int) { width = hz; sp.edit().putInt("bw_$mode", hz).apply() }
     /** zuletzt gehoerte, fest gewaehlte Empfaenger: {u, n, f, m} */
     var recent by mutableStateOf<List<JSONObject>>(runCatching { list(JSONArray(sp.getString("recent", "[]"))) }.getOrDefault(emptyList()))
 
@@ -251,7 +268,7 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     fun viewSpan() = if (wf.span > 0) wf.span else span
     val station: Station? get() = stations.filter { abs(it.f - f) <= if (mode.startsWith("am") || mode == "sam") 1.5 else 0.6 }.maxByOrNull { it.rank * 10 - abs(it.f - f) }
 
-    private data class Req(val f: Double, val m: String, val h: String, val wo: String, val z: Int, val cf: Double, val sq: Boolean, val again: Int)
+    private data class Req(val f: Double, val m: String, val h: String, val wo: String, val z: Int, val cf: Double, val sq: Boolean, val bw: Int, val again: Int)
 
     fun set(nf: Double, nm: String = mode, nz: Int = zoom, center: Boolean = false) {
         val x = Math.round(nf * 1000) / 1000.0
@@ -259,6 +276,7 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
         f = if (ow && hi > 0 && !free) x.coerceIn(lo, hi) else x.coerceIn(5.0, if (f > HF_TOP) 2_400_000.0 else HF_TOP)
         mode = nm
         if (f != was || mode != old) clearRds()
+        fitWidth(old)
         val ranged = ow && hi > 0 && f in lo..hi                         // 0 = Verbindung wird gerade aufgebaut
         if (ow && hi > 0 && !ranged) { wf.reset(); cf = f }              // ueber den Rand: neuer Ausschnitt kommt gleich
         zoom = nz.coerceIn(0, zoomMax); fitMw()
@@ -275,7 +293,8 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
         if (fits) { set(nf, nm, nz, true); if (f > HF_TOP) fitStep(); return }
         if (host.isNotEmpty()) { host = "" }
         connecting()
-        f = Math.round(nf * 1000) / 1000.0; mode = nm; cf = f; clearRds()
+        val old = mode
+        f = Math.round(nf * 1000) / 1000.0; mode = nm; cf = f; clearRds(); fitWidth(old)
         fitStep()
         save(); again++
     }
@@ -306,28 +325,27 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     fun pickBand(start: Double, s: Double) { step = rasterFor(start, s); save() }
     fun pickStep(s: Double) { step = s; save() }
     /** Land oder Kontinent festlegen und dort automatisch empfangen; "" = wieder ueberall */
-    fun pickRegion(wo: String, name: String) { region = wo; regionName = name; ring = emptyList(); connecting(); receiver("") }
+    fun pickRegion(wo: String, name: String) { region = wo; regionName = name; connecting(); receiver("") }
     /** fest gewaehlter Empfaenger aus der Liste eines Landes oder Kontinents */
-    fun receiverIn(wo: String, name: String, o: JSONObject) { region = wo; regionName = name; ring = emptyList(); receiver(o.optString("u"), o.optString("n")) }
+    fun receiverIn(wo: String, name: String, o: JSONObject) { region = wo; regionName = name; receiver(o.optString("u"), o.optString("n")) }
     fun receiver(h: String, name: String = "") {
         if (h != host || state == "fehler") connecting(name)
         host = h
         if (h.isEmpty() && ow && f <= HF_TOP) cf = f
         save(); again++
     }
-    fun again(o: JSONObject) { region = o.optString("wo"); regionName = o.optString("won"); ring = emptyList(); f = o.optDouble("f", f); mode = o.optString("m", mode); cf = f; fitStep(); receiver(o.optString("u"), o.optString("n")) }
-    /** einen Empfaenger weiter/zurueck in der Liste fuer diese Frequenz */
+    /** zuletzt gehoerter Empfaenger mit seinem Land; Frequenz und Betriebsart bleiben */
+    fun again(o: JSONObject) { region = o.optString("wo"); regionName = o.optString("won"); receiver(o.optString("u"), o.optString("n")) }
+    /** voriger/naechster Empfaenger: die Cloud sucht den, der diese Frequenz jetzt auch liefert */
     fun stepReceiver(dir: Int) = scope.launch {
+        if (player == null) return@launch
         try {
-            val now = System.currentTimeMillis()
-            if (ring.isEmpty() || abs(ringF - f) > 300 || now - ringAt > 900_000) { ring = regional(); ringF = f; ringAt = now }
-            if (ring.isEmpty()) { problem = "Kein weiterer Empfänger für ${freq(f)}" + if (region.isEmpty()) "" else " in $regionName"; delay(4000); problem = null; return@launch }
-            val i = ring.indexOfFirst { it.optString("u") == host.ifEmpty { rxId } }
-            val o = ring[if (i < 0) (if (dir > 0) 0 else ring.size - 1) else (i + dir + ring.size) % ring.size]
-            receiver(o.optString("u"), o.optString("n"))
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { problem = e.message }
+            val o = m.api().sdrTune(body().put("step", dir))
+            if (o.optString("hn").isEmpty()) throw java.io.IOException("Dafür braucht es Cloud 1.153.0")
+            connecting(o.optString("hn"))
+            jump = o.optInt("jump"); host = o.optString("h"); save()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { problem = e.message; delay(4000); if (problem == e.message) problem = null }
     }
-    fun refreshed() { ring = emptyList() }
     fun toggleSquelch() { squelch = !squelch; save() }
     private fun remember(u: String, n: String) {
         val a = recent.firstOrNull()
@@ -391,13 +409,15 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     /** Live-Ton stumm, solange eine Aufnahme laeuft */
     fun mute(on: Boolean) { player?.volume = if (on) 0f else 1f }
 
+    private fun req() = Req(f, mode, host, region, zoom, cf, squelch, width, again)
+    private fun body(r: Req = req()) = JSONObject().put("id", id).put("f", r.f).put("m", r.m).put("h", r.h).put("wo", r.wo).put("z", r.z).put("cf", r.cf).put("sq", r.sq).put("bw", r.bw)
+
     /** Aenderungen an die Cloud schicken (beim Drehen nur den neuesten Stand) */
     suspend fun sender() {
-        snapshotFlow { Req(f, mode, host, region, zoom, cf, squelch, again) }.conflate().collect { r ->
+        snapshotFlow { req() }.conflate().collect { r ->
             if (player == null) return@collect
             try {
-                val b = JSONObject().put("id", id).put("f", r.f).put("m", r.m).put("h", r.h).put("wo", r.wo).put("z", r.z).put("cf", r.cf).put("sq", r.sq)
-                val o = m.api().sdrTune(b)
+                val o = m.api().sdrTune(body(r))
                 problem = null
                 val u = o.optString("url")
                 if (u.isNotEmpty() && u != url) {
@@ -424,15 +444,15 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
                 if (st == "aus") { url = ""; again++; delay(1000); continue }           // Cloud neu gestartet
                 if (o.optInt("n") < n) n = 0 else n = o.optInt("n")
                 val j = o.optInt("jump")
-                if (j > jump && o.optString("h").isEmpty() && host.isNotEmpty() && o.optString("wo", region) == region) {
-                    jump = j; host = ""; ring = emptyList(); save()                                  // fester Empfaenger kann die Frequenz nicht: Cloud sucht selbst
+                if (j > jump && o.optString("h") != host && o.optString("wo", region) == region) {
+                    jump = j; host = o.optString("h"); save()                    // der gewaehlte kann die Frequenz gerade nicht: die Cloud hat weitergeschaltet
                 }
                 if (o.optString("h") != host || o.optString("wo", region) != region) continue   // noch der Stand vor dem Umschalten
                 state = st; err = o.optString("err"); note = o.optString("note")
                 over = if (o.isNull("over")) null else o.optDouble("over")
                 squelchOpen = o.optBoolean("sq_open", true)
                 rssi = if (o.isNull("rssi")) null else o.optDouble("rssi")
-                takeRec(o.optJSONObject("rec")); takeRds(o)
+                takeRec(o.optJSONObject("rec")); takeRds(o); takeWidth(o.optJSONObject("bw"))
                 hasWf = if (o.isNull("wf")) null else o.optBoolean("wf")
                 val rx = o.optJSONObject("rx")
                 if (rx != null) {
@@ -440,7 +460,7 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
                     rx.optInt("mw").let { k -> if (k > 0 && st == "hoert") mw = k }
                     // weit entfernten Empfaenger fest gewaehlt: dessen Land gilt auch fuer ⏮ ⏭ und spaetere Automatik
                     if (host.isNotEmpty() && host == rxId && region.isEmpty() && rx.optInt("km") in 2501..89999 && rx.optString("land").isNotEmpty()) {
-                        region = rx.optString("land"); regionName = rx.optString("land_n"); ring = emptyList(); save()
+                        region = rx.optString("land"); regionName = rx.optString("land_n"); save()
                     }
                     if (st == "hoert") { val s = step; fitMw(); if (s != step) save() }
                 }
@@ -490,8 +510,15 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     var stand by mutableStateOf<JSONObject?>(null)
     /** Empfaengerliste im gewaehlten Land oder Kontinent, sonst alle */
     suspend fun regional() = receivers(if (region.startsWith("k:")) "" else region, if (region.startsWith("k:")) region.drop(2) else "")
-    suspend fun receivers(land: String = "", kont: String = ""): List<JSONObject> = m.api().sdrReceivers(f, land, kont).let { stand = it; list(it.optJSONArray("list")) }
-    suspend fun refresh() { stand = m.api().sdrRefresh(); refreshed() }
+    suspend fun receivers(land: String = "", kont: String = ""): List<JSONObject> = m.api().sdrReceivers(f, land, kont, mode, recent.map { it.optString("u") }).let {
+        stand = it
+        recentOk = list(JSONArray(recent)).filter { r -> val a = it.optJSONArray("can"); a != null && (0 until a.length()).any { i -> a.optString(i) == r.optString("u") } }
+        list(it.optJSONArray("list"))
+    }
+    /** davon die, die auch die eingestellte Frequenz koennen */
+    var recentOk by mutableStateOf<List<JSONObject>>(emptyList())
+        private set
+    suspend fun refresh() { stand = m.api().sdrRefresh() }
     suspend fun places(): List<JSONObject> = list(m.api().sdrPlaces(f)?.optJSONArray("list"))
 
     fun isFav() = favs.any { it.optDouble("f") == f && it.optString("m") == mode }
@@ -519,7 +546,7 @@ class SdrModel(ctx: Context, private val m: TvModel, private val scope: Coroutin
     private fun list(a: JSONArray?) = if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }
 }
 
-private enum class Pane { NONE, FREQ, MODE, STEP, FAV, BAND, STATIONS, RX, REC }
+private enum class Pane { NONE, FREQ, MODE, STEP, WIDTH, FAV, BAND, STATIONS, RX, REC }
 
 @Composable
 fun SdrScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
@@ -600,19 +627,20 @@ fun SdrScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
             if (s.ow && s.mode == "nbfm") Btn("Rauschsperre", icon = if (s.squelch) Icons.Rounded.Check else null) { s.toggleSquelch() }
             RecBtn(s)
             Btn("", icon = Icons.Rounded.LibraryMusic) { pane = Pane.REC }
+            Btn("", icon = if (s.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause) { togglePause(s, ctx) }
         }
         Spacer(Modifier.height(7.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             Btn("Frequenz") { typed = ""; pane = Pane.FREQ }
             Btn(when (s.mode) { "amn" -> "AM-N"; "sam" -> "SAM"; "wfm" -> "UKW"; "drm" -> "DRM"; else -> MODE_NAMES[s.mode] ?: s.mode }) { pane = Pane.MODE }
             Btn(stepName(s.step)) { pane = Pane.STEP }
+            if (s.widths.isNotEmpty()) Btn("Breite " + widthName(if (s.width > 0) s.width else s.widthStd)) { pane = Pane.WIDTH }
             Btn("", icon = Icons.Rounded.ZoomOut, enabled = s.zoom > 0) { s.set(s.f, nz = s.zoom - 1, center = true) }
             Btn("", icon = Icons.Rounded.ZoomIn, enabled = s.zoom < s.zoomMax) { s.set(s.f, nz = s.zoom + 1, center = true) }
             Btn("", icon = if (s.isFav()) Icons.Rounded.Star else Icons.Rounded.StarBorder) { s.toggleFav() }
             Btn("Favoriten") { pane = Pane.FAV }
             Btn("Sender") { pane = Pane.STATIONS }
             Btn("Bänder") { pane = Pane.BAND }
-            Btn("", icon = if (s.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause) { togglePause(s, ctx) }
         }
     }
 
@@ -625,6 +653,8 @@ fun SdrScreen(prefs: Prefs, m: TvModel, onSettings: () -> Unit) {
             ListDialog("Betriebsart", l.map { (k, v) -> Entry(v, modeHint(k), k == s.mode) }, close) { s.set(s.f, l[it].first); close() }
         }
         Pane.STEP -> ListDialog("Schrittweite", STEPS.map { Entry(stepName(it), "", it == s.step) }, close) { s.pickStep(STEPS[it]); close() }
+        Pane.WIDTH -> ListDialog("Bandbreite für ${MODE_NAMES[s.mode]}", listOf(Entry("Standard", widthName(s.widthStd), s.width == 0)) + s.widths.map { Entry(widthName(it), "", it == s.width) }, close,
+            hint = "Schmaler: weniger Störungen vom Nachbarsender. Breiter: vollerer Klang.") { s.pickWidth(if (it == 0) 0 else s.widths[it - 1]); close() }
         Pane.FAV -> ListDialog("Favoriten", s.favs.map { Entry(it.optString("n"), "${freq(it.optDouble("f"))} · ${MODE_NAMES[it.optString("m")]}", it.optDouble("f") == s.f) }, close,
             hint = "Eintrag löschen: einstellen und ☆ drücken") { val x = s.favs[it]; s.go(x.optDouble("f"), x.optString("m")); close() }
         Pane.BAND -> ListDialog("Bänder", s.bands.map { Entry(it.getString(0), "${freqNum(it.getDouble(1))} – ${freq(it.getDouble(2))}", s.f in it.getDouble(1)..it.getDouble(2)) }, close) {
@@ -786,7 +816,7 @@ private fun Scope(s: SdrModel, modifier: Modifier, fr: FocusRequester) {
                 drawLine(Color(0x66ECEFF1), Offset(px, (row + 1) * 16.dp.toPx()), Offset(px, labelH + 6.dp.toPx()), 1.5f)
             }
             // eingestellte Frequenz mit Filterbreite
-            val (fa, fb) = when (s.mode) { "lsb" -> -2.7 to -0.3; "usb" -> 0.3 to 2.7; "cw" -> -0.2 to 0.2; "amn" -> -2.5 to 2.5; "nbfm" -> -6.0 to 6.0; "wfm" -> -75.0 to 75.0; "drm" -> -5.0 to 5.0; else -> -4.9 to 4.9 }
+            val (fa, fb) = s.cut ?: when (s.mode) { "lsb" -> -2.7 to -0.3; "usb" -> 0.3 to 2.7; "cw" -> -0.2 to 0.2; "amn" -> -2.5 to 2.5; "nbfm" -> -6.0 to 6.0; "wfm" -> -75.0 to 75.0; "drm" -> -5.0 to 5.0; else -> -4.9 to 4.9 }
             drawRect(LAMP.copy(alpha = 0.16f), Offset(x(s.f + fa), labelH), Size((x(s.f + fb) - x(s.f + fa)).coerceAtLeast(2f), size.height - labelH))
             drawLine(LAMP, Offset(x(s.f), labelH), Offset(x(s.f), size.height), 2.5f)
         }
@@ -875,7 +905,7 @@ private fun RecBtn(s: SdrModel) {
     Btn(if (on) "Stopp " + clock(now - s.recAt) else "", icon = if (on) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord, enabled = on || !s.paused) { s.toggleRec() }
 }
 
-/** Aufnahmen vom Server anhoeren (OK an/aus, ◀ ▶ springt), lang OK loescht */
+/** Aufnahmen vom Server anhoeren (OK an/aus, ◀ ▶ springt), lang OK zeigt das Log: was wann ueber welchen Empfaenger lief */
 @Composable
 private fun RecDialog(s: SdrModel, onClose: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -883,7 +913,8 @@ private fun RecDialog(s: SdrModel, onClose: () -> Unit) {
     var list by remember { mutableStateOf<List<JSONObject>?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
     var cur by remember { mutableStateOf("") }
-    var kill by remember { mutableStateOf<JSONObject?>(null) }
+    var kill by remember { mutableStateOf<JSONObject?>(null) }             // Aufnahme, deren Log offen ist
+    var sure by remember { mutableStateOf(false) }
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var plays by remember { mutableStateOf(false) }
@@ -898,6 +929,8 @@ private fun RecDialog(s: SdrModel, onClose: () -> Unit) {
     LaunchedEffect(Unit) { try { list = s.recs() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { err = e.message } }
     LaunchedEffect(Unit) { while (true) { pos = p.currentPosition; dur = p.duration.coerceAtLeast(0); plays = p.isPlaying; s.mute(p.playWhenReady && cur.isNotEmpty() && p.playbackState != Player.STATE_ENDED); delay(300) } }
     fun work(f: suspend () -> Unit) = scope.launch { try { err = null; f() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { err = e.message } }
+    fun start(file: String, at: Long = 0) { err = null; cur = file; p.setMediaItem(MediaItem.fromUri(s.recUrl(file)), at); p.prepare(); p.play() }
+    fun logSub(o: JSONObject) = listOf(if (o.optString("n").isEmpty()) "" else freq(o.optDouble("f")), MODE_NAMES[o.optString("m")] ?: "", o.optString("rx"), o.optString("land")).filter { it.isNotEmpty() }.joinToString(" · ")
     fun name(o: JSONObject) = o.optString("n").ifEmpty { freq(o.optDouble("f")) }
     fun toggle() { if (p.playbackState == Player.STATE_ENDED) { p.seekTo(0); p.play() } else if (p.playWhenReady) p.pause() else p.play() }
     val day = remember { java.text.SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY) }
@@ -914,13 +947,21 @@ private fun RecDialog(s: SdrModel, onClose: () -> Unit) {
         }) {
             err?.let { Text(it, color = RED, fontSize = 15.sp) }
             val l = list; val x = kill
-            androidx.compose.runtime.key(x != null) {
+            androidx.compose.runtime.key(x != null, sure) {
                 if (x != null) {
-                    Text("„${name(x)}“ vom ${day.format(java.util.Date(x.optLong("at") * 1000))} löschen?", color = TXT, fontSize = 17.sp)
+                    val log = x.optJSONArray("log").let { a -> (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) } }
+                    val file = x.optString("file")
+                    Text("„${name(x)}“ vom ${day.format(java.util.Date(x.optLong("at") * 1000))}", color = TXT, fontSize = 17.sp)
+                    Text(if (log.isEmpty()) "Zu dieser Aufnahme gibt es kein Log" else "Log: OK spielt ab dieser Stelle", color = DIM, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
-                    Entries(listOf(Entry("Behalten"), Entry("Löschen", "endgültig vom Server"))) {
-                        val file = x.optString("file"); kill = null
-                        if (it == 1) work { if (cur == file) { p.stop(); cur = "" }; list = s.recDel(file) }
+                    Entries(log.map { Entry(clock(it.optLong("t") * 1000) + "  " + name(it), logSub(it)) } +
+                        (if (sure) listOf(Entry("Doch behalten"), Entry("Wirklich löschen", "endgültig vom Server")) else listOf(Entry("Zurück"), Entry("Löschen …"))), if (sure) log.size else 0) {
+                        when {
+                            it < log.size -> { kill = null; start(file, log[it].optLong("t") * 1000) }
+                            it == log.size -> if (sure) sure = false else kill = null
+                            !sure -> sure = true
+                            else -> { kill = null; work { if (cur == file) { p.stop(); cur = "" }; list = s.recDel(file) } }
+                        }
                     }
                 } else if (l == null) { if (err == null) Text("Lade …", color = DIM, fontSize = 16.sp) }
                 else if (l.isEmpty()) Text("Noch keine Aufnahme. Der Knopf ● unter dem Wasserfall nimmt auf, höchstens 90 Minuten.", color = DIM, fontSize = 16.sp)
@@ -929,19 +970,19 @@ private fun RecDialog(s: SdrModel, onClose: () -> Unit) {
                         val run = o.optBoolean("run"); val on = o.optString("file") == cur
                         Entry((if (run) "● " else "") + name(o),
                             if (on) (if (plays) "▶ " else "Pause ") + clock(pos) + " / " + clock(dur)
-                            else listOf(day.format(java.util.Date(o.optLong("at") * 1000)), if (run) "läuft, OK beendet" else clock(o.optLong("sec") * 1000), if (o.optString("n").isEmpty()) "" else freq(o.optDouble("f")), o.optString("rx")).filter { it.isNotEmpty() }.joinToString(" · "), on)
-                    }, onLong = { if (!l[it].optBoolean("run")) kill = l[it] }) {
+                            else listOf(day.format(java.util.Date(o.optLong("at") * 1000)), if (run) "läuft, OK beendet" else clock(o.optLong("sec") * 1000), if (o.optString("n").isEmpty()) "" else freq(o.optDouble("f")), o.optString("band"), o.optString("rx")).filter { it.isNotEmpty() }.joinToString(" · "), on)
+                    }, onLong = { if (!l[it].optBoolean("run")) { sure = false; kill = l[it] } }) {
                         val o = l[it]; val file = o.optString("file")
                         when {
                             o.optBoolean("run") -> work { s.recStop(file); list = s.recs() }
                             file == cur -> toggle()
-                            else -> { err = null; cur = file; p.setMediaItem(MediaItem.fromUri(s.recUrl(file))); p.prepare(); p.play() }
+                            else -> start(file)
                         }
                     }
                 }
             }
         }
-        if (kill == null && !list.isNullOrEmpty()) Text("OK anhören und anhalten · ◀ ▶ 30 Sekunden · OK lang drücken: löschen", color = DIM, fontSize = 12.sp)
+        if (kill == null && !list.isNullOrEmpty()) Text("OK anhören und anhalten · ◀ ▶ 30 Sekunden · OK lang drücken: Log und löschen", color = DIM, fontSize = 12.sp)
     }
 }
 
@@ -1005,7 +1046,7 @@ private fun ReceiverDialog(s: SdrModel, onClose: () -> Unit) {
                     val l = list
                     if (l == null) wait()
                     else {
-                        val rec = s.recent.filter { it.optString("u") != s.host }.take(4)
+                        val rec = s.recentOk.filter { it.optString("u") != s.host }.take(4)
                         val here = s.region.isNotEmpty()                 // auf ein Land oder einen Kontinent festgelegt
                         val fix = listOfNotNull(
                             Entry(if (here) "Automatisch in ${s.regionName}" else "Automatisch", if (here) "bester freier Empfänger dort, bei Ausfall der nächste dort" else "bester freier Empfänger in der Nähe, bei Ausfall der nächste", s.host.isEmpty()),
@@ -1013,7 +1054,7 @@ private fun ReceiverDialog(s: SdrModel, onClose: () -> Unit) {
                             Entry("Nach Land oder Kontinent …", if (here) "jetzt: ${s.regionName}" else "Empfänger weltweit, z. B. USA, Japan oder Australien"),
                             if (here) Entry("Alle Länder", "nicht mehr nur ${s.regionName}, sondern wieder in der Nähe") else null)
                         val top = fix +
-                            rec.map { Entry("↺ " + it.optString("n"), "zuletzt gehört: ${freq(it.optDouble("f"))} · ${MODE_NAMES[it.optString("m")]}") }
+                            rec.map { Entry("↺ " + it.optString("n"), "zuletzt gehört, kann auch ${freq(s.f)}") }
                         val all = top + l.map { rxEntry(it, s) }
                         Entries(all, if (fresh) 1 else all.indexOfFirst { it.on }) {
                             when {
