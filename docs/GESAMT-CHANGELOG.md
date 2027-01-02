@@ -2,7 +2,7 @@
 
 Alle Änderungen an RiffOS von Anfang an: Firmware (Pagurus OS), Pagurus Cloud, Portal, Apps (Android, TV, Türspion), Werkzeug/Flasher und Zubehör. Älteste Änderung zuerst – jede neue Version wird unten angehängt.
 
-Stand: 2. Januar 2027 · 430 Einträge · 42 Tage (20. November 2026 bis 2. Januar 2027)
+Stand: 2. Januar 2027 · 431 Einträge · 42 Tage (20. November 2026 bis 2. Januar 2027)
 
 *Wird automatisch erzeugt (`tools/gesamt_changelog.py`) aus `CHANGELOG.md` samt Git-Historie und `docs/changelog/`. Bitte nicht von Hand ändern.*
 
@@ -11,7 +11,7 @@ Stand: 2. Januar 2027 · 430 Einträge · 42 Tage (20. November 2026 bis 2. Janu
 | Produkt | Version | seit |
 |---|---|---|
 | RiffOS-Firmware (Pagurus OS) | 1.40.1 | 17. Dezember 2026 |
-| Pagurus Cloud | 1.153.0 | 2. Januar 2027 |
+| Pagurus Cloud | 1.153.1 | 2. Januar 2027 |
 | Pagurus Portal | 1.9 | 26. November 2026 |
 | Pagurus App (Android) | 1.9.2 | 21. Dezember 2026 |
 | RiffControl (Fernseher) | 2.0.1 | 27. Dezember 2026 |
@@ -3709,3 +3709,9 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   Empfänger liefen. In beiden Apps und in der Cloud (Multimedia → Funkaufnahmen) lässt sich das Log öffnen und ab jeder Stelle
   abspielen. Die Liste zeigt Datum, Frequenz, Band, Empfänger und Länge, in der Cloud und am Handy mit Suchfeld.
   Am Fernseher öffnet langes OK auf einer Aufnahme das Log. Ältere Aufnahmen haben nur die Angaben vom Start.
+
+#### Pagurus Cloud 1.153.1 (BETA)
+
+- Telefon: **neues SIP-Konto ohne „Fehler 500“.** Beim Anlegen eines Kontos kam die Meldung, obwohl es gespeichert war. Der
+  Telefondienst bekam das Konto dadurch erst bei der nächsten Änderung oder nach einem Neustart der Cloud. Jetzt meldet er es
+  sofort an. Betroffen war jedes neue Konto, nicht nur das erste.
