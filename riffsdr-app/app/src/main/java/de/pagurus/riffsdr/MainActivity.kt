@@ -236,7 +236,7 @@ private fun Head(type: () -> Unit) {
         }
         val st = Radio.station
         Text(Radio.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(st?.let { listOf(it.lang, it.land, if (it.mark) "Lesezeichen des Empfängers" else "laut Sendeplan").filter { x -> x.isNotEmpty() }.joinToString(" · ") } ?: Radio.band?.name ?: " ",
+        Text(Radio.rdsLine.ifEmpty { null } ?: st?.let { listOf(it.lang, it.land, if (it.mark) "Lesezeichen des Empfängers" else "laut Sendeplan").filter { x -> x.isNotEmpty() }.joinToString(" · ") } ?: Radio.band?.name?.takeIf { it != Radio.title } ?: " ",
             fontSize = 13.sp, color = SOFT, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val bad = Radio.problem != null || Radio.state == "fehler"
         Text((if (bad) "⚠ " else "") + Radio.status, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 6.dp),
@@ -354,7 +354,7 @@ private fun Scope(modifier: Modifier) {
                 drawLine(Color(0x66ECEFF1), Offset(px, (row + 1) * 16.dp.toPx()), Offset(px, labelH + 6.dp.toPx()), 1.5f)
             }
             // eingestellte Frequenz mit Filterbreite
-            val (fa, fb) = when (s.mode) { "lsb" -> -2.7 to -0.3; "usb" -> 0.3 to 2.7; "cw" -> -0.2 to 0.2; "amn" -> -2.5 to 2.5; "nbfm" -> -6.0 to 6.0; "wfm" -> -75.0 to 75.0; else -> -4.9 to 4.9 }
+            val (fa, fb) = when (s.mode) { "lsb" -> -2.7 to -0.3; "usb" -> 0.3 to 2.7; "cw" -> -0.2 to 0.2; "amn" -> -2.5 to 2.5; "nbfm" -> -6.0 to 6.0; "wfm" -> -75.0 to 75.0; "drm" -> -5.0 to 5.0; else -> -4.9 to 4.9 }
             drawRect(LAMP.copy(alpha = 0.16f), Offset(x(s.f + fa), labelH), Size((x(s.f + fb) - x(s.f + fa)).coerceAtLeast(2f), size.height - labelH))
             drawLine(LAMP, Offset(x(s.f), labelH), Offset(x(s.f), size.height), 2.5f)
         }
@@ -391,7 +391,7 @@ private fun Controls() {
 
 private fun modeHint(k: String) = when (k) {
     "am" -> "Rundfunk"; "amn" -> "bei Störungen vom Nachbarsender"; "sam" -> "weniger Schwund"; "lsb" -> "Amateurfunk unter 10 MHz"
-    "usb" -> "Amateurfunk über 10 MHz, Flug- und Seefunk"; "cw" -> "Morse"; "wfm" -> "UKW 87,5–108 MHz"; else -> "CB, 2 m, 70 cm, PMR"
+    "usb" -> "Amateurfunk über 10 MHz, Flug- und Seefunk"; "cw" -> "Morse"; "wfm" -> "UKW 87,5–108 MHz"; "drm" -> "digitaler Rundfunk auf Kurzwelle"; else -> "CB, 2 m, 70 cm, PMR"
 }
 
 @Composable
@@ -406,7 +406,7 @@ private fun Chips() {
     }
     if (sheet == "rec") { RecSheet { sheet = "" }; return }
     if (sheet.isNotEmpty()) Sheet(if (sheet == "mode") "Betriebsart" else "Raster", { sheet = "" }) {
-        if (sheet == "mode") MODE_NAMES.filter { it.key != "wfm" || Radio.ow }.forEach { (k, v) -> Line(v, modeHint(k), k == Radio.mode) { Radio.pickMode(k); sheet = "" } }
+        if (sheet == "mode") MODE_NAMES.filter { (it.key != "wfm" || Radio.ow) && (it.key != "drm" || Radio.free) }.forEach { (k, v) -> Line(v, modeHint(k), k == Radio.mode) { Radio.pickMode(k); sheet = "" } }
         else STEPS.forEach { Line(stepName(it), "", it == Radio.step) { Radio.pickStep(it); sheet = "" } }
     }
 }

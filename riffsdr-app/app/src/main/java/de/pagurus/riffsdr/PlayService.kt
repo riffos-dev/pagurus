@@ -103,7 +103,7 @@ class PlayService : MediaLibraryService() {
         Radio.reload = { if (exo.playWhenReady) fresh() }
         // Anzeige (Auto, Sperrbildschirm) folgt dem Abstimmen
         scope.launch {
-            snapshotFlow { listOf(Radio.title, freq(Radio.f), Radio.mode, Radio.rxName, if (Radio.on && Radio.state != "hoert") Radio.status else "") }.collectLatest { delay(250); show() }
+            snapshotFlow { listOf(Radio.title, Radio.rdsText, freq(Radio.f), Radio.mode, Radio.rxName, if (Radio.on && Radio.state != "hoert") Radio.status else "") }.collectLatest { delay(250); show() }
         }
         scope.launch { snapshotFlow { Radio.isFav() to (Radio.recAt > 0) }.collect { (f, r) -> session?.setCustomLayout(buttons(f, r)) } }
         scope.launch { runCatching { if (Prefs.ready && Radio.favs.isEmpty()) Radio.load() } }
@@ -138,7 +138,7 @@ class PlayService : MediaLibraryService() {
     private fun meta(): MediaMetadata {
         val line = "${freq(Radio.f)} · ${MODE_NAMES[Radio.mode] ?: Radio.mode}"
         val t = Radio.title
-        return MediaMetadata.Builder().setTitle(t).setArtist(if (Radio.on && Radio.state != "hoert" && Radio.state != "aus") Radio.status else if (t == freq(Radio.f)) MODE_NAMES[Radio.mode] else line)
+        return MediaMetadata.Builder().setTitle(t).setArtist(if (Radio.on && Radio.state != "hoert" && Radio.state != "aus") Radio.status else if (Radio.rdsText.isNotEmpty()) Radio.rdsText + " · " + freq(Radio.f) else if (t == freq(Radio.f)) MODE_NAMES[Radio.mode] else line)
             .setAlbumTitle(Radio.rxName.ifEmpty { "RiffSDR" }).setStation(t).setIsPlayable(true).setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION).setArtworkData(art(), MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
     }
